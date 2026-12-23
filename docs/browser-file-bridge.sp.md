@@ -3,7 +3,7 @@
 > **Code:** SP_FBR
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-23
 >
 > **Concept:** [C_FBR](./browser-file-bridge.concept.md)
 > **Depends on specs:** [SP_IOF](./io-framework.sp.md), [SP_PLT](./platform-bridge.sp.md), [SP_DOC](./document-model.sp.md), [SP_IEU](./import-export-ui.sp.md)
@@ -83,6 +83,40 @@ Produced payload grammar: `"0: <b0> <b1> … <bN-1>"` — single line, decimal b
         cirSim.dialogManager.resetEditDialog()
         SRAMElm.contentsOverride = null
 
+### 02_05. Save and Save As  {#SP_FBR_02_05}
+
+> **Criticality:** critical
+
+Purpose: write the active document to disk (`ActionManager.doSave`, `doSaveAs`; File menu, toolbar, Ctrl+S).
+
+    FUNCTION doSave():
+        IF no desktop file system: download the text dump; mark saved; RETURN
+        IF doc.filePath is null, not absolute, or a browser "fakepath": doSaveAs(); RETURN
+        IF the file exists and its text differs from doc.fileStamp: confirm; declined → RETURN, nothing changes
+        saveTo(doc, doc.filePath)
+
+    FUNCTION doSaveAs():
+        IF no desktop file system: download the text dump; mark saved; RETURN
+        ask for a path with the native save dialog, suggesting the last file name
+        ON path chosen: IF doc is still open: saveTo(doc, path)       // doc: the one Save As was called on
+        ON cancel: nothing changes
+
+    FUNCTION saveTo(doc, path):
+        seal an open agent transaction
+        content ← the document in JSON when path ends in ".json" (any case), else in the text format
+        write content through PathFileAdapter (whole file or nothing)
+        IF written: file path, name, last file name ← path; Save item enabled; modified ← false
+        ELSE: alert "The file was not saved:" + the system reason; the document stays modified
+
+Rules:
+- The format follows the extension, as the agent's `saveFile` does ([SP_AGA_02_14](./agent-api.sp.md#SP_AGA_02_14)).
+- Save does not ask before overwriting the document's own file; Save As relies on the native dialog's question.
+- A missing file at `filePath` is created again; a missing directory is a failure.
+- `fileStamp` (length and hash of the file's text) is set on open and save and kept in the session. A missing stamp, a file over 10 MB or one that cannot be read counts as different.
+- `LoadFile.doLoad` links the document only when it holds all of the file: nothing was left out (an element, a wire, a scope, a setting, a model name), the text is UTF-8, and it is a circuit or blank. Otherwise it shows a message and leaves `filePath` null. An agent's `openFile` that left something out keeps the link without a stamp, so the user's Save asks. The path is taken before the asynchronous read.
+- Import from Text, Re-Import in the export dialogs and the scripted import and clear end the link. After Re-Import the document is modified.
+- The session keeps the modified state of a linked document. A restored document is also modified when its file differs from the stamp.
+
 ## 03. Validation Rules  {#SP_FBR_03}
 
 - Both paths reject files `>= 128000` bytes.
@@ -109,6 +143,16 @@ Produced payload grammar: `"0: <b0> <b1> … <bN-1>"` — single line, decimal b
 | LoadFile.doLoad | normal text | < 128 KB circuit | tab updated; undo reseeded; title set |
 | LoadFile.doLoad | oversized | >= 128 KB | alert; no load |
 | LoadFile.doLoad | empty active doc | — | reused (no new tab) |
+| doSave | opened by the file picker, then edited | — | that file holds the edited circuit; not modified; no download |
+| doSave | opened `.json` | — | the file is still a JSON circuit |
+| doSave | the directory is read-only | — | alert with the reason; file unchanged; still modified |
+| doSave | the file was changed by another program | — | question; declined: file unchanged, still modified; accepted: written |
+| doSave | never saved | — | behaves as Save As |
+| LoadFile.doLoad | not a circuit, or partly unreadable | — | message; not linked; Save asks for a path; file unchanged |
+| restoreSession | edited, not saved, restarted | — | still linked and modified |
+| doSaveAs | path chosen | — | file written; title shows its name; the next Save writes to it without a dialog |
+| doSaveAs | dialog left without a choice | — | still modified; no file |
+| doSave | browser build | — | download, as before |
 | SRAMLoadFile.handle | 256-byte ROM | — | `"0: 0 0 … 255"`; edit dialog reopens populated |
 
 ### 05_02. Invariants  {#SP_FBR_05_02}
@@ -131,3 +175,4 @@ Produced payload grammar: `"0: <b0> <b1> … <bN-1>"` — single line, decimal b
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-23 | §02_05 Save and Save As write to the file; §05_01 rows. |

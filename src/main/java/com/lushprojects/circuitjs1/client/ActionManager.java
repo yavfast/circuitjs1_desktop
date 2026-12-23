@@ -221,22 +221,12 @@ public class ActionManager extends BaseCirSimDelegate {
         if (item == "openlastclosedtab") {
             cirSim.documentManager.restoreLastClosedTab();
         }
-        if (item == "save" || item == "saveas") {
-            // [SP_AGA_04_01] any save of the document seals an open agent transaction first
-            undoManager().sealTransaction();
-            cirSim.enableUndoRedo();
-        }
         if (item == "save") {
-            if (circuitInfo().filePath != null)
-                CirSim.nodeSave(circuitInfo().filePath, dumpCircuit());
-            else
-                CirSim.nodeSaveAs(dumpCircuit(), cirSim.getLastFileName());
-            cirSim.setUnsavedChanges(false);
+            doSave();
         }
 
         if (item == "saveas") {
-            CirSim.nodeSaveAs(dumpCircuit(), cirSim.getLastFileName());
-            cirSim.setUnsavedChanges(false);
+            doSaveAs();
         }
 
         if (item == "importfromtext") {
@@ -531,6 +521,89 @@ public class ActionManager extends BaseCirSimDelegate {
     void doExportAsJson() {
         String dump = dumpCircuit("json");
         dialogManager().showExportAsJsonDialog(dump);
+    }
+
+    /**
+     * [SP_FBR_02_05] Save: writes to the document's file, or asks for one. The document counts as
+     * saved only after the write.
+     */
+    private void doSave() {
+        CircuitInfo info = circuitInfo();
+        String path = info.filePath;
+        if (!PathFileAdapter.isAvailable()) {
+            downloadCircuit(path);
+            return;
+        }
+        if (path == null || !PathFileAdapter.isAbsolute(path) || path.contains(":\\fakepath\\")) {
+            doSaveAs();
+            return;
+        }
+        if (info.isFileChangedOutside() && !Window.confirm(PathFileAdapter.baseName(path) + ": "
+                + Locale.LS("the file on disk differs from the one this circuit was opened from or saved to. Overwrite it?"))) {
+            return;
+        }
+        reportSaveFailure(saveTo(getActiveDocument(), path));
+    }
+
+    /** [SP_FBR_02_05] Save As: asks for a path; a cancelled dialog changes nothing. */
+    private void doSaveAs() {
+        CirSim cirSim = (CirSim) this.cirSim;
+        if (!PathFileAdapter.isAvailable()) {
+            downloadCircuit(null);
+            return;
+        }
+        CircuitDocument doc = getActiveDocument();
+        PathFileAdapter.chooseSavePath(cirSim.getLastFileName(), path -> {
+            // the document may have been closed or left for another tab while the dialog was open
+            if (cirSim.documentManager.getDocuments().contains(doc)) {
+                reportSaveFailure(DocumentScope.call(cirSim, doc, () -> saveTo(doc, path)));
+            }
+        });
+    }
+
+    /** The browser build can only start a download; the document counts as saved without proof. */
+    private void downloadCircuit(String path) {
+        CirSim cirSim = (CirSim) this.cirSim;
+        sealTransaction(getActiveDocument());
+        if (path != null) {
+            CirSim.nodeSave(path, dumpCircuit());
+        } else {
+            CirSim.nodeSaveAs(dumpCircuit(), cirSim.getLastFileName());
+        }
+        cirSim.setUnsavedChanges(false);
+    }
+
+    /** [SP_AGA_04_01] any save of the document seals an open agent transaction first */
+    private void sealTransaction(CircuitDocument doc) {
+        doc.undoManager.sealTransaction();
+        cirSim.enableUndoRedo();
+    }
+
+    /**
+     * Writes {@code doc}, the bound document, to {@code path}; the format follows the extension.
+     *
+     * @return null when the file was written, else the reason (the document stays modified)
+     */
+    private String saveTo(CircuitDocument doc, String path) {
+        CirSim cirSim = (CirSim) this.cirSim;
+        sealTransaction(doc);
+        String content = dumpCircuit(path.toLowerCase().endsWith(".json") ? "json" : CircuitFormatRegistry.DEFAULT_FORMAT_ID);
+        PathFileAdapter.Result result = PathFileAdapter.stat(path);
+        if (result.isOk() || result.status == PathFileAdapter.Status.NOT_FOUND) {
+            result = PathFileAdapter.write(path, content, result.isOk() ? result.realPath : null);
+        }
+        if (!result.isOk()) {
+            return result.reason != null ? result.reason : result.status.name();
+        }
+        cirSim.setFileState(result.path, content);
+        return null;
+    }
+
+    private void reportSaveFailure(String reason) {
+        if (reason != null) {
+            cirSim.log("Save failed: " + reason);
+            Window.alert(Locale.LS("The file was not saved:") + " " + reason);
+        }
     }
 
     void doExportAsImage() {

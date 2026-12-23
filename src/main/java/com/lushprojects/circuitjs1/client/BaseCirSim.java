@@ -380,13 +380,12 @@ public class BaseCirSim {
         return 0; // Stub
     }
 
-    void createNewLoadFile() {
+    /** File state after the file picker's load; {@code path} null: not linked to the file. */
+    void createNewLoadFile(String path, String name, String text) {
         CircuitInfo circuitInfo = activeDocument.circuitInfo;
 
-        circuitInfo.filePath = loadFileInput.getPath();
+        circuitInfo.setFile(path, name, text);
         log("filePath: " + circuitInfo.filePath);
-
-        circuitInfo.fileName = loadFileInput.getFileName();
         log("fileName: " + circuitInfo.fileName);
 
         if (circuitInfo.filePath != null) {

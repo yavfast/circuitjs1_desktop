@@ -68,7 +68,7 @@ ActionManager.doExportAsImage | CirSim.doExportAsSVG
     → anchor = new Anchor("circuit-yyyyMMdd-HHmm.{png,svg}", dataUrl)  # PNG: toDataUrl; SVG: base64
 ```
 
-**Export (local file):** the browser-download `ExportAsLocalFileDialog` was deleted on 2026-10-01 as dead code (no caller; PL_AUDIT_20260930_173830 BL-A01/BL-C08). Saving to disk goes through the NW.js save path (`CirSim.nodeSave` / `nodeSaveAs`).
+**Export (local file):** the browser-download `ExportAsLocalFileDialog` was deleted on 2026-10-01 as dead code (no caller; PL_AUDIT_20260930_173830 BL-A01/BL-C08). Saving to disk is [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05).
 
 **Import (text paste):**
 ```

@@ -42,7 +42,7 @@ import java.util.Map;
  *     target it checked: a target that resolves differently at the write is {@code file_error}.</li>
  * <li>After a successful open or save the document's file path and name (its title) are set and
  *     its modified flag is cleared, inside {@code DocumentScope}, through the setters the user
- *     load uses ({@code BaseCirSim.setLastFileName}, {@code allowSave}, {@code setUnsavedChanges},
+ *     load uses ({@code CirSim.setFileState},
  *     which also refreshes the tab title; the window title and Save item of the visible tab are
  *     re-derived at the scope exit).</li>
  * </ul>
@@ -130,8 +130,25 @@ final class FileOps {
         ImportOps.keepLastImport(doc, loaded);
         // applied last: the modified flag the mutation set is cleared
         final String path = file.path;
-        DocumentScope.run(call.sim, doc, () -> setFileState(call.sim, doc, path));
+        DocumentScope.run(call.sim, doc, () -> call.sim.setFileState(path, leftOut(loaded) ? null : file.text));
         return loaded.withData(openData(doc));
+    }
+
+    /** @return true when the import left out something the file holds: the user's Save then asks ([SP_FBR_02_05]) */
+    private static boolean leftOut(OperationResult loaded) {
+        for (Issue issue : loaded.getIssues()) {
+            switch (issue.getCode()) {
+                case VALUE_ADJUSTED:
+                case SCOPE_LIMIT:
+                case IMPORT_ELEMENT_SKIPPED:
+                case IMPORT_WIRE_SKIPPED:
+                case IMPORT_SETTING_INVALID:
+                    return true;
+                default:
+                    break;
+            }
+        }
+        return false;
     }
 
     /** [SP_AGA_02_14] Into {@code "new"}: a user-like load into a new background document. */
@@ -158,7 +175,8 @@ final class FileOps {
                 sim.needAnalyze();
                 // nodes only, as importCircuit: the stamp waits for a run or reading
                 doc.ensureNodesAnalysed();
-                setFileState(sim, doc, path);
+                // [SP_FBR_02_05] what the load left out is not lost unnoticed: the user's Save asks
+                sim.setFileState(path, report.isIncomplete() ? null : content);
             });
         } catch (Throwable t) {
             report.restoreModels();
@@ -242,7 +260,7 @@ final class FileOps {
             if (!written.isOk()) {
                 return writeFailure(written);
             }
-            setFileState(sim, doc, written.path);
+            sim.setFileState(written.path, content);
             JSONObject data = new JSONObject();
             data.put("path", new JSONString(written.path));
             data.put("bytes", new JSONNumber(written.size));
@@ -318,19 +336,6 @@ final class FileOps {
     }
 
     // ---------------------------------------------------------------- shared
-
-    /**
-     * Sets the file state after a successful open or save: path, name (title), last file name,
-     * Save item, modified flag cleared (also refreshes the tab and window title). Called with
-     * {@code doc} bound ({@code DocumentScope}).
-     */
-    private static void setFileState(CirSim sim, CircuitDocument doc, String path) {
-        String name = PathFileAdapter.baseName(path);
-        doc.circuitInfo.setFile(path, name);
-        sim.setLastFileName(name);
-        sim.allowSave(true);
-        sim.setUnsavedChanges(false);
-    }
 
     /** [SP_AGA_03_09] "Allowed files": an absolute path ending in .txt or .json. */
     private static Issue checkPath(String path, String what) {

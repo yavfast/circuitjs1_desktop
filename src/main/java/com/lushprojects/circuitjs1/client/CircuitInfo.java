@@ -2,10 +2,18 @@ package com.lushprojects.circuitjs1.client;
 
 public class CircuitInfo extends BaseCirSimDelegate {
 
+    /** A larger file is not read for the comparison; it counts as changed. */
+    private static final int MAX_COMPARED_BYTES = 10 * 1024 * 1024;
+
     /** Path to the current circuit file */
     String filePath;
     /** Name of the current circuit file */
     String fileName;
+    /**
+     * [SP_FBR_02_05] The file's text as this document last read or wrote it ({@link #stampOf}), or
+     * null when unknown: Save asks before it overwrites a file with another text.
+     */
+    String fileStamp;
     /** Name of the last saved file */
     String lastFileName;
 
@@ -81,13 +89,45 @@ public class CircuitInfo extends BaseCirSimDelegate {
     }
 
     /**
-     * Sets the document's file path and name, as a path-based open or save does
-     * ([SP_AGA_02_14]); no UI refresh (the caller refreshes the title through
-     * {@code CirSim.setUnsavedChanges}).
+     * Links the document to its file after an open or a save; no UI refresh (the caller refreshes
+     * the title through {@code CirSim.setUnsavedChanges}).
+     *
+     * @param path null when the document must not be saved over the file it came from
+     * @param text the file's text, or null when the document does not hold all of it (Save then asks)
      */
-    public void setFile(String path, String name) {
+    void setFile(String path, String name, String text) {
         filePath = path;
         fileName = name;
+        fileStamp = path == null || text == null ? null : stampOf(text);
+    }
+
+    /** The content no longer comes from the file: Save asks for a path. */
+    void unlinkFile() {
+        filePath = null;
+        fileStamp = null;
+    }
+
+    /** @return a short fingerprint of a file's text */
+    static String stampOf(String text) {
+        return text.length() + ":" + text.hashCode();
+    }
+
+    /**
+     * @return true when the linked file exists with another text than this document last read or
+     *         wrote (changed by another program or tab, or a restored older session)
+     */
+    boolean isFileChangedOutside() {
+        PathFileAdapter.Result file = PathFileAdapter.read(filePath, MAX_COMPARED_BYTES);
+        switch (file.status) {
+            case OK:
+                return !stampOf(file.text).equals(fileStamp);
+            case NOT_FOUND:
+            case UNAVAILABLE:
+                return false;
+            default:
+                // it exists and cannot be compared
+                return true;
+        }
     }
 
     /** @return true if this document has changes that were not saved/exported yet */

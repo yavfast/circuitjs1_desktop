@@ -3,7 +3,7 @@
 > **Code:** C_FBR
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-23
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** C_IOF (io-framework), C_PLT (platform), [C_DOC](./document-model.concept.md), [C_IEU](./import-export-ui.concept.md) (dialog-import covered there)
@@ -101,12 +101,19 @@ SRAM "Load Contents From File"
 
 **Electron bridge.** `CirSim.electronOpenFileCallback` also routes into `LoadFile.doLoadCallback`, bypassing the FileReader JSNI entirely while reusing the same Java orchestrator.
 
+**Saving.** On the desktop, Save writes to the file the document came from, and Save As asks for a path with the native dialog and then writes to it. A document counts as saved only after its file was written: a cancelled dialog or a failed write leaves it modified, and a failure is shown with its reason. The browser build has no file access, so both commands start a download there, and the document counts as saved without proof.
+
+Save must never destroy what the user has not seen:
+- A document remembers the text its file had when it was last read or written. When the file on disk differs, Save asks before it overwrites it. This covers a change by another program, a second tab with the same file, and an older content restored with the session.
+- A file that could not be read whole is not linked to the document; Save asks for a path.
+- The link ends when the content is replaced from another source (import from text, re-import from an export dialog, a scripted import or clear). An agent's `importCircuit` counts as an edit: it keeps the link and marks the document modified.
+
 ### 3.2. Edge Cases  {#C_FBR_03_02}
 
 - `LoadFile` error message not localised (`alert("File too large!")` raw English); `SRAMLoadFile` does localise via `EditDialogLoadFile.doErrorCallback` + `Locale.LS`.
 - `sLoadFile` race: a pending async FileReader vs a widget rebuild could deliver text to a newer instance (not observed in practice).
 - `SRAMElm.contentsOverride` cross-instance coupling relies on the single-modal-dialog assumption.
-- `getPath()` returns sandbox-faked `"C:\\fakepath\\..."` on modern browsers — dead data except in Electron.
+- `getPath()` returns the real path on the desktop (NW.js `File.path`); in a browser it is the sandbox-faked `"C:\\fakepath\\..."`, which Save never writes to.
 - No progress feedback or abort path on any channel.
 
 ## 4. Integration Points  {#C_FBR_04}
@@ -132,3 +139,4 @@ SRAM "Load Contents From File"
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-23 | Saving (§3.1): Save writes to the opened file, Save As through the native dialog; modified state cleared only after a write. |

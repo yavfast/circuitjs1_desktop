@@ -6,7 +6,7 @@ import com.google.gwt.core.client.JavaScriptObject;
  * [SP_AGA_03_09] Path-based file access through the desktop runtime's Node file system
  * ({@code nw.require('fs')}), the file-bridge adapter beside {@link LoadFile} (RULE_ARCH_008: the
  * JSNI stays in this one class). It is the mechanism only — which paths and contents are allowed
- * is decided by the caller (the agent's {@code FileOps}).
+ * is decided by the caller (the agent's {@code FileOps}, the user's Save in {@code ActionManager}).
  * <ul>
  * <li>Availability is detected on every call: in a plain browser build (no {@code nw.require} and
  *     no Node {@code require}/{@code process}) every operation returns {@link Status#UNAVAILABLE}.</li>
@@ -70,6 +70,34 @@ public final class PathFileAdapter {
     private static Result result(int status, String text, String path, String realPath, String reason, double size) {
         return new Result(Status.values()[status], text, path, realPath, reason, size);
     }
+
+    /** Receives the path the user chose in {@link #chooseSavePath}. */
+    public interface PathCallback {
+        void onPath(String path);
+    }
+
+    /**
+     * [SP_FBR_02_05] Opens the native save dialog (NW.js {@code <input type=file nwsaveas>});
+     * {@code callback} gets the chosen path and is not called when the user cancels. Call it from
+     * a user action: the dialog needs one.
+     */
+    public static native void chooseSavePath(String suggestedName, PathCallback callback) /*-{
+        var old = $doc.getElementById('SaveFileElement');
+        if (old) old.parentNode.removeChild(old);
+        var input = $doc.createElement('input');
+        input.type = 'file';
+        input.id = 'SaveFileElement';
+        input.setAttribute('nwsaveas', suggestedName);
+        input.style.display = 'none';
+        input.addEventListener('change', $entry(function() {
+            var f = input.files && input.files[0];
+            var path = (f && f.path) || input.value;
+            if (input.parentNode) input.parentNode.removeChild(input);
+            if (path) callback.@com.lushprojects.circuitjs1.client.PathFileAdapter.PathCallback::onPath(Ljava/lang/String;)(path);
+        }));
+        $doc.body.appendChild(input);
+        input.click();
+    }-*/;
 
     /** @return true when the desktop runtime's Node file system is reachable */
     public static native boolean isAvailable() /*-{

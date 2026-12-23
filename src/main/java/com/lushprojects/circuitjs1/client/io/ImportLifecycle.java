@@ -47,13 +47,13 @@ public final class ImportLifecycle {
     /**
      * [SP_AGA_06_01] item 25 / [SP_AGA_03_11] "No dialogs": what a text or JSON import does with
      * the parser message of a logic model whose rules do not parse. A user load (file open, paste,
-     * import dialog, session restore, undo/redo — no import report and not agent origin) alerts it,
+     * import dialog, session restore, undo/redo — no import report or a user's one, and not agent origin) alerts it,
      * as the editor always did; an agent path never alerts (the caller reports it).
      *
      * @return true when the message was alerted (a user load); false when the caller reports it
      */
     public static boolean alertRuleErrorOnUserLoad(CircuitDocument document, ImportReport report, String error) {
-        if (report == null && (document == null || !document.isAgentOrigin())) {
+        if ((report == null || report.isUserLoad()) && (document == null || !document.isAgentOrigin())) {
             Window.alert(error);
             return true;
         }

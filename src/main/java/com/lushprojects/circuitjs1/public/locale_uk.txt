@@ -1389,3 +1389,6 @@
 "Enter a time greater than 0, e.g. 100 ms."="Введіть час, більший за 0, наприклад 100 ms."
 "The circuit is empty."="Схема порожня."
 "The simulation has stopped with an error. Reset it first."="Симуляція зупинилася через помилку. Спершу скиньте її."
+"The file was not saved:"="Файл не збережено:"
+"Part of this file could not be read. To protect it, Save will ask for a file name."="Частину файлу не вдалося прочитати. Щоб його не зіпсувати, «Зберегти» запитає ім'я файлу."
+"the file on disk differs from the one this circuit was opened from or saved to. Overwrite it?"="файл на диску відрізняється від того, з якого відкрито або в який збережено цю схему. Перезаписати його?"

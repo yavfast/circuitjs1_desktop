@@ -74,7 +74,7 @@ public class ExportAsTextDialog extends Dialog {
             s1 = textArea.getText();
             if (s1 != null) {
                 circuitDocument.circuitLoader.readCircuit(s1);
-                sim.allowSave(false);
+                sim.detachFile();
             }
         });
 

@@ -34,7 +34,7 @@ public class ImportFromDropboxDialog extends Dialog {
     static public void doLoadCallback(String s) {
         sim.getActiveDocument().circuitEditor.pushUndo();
         sim.getActiveDocument().circuitLoader.readCircuit(s);
-        sim.allowSave(false);
+        sim.detachFile();
     }
 
 

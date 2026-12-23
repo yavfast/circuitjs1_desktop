@@ -23,6 +23,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [save-to-open-file](task_20261223_160427_save-to-open-file.md) | fix | done | main | 2026-12-23 |
 | [desktop-runtime-research](task_20261223_153334_desktop-runtime-research.md) | research | done | main | 2026-12-23 |
 | [run-for](task_20261223_140900_run-for.md) | verify | done | main | 2026-12-23 |
 | [E_AGT](task_E_AGT.md) | verify | done | main | 2026-12-23 |

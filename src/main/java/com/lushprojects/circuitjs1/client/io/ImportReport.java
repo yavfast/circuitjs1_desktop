@@ -75,6 +75,7 @@ public final class ImportReport {
     private final List<Runnable> modelRestorers = new ArrayList<>();
     private boolean strictModels;
     private boolean createOnlyModels;
+    private boolean userLoad;
 
     /**
      * [SP_AGA_03_03] "Model names": an element naming a model that neither the session catalogue
@@ -99,6 +100,33 @@ public final class ImportReport {
     public ImportReport createOnlyModels() {
         createOnlyModels = true;
         return this;
+    }
+
+    /**
+     * Marks the report of a load the user started: messages the editor shows in a dialog (logic
+     * rules that do not parse) are shown as without a report.
+     *
+     * @return this report
+     */
+    public ImportReport userLoad() {
+        userLoad = true;
+        return this;
+    }
+
+    /** @return true for the report of a load the user started ({@link #userLoad()}) */
+    public boolean isUserLoad() {
+        return userLoad;
+    }
+
+    /** @return true when the document does not hold everything the content describes */
+    public boolean isIncomplete() {
+        for (Item item : items) {
+            // everything else leaves something out: an element, a wire, a scope, a setting, a model name
+            if (!GEOMETRY_ADJUSTED.equals(item.code) && !IDS_REGENERATED.equals(item.code)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** @return true when model lines must not change existing entries ({@link #createOnlyModels()}) */

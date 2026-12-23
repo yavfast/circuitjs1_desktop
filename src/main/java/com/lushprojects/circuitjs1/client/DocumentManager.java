@@ -300,6 +300,12 @@ public class DocumentManager {
             }
             if (doc.circuitInfo.filePath != null) {
                 docObj.put("filePath", new JSONString(doc.circuitInfo.filePath));
+                if (doc.circuitInfo.fileStamp != null) {
+                    docObj.put("fileStamp", new JSONString(doc.circuitInfo.fileStamp));
+                }
+                if (doc.circuitInfo.isModified()) {
+                    docObj.put("modified", new JSONString("true"));
+                }
             }
             if (doc.circuitInfo.lastFileName != null) {
                 docObj.put("lastFileName", new JSONString(doc.circuitInfo.lastFileName));
@@ -368,6 +374,11 @@ public class DocumentManager {
                 }
                 if (docObj.containsKey("filePath")) {
                     doc.circuitInfo.filePath = docObj.get("filePath").isString().stringValue();
+                    if (docObj.containsKey("fileStamp")) {
+                        doc.circuitInfo.fileStamp = docObj.get("fileStamp").isString().stringValue();
+                    }
+                    // [SP_FBR_02_05] the restored content is not what the file holds
+                    doc.circuitInfo.setModified(docObj.containsKey("modified") || doc.circuitInfo.isFileChangedOutside());
                 }
                 if (docObj.containsKey("lastFileName")) {
                     doc.circuitInfo.lastFileName = docObj.get("lastFileName").isString().stringValue();

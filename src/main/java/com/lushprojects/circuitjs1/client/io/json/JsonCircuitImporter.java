@@ -573,8 +573,10 @@ public class JsonCircuitImporter implements CircuitImporter {
             // back (a copy of its previous model registered under the name)
             if (report != null && elm.getUnresolvedModelName() != null) {
                 report.addUnresolvedModel("element " + EchoText.clip(elementId), elm.getUnresolvedModelName(), 0, elementId);
-                // agent loads register nothing: the next element with that name is reported too
-                elm.dropUnresolvedModel();
+                if (!report.isUserLoad()) {
+                    // agent loads register nothing: the next element with that name is reported too
+                    elm.dropUnresolvedModel();
+                }
             }
 
             // A single-post element without _endpoint takes its end point from the informational

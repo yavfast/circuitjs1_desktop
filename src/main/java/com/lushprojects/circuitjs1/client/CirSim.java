@@ -562,6 +562,30 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         }
     }
 
+    /**
+     * File state of the bound document after its file was opened or written: path, name (title),
+     * last file name, Save item, modified flag cleared (also refreshes the tab and window title).
+     *
+     * @param text the file's text, read or written; null when the document does not hold all of it
+     */
+    public void setFileState(String path, String text) {
+        String name = PathFileAdapter.baseName(path);
+        getActiveDocument().circuitInfo.setFile(path, name, text);
+        setLastFileName(name);
+        allowSave(true);
+        setUnsavedChanges(false);
+    }
+
+    /**
+     * [SP_FBR_02_05] The content of the active document was replaced from another source: it is no
+     * longer linked to its file (Save asks for a path) and is not saved anywhere.
+     */
+    public void detachFile() {
+        getActiveDocument().circuitInfo.unlinkFile();
+        getActiveDocument().circuitInfo.fileName = null;
+        setUnsavedChanges(true);
+    }
+
     static native void changeWindowTitle(boolean isCircuitChanged)/*-{
 		var newTitle = "CircuitJS1 Desktop Mod";
 		var filename = @com.lushprojects.circuitjs1.client.CirSim::theSim.@com.lushprojects.circuitjs1.client.CirSim::getCircuitInfoFileName()();
@@ -652,7 +676,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 
     // JSInterface
     static void electronOpenFileCallback(String text, String name) {
-        LoadFile.doLoadCallback(text, name);
+        LoadFile.doLoadCallback(text, name, null);
         theSim.allowSave(true);
     }
 
@@ -859,7 +883,8 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         toolbar.highlightButton(getActiveDocument().circuitEditor.mouseModeStr);
     }
 
-    void createNewLoadFile() {
+    @Override
+    void createNewLoadFile(String path, String name, String text) {
         // This is a hack to fix what IMHO is a bug in the <INPUT FILE element
         // reloading the same file doesn't create a change event so importing the same
         // file twice
@@ -868,7 +893,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         @SuppressWarnings("unused")
         int idx = controlsDialog.panel.getWidgetIndex(loadFileInput);
 
-        super.createNewLoadFile();
+        super.createNewLoadFile(path, name, text);
 
         changeWindowTitle(false);
         if (documentManager != null && getActiveDocument() != null) {
@@ -1189,6 +1214,8 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         
         // Reset element ID counters
         doc.resetElementIds(); // [SP_AGA_03_02] clear = content replacement
+        // [SP_FBR_02_05] Save must not write the emptied document over its file
+        doc.circuitInfo.unlinkFile();
         
         needAnalyze();
         // Force redraw

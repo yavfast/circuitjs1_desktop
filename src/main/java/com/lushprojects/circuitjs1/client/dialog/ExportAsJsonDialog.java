@@ -79,7 +79,7 @@ public class ExportAsJsonDialog extends Dialog {
             if (s1 != null) {
                 // CircuitLoader auto-detects JSON format
                 circuitDocument.circuitLoader.readCircuit(s1);
-                sim.allowSave(false);
+                sim.detachFile();
             }
         });
 

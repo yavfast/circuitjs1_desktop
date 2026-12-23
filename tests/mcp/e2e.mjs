@@ -1171,6 +1171,142 @@ function makeFileFixtures(FIX) {
   fs.chmodSync(path.join(FIX, 'ro'), 0o555);
 }
 
+// The user's Open, Save and Save As (SP_FBR_02_05), by the toolbar buttons, Ctrl+S and the file inputs.
+// The native dialogs are intercepted over CDP and answered with DOM.setFileInputFiles.
+async function scenUserSave(R) {
+  const nw = await launchNw('user_save', { waitServer: false });
+  const FIX = path.join(nw.dir, 'fixtures');
+  const downloads = path.join(nw.home, 'Downloads');
+  try {
+    fs.mkdirSync(downloads, { recursive: true });
+    fs.mkdirSync(path.join(FIX, 'ro'), { recursive: true });
+    const P = (n) => path.join(FIX, n);
+    const read = (n) => fs.readFileSync(P(n), 'utf8');
+    const CIRCUIT = FILE_OPTS + '\nr 0 0 64 0 0 100\nw 64 0 64 64 0\n';
+    for (const n of ['a.txt', 'ro/r.txt']) fs.writeFileSync(P(n), CIRCUIT);
+    const { ev, cdp } = nw;
+    await cdp.send('Page.enable'); await cdp.send('DOM.enable');
+    await cdp.send('Page.setInterceptFileChooserDialog', { enabled: true });
+    await ev('window.__alerts = [], window.alert = (m) => { window.__alerts.push(String(m)); }, window.__confirms = [], window.confirm = (m) => { window.__confirms.push(String(m)); return !!window.__answer; }, true');
+    const active = async () => (await nw.A('listDocuments')).data.documents.find((d) => d.active);
+    const ds = async () => JSON.parse(await ev(`CircuitJS1Agent.debugDocState(${JSON.stringify((await active()).doc)})`));
+    const pathOf = async () => (await ds()).ui.filePath;
+    const button = (cls, n = 0) => ev(`document.querySelectorAll('.cirjsicon-${cls}')[${n}].dispatchEvent(new MouseEvent('click', { bubbles: true })), true`);
+    // answers the open native dialog of a file input with a path (fires its change event)
+    const choose = async (sel, file) => {
+      await sleep(300);
+      const { result: { root } } = await cdp.send('DOM.getDocument', {});
+      const { result: { nodeId } } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: sel });
+      const r = nodeId ? await cdp.send('DOM.setFileInputFiles', { nodeId, files: [file] }) : { error: 'no input' };
+      await sleep(400);
+      return r;
+    };
+    // a user edit: a resistor added by the clipboard-free route of the editor (select all + duplicate)
+    const edit = async () => { const n = await ev('CircuitJS1.getElementCount()'); await key('KeyA', 'a', 65, 2); await key('KeyD', 'd', 68, 2); return (await ev('CircuitJS1.getElementCount()')) > n; };
+    const key = async (code, k, vk, modifiers) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp.send('Input.dispatchKeyEvent', { type, code, key: k, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers }); await sleep(200); };
+    const ctrlS = () => key('KeyS', 's', 83, 2);
+    const lines = (t) => t.split('\n').filter((l) => /^[rw] /.test(l)).length;
+    const noDownload = () => fs.readdirSync(downloads).length === 0;
+    await sleep(1000);
+
+    // open by the file picker, edit, Save (toolbar), edit, Ctrl+S
+    const O = R.save;
+    await choose('#LoadFileElement', P('a.txt'));
+    O.ck('pathKept', (await pathOf()) === P('a.txt'), await pathOf());
+    O.ck('edited', (await edit()) && (await active()).modified);
+    O.ck('untouchedBeforeSave', read('a.txt') === CIRCUIT);
+    await button('floppy');
+    O.ck('written', lines(read('a.txt')) === 4, read('a.txt'));
+    O.ck('cleared', (await active()).modified === false);
+    O.ck('edit2', (await edit()) && (await active()).modified);
+    await ctrlS();
+    O.ck('ctrlS', lines(read('a.txt')) === 8 && (await active()).modified === false, lines(read('a.txt')));
+    O.ck('noDownload', noDownload() && fs.readdirSync(FIX).sort().join() === 'a.txt,ro', { dl: fs.readdirSync(downloads), fix: fs.readdirSync(FIX) });
+    O.done();
+
+    // Save As: cancelled, then a path; the next Save writes there; a .json name writes JSON
+    const S = R.saveAs;
+    await edit();
+    await button('floppy', 1);
+    await sleep(300);
+    S.ck('dialogOpened', await ev(`!!document.querySelector('#SaveFileElement')`));
+    S.ck('unansweredKeepsModified', (await active()).modified === true && (await pathOf()) === P('a.txt'));
+    const r = await choose('#SaveFileElement', P('b.json'));
+    S.ck('answered', !r.error, r);
+    let j = null; try { j = JSON.parse(read('b.json')); } catch (e) {}
+    S.ck('jsonWritten', j && j.schema && j.schema.format === 'circuitjs' && Object.keys(j.elements).length === 16, j && Object.keys(j.elements || {}).length);
+    S.ck('state', (await active()).modified === false && (await pathOf()) === P('b.json') && /b\.json/.test(await ev('document.title')), { p: await pathOf(), t: await ev('document.title') });
+    S.ck('firstFileUntouched', lines(read('a.txt')) === 8);
+    await edit();
+    await ctrlS();
+    try { j = JSON.parse(read('b.json')); } catch (e) { j = null; }
+    S.ck('nextSaveSameFile', j && Object.keys(j.elements).length === 32 && (await active()).modified === false && noDownload(), j && Object.keys(j.elements).length);
+    S.done();
+
+    // the file changed on disk: Save asks; declined nothing changes, accepted it is written
+    const G = R.changedOutside;
+    const other = JSON.stringify({ ...j, note: 'another program' });
+    fs.writeFileSync(P('b.json'), other);
+    await edit();
+    await button('floppy');
+    G.ck('asks', (await ev('window.__confirms')).length === 1 && /b\.json/.test((await ev('window.__confirms'))[0]), await ev('window.__confirms'));
+    G.ck('declined', read('b.json') === other && (await active()).modified === true);
+    await ev('window.__answer = true');
+    await button('floppy');
+    G.ck('accepted', read('b.json') !== other && (await active()).modified === false && (await ev('window.__confirms')).length === 2);
+    await edit();
+    await button('floppy');
+    G.ck('asksOnce', (await active()).modified === false && (await ev('window.__confirms')).length === 2);
+    G.done();
+
+    // files that are not read whole are not linked: message, Save opens the dialog, file untouched
+    const B = R.badFile;
+    // the first pin of the saved circuit connected to an element that is not there
+    const lost = JSON.parse(read('b.json'));
+    Object.values(Object.values(lost.elements).find((x) => x.pins && Object.keys(x.pins).length).pins)[0].connected_to = 'NoSuch.a';
+    for (const [n, text] of [['lostwire.json', JSON.stringify(lost)], ['cp1251.txt', Buffer.concat([Buffer.from(CIRCUIT), Buffer.from([0x23, 0xcf, 0xf0, 0x0a])])], ['notes.txt', 'Dear all,\nresistors are cheap.\n'], ['part.txt', CIRCUIT + '999 0 0 64 0 0 1\n'], ['cut.json', '{"schema":{"format":"circuitjs"']]) {
+      fs.writeFileSync(P(n), text);
+      await choose('#LoadFileElement', P(n));
+      const msgs = await ev('window.__alerts.splice(0)');
+      B.ck('notLinked_' + n, msgs.length === 1 && (await pathOf()) === null, { msgs, p: await pathOf() });
+      await ev(`(document.querySelector('#SaveFileElement') || { remove() {} }).remove(), true`);
+      await button('floppy');
+      await sleep(200);
+      B.ck('asksForPath_' + n, (await ev(`!!document.querySelector('#SaveFileElement')`)) && Buffer.compare(fs.readFileSync(P(n)), Buffer.from(text)) === 0);
+    }
+    B.done();
+
+    // a failed write: message with the reason, still modified, file untouched
+    const F = R.saveFails;
+    await choose('#LoadFileElement', P('ro/r.txt'));
+    F.ck('opened', (await pathOf()) === P('ro/r.txt'), await pathOf());
+    fs.chmodSync(P('ro'), 0o555);
+    await edit();
+    await button('floppy');
+    const alerts = await ev('window.__alerts');
+    F.ck('alert', alerts.length === 1 && /EACCES/.test(alerts[0]), alerts);
+    F.ck('stillModified', (await active()).modified === true);
+    F.ck('untouched', read('ro/r.txt') === CIRCUIT);
+    F.done();
+
+    // restart with the unsaved edit: still linked and modified
+    const E = R.restored;
+    await sleep(1500); // the session is stored one second after the last change
+    await nw.quit();
+    const again = await launchNw('user_save_again', { waitServer: false, home: nw.home, udd: nw.udd });
+    try {
+      const d = (await again.A('listDocuments')).data.documents.find((x) => x.active);
+      const st = JSON.parse(await again.ev(`CircuitJS1Agent.debugDocState(${JSON.stringify(d.doc)})`));
+      E.ck('linkedAndModified', st.ui.filePath === P('ro/r.txt') && d.modified === true, { p: st.ui.filePath, m: d.modified });
+      E.ck('content', (await again.ev('CircuitJS1.getElementCount()')) === 4);
+      E.done();
+    } finally { await again.kill(); }
+  } finally {
+    try { fs.chmodSync(path.join(FIX, 'ro'), 0o755); } catch (e) {}
+    await nw.kill();
+  }
+}
+
 async function scenFiles(R) {
   const nw = await launchNw('files', { waitServer: false });
   const FIX = path.join(nw.dir, 'fixtures');
@@ -1965,6 +2101,14 @@ const SCENARIOS = [
     reject: ['SP_MCP_02_04', 'Info dialog: invalid port/host rejected with a message, nothing stored'],
     disable: ['SP_MCP_05_01', 'Info dialog: disable -> untick Enabled, Save, restart -> disabled; no port bound; no instance record'],
     reenable: ['SP_MCP_02_04', 'Info dialog: re-enable on 0.0.0.0:7400 (Enter saves), restart -> 127.0.0.1 URL then the LAN URLs (record and dialog); a LAN URL answers'],
+  } },
+  { name: 'user_save', group: 'default', run: scenUserSave, rows: {
+    save: ['SP_FBR_05_01', 'doSave: file opened by the picker, edited -> that file is written (toolbar, Ctrl+S), no download'],
+    saveAs: ['SP_FBR_05_01', 'doSaveAs: dialog unanswered -> still modified; path chosen -> written, the next Save goes there; .json stays JSON'],
+    changedOutside: ['SP_FBR_05_01', 'doSave: file changed by another program -> question; declined nothing changes, accepted written'],
+    badFile: ['SP_FBR_05_01', 'doLoad: prose, an unknown element, a lost connection, not UTF-8, cut JSON -> message, not linked, Save asks for a path, file untouched'],
+    restored: ['SP_FBR_05_01', 'restoreSession: unsaved edit, restart -> still linked and modified'],
+    saveFails: ['SP_FBR_05_01', 'doSave: read-only directory -> message with the reason, still modified, file untouched'],
   } },
   { name: 'files', group: 'default', run: scenFiles, rows: {
     saveJson: ['SP_AGA_05_01', 'saveFile: json -> file loads back via openFile with identical element IDs'],

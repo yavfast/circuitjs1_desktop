@@ -22,7 +22,8 @@ A todo is *deferred*, not committed work. Execution happens later via `/dev-flow
 | [TD_20261005_220500_run-rng-determinism](#td_20261005_220500_run-rng-determinism--latches-settle-at-random-in-reset-runs) | Reset runs of latch examples (edgedff, jkff, cc2imp, delta-pwm, …) differ between runs: oscillating gates/op-amps draw from the unseeded `RandomUtils`; SP_AGA states runs deterministic "noise sources excepted" | Standard | spec decision → fix | the next change to `RandomUtils`/`GateElm`/`OpAmpElm`, or a sweep/Monte Carlo concept | candidate |
 | [TD_20261223_140124_agent-manual-checks](#td_20261223_140124_agent-manual-checks--owed-manual-checks-of-the-agent-api-and-mcp-work) | Run the manual checks of the agent API / MCP work that nobody has observed (devmode UI, relays and controlled sources, packaged app, LAN agent, Claude Desktop), then fix what they find | Standard | verify → fix | before the next packaged release or before the stepping code changes ("Run for…"), or on developer request | candidate |
 | [TD_20261223_153334_nwjs-update](#td_20261223_153334_nwjs-update--update-nwjs) | Update NW.js from 0.64.1-mod1 (Chromium 101, 2022) to the current official build | Standard | spec → implement | the developer's decision on the spike, or before the next packaged release | candidate |
-| [TD_20261223_153334_save-to-open-file](#td_20261223_153334_save-to-open-file--save-writes-to-the-open-file) | **Data loss:** Save of an opened file does not write to it: it starts a download and marks the document saved at once | Standard | fix | next; independent of the runtime update | candidate |
+| [TD_20261223_153334_save-to-open-file](#td_20261223_153334_save-to-open-file--save-writes-to-the-open-file) | **Data loss:** Save of an opened file does not write to it: it starts a download and marks the document saved at once | Standard | fix | next; independent of the runtime update | promoted — task_20261223_160427_save-to-open-file (was candidate) |
+| [TD_20261223_160427_agent-json-old-led](#td_20261223_160427_agent-json-old-led--agent-import-rejects-exported-old-leds) | The agent's `importCircuit` rejects the app's own JSON export of circuits with the model `old-default-led` | Trivial–Standard | fix | the next change to agent import or model names | candidate |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
 
@@ -70,6 +71,7 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **In devmode, simulation:** relays and controlled sources free-running; `lrc`, `counter`, `alu74181`, `delta-pwm` (labels), the `onanalyze` hook; an analog, a digital and a subcircuit example after the run-stepping changes (RULE_TEST_002).
 - **In devmode, UI:** tab close and hint flow (RULE_TEST_005); editor undo and element IDs; undo menu labels; catalogue under Small Grid; MCP info dialog in EN and UK; the active tab during background operations; transformer drawing (Custom/flip), TappedTransformer handle resize (secondary ≥ 128 px), `ringmod.txt`, `converter.txt`.
 - **"Run for..." (PL_APC Phase 9):** the button, dialog, progress and Stop on an analog, a digital and a subcircuit example; a genuine solver stop and a stop trigger during a run; the speed bar at its limits; exported text and undo unchanged by a run. (`test:mcp` after the run-engine extraction passed on NW.js 0.123.0 on 2026-12-23, not on 0.64.1.)
+- **Save (SP_FBR_02_05):** the native Save As dialog: cancel, replacing an existing file; Save on Windows and macOS.
 - **Packaged build:** the instance record is removed on window-manager close and on File → Exit.
 - **MCP rows:** SP_MCP_05_01 hidden window and SP_MCP_05_03 private-network agent ([tests/mcp/README.md](../../tests/mcp/README.md#manual-rows)); SP_MCB_05_01 Claude Desktop over the bridge ([mcp/bridge/README.md](../../mcp/bridge/README.md#manual-rows)), which also keeps [PL_AGS Phase 4](../../docs/agent-skill.plan.md#PL_AGS_P4) and an acceptance criterion of the [epic](../../docs/agent-automation.epic.md) open.
 - **Relevant docs:** steps in the Result blocks of [agent-api.plan.md](../../docs/agent-api.plan.md) and [mcp-server.plan.md](../../docs/mcp-server.plan.md).
@@ -89,11 +91,19 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 
 ### TD_20261223_153334_save-to-open-file — Save writes to the open file
 
-> **Status:** candidate — **Created:** 2026-12-23 15:33 — agent-initiated; confirmed the same day on NW.js 0.123.0
+> **Status:** promoted — [task_20261223_160427_save-to-open-file](../tasks/task_20261223_160427_save-to-open-file.md) (was candidate) — **Created:** 2026-12-23 15:33 — agent-initiated; confirmed the same day on NW.js 0.123.0
 
 - **Observation:** `CirSim.nodeSave` ignores the directory of `filePath` and starts a download with the file's base name; `ActionManager` then clears the modified flag without knowing whether the download was completed. `PathFileAdapter.write` can already write to a path.
 - **Confirmed:** a file opened by path, changed, then Save: the file was unchanged two seconds later, a temporary download file appeared, and the document was already marked as saved. Closing the save dialog without a choice would therefore lose the change unnoticed. Files opened through the file picker were not tried.
 - **Return trigger:** next; it does not depend on the runtime update.
+
+### TD_20261223_160427_agent-json-old-led — Agent import rejects exported old LEDs
+
+> **Status:** candidate — **Created:** 2026-12-23 16:04 — agent-initiated, observed
+
+- **Observation:** `exportCircuit` (JSON) and then `importCircuit` of the bundled examples `ledflasher`, `relayctr`, `joule-thief` and `traffic` fails with `invalid_value`: "names no diode model of the session: 'old-default-led'". The export writes an internal model name that `ImportOps` (model name check) does not accept. The other 331 examples pass. A user's open of such a file finds the model.
+- **Relevant docs:** [SP_AGA](../../docs/agent-api.sp.md) §01_13 "Internal", §03_03 "Model names".
+- **Return trigger:** the next change to agent import or model names.
 
 ---
 
