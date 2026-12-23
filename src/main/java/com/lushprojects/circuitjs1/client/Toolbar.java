@@ -10,6 +10,7 @@ import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.HorizontalPanel;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.RootPanel;
+import com.lushprojects.circuitjs1.client.run.UserRun;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.HashMap;
@@ -100,16 +101,28 @@ public class Toolbar extends HorizontalPanel {
         runStopButton = createIconButton("icon-play", "Start", new ClickHandler() {
             @Override
             public void onClick(ClickEvent event) {
+                // [SP_APC_02_09] during "Run for" the button is Stop: it only ends that run
+                boolean userRun = UserRun.of(cirSim.getActiveDocument()) != null;
                 // [SP_AGA_04_02] a user run/stop ends an agent run of the document first
                 cirSim.getActiveDocument().cancelAgentRun();
-                cirSim.setSimRunning(!cirSim.simIsRunning());
+                if (!userRun) {
+                    cirSim.setSimRunning(!cirSim.simIsRunning());
+                }
             }
         });
         add(runStopButton);
+        Label runForButton = createIconButton(runForIcon, "Run for...", new ClickHandler() {
+            @Override
+            public void onClick(ClickEvent event) {
+                cirSim.dialogManager.showRunForDialog();
+            }
+        });
+        runForButton.getElement().setId("runForButton");
+        add(runForButton);
     }
 
     public void updateRunStopButton() {
-        if (cirSim.simIsRunning()) {
+        if (cirSim.simIsRunning() || UserRun.of(cirSim.getActiveDocument()) != null) {
             runStopButton.getElement().removeClassName("icon-play");
             runStopButton.getElement().addClassName("icon-stop");
             runStopButton.setTitle(Locale.LS("Stop"));
@@ -314,6 +327,8 @@ public class Toolbar extends HorizontalPanel {
     public void setEuroResistors(boolean euro) {
         resistorButton.getElement().setInnerHTML(makeSvg(euro ? euroResistorIcon : resistorIcon, 24));
     }
+
+    final String runForIcon = "<svg><path fill='currentColor' d='M 2 5 L 10 12 L 2 19 Z M 10 5 L 18 12 L 10 19 Z M 19 5 L 22 5 L 22 19 L 19 19 Z' /></svg>";
 
     final String wireIcon = "<svg><g transform='scale(0.208) translate(7.5, 32)'>" +
             "<line x1='5' y1='45' x2='95' y2='5' stroke='currentColor' stroke-width='8' /> " +

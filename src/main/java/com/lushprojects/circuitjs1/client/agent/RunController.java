@@ -1,6 +1,5 @@
 package com.lushprojects.circuitjs1.client.agent;
 
-import com.google.gwt.core.client.Duration;
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.json.client.JSONArray;
 import com.google.gwt.json.client.JSONNumber;
@@ -13,6 +12,7 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.DocumentScope;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.run.SimulationRun;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
 import java.util.ArrayList;
@@ -22,43 +22,28 @@ import java.util.Set;
 
 /**
  * [SP_AGA_02_10] {@code run}: advances the simulated time of one document under agent control,
- * with probes, in slices that yield to the UI ([SP_AGA_04_02] run state).
+ * with probes ([SP_AGA_04_02] run state). The stepping itself — busy, slices, end conditions,
+ * cancel, exceptions — is the shared engine {@link SimulationRun} ([SP_APC_02_08]); this class is
+ * its client and holds what only the agent contract has:
  * <ol>
  * <li><b>Validation</b> (synchronous): arguments, probe targets ({@link Readings#resolveAll}) and
  *     the stop state. A rejection completes at once with {@code ok = false}; a document in a stop
  *     state without {@code reset} completes at once with {@code solver_stop} and no step.</li>
- * <li><b>Busy.</b> The document is marked busy ({@link CircuitDocument#setAgentBusy}) from the
- *     accepted call to the end: the free-running loop skips it, contracts not served while busy
- *     are rejected, and a user action or a close calls {@link #cancel()}.</li>
- * <li><b>Slices.</b> Each slice binds the document through {@code DocumentScope} and takes
- *     timesteps ({@link CircuitSimulator#runSteps}) until {@link Slices#SLICE_MS} minus
- *     {@link Slices#SLICE_MARGIN_MS} after the slice started, just before the scope is entered (the
- *     margin covers the bind and unbind, timer granularity and engine pauses), or an end condition
- *     holds; after every step the probes record. Between slices the run yields through the
- *     session-wide slice queue ({@link Slices#afterVisibleFrame}): at most one slice of any
- *     operation per frame of a free-running visible tab (PL_AGA_DEC_01 condition 4). The
- *     document is repainted once per slice when it is the visible tab.</li>
  * <li><b>First sample.</b> The run's start state is sampled only when the circuit is solved
  *     ({@link CircuitSimulator#isSolved}); after an import, an edit or a reset the first sample
  *     follows the first timestep, so {@code samples} is {@code steps + 1} or {@code steps}.</li>
- * <li><b>End conditions</b>, checked after every step in the spec's order: solver stop, a fired
- *     stop-trigger element ({@code stop_trigger}), {@code tEnd} reached ({@code span_reached};
- *     {@code settle_timeout} in settle mode), settled, budget used up; a cancel request ends the
- *     run at the slice boundary.</li>
- * <li><b>Exceptions.</b> An exception inside a slice ends the run with {@code solver_stop} and an
- *     {@code internal_error} issue, stops the document as the free-running loop does, and is passed
- *     to the global uncaught-exception handler ([SP_AGA_03_10], RULE_ERR_004).</li>
- * <li><b>Completion.</b> Busy is cleared, the free-run pacing restarts ({@code lastIterTime = 0},
- *     so a running document does not catch up the run's wall time) and the completion is invoked
- *     exactly once, whatever ended the run, on a zero-delay task of its own (a cancel arrives
- *     inside a user action).</li>
+ * <li><b>Settle mode.</b> The span is {@code maxSpan} ({@code settle_timeout} when reached) and the
+ *     settle detector is the engine's client condition ({@code settled}).</li>
+ * <li><b>Completion.</b> The result is built when the run ends and delivered exactly once on a
+ *     zero-delay task of its own (a cancel arrives inside a user action). An exception inside a
+ *     slice adds an {@code internal_error} issue.</li>
  * </ol>
  * Issues: the solver events present when the run started plus those raised during it, each code
  * once ([SP_AGA_03_06]); the stop issue for {@code solver_stop}; a warning with the reason's code
  * for {@code budget_exhausted}, {@code settle_timeout} and {@code cancelled}; for
  * {@code stop_trigger} a warning naming the element.
  */
-final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator.StepObserver {
+final class RunController implements SimulationRun.Client {
 
     static final int MAX_PROBES = 16;
     static final int DEFAULT_MAX_POINTS = 200;
@@ -92,14 +77,6 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
         }
     }
 
-    /** Armed by the harness diagnostic {@code debugFailNextRunSlice()}; consumed once. */
-    private static boolean failNextSlice;
-
-    /** Arms a forced exception inside the next run slice (harness diagnostic, not a contract). */
-    static void armForcedFailure() {
-        failNextSlice = true;
-    }
-
     static void register(AgentApi api) {
         api.registerAsync("run", AgentApi.DocPolicy.OPTIONAL, AgentApi.BusyPolicy.REJECTED, RunController::start);
     }
@@ -110,38 +87,26 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
     private final CircuitDocument doc;
     private final AgentApi.Completion done;
     private final boolean settleMode;
-    private final double span;
     private final double tolerance;
     private final double window;
     private final double maxSpan;
     private final int budgetMs;
+    private final SimulationRun run;
     /** Absolute simulated time from which probes record; NaN: from the run start. */
     private final double recordFrom;
     private final boolean reset;
     private final List<ProbeRecorder> recorders;
-    private final boolean wireCurrentsEachStep;
     /** Simulator nodes of the document's nets (the settle condition reads every net voltage). */
     private final int[] netNodes;
 
     // ---------------------------------------------------------------- state
 
-    private final double runStart;
-    private double sliceDeadline;
-    private boolean started;
-    private double tStart;
-    private double tEnd;
-    private int steps;
     private Reason reason;
-    private boolean inSlice;
-    private boolean cancelRequested;
-    private boolean finished;
     private SettleDetector settle;
     private double recordStart;
     /** Solver events present at the start and raised during the run, in order. */
     private final List<CircuitSimulator.SolverEvent> events = new ArrayList<>();
     private Issue internalError;
-    /** The stop-trigger element that ended the run ({@code stop_trigger}). */
-    private CircuitElm stopTrigger;
 
     private RunController(AgentApi.Call call, AgentApi.Completion done, boolean settleMode, double span,
             double tolerance, double window, double maxSpan, int budgetMs, double recordFrom, boolean reset,
@@ -150,7 +115,6 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
         this.doc = call.doc;
         this.done = done;
         this.settleMode = settleMode;
-        this.span = span;
         this.tolerance = tolerance;
         this.window = window;
         this.maxSpan = maxSpan;
@@ -164,8 +128,8 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
             // element current/power probes read wire currents, which a frame may compute late
             wires |= r.target.kind == Readings.ProbeTarget.Kind.ELEMENT && !"voltage".equals(r.target.quantity);
         }
-        this.wireCurrentsEachStep = wires;
-        this.runStart = Duration.currentTimeMillis();
+        // the document is repainted after every slice when it is the visible tab
+        this.run = new SimulationRun(sim, doc, this, settleMode ? maxSpan : span, budgetMs, 0, wires);
     }
 
     // ---------------------------------------------------------------- validation and start
@@ -273,23 +237,20 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
             netNodes[i] = nodes.get(i);
         }
         double window = Double.isNaN(windowArg) ? DEFAULT_WINDOW_STEPS * doc.simulator.maxTimeStep : windowArg;
-        RunController run = new RunController(call, done, settleMode, span, tolerance, window, maxSpan, budgetMs,
+        RunController controller = new RunController(call, done, settleMode, span, tolerance, window, maxSpan, budgetMs,
                 recordFrom, reset, recorders, netNodes);
-        run.collectEvents();
+        controller.collectEvents();
         if (!reset && SolverEvents.stopIssue(doc) != null) {
             // [SP_AGA_02_10] a stopped document is not stepped without reset
-            run.tStart = run.tEnd = doc.simulator.t;
-            run.reason = Reason.SOLVER_STOP;
-            run.finished = true;
-            done.complete(run.safeResult());
+            controller.reason = Reason.SOLVER_STOP;
+            done.complete(controller.safeResult());
             return;
         }
         if (reset) {
             // [SP_SLV_02_09] a pending solver-mode change applies to the reset stamp
             doc.consumeSolverRestamp(false);
         }
-        doc.setAgentBusy(run);
-        Slices.afterVisibleFrame(call.sim, doc, run::slice);
+        controller.run.start();
     }
 
     private static boolean present(JSONObject o, String key) {
@@ -308,175 +269,40 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
         return d;
     }
 
-    // ---------------------------------------------------------------- slices
+    // ---------------------------------------------------------------- run engine callbacks
 
-    private void slice() {
-        if (finished) {
-            return;
-        }
-        if (!sim.documentManager.getDocuments().contains(doc)) {
-            // closed without a cancel request reaching the run: never step a closed document
-            reason = Reason.CANCELLED;
-            finish();
-            return;
-        }
-        // the slice budget starts before the scope entry, so the bind cost counts ([SP_AGA_03_08] R1)
-        Slices.begin("run", doc);
-        sliceDeadline = Slices.deadline();
-        Throwable failure = null;
-        inSlice = true;
-        try {
-            DocumentScope.run(sim, doc, this::sliceBody);
-        } catch (Throwable t) {
-            failure = t;
-        } finally {
-            inSlice = false;
-            Slices.end("run", doc);
-        }
-        try {
-            collectEvents();
-        } catch (Throwable t) {
-            if (failure == null) {
-                failure = t;
-            }
-        }
-        if (failure != null) {
-            reason = Reason.SOLVER_STOP;
-            internalError = Issue.of(IssueCode.INTERNAL_ERROR, "Internal error during the run: " + failure.getMessage(),
-                    "Report the error; reset the simulation (simControl reset) and run again.");
-            try {
-                // the document stops as the free-running loop stops it for an exception
-                doc.stop("Exception in simulation: " + failure.getMessage(), null);
-                // shown and logged as before (RULE_ERR_004)
-                GWT.reportUncaughtException(failure);
-            } finally {
-                finish();
-            }
-            return;
-        }
-        if (reason == null && cancelRequested) {
-            reason = Reason.CANCELLED;
-        }
-        if (reason != null) {
-            finish();
-            return;
-        }
-        if (doc == sim.getActiveDocument()) {
-            sim.repaint();
-        }
-        scheduleNextSlice();
-    }
-
-    private void sliceBody() {
-        CircuitSimulator s = doc.simulator;
-        if (!started) {
-            started = true;
-            if (reset) {
-                // the user's Reset: time 0, element state, scope histories, stop state
-                sim.resetAction();
-            }
-            doc.ensureAnalysed();
-            // a trigger that fired before the run (free-running) does not end it
-            doc.takeFiredStopTrigger();
-            tStart = s.t;
-            tEnd = tStart + (settleMode ? maxSpan : span);
-            recordStart = Double.isNaN(recordFrom) ? tStart : recordFrom;
-            if (settleMode) {
-                settle = new SettleDetector(netNodes.length, window, tolerance);
-            }
-            // [SP_AGA_02_10] First sample: the state the run starts from, only when it is solved
-            // (after an import, an edit or a reset the node voltages are not; the first timestep
-            // gives the first sample)
-            if (s.isSolved()) {
-                sample(s.t);
-            }
-        }
-        if (failNextSlice) {
-            failNextSlice = false;
-            throw new IllegalStateException("debugFailNextRunSlice: forced failure inside a run slice");
-        }
-        int idle = 0;
-        while (reason == null && !cancelRequested) {
-            if (!doc.ensureAnalysed() || stopped()) {
-                reason = Reason.SOLVER_STOP;
-                return;
-            }
-            double t0 = s.t;
-            s.runSteps(this, wireCurrentsEachStep);
-            if (reason != null) {
-                return;
-            }
-            if (stopped()) {
-                reason = Reason.SOLVER_STOP;
-                return;
-            }
-            if (s.t >= tEnd) {
-                // reached through a step forced past the end without convergence
-                reason = settleMode ? Reason.SETTLE_TIMEOUT : Reason.SPAN_REACHED;
-                return;
-            }
-            double now = Duration.currentTimeMillis();
-            if (now - runStart >= budgetMs) {
-                reason = Reason.BUDGET_EXHAUSTED;
-                return;
-            }
-            if (now >= sliceDeadline) {
-                return;
-            }
-            // a call that took no step (a re-stamp ended it): retry, but never spin a slice away
-            idle = s.t == t0 ? idle + 1 : 0;
-            if (idle >= 3) {
-                return;
-            }
-        }
-    }
-
-    /** [SP_AGA_02_10] After every completed timestep: probes record, then the end conditions. */
     @Override
-    public boolean afterStep() {
-        steps++;
-        double t = doc.simulator.t;
+    public void onFirstSlice() {
+        if (reset) {
+            // the user's Reset: time 0, element state, scope histories, stop state
+            sim.resetAction();
+        }
+    }
+
+    @Override
+    public void onStarted(double tStart) {
+        recordStart = Double.isNaN(recordFrom) ? tStart : recordFrom;
+        if (settleMode) {
+            settle = new SettleDetector(netNodes.length, window, tolerance);
+        }
+        // [SP_AGA_02_10] First sample: the state the run starts from, only when it is solved
+        // (after an import, an edit or a reset the node voltages are not; the first timestep
+        // gives the first sample)
+        if (doc.simulator.isSolved()) {
+            sample(tStart);
+        }
+    }
+
+    /** [SP_AGA_02_10] After every timestep, forced ones included, the probes record. */
+    @Override
+    public boolean onStep(double t, boolean forced) {
         sample(t);
-        if (cancelRequested) {
-            // a cancel raised inside the slice (e.g. by a hook): no further step of this document
-            return false;
-        }
-        if (stopped()) {
-            reason = Reason.SOLVER_STOP;
-            return false;
-        }
-        // [SP_AGA_02_10] Stop trigger (SP_AGA_DEC_05): the element cleared the running flag
-        CircuitElm trigger = doc.takeFiredStopTrigger();
-        if (trigger != null) {
-            stopTrigger = trigger;
-            reason = Reason.STOP_TRIGGER;
-            return false;
-        }
-        if (t >= tEnd) {
-            reason = settleMode ? Reason.SETTLE_TIMEOUT : Reason.SPAN_REACHED;
-            return false;
-        }
-        if (settle != null && settle.settled()) {
-            reason = Reason.SETTLED;
-            return false;
-        }
-        double now = Duration.currentTimeMillis();
-        if (now - runStart >= budgetMs) {
-            reason = Reason.BUDGET_EXHAUSTED;
-            return false;
-        }
-        return now < sliceDeadline;
+        return settle != null && settle.settled();
     }
 
-    /**
-     * [SP_AGA_02_10] A step forced through without convergence advanced simulated time: it counts
-     * as a step and the probes sample it (the last stable solution). The stepping loop then ends
-     * its call; the slice checks the end conditions.
-     */
     @Override
-    public void afterForcedStep() {
-        steps++;
-        sample(doc.simulator.t);
+    public void onSliceEnd() {
+        collectEvents();
     }
 
     private void sample(double t) {
@@ -493,70 +319,40 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
         }
     }
 
-    /** @return true in a stop state (solver stop or a stepping exception); cheap, checked every step */
-    private boolean stopped() {
-        return doc.simulator.getStopMessage() != null || doc.getErrorMessage() != null;
-    }
+    // ---------------------------------------------------------------- completion
 
-    /** PL_AGA_DEC_01 condition 4: the next slice runs after one frame of another free-running visible tab. */
-    private void scheduleNextSlice() {
-        Slices.afterVisibleFrame(sim, doc, this::slice);
-    }
-
-    // ---------------------------------------------------------------- cancel and completion
-
-    /**
-     * [SP_AGA_04_02] Cancel request: between slices the run ends now with {@code cancelled}
-     * (the caller's user action or close then finds the document idle); inside a slice it ends
-     * at that slice's boundary.
-     */
     @Override
-    public void cancel() {
-        if (finished) {
-            return;
+    public void onEnd(SimulationRun.End end, Throwable failure) {
+        reason = reasonOf(end);
+        if (failure != null) {
+            internalError = Issue.of(IssueCode.INTERNAL_ERROR, "Internal error during the run: " + failure.getMessage(),
+                    "Report the error; reset the simulation (simControl reset) and run again.");
         }
-        cancelRequested = true;
-        if (!inSlice) {
-            reason = Reason.CANCELLED;
-            finish();
-        }
+        // Delivered on a task of its own: a cancel comes from inside a user action (an edit, a
+        // tab close), which must not run the caller's callback code in its midst.
+        final OperationResult r = safeResult();
+        new Timer() {
+            @Override
+            public void run() {
+                done.complete(r);
+            }
+        }.schedule(0);
     }
 
-    /** Clears busy and invokes the completion, exactly once. */
-    private void finish() {
-        if (finished) {
-            return;
-        }
-        // a pending slice continuation finds the run finished and does nothing
-        finished = true;
-        OperationResult result = null;
-        Throwable failure = null;
-        try {
-            if (!started) {
-                tStart = tEnd = doc.simulator.t;
-            }
-            result = safeResult();
-            if (doc == sim.getActiveDocument()) {
-                sim.repaint();
-            }
-        } catch (Throwable t) {
-            failure = t;
-        } finally {
-            doc.setAgentBusy(null);
-            // the free-run pacing restarts instead of catching up the run's wall time
-            doc.simulator.lastIterTime = 0;
-            // Delivered on a task of its own: a cancel comes from inside a user action (an edit, a
-            // tab close), which must not run the caller's callback code in its midst.
-            final OperationResult r = result != null ? result : internalFailure(failure);
-            new Timer() {
-                @Override
-                public void run() {
-                    done.complete(r);
-                }
-            }.schedule(0);
-        }
-        if (failure != null) {
-            GWT.reportUncaughtException(failure);
+    private Reason reasonOf(SimulationRun.End end) {
+        switch (end) {
+            case SPAN_REACHED:
+                return settleMode ? Reason.SETTLE_TIMEOUT : Reason.SPAN_REACHED;
+            case CLIENT:
+                return Reason.SETTLED;
+            case STOP_TRIGGER:
+                return Reason.STOP_TRIGGER;
+            case BUDGET_EXHAUSTED:
+                return Reason.BUDGET_EXHAUSTED;
+            case CANCELLED:
+                return Reason.CANCELLED;
+            default:
+                return Reason.SOLVER_STOP;
         }
     }
 
@@ -590,11 +386,11 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
     private OperationResult result() {
         JSONObject data = new JSONObject();
         data.put("reason", new JSONString(reason.wire));
-        double tNow = started ? doc.simulator.t : tStart;
-        data.put("tStart", new JSONNumber(tStart));
+        double tNow = doc.simulator.t;
+        data.put("tStart", new JSONNumber(run.hasStarted() ? run.getStartTime() : tNow));
         data.put("tEnd", new JSONNumber(tNow));
-        data.put("steps", new JSONNumber(steps));
-        data.put("wallMs", new JSONNumber(Math.round(Duration.currentTimeMillis() - runStart)));
+        data.put("steps", new JSONNumber(run.getSteps()));
+        data.put("wallMs", new JSONNumber(Math.round(run.getWallMs())));
         JSONArray probes = new JSONArray();
         for (ProbeRecorder r : recorders) {
             probes.set(probes.size(), r.toJson());
@@ -626,7 +422,7 @@ final class RunController implements CircuitDocument.BusyOwner, CircuitSimulator
                         + maxSpan + " s).", "Check for oscillation, or raise settle.tolerance or settle.maxSpan."));
                 break;
             case STOP_TRIGGER:
-                String id = stopTrigger.getElementId();
+                String id = run.getStopTrigger().getElementId();
                 result.addIssue(Issue.of(IssueCode.STOP_TRIGGER, "Stop trigger " + id + " stopped the simulation at t = "
                         + CircuitElm.getTimeText(tNow) + ".", "Change or remove the stop trigger to run past its condition; reset to run again from the start.")
                         .elements(id));

@@ -17,6 +17,7 @@ import com.lushprojects.circuitjs1.client.McpServerStatus;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.io.CircuitContentTest;
+import com.lushprojects.circuitjs1.client.run.Slices;
 
 /**
  * JSNI adapter (RULE_ARCH_008) exporting the Agent API as
@@ -118,7 +119,7 @@ public final class AgentJsBridge {
                 @com.lushprojects.circuitjs1.client.CircuitSimulator::armFailNextStamp()();
             }),
             debugFailNextRunSlice: $entry(function() {
-                @com.lushprojects.circuitjs1.client.agent.RunController::armForcedFailure()();
+                @com.lushprojects.circuitjs1.client.run.SimulationRun::armForcedFailure()();
             }),
             // PL_AGA Phase 8 diagnostics (R1/R2 checks and render)
             debugSetSliceProbe: $entry(function(fn) {
@@ -257,7 +258,7 @@ public final class AgentJsBridge {
 
     /** Harness diagnostic: observes every run/render slice boundary ({@link Slices}); null removes it. */
     private static void setSliceProbe(final JavaScriptObject fn) {
-        Slices.setProbe(fn == null ? null : (op, doc, phase) -> invokeSliceProbe(fn, op, doc, phase));
+        Slices.setProbe(fn == null ? null : (op, doc, phase) -> invokeSliceProbe(fn, op, DocumentHandles.of(doc), phase));
     }
 
     private static native void invokeSliceProbe(JavaScriptObject fn, String op, String doc, String phase) /*-{

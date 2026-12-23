@@ -8,6 +8,8 @@ import com.lushprojects.circuitjs1.client.element.CapacitorElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.InductorElm;
 import com.lushprojects.circuitjs1.client.element.ResistorElm;
+import com.lushprojects.circuitjs1.client.run.SimulationRun;
+import com.lushprojects.circuitjs1.client.run.UserRun;
 import com.lushprojects.circuitjs1.client.util.Locale;
 import com.lushprojects.circuitjs1.client.util.PerfMonitor;
 
@@ -468,11 +470,17 @@ public class CircuitRenderer extends BaseCirSimDelegate {
                 10, 29);
 
         CircuitSimulator simulator = simulator();
+        String error = getActiveDocument().getErrorMessage();
         if (simulator.stopMessage != null && !simulator.stopMessage.isEmpty()) {
             // Show stop/error message near top-left where users expect it.
             // Use the existing select color (theme-consistent) to distinguish it from the mode label.
             graphics.setColor(ColorSettings.get().getSelectColor());
             graphics.drawString(simulator.stopMessage, 10, 44);
+        } else if (error != null && !error.isEmpty()) {
+            // The document still refuses to start (until a reset), although an analysis after the
+            // stop (a tab switch, an edit) cleared the simulator's message.
+            graphics.setColor(ColorSettings.get().getSelectColor());
+            graphics.drawString(Locale.LS(error), 10, 44);
         } else if (simulator.warningMessage != null && !simulator.warningMessage.isEmpty()) {
             graphics.setColor(ColorSettings.get().getSelectColor());
             graphics.drawString(simulator.warningMessage, 10, 44);
@@ -532,6 +540,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         CircuitSimulator simulator = simulator();
         CircuitEditor circuitEditor = circuitEditor();
         String[] infoLines = new String[10];
+        SimulationRun userRun = UserRun.of(getActiveDocument());
 
         CircuitElm mouseElm = circuitEditor.mouseElm;
         if (mouseElm != null) {
@@ -554,7 +563,8 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         } else {
             infoLines[0] = "t = " + CircuitElm.getTimeText(simulator().t);
             double timeRate = 160 * cirSim.getIterCount() * simulator.timeStep;
-            if (timeRate >= .1) {
+            // the speed bar does not pace a "Run for"
+            if (timeRate >= .1 && userRun == null) {
                 infoLines[0] += " (" + CircuitElm.showFormat(timeRate) + "x)";
             }
             infoLines[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(simulator.timeStep);
@@ -563,6 +573,14 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         int lineIdx = 0;
         while (infoLines[lineIdx] != null) {
             lineIdx++;
+        }
+
+        // [SP_APC_02_09] progress of "Run for"; left out when the element's info fills the list
+        if (userRun != null && lineIdx < infoLines.length - 3) {
+            infoLines[lineIdx++] = Locale.LS("Run for:") + " "
+                    + (int) (100 * userRun.getElapsed() / userRun.getSpan()) + "%, "
+                    + CircuitElm.getTimeText(userRun.getElapsed()) + " " + Locale.LS("of") + " "
+                    + CircuitElm.getTimeText(userRun.getSpan());
         }
 
         if (hintType != -1) {

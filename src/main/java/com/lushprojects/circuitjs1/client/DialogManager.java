@@ -19,6 +19,7 @@ import com.lushprojects.circuitjs1.client.dialog.LicenseDialog;
 import com.lushprojects.circuitjs1.client.dialog.McpServerDialog;
 import com.lushprojects.circuitjs1.client.dialog.ModDialog;
 import com.lushprojects.circuitjs1.client.dialog.ScopePropertiesDialog;
+import com.lushprojects.circuitjs1.client.dialog.RunForDialog;
 import com.lushprojects.circuitjs1.client.dialog.SearchDialog;
 import com.lushprojects.circuitjs1.client.dialog.ShortcutsDialog;
 import com.lushprojects.circuitjs1.client.dialog.SliderDialog;
@@ -105,6 +106,13 @@ public class DialogManager extends BaseCirSimDelegate {
     void showMcpServerDialog() {
         CirSim cirSim = (CirSim) this.cirSim;
         activeDialog = new McpServerDialog(cirSim.mcpServerStatus, cirSim.clipboardManager::copyText);
+        activeDialog.show();
+    }
+
+    /** [SP_APC_02_09] asks for a time span and starts a user run (toolbar "Run for..."). */
+    void showRunForDialog() {
+        CirSim cirSim = (CirSim) this.cirSim;
+        activeDialog = new RunForDialog(cirSim.lastRunForSpan, cirSim::runFor);
         activeDialog.show();
     }
 

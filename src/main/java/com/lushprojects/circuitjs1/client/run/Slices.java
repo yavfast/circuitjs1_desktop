@@ -1,4 +1,4 @@
-package com.lushprojects.circuitjs1.client.agent;
+package com.lushprojects.circuitjs1.client.run;
 
 import com.google.gwt.core.client.Duration;
 import com.google.gwt.user.client.Timer;
@@ -16,28 +16,28 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
  *     which samples the R1 state at every slice boundary and times the slices; not a contract.</li>
  * </ul>
  */
-final class Slices {
+public final class Slices {
 
     /** Nominal slice length (ms), measured from before the scope entry ([SP_AGA_03_08] R1 timing). */
-    static final int SLICE_MS = 20;
+    public static final int SLICE_MS = 20;
     /**
      * Part of the slice kept free for the unbind, timer granularity and engine pauses (ms). PL_AGA
      * Phase 8 measured 23–25 ms slices with 3 ms in the prototype and single 21–26 ms outliers
      * with 3 ms here; 5 ms gave 14–18 ms slices.
      */
-    static final int SLICE_MARGIN_MS = 5;
+    public static final int SLICE_MARGIN_MS = 5;
 
     /** Longest wait for the visible tab's next frame before the next slice runs anyway (ms). */
-    static final int FRAME_WAIT_FALLBACK_MS = 50;
+    public static final int FRAME_WAIT_FALLBACK_MS = 50;
 
     /** Observer of slice boundaries (harness diagnostic). */
-    interface Probe {
+    public interface Probe {
         /**
          * @param op    contract name ({@code run}, {@code render})
-         * @param doc   handle of the target document
+         * @param doc   the target document
          * @param phase {@code "begin"} before the scope is entered, {@code "end"} after it was left
          */
-        void onSlice(String op, String doc, String phase);
+        void onSlice(String op, CircuitDocument doc, String phase);
     }
 
     private static Probe probe;
@@ -53,32 +53,32 @@ final class Slices {
     static final int RENDER_EXTRA_MARGIN_MS = 5;
 
     /** @return the work deadline of a slice that starts now ({@code Duration.currentTimeMillis()} scale) */
-    static double deadline() {
+    public static double deadline() {
         return Duration.currentTimeMillis() + SLICE_MS - SLICE_MARGIN_MS;
     }
 
     /** @return the work deadline of a render slice that starts now (see {@link #RENDER_EXTRA_MARGIN_MS}) */
-    static double renderDeadline() {
+    public static double renderDeadline() {
         return deadline() - RENDER_EXTRA_MARGIN_MS;
     }
 
     /** Sets the slice observer (null removes it). */
-    static void setProbe(Probe p) {
+    public static void setProbe(Probe p) {
         probe = p;
     }
 
     /** A slice of {@code op} on {@code doc} starts (before its document scope is entered). */
-    static void begin(String op, CircuitDocument doc) {
+    public static void begin(String op, CircuitDocument doc) {
         sliceRan = true;
         if (probe != null) {
-            probe.onSlice(op, DocumentHandles.of(doc), "begin");
+            probe.onSlice(op, doc, "begin");
         }
     }
 
     /** A slice of {@code op} on {@code doc} ended (its document scope was left). */
-    static void end(String op, CircuitDocument doc) {
+    public static void end(String op, CircuitDocument doc) {
         if (probe != null) {
-            probe.onSlice(op, DocumentHandles.of(doc), "end");
+            probe.onSlice(op, doc, "end");
         }
     }
 
@@ -115,7 +115,7 @@ final class Slices {
      * completes) does not use up the release; the next one runs at once. {@code next} must check
      * itself whether it is still wanted.
      */
-    static void afterVisibleFrame(CirSim sim, CircuitDocument target, Runnable next) {
+    public static void afterVisibleFrame(CirSim sim, CircuitDocument target, Runnable next) {
         queueSim = sim;
         queue.addLast(new Pending(target, next));
         arm();

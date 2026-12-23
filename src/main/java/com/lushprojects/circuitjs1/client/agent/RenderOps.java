@@ -8,6 +8,7 @@ import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitRenderer;
 import com.lushprojects.circuitjs1.client.DocumentScope;
+import com.lushprojects.circuitjs1.client.run.Slices;
 
 /**
  * [SP_AGA_02_08] {@code render}: an image of the whole circuit of one document, drawn offscreen

@@ -66,6 +66,7 @@ import com.lushprojects.circuitjs1.client.dialog.SlidersDialog;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.ExtVoltageElm;
 import com.lushprojects.circuitjs1.client.element.LabeledNodeElm;
+import com.lushprojects.circuitjs1.client.run.UserRun;
 import com.lushprojects.circuitjs1.client.ui.tabs.TabBarPanel;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
@@ -89,6 +90,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     public SlidersDialog slidersDialog;
     /** Session state of the in-app MCP server (PL_MCP); updated through AgentJsBridge. */
     public final McpServerStatus mcpServerStatus = new McpServerStatus();
+
+    /** [SP_APC_01_05] The text last accepted by the "Run for" dialog; not saved between sessions. */
+    String lastRunForSpan = "100 ms";
 
     public Label powerLabel;
     public Scrollbar speedBar;
@@ -1393,6 +1397,21 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     void scriptSetSimRunning(boolean run) {
         getActiveDocument().cancelAgentRun();
         setSimRunning(run);
+    }
+
+    /**
+     * [SP_APC_02_07] "Run for": advances the active document by {@code span} seconds of simulated
+     * time as fast as possible and leaves it paused.
+     *
+     * @param text the span as the user wrote it, offered again by the next dialog
+     * @return null when the run started, else the reason as a {@code Locale} key
+     */
+    String runFor(String text, double span) {
+        lastRunForSpan = text;
+        UserRun.Refusal refusal = UserRun.start(this, span, toolbar::updateRunStopButton);
+        // the button shows Stop while the run owns the document
+        toolbar.updateRunStopButton();
+        return refusal == null ? null : refusal.message;
     }
 
     // JSInterface - Reset simulation

@@ -284,10 +284,10 @@ public final class AgentApi {
         return new Prepared(new Call(sim, op, args, doc), null);
     }
 
-    /** @return the {@code busy} issue for a document that an agent run owns */
+    /** @return the {@code busy} issue for a document that a run owns */
     static Issue busyIssue(CircuitDocument doc) {
         return Issue.of(IssueCode.BUSY,
-                "Document " + DocumentHandles.of(doc) + " is busy with an agent run.",
+                "Document " + DocumentHandles.of(doc) + " is busy with a run.",
                 "Wait for the run to finish.");
     }
 }

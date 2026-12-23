@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -9409,9 +9409,190 @@ async function scenarioAgentEquiv(s) {
   report('AG.agent_equiv', s.exceptions.length === exMark && summary.errors.length === 0 && !(summary.diffs && Object.keys(summary.diffs).length), summary);
 }
 
+// ---------------------------------------------------------------- user_run
+// user_run: the user's "Run for..." (SP_APC_02_07, 02_09) by DOM events in the visible tab:
+// dialog texts and refusals, the span covered, paused at the end, Stop, cancel by an edit, tab
+// switch, agent calls meanwhile, an agent run it replaces, an exception in a slice.
+const RUN_FOR_KEYS = ['Run for', 'Run for...', 'Run for:', 'of', 'Simulated time (e.g. 100 ms):', 'Run', 'Enter a time greater than 0, e.g. 100 ms.',
+  'The circuit is empty.', 'The simulation has stopped with an error. Reset it first.'];
+function runForHelpers() {
+  const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const R = window.__runFor = {
+    dlg() { const i = document.querySelector('#runForSpan'); return i && i.offsetWidth > 0 ? i.closest('.gwt-DialogBox') : null; },
+    async open() { click(document.querySelector('#runForButton')); await wait(80); return R.dlg() ? document.querySelector('#runForSpan').value : null; },
+    async submit(text) {
+      if (!R.dlg()) await R.open();
+      document.querySelector('#runForSpan').value = text;
+      click(R.dlg().querySelector('button'));
+      return R.dlg() ? document.querySelector('#runForMessage').textContent : null; // null: started, dialog closed
+    },
+    close() { const d = R.dlg(); if (d) click(d.querySelectorAll('button')[1]); return !R.dlg(); },
+    button() { return document.querySelector('.icon-stop') ? 'stop' : 'start'; },
+    clickRunStop() { click(document.querySelector('.icon-stop, .icon-play')); },
+    docs() { return __H.agentCall('listDocuments', {}).data.documents; },
+    state() { const d = R.docs().find((x) => x.active); return { doc: d.doc, busy: d.busy, modified: d.modified, t: CircuitJS1.getTime(), running: CircuitJS1.isRunning(), button: R.button() }; },
+    async idle(ms) { const t0 = performance.now(); while (R.state().busy && performance.now() - t0 < ms) await wait(20); return R.state(); },
+  };
+  return true;
+}
+async function scenarioUserRun(s) {
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; return !!cond; };
+  const ev = (x) => s.eval(x);
+  const exMark = s.exceptions.length;
+  await s.call('closeDialogs');
+  await ev(`(${runForHelpers.toString()})()`);
+  const uk = localeTexts('uk', RUN_FOR_KEYS);
+  ck('uk_strings', Object.values(uk).every((v) => typeof v === 'string' && v), uk);
+  await s.call('loadExample', 'lrc.txt');
+  await ev('CircuitJS1.setSimRunning(false)');
+  const step = await ev('CircuitJS1.getMaxTimeStep()');
+  const covers = (a, b, span) => b.t - a.t >= span * (1 - 1e-9) && b.t - a.t < span + step * 1.001;
+
+  // dialog: default text, refusals leave time alone and the dialog open
+  ck('default_text', (await ev('__runFor.open()')) === '100 ms');
+  let a = await ev('__runFor.state()');
+  const refused = [];
+  for (const t of ['', 'abc', '0', '-5 ms', '5 V']) refused.push(await ev(`__runFor.submit(${JSON.stringify(t)})`));
+  ck('invalid_refused', refused.every((m) => m && m === refused[0]), refused);
+  let b = await ev('__runFor.state()');
+  ck('invalid_no_run', b.t === a.t && !b.busy, b);
+  await s.key('Escape');
+  ck('escape_closes', await ev('!__runFor.dlg()'));
+
+  // span from stopped, from free-running, below one timestep
+  const m0 = a.modified;
+  const first = await ev('(async () => { const m = await __runFor.submit("20ms"); return { m, during: __runFor.state() }; })()');
+  ck('started_closes_dialog', first.m === null);
+  const during = first.during;
+  ck('busy_and_stop_button', during.busy && during.button === 'stop' && !during.running, during);
+  b = await ev('__runFor.idle(15000)');
+  ck('span_from_stopped', covers(a, b, 0.02) && !b.running && b.button === 'start' && !b.busy, { a, b });
+  ck('not_modified', b.modified === m0, b);
+  ck('last_text_kept', (await ev('__runFor.open()')) === '20ms');
+  a = await ev('__runFor.state()');
+  await sleep(150);
+  await s.key('Enter');
+  b = await ev('__runFor.idle(15000)');
+  ck('enter_starts', covers(a, b, 0.02), { a, b });
+  a = b;
+  await ev('__runFor.submit("1us")');
+  b = await ev('__runFor.idle(5000)');
+  ck('one_step', b.t > a.t && b.t - a.t <= step * 1.001, { a, b, step });
+  await ev('CircuitJS1.setSimRunning(true)');
+  await sleep(200);
+  a = await ev('(async () => { const o = await __runFor.open(); const a = __runFor.state(); await __runFor.submit("5m"); return { t: CircuitJS1.getTime(), was: a.running, o }; })()');
+  b = await ev('__runFor.idle(15000)');
+  ck('from_running_paused', a.was && covers(a, b, 0.005) && !b.running && b.button === 'start', { a, b });
+
+  // Stop during a long run; agent calls meanwhile are busy
+  await ev('__runFor.submit("1000")');
+  await sleep(500);
+  const shot = await s.cdp.send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(OUT_DIR, 'user_run.png'), Buffer.from(shot.data, 'base64'));
+  const busy = await ev(`(() => { const r = __H.agentCall('applyEdits', { edits: [] }); return { r, busy: __runFor.state().busy }; })()`);
+  ck('agent_busy', busy.busy && /busy with a run\./.test(JSON.stringify(busy.r)), busy);
+  a = await ev('(__runFor.clickRunStop(), __runFor.state())');
+  await sleep(200);
+  b = await ev('__runFor.state()');
+  ck('stop_pauses', !a.busy && !a.running && a.button === 'start' && b.t === a.t && a.t > 0, { a, b });
+
+  // a tab switch does not end the run; the button follows the tab
+  await ev('__runFor.submit("1000")');
+  const docA = (await ev('__runFor.state()')).doc;
+  const made = await ev(`__H.agentCall('createDocument', { activate: true })`);
+  await sleep(300);
+  b = await ev('__runFor.state()');
+  const aBusy = await ev(`__runFor.docs().find((d) => d.doc === ${JSON.stringify(docA)}).busy`);
+  ck('tab_switch_goes_on', b.doc !== docA && aBusy && !b.busy && b.button === 'start', { b, aBusy });
+  ck('empty_refused', !!(await ev('__runFor.submit("1 ms")')) && !(await ev('__runFor.state()')).busy);
+  await ev('__runFor.close()');
+  await ev(`__H.agentCall('activateDocument', { doc: ${JSON.stringify(docA)} })`);
+  b = await ev('__runFor.state()');
+  ck('tab_back_stop_button', b.doc === docA && b.busy && b.button === 'stop', b);
+  await ev(`__H.agentCall('closeDocument', { doc: ${JSON.stringify(made.data.doc)}, discardChanges: true })`);
+
+  // a run that ends in the background covers its span; closing a tab ends its run
+  await ev('__runFor.clickRunStop()');
+  // submit and switch in one task, so no slice runs while A is visible
+  const bg = await ev(`(async () => {
+    await __runFor.open();
+    const a = __runFor.state();
+    const started = __runFor.submit('200 ms');
+    const other = __H.agentCall('createDocument', { activate: true }).data.doc;
+    return { a, other, busy: __runFor.docs().find((x) => x.doc === a.doc).busy, m: await started };
+  })()`);
+  a = bg.a;
+  const other = bg.other;
+  const docIdle = (d) => waitFor(async () => !(await ev(`(__runFor.docs().find((x) => x.doc === ${JSON.stringify(d)}) || {}).busy`)), 15000, 'background run end');
+  await docIdle(docA);
+  await ev(`__H.agentCall('activateDocument', { doc: ${JSON.stringify(docA)} })`);
+  b = await ev('__runFor.state()');
+  ck('background_span', bg.busy && bg.m === null && covers(a, b, 0.2) && !b.running && !b.busy && b.button === 'start', { a, b });
+  await ev(`__H.agentCall('activateDocument', { doc: ${JSON.stringify(other)} })`);
+  await s.call('loadExample', 'lrc.txt');
+  await ev('__runFor.submit("1000")');
+  await ev('window.__ufSlices = [], CircuitJS1Agent.debugSetSliceProbe((op, doc, phase) => window.__ufSlices.push(doc))');
+  await sleep(200);
+  const slices = await ev(`(() => { const n = window.__ufSlices.length; __H.agentCall('closeDocument', { doc: ${JSON.stringify(other)}, discardChanges: true }); return { before: n, atClose: window.__ufSlices.length }; })()`);
+  await sleep(200);
+  slices.after = await ev('window.__ufSlices.length');
+  await ev('CircuitJS1Agent.debugSetSliceProbe(null)');
+  b = await ev('__runFor.state()');
+  ck('close_ends', slices.before > 0 && slices.after === slices.atClose && b.doc === docA && !b.busy && !(await ev('__runFor.docs()')).some((d) => d.doc === other), { b, slices });
+
+  // an edit ends the run first
+  await ev('__runFor.submit("1000")');
+  const n = await s.call('count');
+  await s.call('focus');
+  await s.key('KeyA', { ctrl: true });
+  await s.key('Delete');
+  b = await ev('__runFor.state()');
+  ck('edit_cancels', !b.busy && !b.running && b.button === 'start' && (await s.call('count')) === 0 && n > 0, b);
+  await s.key('KeyZ', { ctrl: true });
+  ck('undo_restores', (await s.call('count')) === n);
+
+  // a user run replaces an agent run
+  await ev(`__H.agentStart('ur', 'run', { span: 1000, budgetMs: 60000 })`);
+  await sleep(200);
+  await ev('__runFor.submit("1 ms")');
+  b = await ev('__runFor.idle(10000)');
+  await sleep(50);
+  const ag = await ev(`__H.agentStarted('ur')`);
+  ck('agent_run_cancelled', ag.calls === 1 && ag.result.data.reason === 'cancelled' && !b.busy, ag);
+  ck('no_page_exceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark));
+
+  // an exception in a background slice stops the document: its tab and canvas say so
+  // (user_run_error.png), and the next "Run for" is refused until a reset
+  const tabs = () => ev(`Array.from(document.querySelectorAll('.tabWidget')).map((x) => x.outerHTML.replace(/ ?activeTab/, ''))`);
+  await ev('__runFor.submit("1000")');
+  const third = (await ev(`__H.agentCall('createDocument', { activate: true })`)).data.doc;
+  const tabBefore = (await tabs())[0];
+  await ev('CircuitJS1Agent.debugFailNextRunSlice()');
+  await docIdle(docA);
+  ck('background_error_on_tab', (await tabs())[0] !== tabBefore, tabBefore);
+  await ev(`__H.agentCall('closeDocument', { doc: ${JSON.stringify(third)}, discardChanges: true })`);
+  b = await ev('__runFor.state()');
+  await sleep(200);
+  const shotErr = await s.cdp.send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(OUT_DIR, 'user_run_error.png'), Buffer.from(shotErr.data, 'base64'));
+  ck('exception_ends', !b.busy && !b.running && b.button === 'start', b);
+  await sleep(200);
+  await s.key('Escape');
+  const msg = await ev('(async () => { await __runFor.open(); return __runFor.dlg() ? __runFor.submit("1 ms") : "no dialog"; })()');
+  ck('stopped_refused', msg && [uk[RUN_FOR_KEYS[8]], RUN_FOR_KEYS[8]].includes(msg), msg);
+  await ev('__runFor.close()');
+  await ev('CircuitJS1.resetSimulation()');
+
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'user_run.json'), JSON.stringify(out, null, 2));
+  report('APC.user_run', failed.length === 0, { checks: Object.keys(out.checks).length, failed, details: path.join(OUT_DIR, 'user_run.json') });
+}
+
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -9455,7 +9636,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

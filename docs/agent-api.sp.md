@@ -1155,6 +1155,8 @@ Transition rules:
 
 **Free-running.** While a document is `busy`, the free-running loop does not step it, so the run owns stepping. The document's running flag is unchanged and resumes effect after the run.
 
+**User runs.** A user run ("Run for", [SP_APC_02_07](./app-controller.sp.md#SP_APC_02_07)) makes its document `busy` in the same way and ends on the same cancel requests. No agent call cancels it, except `closeDocument(discardChanges: true)`. The `busy` message names no owner kind: "Document … is busy with a run."
+
 **Agent calls while busy.** Served or rejected (`busy`) as the contract class table of [§02](#SP_AGA_02) states.
 
 **Cancel requests.** These raise a cancel request before they take effect:
@@ -1613,3 +1615,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-10-05 | PL_AGA backlog "Bounded echo" (fix task): §01_07 `message` bounds quoted client values (64 characters + `… (N chars)`, paths 256, message ≤ 1000); §06_01 item 34 (also: model-name hints list at most 40 names) |
 | 2026-10-05 | Spike solver-defects fix task: §02_10 `issues` of a run with `reset` start after the reset (the run no longer stamps before the reset, which factored a linear circuit twice) |
 | 2026-10-05 | PL_SLV Phase 5 (SP_SLV_02_11, 02_12): §02_09 action `solver` with `mode`, its output block and errors; §01_11 Diagnostics field `solver`; contract-class table row gains `solver` |
+| 2026-12-23 | §04_02: a user run (SP_APC §02_07) also makes a document busy; neutral `busy` message. No contract change |

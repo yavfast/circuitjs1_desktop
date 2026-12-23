@@ -55,7 +55,7 @@ public class CircuitDocument {
     private BusyOwner busyOwner;
 
     /**
-     * [SP_AGA_04_02] The owner of a busy document. A user action on the document (edit, undo/redo,
+     * [SP_AGA_04_02] The owner of a busy document: an agent run or the user's "Run for". A user action on the document (edit, undo/redo,
      * run/stop/reset, content replacement) and closing it call {@link #cancel()} before they take
      * effect.
      */
@@ -480,21 +480,26 @@ public class CircuitDocument {
         return info;
     }
 
-    /** @return true while an agent operation owns this document (see {@link #setAgentBusy}) */
+    /** @return true while a run, agent or user, owns this document (see {@link #setAgentBusy}) */
     public boolean isAgentBusy() {
         return busyOwner != null;
     }
 
+    /** @return the run that owns this document, or null when it is idle */
+    public BusyOwner getBusyOwner() {
+        return busyOwner;
+    }
+
     /**
-     * Marks the document as owned by a running agent operation ({@code owner}), or idle again
-     * (null). Set and cleared by the agent run only.
+     * Marks the document as owned by a run ({@code owner}: an agent run or the user's "Run for"),
+     * or idle again (null). Set and cleared by the run engine ({@code run/SimulationRun}) only.
      */
     public void setAgentBusy(BusyOwner owner) {
         busyOwner = owner;
     }
 
     /**
-     * [SP_AGA_04_02] Cancel request of a user action or a close: when an agent run owns this
+     * [SP_AGA_04_02] Cancel request of a user action or a close: when a run (agent or user) owns this
      * document, it ends as {@code cancelled} before the caller's action proceeds. Does nothing
      * when the document is idle.
      */
@@ -564,7 +569,12 @@ public class CircuitDocument {
     public void stop(String message, CircuitElm elm) {
         errorMessage = message;
         stopElm = elm;
-        setSimRunning(false);
+        if (isRunning) {
+            setSimRunning(false);
+        } else {
+            // a run stops a paused document ("Run for"): the tab and the toolbar learn of the error too
+            notifyStateChanged();
+        }
     }
 
     public void clearError() {
@@ -631,7 +641,7 @@ public class CircuitDocument {
 
         private void step() {
             if (busyOwner != null) {
-                // [SP_AGA_04_02] the agent run owns stepping; it repaints the document per slice.
+                // [SP_AGA_04_02] the run (agent or user) owns stepping; it repaints the document per slice.
                 // The running flag is unchanged and takes effect again after the run.
                 return;
             }

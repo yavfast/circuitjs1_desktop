@@ -95,7 +95,7 @@ final class DocumentsOps {
         CircuitDocument doc = call.doc;
         if (doc.isAgentBusy() && !discard) {
             return OperationResult.failure(Issue.of(IssueCode.BUSY,
-                    "Document " + DocumentHandles.of(doc) + " is busy with an agent run.",
+                    "Document " + DocumentHandles.of(doc) + " is busy with a run.",
                     "Wait for the run to finish, or pass discardChanges: true to cancel it."));
         }
         if (doc.circuitInfo.isModified() && !discard) {
