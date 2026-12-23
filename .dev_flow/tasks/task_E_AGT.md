@@ -2,8 +2,8 @@
 
 > **Task ID:** `task_E_AGT`
 > **Created:** 2026-10-01 15:20
-> **Last updated:** 2026-10-06
-> **Status:** `in-progress`
+> **Last updated:** 2026-12-23 14:01
+> **Status:** `done`
 > **Contributors:** `main`
 > **Autonomy:** `full` — "Продовжуй до повного завершення реалізації цього функціоналу" + answer "No stops" (2026-10-01): commit each phase after review without asking, never push; 2026-10-03: "Назви пінів потрібно зробити як буде правильно. Даю всі дозволи на виконання потрібних операцій" — covers the polar pin-name fix (design delegated) and the PL_AGS Phase 4 eval runs (model usage); push still not requested
 
@@ -12,7 +12,7 @@
 | Field | Value |
 |-------|-------|
 | **Document** | `plan` — [agent-api.plan.md](../../docs/agent-api.plan.md) Phases 11–15 and 16a done, 16b deferred to the backlog, inside the epic [agent-automation.epic.md](../../docs/agent-automation.epic.md); PL_MCP/PL_MCB completed, PL_AGS Phase 4 open only for the manual Claude Desktop row |
-| **Pipeline phase** | `verify` — all E_AGT work merged to `master` and pushed (c1d0d90, 2026-10-05); open: the developer's owed manual devmode checks (Relevant Context, "Manual checks owed") and a fix round for what they find |
+| **Pipeline phase** | closed 2026-12-23 by the developer's decision — all E_AGT work is in `master` (c1d0d90); the owed manual checks were not run and moved to TD_20261223_140124_agent-manual-checks in [todos/_index.md](../todos/_index.md) |
 | **Traceable ID** | E_AGT · C_AGA · C_MCP · C_MCB · C_AGS · SP_AGA · SP_MCP · SP_MCB · SP_AGS · PL_AGA · PL_MCP · PL_MCB · PL_AGS |
 
 ## Intent
@@ -145,7 +145,7 @@ Follows the research task [task_20261001_142742_mcp-research](task_20261001_1427
 - 22:40 — tree at checkpoint: branch `design/agent-mcp`, clean apart from this checkpoint's `.dev_flow/` edits; commits 496d9c9 + f48c7e0 ahead of `master`, not pushed
 
 ### Subtask: graded live agent design series (verify)
-> Author: `main` — Created: 2026-10-04 09:10 — Last updated: 2026-10-04 15:30 — Status: `in-progress`
+> Author: `main` — Created: 2026-10-04 09:10 — Last updated: 2026-12-23 14:01 — Status: `done`
 
 **Goal:** developer request 2026-10-04 ("перевірити роботу AI-агентів з MCP … завдання від простих до складних … елементи не накладаються, параметри адекватні"): give isolated `claude -p` agents (skill + circuit_* tools only, no circuit_file) ten circuit-design tasks of rising difficulty, one at a time; verify each independently — electrical targets re-measured by the verifier, drawing standards by a heuristic layout checker (part overlap, wire through part, post inside part, label text, crossings, 4-way junctions, compressed/diagonal parts, ground/source orientation) plus a visual review of the render, parameter adequacy (E-series, power, models, time step); fix every defect found in the app/skill right away (memory: fix defects immediately).
 
@@ -172,7 +172,7 @@ Follows the research task [task_20261001_142742_mcp-research](task_20261001_1427
 - [x] importCircuit/applyEdits scaling fixed (no matrix stamp during mutations — node analysis only, stamp deferred to run/read/diagnostics/render/simControl run; linear BFS/grids/maps): 2500 mix import 22.2 s → 1.37 s, applyEdits 17.8 → 0.83 s, 2000 unconnected 216 → 0.99 s; defects fixed: relay/CCCS/CCVS setParentList(Vector) never overrode → stamp exceptions (latchingrelay, relays, ujtosc), visible Undo label leaking background/sealed transaction labels (R1); review PASS → delta PASS; test:mcp 71/0
 - [x] Backlog: visible frame draw (already linear after dd04675: 1000 elements 1420 → 68 ms; Color hex cache −15 %, pixel-identical; opt-in frame_cost) and bounded echo of client values (util/EchoText; agent_echo 32 cases, longest message 315 chars; ids_regenerated leak found and fixed); review PASS → follow-ups confirmed
 - [x] Merged and pushed on the developer's word (2026-10-05 "git merge & push"): `master` fast-forwarded to c1d0d90 and pushed to origin
-- [ ] **Next:** RULE_TEST_002 manual devmode checks (relays, controlled sources, plus the older owed list) — still owed after the merge; optional sparse solver; PL_AGA Phase 16b (backlog)
+- [x] Closed without the manual devmode checks: `unobserved` (the developer chose to close the task now); the full list moved to TD_20261223_140124_agent-manual-checks in [todos/_index.md](../todos/_index.md). The sparse solver was delivered by [task_C_SLV](task_C_SLV.md); PL_AGA Phase 16b stays in the plan backlog
 
 **Activity:**
 - 2026-10-05 — developer: "git merge & push" → `master` fast-forwarded b1b8865..c1d0d90 (no merge commit), origin/master a488ebb..c1d0d90; branch `design/agent-mcp` kept locally, not pushed; manual checks not reported before the merge
@@ -234,3 +234,7 @@ Follows the research task [task_20261001_142742_mcp-research](task_20261001_1427
 - `{s:pin}` Verification entry points: `npm run buildgwt && npm run test:live` (live harness, incl. pin_names, agent_defects, verify_defects, xfmr_draw, agent_axis), `npm run test:mcp` (NW.js e2e; groups slow/clients opt-in), `npm run test:mcp-unit`, `npm test` in mcp/bridge, `node mcp/skill/tools/check-consistency.mjs` (live or --offline), skill evals `mcp/skill/circuitjs-circuits/evals/run.mjs` (spends model usage; results in evals/results.md). Known live FAIL baseline: textfid lossyFields 67 (1849 lines), roundtrip lineDiffs 24 / classChanged 23 / jsonDiffs 17 / propChanged 2, synth 176 / Optocoupler / jsonLegLoss 55; agent_bg slice checks can flake under load — rerun alone. — main
 - `{s:pin}` Working with the parallel contributor's uncommitted files (circuit-lang research: its task file, spike, two automation skills, edits in skills `_index.yaml` files, io/json-format, io/text-format, simulator/time-step-control, dashboards, audit plan): stage explicit paths only; for a shared file stage `git show HEAD:<file>` + own edits via `git hash-object -w` + `git update-index --cacheinfo`, and apply the same edit to the working tree. — main
 - Harness-only diagnostics on `CircuitJS1Agent` (not contracts; listed in the plan's JS-boundary row): debugViewState, debugDocState, debugFailNextMutation, debugSetIdleSealMs, debugAgentOriginPush, debugFailNextUndoLoad. — main
+
+## Shared Activity Log
+
+- 2026-12-23 14:01 [main] — subtask "graded live agent design series" → done; task closed on the developer's decision with the manual checks unobserved (TD_20261223_140124_agent-manual-checks)

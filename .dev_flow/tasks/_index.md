@@ -17,12 +17,13 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
-| [E_AGT](task_E_AGT.md) | verify (owed manual devmode checks) | in-progress | main | 2026-10-06 |
+| — | | | | |
 
 ## Recently Completed
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [E_AGT](task_E_AGT.md) | verify | done | main | 2026-12-23 |
 | [C_SLV](task_C_SLV.md) | implement | done | main | 2026-10-06 |
 | [spike-solver-defects](task_20261005_153627_spike-solver-defects.md) | fix | done | main | 2026-10-05 |
 | [sparse-solver-research](task_20261005_150450_sparse-solver-research.md) | research | done | main | 2026-10-05 |

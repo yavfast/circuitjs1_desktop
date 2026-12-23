@@ -17,9 +17,10 @@ A todo is *deferred*, not committed work. Execution happens later via `/dev-flow
 
 | ID | Description | Scope | Phase | Trigger | Status |
 |----|-------------|-------|-------|---------|--------|
-| [TD_20261005_145712_forced-run](#td_20261005_145712_forced-run--run-for-a-set-time) | User command: run the simulation as fast as possible for a set span (e.g. 100 ms) to skip start-up transients | Standard | concept addendum → spec → implement | after `task_E_AGT` closes, or on developer request | candidate |
+| [TD_20261005_145712_forced-run](#td_20261005_145712_forced-run--run-for-a-set-time) | User command: run the simulation as fast as possible for a set span (e.g. 100 ms) to skip start-up transients | Standard | concept addendum → spec → implement | `task_E_AGT` closed 2026-12-23 — due; or on developer request | candidate |
 | [TD_20261005_155200_cappar-retry-limit](#td_20261005_155200_cappar-retry-limit--cappartxt-warns-at-analysis) | **Verify first:** example `cappar.txt` warns "Failed to analyze circuit (retry limit)" and needs > 1.5 s wall clock for 1 ms | Trivial–Standard | fix | next validation / FindPathInfo change, or the next example-corpus sweep | candidate |
 | [TD_20261005_220500_run-rng-determinism](#td_20261005_220500_run-rng-determinism--latches-settle-at-random-in-reset-runs) | Reset runs of latch examples (edgedff, jkff, cc2imp, delta-pwm, …) differ between runs: oscillating gates/op-amps draw from the unseeded `RandomUtils`; SP_AGA states runs deterministic "noise sources excepted" | Standard | spec decision → fix | the next change to `RandomUtils`/`GateElm`/`OpAmpElm`, or a sweep/Monte Carlo concept | candidate |
+| [TD_20261223_140124_agent-manual-checks](#td_20261223_140124_agent-manual-checks--owed-manual-checks-of-the-agent-api-and-mcp-work) | Run the manual checks of the agent API / MCP work that nobody has observed (devmode UI, relays and controlled sources, packaged app, LAN agent, Claude Desktop), then fix what they find | Standard | verify → fix | before the next packaged release or before the stepping code changes ("Run for…"), or on developer request | candidate |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
 
@@ -35,7 +36,7 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Scope / suggested phase:** Standard. It is a new user-visible command that reuses existing contracts. Route: a short concept addendum (C_APC, citing C_AGA §3.4) → spec → implement → RULE_TEST_002 devmode check (analog, digital, subcircuit example) + a `tests/live` check.
 - **Forks for pickup:** (1) where it lives: Simulate menu item + dialog, a Controls-dialog field, a hotkey, and/or a `$wnd.CircuitJS1.runFor(span)` script command; (2) "advance by Δt" vs "run to t = T"; also offer "run until settled" (it exists in the agent API); (3) what happens at the end: pause, or resume free-running at the speed-bar rate; (4) what is drawn during the run: a progress readout (t / target, Stop to cancel) and a repaint per slice or only at the end; scopes record every step anyway, so they show the last window when the run ends; (5) whether user edits during the run cancel it, as they do for agent runs (`BusyOwner`).
 - **Context snapshot:** the developer's use case is skipping roughly 100 ms of start-up transients to study steady-state behaviour. Key files: `client/agent/RunController.java`, `client/CircuitSimulator.java` (`runCircuit`, `FramePacing`, shared step loop), `client/CirSim.java` (`stepSimulation`, JS bridge), the menu wiring in `MenuManager`.
-- **Return trigger:** after `task_E_AGT` closes (its owed manual devmode checks cover free-run and agent runs on the same stepping code, and changing that code now would invalidate them), or earlier on the developer's request.
+- **Return trigger:** passed: `task_E_AGT` closed 2026-12-23. Its manual free-run checks were not run and are now TD_20261223_140124_agent-manual-checks: run its simulation rows before changing the stepping code, or a defect found later cannot be attributed.
 
 ### TD_20261005_155200_cappar-retry-limit — cappar.txt warns at analysis
 
@@ -58,6 +59,20 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Scope / suggested phase:** Standard — a spec decision, then `fix`; `solver_corpus` (PL_SLV) then needs no re-runs for latches.
 - **Context snapshot:** the `solver_corpus` fixture excludes these examples as `nondeterministic`; compare mode re-runs a differing example up to twice.
 - **Return trigger:** the next change to `RandomUtils`, `GateElm` or `OpAmpElm`, or a concept that needs repeatable sweeps/Monte Carlo over logic circuits.
+
+### TD_20261223_140124_agent-manual-checks — Owed manual checks of the agent API and MCP work
+
+> **Status:** candidate — **Created:** 2026-12-23 14:01 — moved from [task_E_AGT](../tasks/task_E_AGT.md), closed by the developer with these checks `unobserved`
+
+- **Idea:** run the checks below, record the results, fix the defects they show.
+- **In devmode, simulation:** relays and controlled sources free-running; `lrc`, `counter`, `alu74181`, `delta-pwm` (labels), the `onanalyze` hook; an analog, a digital and a subcircuit example after the run-stepping changes (RULE_TEST_002).
+- **In devmode, UI:** tab close and hint flow (RULE_TEST_005); editor undo and element IDs; undo menu labels; catalogue under Small Grid; MCP info dialog in EN and UK; the active tab during background operations; transformer drawing (Custom/flip), TappedTransformer handle resize (secondary ≥ 128 px), `ringmod.txt`, `converter.txt`.
+- **Packaged build:** the instance record is removed on window-manager close and on File → Exit.
+- **MCP rows:** SP_MCP_05_01 hidden window and SP_MCP_05_03 private-network agent ([tests/mcp/README.md](../../tests/mcp/README.md#manual-rows)); SP_MCB_05_01 Claude Desktop over the bridge ([mcp/bridge/README.md](../../mcp/bridge/README.md#manual-rows)), which also keeps [PL_AGS Phase 4](../../docs/agent-skill.plan.md#PL_AGS_P4) and an acceptance criterion of the [epic](../../docs/agent-automation.epic.md) open.
+- **Relevant docs:** steps in the Result blocks of [agent-api.plan.md](../../docs/agent-api.plan.md) and [mcp-server.plan.md](../../docs/mcp-server.plan.md).
+- **Partly covered:** on 2026-10-06 a scripted run in the real NW.js app free-ran `lrc`, `counter` and `alu74181` with no exceptions ([nw_check.mjs](../cache/sparse-spike/nw_check.mjs)); nobody looked at the drawing. Its `ROOT` path is hard-coded and must be set to the checkout.
+- **Feasibility (at capture):** feasible; many devmode rows can be scripted in NW.js under Xvfb first, which leaves the drawing, the window manager, the LAN and Claude Desktop to a person. Needs Maven, `npm install` and `npm run buildgwt`.
+- **Return trigger:** before the next packaged release, before a change to the stepping code (TD_20261005_145712_forced-run), or on developer request.
 
 ---
 
