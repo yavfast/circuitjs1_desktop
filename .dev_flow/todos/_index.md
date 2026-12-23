@@ -21,6 +21,8 @@ A todo is *deferred*, not committed work. Execution happens later via `/dev-flow
 | [TD_20261005_155200_cappar-retry-limit](#td_20261005_155200_cappar-retry-limit--cappartxt-warns-at-analysis) | **Verify first:** example `cappar.txt` warns "Failed to analyze circuit (retry limit)" and needs > 1.5 s wall clock for 1 ms | Trivial–Standard | fix | next validation / FindPathInfo change, or the next example-corpus sweep | candidate |
 | [TD_20261005_220500_run-rng-determinism](#td_20261005_220500_run-rng-determinism--latches-settle-at-random-in-reset-runs) | Reset runs of latch examples (edgedff, jkff, cc2imp, delta-pwm, …) differ between runs: oscillating gates/op-amps draw from the unseeded `RandomUtils`; SP_AGA states runs deterministic "noise sources excepted" | Standard | spec decision → fix | the next change to `RandomUtils`/`GateElm`/`OpAmpElm`, or a sweep/Monte Carlo concept | candidate |
 | [TD_20261223_140124_agent-manual-checks](#td_20261223_140124_agent-manual-checks--owed-manual-checks-of-the-agent-api-and-mcp-work) | Run the manual checks of the agent API / MCP work that nobody has observed (devmode UI, relays and controlled sources, packaged app, LAN agent, Claude Desktop), then fix what they find | Standard | verify → fix | before the next packaged release or before the stepping code changes ("Run for…"), or on developer request | candidate |
+| [TD_20261223_153334_nwjs-update](#td_20261223_153334_nwjs-update--update-nwjs) | Update NW.js from 0.64.1-mod1 (Chromium 101, 2022) to the current official build | Standard | spec → implement | the developer's decision on the spike, or before the next packaged release | candidate |
+| [TD_20261223_153334_save-to-open-file](#td_20261223_153334_save-to-open-file--save-writes-to-the-open-file) | **Data loss:** Save of an opened file does not write to it: it starts a download and marks the document saved at once | Standard | fix | next; independent of the runtime update | candidate |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
 
@@ -67,13 +69,31 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Idea:** run the checks below, record the results, fix the defects they show.
 - **In devmode, simulation:** relays and controlled sources free-running; `lrc`, `counter`, `alu74181`, `delta-pwm` (labels), the `onanalyze` hook; an analog, a digital and a subcircuit example after the run-stepping changes (RULE_TEST_002).
 - **In devmode, UI:** tab close and hint flow (RULE_TEST_005); editor undo and element IDs; undo menu labels; catalogue under Small Grid; MCP info dialog in EN and UK; the active tab during background operations; transformer drawing (Custom/flip), TappedTransformer handle resize (secondary ≥ 128 px), `ringmod.txt`, `converter.txt`.
-- **"Run for..." (PL_APC Phase 9):** the button, dialog, progress and Stop on an analog, a digital and a subcircuit example; a genuine solver stop and a stop trigger during a run; the speed bar at its limits; exported text and undo unchanged by a run; `npm run test:mcp` after the run-engine extraction.
+- **"Run for..." (PL_APC Phase 9):** the button, dialog, progress and Stop on an analog, a digital and a subcircuit example; a genuine solver stop and a stop trigger during a run; the speed bar at its limits; exported text and undo unchanged by a run. (`test:mcp` after the run-engine extraction passed on NW.js 0.123.0 on 2026-12-23, not on 0.64.1.)
 - **Packaged build:** the instance record is removed on window-manager close and on File → Exit.
 - **MCP rows:** SP_MCP_05_01 hidden window and SP_MCP_05_03 private-network agent ([tests/mcp/README.md](../../tests/mcp/README.md#manual-rows)); SP_MCB_05_01 Claude Desktop over the bridge ([mcp/bridge/README.md](../../mcp/bridge/README.md#manual-rows)), which also keeps [PL_AGS Phase 4](../../docs/agent-skill.plan.md#PL_AGS_P4) and an acceptance criterion of the [epic](../../docs/agent-automation.epic.md) open.
 - **Relevant docs:** steps in the Result blocks of [agent-api.plan.md](../../docs/agent-api.plan.md) and [mcp-server.plan.md](../../docs/mcp-server.plan.md).
 - **Partly covered:** on 2026-12-23 relay, controlled-source, `counter`, `alu74181` and `delta-pwm` examples free-ran headless with no stop and no exception (PL_APC Phase 7). On 2026-10-06 a scripted run in the real NW.js app free-ran `lrc`, `counter` and `alu74181` with no exceptions ([nw_check.mjs](../cache/sparse-spike/nw_check.mjs)); nobody looked at the drawing. Its `ROOT` path is hard-coded and must be set to the checkout.
 - **Feasibility (at capture):** feasible; many devmode rows can be scripted in NW.js under Xvfb first, which leaves the drawing, the window manager, the LAN and Claude Desktop to a person. Needs Maven, `npm install` and `npm run buildgwt`.
 - **Return trigger:** before the next packaged release, before a change to the stepping code (TD_20261005_145712_forced-run), or on developer request.
+
+### TD_20261223_153334_nwjs-update — Update NW.js
+
+> **Status:** candidate — **Created:** 2026-12-23 15:33 — follow-up of [desktop-runtime.spike.md](../../docs/desktop-runtime.spike.md)
+
+- **Trial done 2026-12-23** on 0.123.0: MCP end-to-end 59 rows pass, the 0.64.1 profile is kept, simulation and "Run for" work ([Entry 3](../../docs/desktop-runtime.spike.md)).
+- **Idea:** look at the app by hand on a real display with a separate profile, then change the version, download source and `nw-builder` in `scripts/dev_n_build.js` and `package.json`.
+- **To check:** packaging with `nw-builder`; whether a profile used by the new version still opens in the old one; saving, printing, audio; the archive grows from 68 MB to about 197 MB.
+- **Relevant docs:** [C_PLT](../../docs/platform-bridge.concept.md), [mcp-server.sp.md](../../docs/mcp-server.sp.md), skill `gwt/build-pipeline.md`.
+- **Return trigger:** the developer's decision on the spike, or before the next packaged release.
+
+### TD_20261223_153334_save-to-open-file — Save writes to the open file
+
+> **Status:** candidate — **Created:** 2026-12-23 15:33 — agent-initiated; confirmed the same day on NW.js 0.123.0
+
+- **Observation:** `CirSim.nodeSave` ignores the directory of `filePath` and starts a download with the file's base name; `ActionManager` then clears the modified flag without knowing whether the download was completed. `PathFileAdapter.write` can already write to a path.
+- **Confirmed:** a file opened by path, changed, then Save: the file was unchanged two seconds later, a temporary download file appeared, and the document was already marked as saved. Closing the save dialog without a choice would therefore lose the change unnoticed. Files opened through the file picker were not tried.
+- **Return trigger:** next; it does not depend on the runtime update.
 
 ---
 

@@ -74,7 +74,8 @@ bugs only surface during `buildgwt`, not during IDE/javac.
 4. **NW.js version is pinned** (`nw: "0.64.1-sdk"`, `nw-builder: "4.6.4"`
    in `package.json`). Upgrading requires verifying Web Audio and
    clipboard JSNI adapters (they touch browser APIs that differ between
-   Chromium versions).
+   Chromium versions). Choice of runtime, versions and sizes
+   (2026-12-23): `docs/desktop-runtime.spike.md`.
 5. **Devmode verification requirement** (RULE_TEST_002, RULE_TEST_005):
    after simulator-core or editor changes, exercise an analog, a
    digital, and a subcircuit example in devmode — a GWT compile alone is

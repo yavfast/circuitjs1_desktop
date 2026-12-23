@@ -127,6 +127,7 @@
 - [mcp-agent-bridge.spike.md](mcp-agent-bridge.spike.md) — concluded 2026-10-01: app as MCP server (in-app Streamable HTTP + stdio bridge), JS API gaps, agent tools & skill; feeds epic E_AGT (the interview chose agent-written grid-cell coordinates over the spike's netlist-first recommendation)
 - [circuit-script-language.spike.md](circuit-script-language.spike.md) — concluded 2026-10-02: a language for describing circuits, running simulations and measuring at circuit points; verdict feasible in layers — an experiment layer (SPICE-style measures, spec checks, sweeps/Monte Carlo) over the Agent API, hosted outside the app; target concept not yet created; relates to epic E_AGT
 - [sparse-solver.spike.md](sparse-solver.spike.md) — concluded 2026-10-05: sparse solver for large circuits; verdict: in-engine CPU sparse LU (Gilbert–Peierls + ordering + transversal + refactor, dense path below m ≈ 64) is the lever (100–1000× per factorization at m ≥ 500); WebGPU (absent in NW.js 0.64.1, no f64) and server offload rejected; WASM-KLU conditional; feeds a C_SIM update (PL_SIM backlog TD_20261005_145712_sparse-solver)
+- [desktop-runtime.spike.md](desktop-runtime.spike.md) — concluded 2026-12-23: should NW.js be replaced; verdict: no, update it from 0.64.1-mod1 (Chromium 101) to the current official build; Electron is the fallback with named triggers; Tauri does not fit (no Node for the MCP server, WebKitGTK on Linux)
 
 ## Pre-existing hand-written docs (cross-reference)
 
