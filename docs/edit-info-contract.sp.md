@@ -223,13 +223,13 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 
 | Hook | Default | Purpose |
 |------|---------|---------|
-| `show()` | super+register+defer position/collapse | Attach to DOM. |
-| `hide(boolean)` | save pos/collapse+unregister | Detach. |
+| `show()` | super+register+defer position/collapse | Attach to DOM. A dialog that its owner did not place and that has no stored position is centred. |
+| `hide(boolean)` | save collapse+unregister | Detach. The position is not saved here. |
 | `closeDialog()` | wraps `hide()` | Convenience. |
 | `apply()` | no-op | Subclass commits. |
 | `enterPressed()` | if closeOnEnter: apply+close | Enter key hook. |
 | `getOptionPrefix()` | `null` | Subclass returns storage key; `null` disables persistence. |
-| `endDragging(MouseUpEvent)` | clamp + re-anchor + savePosition | Drag-release. |
+| `endDragging(MouseUpEvent)` | if moved: clamp + re-anchor + savePosition | Drag-release: the only place that stores a position; a click on the caption without movement stores nothing. From then on `isPositionRestored()` is true, so the owner's default placement leaves the dialog alone. |
 
 ## 03. Validation Rules  {#SP_EIC_03}
 
@@ -242,6 +242,7 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 - `ei.newDialog` is read only in `itemStateChanged`; ignored elsewhere.
 - `ei.loadFile` requires `ei.button != null` (dialog short-circuits otherwise).
 - `Dialog.getOptionPrefix() == null` ⇒ position/collapse persistence silently no-ops.
+- A stored position `0,0` counts as none: earlier versions wrote it for dialogs that were never placed, and there the dialog covers the menu. Other default places those versions stored on closing cannot be told from the user's choice and are kept until the next drag.
 - `EditDialog` accepts any `Editable`; `CircuitElm` cast gate on slider sync.
 
 ## 04. State Transitions  {#SP_EIC_04}
@@ -280,7 +281,7 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 | constructed | shown | `show()` | deferred position/collapse |
 | shown | rebuilt | any row set `ei.newDialog` | `apply + clearDialog + buildDialog` |
 | shown | committed | Apply/OK | `setEditValue×N + needAnalyze` |
-| committed-OK | closed | OK after apply | `hide + savePosition` |
+| committed-OK | closed | OK after apply | `hide` |
 | shown | closed | Cancel | `hide`; no revert of live-committed rows |
 
 ## 05. Verification Criteria  {#SP_EIC_05}
@@ -303,6 +304,7 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 | `ei` identity preserved | reference-equal in `getEditInfo`/`setEditValue` pair |
 | `ei.newDialog` one-shot | cleared by `clearDialog` |
 | Position persisted only if `getOptionPrefix() != null` | no-op guard in `savePosition/loadPosition` |
+| Position persisted only after the user dragged the dialog | `savePosition` has one caller, `endDragging` |
 
 ### 05_03. Integration Scenarios  {#SP_EIC_05_03}
 
@@ -322,6 +324,8 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 | TextArea added | any row | `closeOnEnter=false` sticky for dialog life |
 | Two loadFile rows | two SRAMLoadFile in one dialog | shared element id → `document.getElementById` returns first |
 | Dialog w/ no `getOptionPrefix` | — | position/collapse not persisted |
+| Restart after a session with sliders, panel never dragged | `lrc.txt` | the sliders panel is at its default place below Controls, not over the menu |
+| Profile of an earlier version | `SlidersDialog.pos = 0,0` | ignored, default place |
 
 ## 06. Constants  {#SP_EIC_06}
 
@@ -336,3 +340,4 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-23 | §02_06, §03, §05: a dialog position is stored only after a drag; a stored `0,0` is ignored; an unplaced dialog is centred. |

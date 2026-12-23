@@ -3,6 +3,7 @@ package com.lushprojects.circuitjs1.client.dialog;
 import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.dom.client.Document;
 import com.google.gwt.dom.client.Element;
+import com.google.gwt.event.dom.client.MouseDownEvent;
 import com.google.gwt.event.dom.client.MouseUpEvent;
 import com.google.gwt.event.logical.shared.ResizeEvent;
 import com.google.gwt.event.logical.shared.ResizeHandler;
@@ -39,6 +40,10 @@ public class Dialog extends DialogBox {
     private int horizontalAnchorOffsetPx = 0;
     private int verticalAnchorOffsetPx = 0;
 
+    // Position at the start of a drag: a click on the caption also ends in endDragging
+    private int dragStartLeft;
+    private int dragStartTop;
+
     private boolean collapsed = false;
     private Element collapseToggleElement;
 
@@ -61,7 +66,11 @@ public class Dialog extends DialogBox {
 
     @Override
     public void show() {
+        // PopupPanel.show() re-applies its current position (0,0 at first) through setPopupPosition;
+        // that is not a position set by the owner
+        boolean explicit = positionExplicitlySet;
         super.show();
+        positionExplicitlySet = explicit;
         registerShowingDialog(this);
 
         // Wait until it is attached and has measured size.
@@ -75,11 +84,22 @@ public class Dialog extends DialogBox {
     }
 
     @Override
+    protected void beginDragging(MouseDownEvent event) {
+        dragStartLeft = getPopupLeft();
+        dragStartTop = getPopupTop();
+        super.beginDragging(event);
+    }
+
+    @Override
     protected void endDragging(MouseUpEvent event) {
         super.endDragging(event);
+        if (getPopupLeft() == dragStartLeft && getPopupTop() == dragStartTop) {
+            return;
+        }
         clampIntoViewport();
         updateAnchorsFromCurrentPosition();
         savePosition();
+        positionRestored = true;
     }
 
     public void closeDialog() {
@@ -88,7 +108,6 @@ public class Dialog extends DialogBox {
 
     @Override
     public void hide(boolean autoClosed) {
-        savePosition();
         saveCollapsedState();
         unregisterShowingDialog(this);
         super.hide(autoClosed);
@@ -109,10 +128,12 @@ public class Dialog extends DialogBox {
         return null;
     }
 
+    /** @return true when the user chose the position, in this session or an earlier one */
     public boolean isPositionRestored() {
         return positionRestored;
     }
 
+    // Called only for a position the user chose; a default place is not stored
     private void savePosition() {
         String optionPrefix = getOptionPrefix();
         if (optionPrefix != null) {
@@ -135,6 +156,9 @@ public class Dialog extends DialogBox {
                     if (parts.length == 2) {
                         int left = Integer.parseInt(parts[0]);
                         int top = Integer.parseInt(parts[1]);
+                        if (left == 0 && top == 0) {
+                            return; // written by earlier versions for dialogs never placed
+                        }
                         // Don't treat restored position as an explicit caller-set position.
                         super.setPopupPosition(left, top);
                         positionRestored = true;

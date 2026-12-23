@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -146,7 +146,7 @@ class Session {
 
   async key(code, { ctrl = false, shift = false } = {}) {
     const map = {
-      KeyZ: [90, 'z'], KeyY: [89, 'y'], KeyS: [83, 's'], KeyA: [65, 'a'], KeyC: [67, 'c'], KeyV: [86, 'v'], KeyD: [68, 'd'],
+      KeyZ: [90, 'z'], KeyY: [89, 'y'], KeyS: [83, 's'], KeyA: [65, 'a'], KeyC: [67, 'c'], KeyV: [86, 'v'], KeyD: [68, 'd'], KeyP: [80, 'p'],
       Delete: [46, 'Delete'], Escape: [27, 'Escape'], Enter: [13, 'Enter'],
     };
     const [vk, key] = map[code];
@@ -9409,6 +9409,59 @@ async function scenarioAgentEquiv(s) {
   report('AG.agent_equiv', s.exceptions.length === exMark && summary.errors.length === 0 && !(summary.diffs && Object.keys(summary.diffs).length), summary);
 }
 
+// ---------------------------------------------------------------- window_ui
+// window_ui: the sliders panel's place (SP_EIC_02_06) after a restart with the 0,0 an earlier version
+// stored, after a click on its caption and after a drag; printing waits for the picture (SP_MEN_02_01).
+async function scenarioWindowUi(s) {
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const ev = (x) => s.eval(x);
+  const box = (title) => ev(`(() => { const d = [...document.querySelectorAll('.gwt-DialogBox')].find((x) => x.offsetWidth && x.innerText.trim().startsWith(${JSON.stringify(title)})); if (!d) return null; const r = d.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: innerWidth }; })()`);
+  const stored = () => ev(`localStorage.getItem('SlidersDialog.pos')`);
+  const reload = async () => {
+    await s.cdp.send('Page.reload', { ignoreCache: true });
+    await sleep(500);
+    await waitFor(() => s.eval(`typeof CircuitJS1 !== 'undefined' && typeof CircuitJS1.getElementCount === 'function'`), LOAD_TIMEOUT_MS, 'window.CircuitJS1');
+    await s.eval(`(${pageHelpers.toString()})()`);
+    await waitFor(() => s.call('ready'), 20000, 'app ready after reload');
+    await sleep(500);
+  };
+  const mouse = (type, x, y) => s.cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  const atDefault = (p, c) => p && c && p.t === c.b && p.r === p.w - 20;
+
+  await s.call('loadExample', 'lrc.txt');
+  await sleep(1300); // the session is stored one second after the last change
+  await ev(`localStorage.setItem('SlidersDialog.pos', '0,0')`);
+  await reload();
+  let p = await box('Adjustable Sliders'), c = await box('Controls');
+  ck('stored_zero_ignored', atDefault(p, c), { p, c });
+  await mouse('mousePressed', p.l + 60, p.t + 10); await mouse('mouseReleased', p.l + 60, p.t + 10);
+  ck('click_stores_nothing', (await stored()) === '0,0', await stored());
+  await mouse('mousePressed', p.l + 60, p.t + 10);
+  for (const d of [100, 300, 500]) await mouse('mouseMoved', p.l + 60 - d, p.t + 10 + d / 10);
+  await mouse('mouseReleased', p.l + 60 - 500, p.t + 60);
+  const q = await box('Adjustable Sliders');
+  ck('drag_stored', q.l === p.l - 500 && q.t === p.t + 50 && (await stored()) === `${q.l},${q.t}`, { p, q, stored: await stored() });
+  await reload();
+  const again = await box('Adjustable Sliders');
+  ck('drag_restored', again && again.l === q.l && again.t === q.t, { q, again });
+  await ev(`localStorage.removeItem('SlidersDialog.pos')`);
+
+  // a capturing listener sees the frame's load before the application's handler: print is replaced there
+  await ev(`(() => { window.__prints = []; document.addEventListener('load', (e) => { const f = e.target; if (f.tagName !== 'IFRAME') return; f.contentWindow.print = () => { const i = f.contentDocument.querySelector('img'); window.__prints.push({ complete: !!i && i.complete, width: i ? i.naturalWidth : 0 }); f.contentWindow.dispatchEvent(new Event('afterprint')); }; }, true); return true; })()`);
+  const frames = await ev(`document.querySelectorAll('iframe').length`);
+  await s.call('focus');
+  await s.key('KeyP', { ctrl: true });
+  await sleep(500);
+  const prints = await ev('window.__prints');
+  ck('print_has_picture', prints.length === 1 && prints[0].complete && prints[0].width > 0, prints);
+  ck('print_frame_removed', (await ev(`document.querySelectorAll('iframe').length`)) === frames);
+
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'window_ui.json'), JSON.stringify(out, null, 2));
+  report('EIC.window_ui', failed.length === 0, { checks: Object.keys(out.checks).length, failed, details: path.join(OUT_DIR, 'window_ui.json') });
+}
+
 // ---------------------------------------------------------------- user_run
 // user_run: the user's "Run for..." (SP_APC_02_07, 02_09) by DOM events in the visible tab:
 // dialog texts and refusals, the span covered, paused at the end, Stop, cancel by an edit, tab
@@ -9452,6 +9505,9 @@ async function scenarioUserRun(s) {
 
   // dialog: default text, refusals leave time alone and the dialog open
   ck('default_text', (await ev('__runFor.open()')) === '100 ms');
+  // centred, not at the top left corner over the menu (SP_EIC_02_06)
+  const box = await ev('(() => { const r = __runFor.dlg().getBoundingClientRect(); return { dx: Math.abs(r.left + r.width / 2 - innerWidth / 2), dy: Math.abs(r.top + r.height / 2 - innerHeight / 2) }; })()');
+  ck('dialog_centred', box.dx < 3 && box.dy < 3, box);
   let a = await ev('__runFor.state()');
   const refused = [];
   for (const t of ['', 'abc', '0', '-5 ms', '5 V']) refused.push(await ev(`__runFor.submit(${JSON.stringify(t)})`));
@@ -9592,7 +9648,7 @@ async function scenarioUserRun(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -9636,7 +9692,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

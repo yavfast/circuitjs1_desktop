@@ -84,6 +84,15 @@ The release build runs on `0.64.1-mod1`, a third-party size-optimised build of N
 
 ---
 
+### Entry 4 — 2026-12-23 — the same trial driven by mouse and keyboard
+
+NW.js 0.123.0 under Xvfb with the KDE file dialogs, compared with 0.64.1 where something looked wrong.
+
+- **Works:** the native Save As and Open dialogs, "Run for...", drawing, zoom, picture export, clipboard, the unsaved-changes prompt. Audio plays without an error; it was not listened to.
+- **Regression: printing gives an empty page.** 0.64.1 prints the circuit. The application calls `print()` before the picture is loaded; printing after the load shows it on both versions. Fixed the same day in `CirSim.printCanvas` and checked on both versions.
+- **Not caused by the version:** panels that open over the menu; the same on 0.64.1.
+- **Still not checked:** a GPU, Windows, macOS, the packaged build.
+
 ## Alternatives Considered
 
 | # | Approach | Pros | Cons | Verdict |
@@ -109,8 +118,7 @@ The release build runs on `0.64.1-mod1`, a third-party size-optimised build of N
 - The download grows from 68 MB to about 197 MB before packaging.
 
 **Recommendations for the next step:**
-- The trial of Entry 3 found no obstacle. Look at the app by hand on a real display, with a separate profile.
-- Then change the version, the download source and `nw-builder` in the build script, and check settings, sessions, saving, printing and audio.
+- The trials found one obstacle, printing (Entry 4); it is fixed. Change the version, the download source and `nw-builder` in the build script, and check settings, sessions, saving, printing and audio.
 - Do not write an abstraction over the runtime in advance; the bound places are few.
 
 **Artifacts to keep:** —

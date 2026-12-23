@@ -87,7 +87,7 @@ Delivered: per-element Adjustable editor; walks `getEditInfo(i)` skipping `!canC
 
 ### Phase 9 — SlidersDialog [DONE]
 
-Delivered: passive `VerticalPanel` container fed by `AdjustableManager.addSlider/removeSlider`; rows (title, value labels, `Scrollbar`, Edit-Adjustable + Edit-Element buttons); CSS `overflowY:auto`; fallback position right-of-Controls; persistence via `getOptionPrefix="SlidersDialog"`.
+Delivered: passive `VerticalPanel` container fed by `AdjustableManager.addSlider/removeSlider`; rows (title, value labels, `Scrollbar`, Edit-Adjustable + Edit-Element buttons); CSS `overflowY:auto`; default position below Controls, set by `CirSim.updateSlidersDialogPosition`; persistence via `getOptionPrefix="SlidersDialog"`.
 
 ### Phase 10 — SubcircuitDialog [DONE]
 

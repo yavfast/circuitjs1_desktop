@@ -80,7 +80,7 @@ Runtime write:
   Menu toggle               -> OptionsManager.setOptionInStorage(k, newVal)
   EditOptions.setEditValue  -> ColorSettings.setXxx + OptionsManager.set(...)
                             -> DisplaySettings.setDecimalDigits[Short](n, save=true)
-  Dialog close              -> OptionsManager.setOptionInStorage(prefixed.pos, "x,y")
+  Dialog drag end           -> OptionsManager.setOptionInStorage(prefixed.pos, "x,y")
 ```
 
 ## 3. Mechanisms  {#C_USR_03}

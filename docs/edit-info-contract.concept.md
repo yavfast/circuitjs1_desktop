@@ -83,7 +83,7 @@ if any setEditValue set ei.newDialog = true:
 
 **EditDialog.itemStateChanged** — fired by Choice / Checkbox / Button / LoadFile; identifies the changed row by widget-identity match; if the source is a non-newDialog button, runs `apply()` first so pending text edits persist before the button's handler; calls `elm.setEditValue(i, ei)` for the changed row only; if the row set `ei.newDialog`, re-enter `clearDialog + buildDialog`.
 
-**Dialog position/collapse persistence** — `Dialog.show()` defers `ensureInitialPosition / clampIntoViewport / updateAnchorsFromCurrentPosition / ensureCollapseToggle / applyCollapsedState`; on drag-end it re-derives the anchor (nearest corner) and persists; a global resize handler walks `showingDialogs` and re-anchors each.
+**Dialog position/collapse persistence** — `Dialog.show()` defers `ensureInitialPosition / clampIntoViewport / updateAnchorsFromCurrentPosition / ensureCollapseToggle / applyCollapsedState`; on drag-end it re-derives the anchor (nearest corner) and persists the position (only a position the user chose is stored, never a default one); a global resize handler walks `showingDialogs` and re-anchors each.
 
 **EditDialogLoadFile** — hidden `FileUpload` wired via JSNI `.click()`; subclass implements `handle()` consuming the selected file; typically ends by calling `dialogManager.resetEditDialog()` to refresh.
 

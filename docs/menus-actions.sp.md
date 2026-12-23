@@ -62,6 +62,8 @@ Processing logic:
             "circuits"-> load preset file + new tab
         cirSim.repaint()
 
+**print** (`CirSim.doPrint`): draws the circuit in the printable look to a PNG, puts it into a hidden iframe and calls the frame's `print()` from its `load` event, when the picture is decoded. A call before that prints an empty page on current Chromium. The frame is removed on `afterprint`.
+
 ### 02_02. onPreviewNativeEvent  {#SP_MEN_02_02}
 
     FUNCTION onPreviewNativeEvent(e):
@@ -124,3 +126,4 @@ Emits the `$` header line: `dots`, `smallGrid`, `!volts`, `power`, `!showValues`
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-23 | §02_01: printing waits for the picture. |

@@ -36,6 +36,7 @@ import com.google.gwt.core.client.GWT;
 import com.google.gwt.core.client.JavaScriptObject;
 import com.google.gwt.core.client.JsArray;
 import com.google.gwt.core.client.JsArrayString;
+import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.core.client.ScriptInjector;
 import com.google.gwt.dom.client.CanvasElement;
 import com.google.gwt.dom.client.Document;
@@ -901,7 +902,14 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         }
     }
 
+    /** Places the sliders panel below Controls, unless the user chose its position. */
     void updateSlidersDialogPosition() {
+        placeSlidersDialog();
+        // again when the rows added after this call have given the panel its final size
+        Scheduler.get().scheduleDeferred(this::placeSlidersDialog);
+    }
+
+    private void placeSlidersDialog() {
         if (slidersDialog == null || !slidersDialog.isShowing() || slidersDialog.isPositionRestored())
             return;
         int mainWidth = RootLayoutPanel.get().getOffsetWidth();
@@ -912,7 +920,8 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
             top = controlsDialog.getAbsoluteTop() + controlsDialog.getOffsetHeight();
         else
             top = 50;
-        slidersDialog.setPopupPosition(left, top);
+        int maxTop = RootLayoutPanel.get().getOffsetHeight() - slidersDialog.getOffsetHeight();
+        slidersDialog.setPopupPosition(Math.max(left, 0), Math.max(Math.min(top, maxTop), 0));
     }
 
     void updateControlsDialogPosition() {
@@ -946,15 +955,18 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     }
     }-*/;
 
+    // [SP_MEN_02_01] prints from the frame's load event: before it the frame is still empty
     native void printCanvas(CanvasElement cv) /*-{
-		var img    = cv.toDataURL("image/png");
 		var iframe = $doc.createElement("iframe");
-		iframe.src = img;
-		iframe.style = "display:none";
+		iframe.style = "position:fixed;width:0;height:0;border:0";
+		iframe.onload = function() {
+			var contentWindow = iframe.contentWindow;
+			contentWindow.addEventListener('afterprint', function(){iframe.remove()});
+			contentWindow.print();
+		};
+		iframe.srcdoc = '<body style="margin:0"><img style="display:block;max-width:100%" src="'
+			+ cv.toDataURL("image/png") + '"></body>';
 		$doc.body.appendChild(iframe);
-		var contentWindow = iframe.contentWindow;
-		contentWindow.print();
-		contentWindow.addEventListener('afterprint', function(){iframe.remove()});
 	}-*/;
 
     void doPrint() {

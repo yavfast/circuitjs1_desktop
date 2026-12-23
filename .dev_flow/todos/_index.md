@@ -24,6 +24,7 @@ A todo is *deferred*, not committed work. Execution happens later via `/dev-flow
 | [TD_20261223_153334_nwjs-update](#td_20261223_153334_nwjs-update--update-nwjs) | Update NW.js from 0.64.1-mod1 (Chromium 101, 2022) to the current official build | Standard | spec → implement | the developer's decision on the spike, or before the next packaged release | candidate |
 | [TD_20261223_153334_save-to-open-file](#td_20261223_153334_save-to-open-file--save-writes-to-the-open-file) | **Data loss:** Save of an opened file does not write to it: it starts a download and marks the document saved at once | Standard | fix | next; independent of the runtime update | promoted — task_20261223_160427_save-to-open-file (was candidate) |
 | [TD_20261223_160427_agent-json-old-led](#td_20261223_160427_agent-json-old-led--agent-import-rejects-exported-old-leds) | The agent's `importCircuit` rejects the app's own JSON export of circuits with the model `old-default-led` | Trivial–Standard | fix | the next change to agent import or model names | candidate |
+| [TD_20261223_193746_panel-positions](#td_20261223_193746_panel-positions--panels-open-over-the-menu) | After a restart the "Adjustable Sliders" panel covers the menu, the toolbar and the tabs; "Run for..." opens there too; the window title loses the circuit name; the progress line can be cut off | Trivial–Standard | fix | next; before the next packaged release | promoted — task_20261223_195200_print-and-panels (was candidate) |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
 
@@ -70,8 +71,8 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Idea:** run the checks below, record the results, fix the defects they show.
 - **In devmode, simulation:** relays and controlled sources free-running; `lrc`, `counter`, `alu74181`, `delta-pwm` (labels), the `onanalyze` hook; an analog, a digital and a subcircuit example after the run-stepping changes (RULE_TEST_002).
 - **In devmode, UI:** tab close and hint flow (RULE_TEST_005); editor undo and element IDs; undo menu labels; catalogue under Small Grid; MCP info dialog in EN and UK; the active tab during background operations; transformer drawing (Custom/flip), TappedTransformer handle resize (secondary ≥ 128 px), `ringmod.txt`, `converter.txt`.
-- **"Run for..." (PL_APC Phase 9):** the button, dialog, progress and Stop on an analog, a digital and a subcircuit example; a genuine solver stop and a stop trigger during a run; the speed bar at its limits; exported text and undo unchanged by a run. (`test:mcp` after the run-engine extraction passed on NW.js 0.123.0 on 2026-12-23, not on 0.64.1.)
-- **Save (SP_FBR_02_05):** the native Save As dialog: cancel, replacing an existing file; Save on Windows and macOS.
+- **"Run for..." (PL_APC Phase 9):** the button, dialog, progress and Stop on an analog, a digital and a subcircuit example; a genuine solver stop and a stop trigger during a run; the speed bar at its limits; exported text and undo unchanged by a run. Observed 2026-12-23 on two analog examples (NW.js 0.123.0, Xvfb): button, dialog, wrong text, progress, Stop, a run started from free running, an edit during a run; digital and subcircuit examples remain. (`test:mcp` after the run-engine extraction passed on NW.js 0.123.0 on 2026-12-23, not on 0.64.1.)
+- **Save (SP_FBR_02_05):** Save on Windows and macOS. (The native KDE dialog with cancel and replace was observed on 0.123.0 on 2026-12-23.)
 - **Packaged build:** the instance record is removed on window-manager close and on File → Exit.
 - **MCP rows:** SP_MCP_05_01 hidden window and SP_MCP_05_03 private-network agent ([tests/mcp/README.md](../../tests/mcp/README.md#manual-rows)); SP_MCB_05_01 Claude Desktop over the bridge ([mcp/bridge/README.md](../../mcp/bridge/README.md#manual-rows)), which also keeps [PL_AGS Phase 4](../../docs/agent-skill.plan.md#PL_AGS_P4) and an acceptance criterion of the [epic](../../docs/agent-automation.epic.md) open.
 - **Relevant docs:** steps in the Result blocks of [agent-api.plan.md](../../docs/agent-api.plan.md) and [mcp-server.plan.md](../../docs/mcp-server.plan.md).
@@ -84,8 +85,10 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 > **Status:** candidate — **Created:** 2026-12-23 15:33 — follow-up of [desktop-runtime.spike.md](../../docs/desktop-runtime.spike.md)
 
 - **Trial done 2026-12-23** on 0.123.0: MCP end-to-end 59 rows pass, the 0.64.1 profile is kept, simulation and "Run for" work ([Entry 3](../../docs/desktop-runtime.spike.md)).
-- **Idea:** look at the app by hand on a real display with a separate profile, then change the version, download source and `nw-builder` in `scripts/dev_n_build.js` and `package.json`.
-- **To check:** packaging with `nw-builder`; whether a profile used by the new version still opens in the old one; saving, printing, audio; the archive grows from 68 MB to about 197 MB.
+- **Idea:** change the version, download source and `nw-builder` in `scripts/dev_n_build.js` and `package.json`.
+- **Checked 2026-12-23** by mouse and keyboard under Xvfb with the KDE file dialogs: native Save As (cancel, new file, replace declined and accepted), Ctrl+S, Open, "Run for...", drawing, zoom, undo, picture export and clipboard, the unsaved-changes prompt on exit work. Audio plays to its end without an error and the recorded tone is right (159 Hz); nobody listened to it.
+- **Printing** gave an empty page on 0.123.0 (0.64.1 printed the circuit); fixed the same day, checked on both versions ([task](../tasks/task_20261223_195200_print-and-panels.md)). No known obstacle is left.
+- **To check:** packaging with `nw-builder`; whether a profile used by the new version still opens in the old one; a real display with a GPU; Windows and macOS; the archive grows from 68 MB to about 197 MB.
 - **Relevant docs:** [C_PLT](../../docs/platform-bridge.concept.md), [mcp-server.sp.md](../../docs/mcp-server.sp.md), skill `gwt/build-pipeline.md`.
 - **Return trigger:** the developer's decision on the spike, or before the next packaged release.
 
@@ -104,6 +107,18 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Observation:** `exportCircuit` (JSON) and then `importCircuit` of the bundled examples `ledflasher`, `relayctr`, `joule-thief` and `traffic` fails with `invalid_value`: "names no diode model of the session: 'old-default-led'". The export writes an internal model name that `ImportOps` (model name check) does not accept. The other 331 examples pass. A user's open of such a file finds the model.
 - **Relevant docs:** [SP_AGA](../../docs/agent-api.sp.md) §01_13 "Internal", §03_03 "Model names".
 - **Return trigger:** the next change to agent import or model names.
+
+### TD_20261223_193746_panel-positions — Panels open over the menu
+
+> **Status:** promoted — [task_20261223_195200_print-and-panels](../tasks/task_20261223_195200_print-and-panels.md) (was candidate) — **Created:** 2026-12-23 19:37 — agent-initiated, observed on NW.js 0.64.1 and 0.123.0
+
+- **Sliders panel:** start with a circuit that has sliders (the default `lrc`), quit, start again: the panel opens at the top left corner, over the menu, the buttons and the tabs, until it is dragged away. `SlidersDialog.pos` is stored as `0,0` at start-up: `Dialog.hide()` stores the position of a dialog that was never placed, and the next start restores it.
+- **"Run for..." dialog:** opens at the same corner the first time and every time after: `PopupPanel.show()` calls the overridden `setPopupPosition`, which sets `positionExplicitlySet`, so `ensureInitialPosition` never centred. The same holds for `McpServerDialog` and `ShowLogDialog`; the other dialogs call `center()`.
+- **Window title:** after a session restore it is "CircuitJS1 Desktop Mod 1.3.2" without the circuit name until the title next changes.
+- **Progress line:** "Run for: 13%, 262.305 ms of 2 s" runs past the right edge of the window when the info box is narrow (circuit with three scopes, 1300 px).
+- **Fix must also** ignore a stored `0,0`, because existing profiles already hold it.
+- **Relevant docs:** [SP_APC §02_09](../../docs/app-controller.sp.md).
+- **Return trigger:** next; before the next packaged release.
 
 ---
 

@@ -399,7 +399,9 @@ public class DocumentManager {
             } else if (!documents.isEmpty()) {
                 setActiveDocument(documents.get(0));
             }
-            
+            // the names were restored after the activation that set the window title
+            CirSim.changeWindowTitle(activeDocument.circuitInfo.isModified());
+
             return true;
 
         } catch (Exception e) {

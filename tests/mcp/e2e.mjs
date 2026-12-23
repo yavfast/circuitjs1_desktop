@@ -1299,6 +1299,7 @@ async function scenUserSave(R) {
       const st = JSON.parse(await again.ev(`CircuitJS1Agent.debugDocState(${JSON.stringify(d.doc)})`));
       E.ck('linkedAndModified', st.ui.filePath === P('ro/r.txt') && d.modified === true, { p: st.ui.filePath, m: d.modified });
       E.ck('content', (await again.ev('CircuitJS1.getElementCount()')) === 4);
+      E.ck('windowTitle', /^\*r\.txt - /.test(await again.ev('document.title')), await again.ev('document.title'));
       E.done();
     } finally { await again.kill(); }
   } finally {
@@ -2107,7 +2108,7 @@ const SCENARIOS = [
     saveAs: ['SP_FBR_05_01', 'doSaveAs: dialog unanswered -> still modified; path chosen -> written, the next Save goes there; .json stays JSON'],
     changedOutside: ['SP_FBR_05_01', 'doSave: file changed by another program -> question; declined nothing changes, accepted written'],
     badFile: ['SP_FBR_05_01', 'doLoad: prose, an unknown element, a lost connection, not UTF-8, cut JSON -> message, not linked, Save asks for a path, file untouched'],
-    restored: ['SP_FBR_05_01', 'restoreSession: unsaved edit, restart -> still linked and modified'],
+    restored: ['SP_FBR_05_01', 'restoreSession: unsaved edit, restart -> still linked and modified, also in the window title'],
     saveFails: ['SP_FBR_05_01', 'doSave: read-only directory -> message with the reason, still modified, file untouched'],
   } },
   { name: 'files', group: 'default', run: scenFiles, rows: {

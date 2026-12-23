@@ -231,7 +231,7 @@ Slices, their queue, the 20 ms bound and the visible-tab guarantee are those of 
 - An invalid text: the dialog stays open with "Enter a time greater than 0, e.g. 100 ms."
 - Cancel or Esc closes it without a run.
 
-**Progress.** While a user run owns the visible document, the info box has the line "Run for: `<percent>`%, `<elapsed>` of `<span>`". The speed factor "(Nx)" is left out, because the speed bar does not pace the run. With the info box hidden, the Stop state of the button is the only sign.
+**Progress.** While a user run owns the visible document, the info box has the line "Run for: `<percent>`% of `<span>`", short enough for the 160 px beside the scopes. The elapsed time is left out: with no element under the mouse the first line shows the time `t`. The speed factor "(Nx)" is left out, because the speed bar does not pace the run. With the info box hidden, the Stop state of the button is the only sign.
 
 All texts go through `Locale.LS`; Ukrainian strings are added.
 
@@ -383,3 +383,4 @@ Runs keep no saved data. Reverting the "Run for" commit removes the button, dial
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-02 | PL_AGA Phase 10 propagate: §01_01 `timeStepBar`, `mcpServerStatus`; §01_02 fresh object, `scriptSetSimRunning`, per-document `getNodeVoltage`, window-level `oncircuitjsloaded`; new §01_03 `CircuitJS1Agent`; §02_01 pseudo-code ends with `AgentJsBridge.install`; §02_02/§02_03 `cancelAgentRun` first; §02_05 `callLoadedHook` and background-bind hook skip; new §02_06 `clearCircuit`; §03 unknown label reads 0; §04 bootstrap with MCP start and readiness, shutdown; §05 checks. |
 | 2026-12-23 | "Run for" (C_APC §3.3): §01_04–01_05, §02_07–02_09, user-run state, §05 rows, §06 Rollback, §07 decisions. |
+| 2026-12-23 | §02_09: the progress line without the elapsed time (it ran past the window edge). |

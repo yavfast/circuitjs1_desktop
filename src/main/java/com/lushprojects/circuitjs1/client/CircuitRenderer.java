@@ -578,8 +578,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         // [SP_APC_02_09] progress of "Run for"; left out when the element's info fills the list
         if (userRun != null && lineIdx < infoLines.length - 3) {
             infoLines[lineIdx++] = Locale.LS("Run for:") + " "
-                    + (int) (100 * userRun.getElapsed() / userRun.getSpan()) + "%, "
-                    + CircuitElm.getTimeText(userRun.getElapsed()) + " " + Locale.LS("of") + " "
+                    + (int) (100 * userRun.getElapsed() / userRun.getSpan()) + "% " + Locale.LS("of") + " "
                     + CircuitElm.getTimeText(userRun.getSpan());
         }
 
