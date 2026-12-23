@@ -3,19 +3,20 @@
 > **Code:** C_PLT
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-01
+> **Updated:** 2026-12-23
 > **Author:** onboard
 >
 > **Depends on:** none (Layer 0 leaf)
 > **Used by:** `CircuitRenderer`,
 > `CircuitEditor`, `UndoManager`, `CircuitLoader`, `JsonCircuitImporter`
 > (CSS helpers)
-> **Spike:** —
+> **Spike:** [desktop-runtime.spike.md](./desktop-runtime.spike.md)
 > **Specification:** [SP_PLT](./platform-bridge.sp.md)
 > **Plan:** [platform-bridge.plan.md](./platform-bridge.plan.md)
 >
 > Thin glue between the Java/GWT client and the underlying browser / NW.js
-> runtime. `GWTUtils` provides small CSS-on-Widget sugar.
+> runtime. `GWTUtils` provides small CSS-on-Widget sugar. The concept also
+> holds the choice of the desktop runtime (§3.3).
 >
 > **2026-10-01:** `PlatformUtils` (URL opening + runtime probes) was deleted as dead code (no caller; PL_AUDIT_20260930_173830 BL-A01). The URL-opening text below is kept as history and marked *(removed)*.
 
@@ -81,6 +82,26 @@ pair to the underlying DOM style API.
 - `openURLWithSystemCommand` is unimplemented — AI_TODO marker kept.
 - `setStyles` with odd varargs → `IllegalArgumentException`.
 
+### 3.3. Desktop Runtime  {#C_PLT_03_03}
+
+The desktop application is the compiled page inside an official, unmodified
+NW.js build. NW.js was kept and updated rather than replaced; the reasons and
+the conditions for moving to Electron are in the
+[spike](./desktop-runtime.spike.md).
+
+- **One version for everything.** Development, tests and packaging use the
+  same NW.js version, named in one place. Development and tests take the SDK
+  flavour (developer tools, remote debugging), releases the normal one.
+- **Official source.** Builds come from the NW.js download server and their
+  checksums are verified. The earlier size-optimised build of a third party
+  had one release and no security updates.
+- **What this costs.** The Linux download is about three times larger, and there
+  is no build for 32-bit Linux.
+- **Linux x64 first.** It is the supported and tested target; Windows and
+  macOS packages can be built but are not checked for now.
+- **Keeping up.** The version is a plain dependency: raise it, run the
+  end-to-end tests, look at the packaged application.
+
 ## 4. Integration Points  {#C_PLT_04}
 
 ### 4.1. Dependencies  {#C_PLT_04_01}
@@ -103,3 +124,4 @@ pair to the underlying DOM style API.
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
 | 2026-10-01 | `PlatformUtils` deleted (dead code, BL-A01); concept now covers `GWTUtils` only. |
+| 2026-12-23 | §3.3: desktop runtime — official NW.js, one version for development, tests and releases. |

@@ -3,7 +3,7 @@ skill: build-pipeline
 domain: gwt
 topics: [maven, gwt-compile, npm, nw-builder, packaging, java17]
 source: onboard
-updated: 2026-04-18
+updated: 2026-12-23
 ---
 
 # Build Pipeline
@@ -71,10 +71,14 @@ bugs only surface during `buildgwt`, not during IDE/javac.
 3. **Locale fetch can silently fail at runtime** (`circuitjs1.java:50-53`
    `onError` only logs). If a translation file is missing after a
    release, non-English users see raw keys.
-4. **NW.js version is pinned** (`nw: "0.64.1-sdk"`, `nw-builder: "4.6.4"`
-   in `package.json`). Upgrading requires verifying Web Audio and
-   clipboard JSNI adapters (they touch browser APIs that differ between
-   Chromium versions). Choice of runtime, versions and sizes
+4. **NW.js version is pinned** in `package.json` only (`nw:
+   "0.123.0-sdk"`; the build script derives the release version from it,
+   SP_PLT §02_06). To raise it: change `nw` and its `allowScripts` key,
+   `npm install`, `npm run test:mcp`, `npm run build`, start the packaged
+   app, then check printing, Web Audio, clipboard and the native file
+   dialogs (they touch browser APIs that differ between Chromium
+   versions). The binary's folder name contains the version: get the path
+   from `findpath()` of the `nw` package (ESM, asynchronous). Choice of runtime, versions and sizes
    (2026-12-23): `docs/desktop-runtime.spike.md`.
 5. **Devmode verification requirement** (RULE_TEST_002, RULE_TEST_005):
    after simulator-core or editor changes, exercise an analog, a

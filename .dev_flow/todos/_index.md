@@ -21,9 +21,11 @@ A todo is *deferred*, not committed work. Execution happens later via `/dev-flow
 | [TD_20261005_155200_cappar-retry-limit](#td_20261005_155200_cappar-retry-limit--cappartxt-warns-at-analysis) | **Verify first:** example `cappar.txt` warns "Failed to analyze circuit (retry limit)" and needs > 1.5 s wall clock for 1 ms | Trivial–Standard | fix | next validation / FindPathInfo change, or the next example-corpus sweep | candidate |
 | [TD_20261005_220500_run-rng-determinism](#td_20261005_220500_run-rng-determinism--latches-settle-at-random-in-reset-runs) | Reset runs of latch examples (edgedff, jkff, cc2imp, delta-pwm, …) differ between runs: oscillating gates/op-amps draw from the unseeded `RandomUtils`; SP_AGA states runs deterministic "noise sources excepted" | Standard | spec decision → fix | the next change to `RandomUtils`/`GateElm`/`OpAmpElm`, or a sweep/Monte Carlo concept | candidate |
 | [TD_20261223_140124_agent-manual-checks](#td_20261223_140124_agent-manual-checks--owed-manual-checks-of-the-agent-api-and-mcp-work) | Run the manual checks of the agent API / MCP work that nobody has observed (devmode UI, relays and controlled sources, packaged app, LAN agent, Claude Desktop), then fix what they find | Standard | verify → fix | before the next packaged release or before the stepping code changes ("Run for…"), or on developer request | candidate |
-| [TD_20261223_153334_nwjs-update](#td_20261223_153334_nwjs-update--update-nwjs) | Update NW.js from 0.64.1-mod1 (Chromium 101, 2022) to the current official build | Standard | spec → implement | the developer's decision on the spike, or before the next packaged release | candidate |
+| [TD_20261223_153334_nwjs-update](#td_20261223_153334_nwjs-update--update-nwjs) | Update NW.js from 0.64.1-mod1 (Chromium 101, 2022) to the current official build | Standard | spec → implement | the developer's decision on the spike, or before the next packaged release | promoted — task_20261223_225300_nwjs-update (was candidate) |
 | [TD_20261223_153334_save-to-open-file](#td_20261223_153334_save-to-open-file--save-writes-to-the-open-file) | **Data loss:** Save of an opened file does not write to it: it starts a download and marks the document saved at once | Standard | fix | next; independent of the runtime update | promoted — task_20261223_160427_save-to-open-file (was candidate) |
 | [TD_20261223_160427_agent-json-old-led](#td_20261223_160427_agent-json-old-led--agent-import-rejects-exported-old-leds) | The agent's `importCircuit` rejects the app's own JSON export of circuits with the model `old-default-led` | Trivial–Standard | fix | the next change to agent import or model names | candidate |
+| [TD_20261223_225629_mcp-sdk-advisories](#td_20261223_225629_mcp-sdk-advisories--update-the-mcp-sdk) | `npm audit` reports advisories for `@modelcontextprotocol/sdk` 1.31.0 and `zod` 4.6.5, both bundled into the in-app MCP server | Trivial–Standard | fix | the next change to `mcp/`, or before the next packaged release | candidate |
+| [TD_20261223_231700_edit-history-and-modified](#td_20261223_231700_edit-history-and-modified--undo-and-the-modified-mark) | After drawing an element the first Undo changes nothing; a value changed by a slider does not mark the circuit as modified; an unsaved circuit without a file is restored as unmodified | Trivial–Standard | fix | next; before the next packaged release | candidate |
 | [TD_20261223_193746_panel-positions](#td_20261223_193746_panel-positions--panels-open-over-the-menu) | After a restart the "Adjustable Sliders" panel covers the menu, the toolbar and the tabs; "Run for..." opens there too; the window title loses the circuit name; the progress line can be cut off | Trivial–Standard | fix | next; before the next packaged release | promoted — task_20261223_195200_print-and-panels (was candidate) |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
@@ -73,7 +75,7 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **In devmode, UI:** tab close and hint flow (RULE_TEST_005); editor undo and element IDs; undo menu labels; catalogue under Small Grid; MCP info dialog in EN and UK; the active tab during background operations; transformer drawing (Custom/flip), TappedTransformer handle resize (secondary ≥ 128 px), `ringmod.txt`, `converter.txt`.
 - **"Run for..." (PL_APC Phase 9):** the button, dialog, progress and Stop on an analog, a digital and a subcircuit example; a genuine solver stop and a stop trigger during a run; the speed bar at its limits; exported text and undo unchanged by a run. Observed 2026-12-23 on two analog examples (NW.js 0.123.0, Xvfb): button, dialog, wrong text, progress, Stop, a run started from free running, an edit during a run; digital and subcircuit examples remain. (`test:mcp` after the run-engine extraction passed on NW.js 0.123.0 on 2026-12-23, not on 0.64.1.)
 - **Save (SP_FBR_02_05):** Save on Windows and macOS. (The native KDE dialog with cancel and replace was observed on 0.123.0 on 2026-12-23.)
-- **Packaged build:** the instance record is removed on window-manager close and on File → Exit.
+- **Packaged build:** the instance record is removed on window-manager close. (On File → Exit: observed on 0.123.0, 2026-12-23.)
 - **MCP rows:** SP_MCP_05_01 hidden window and SP_MCP_05_03 private-network agent ([tests/mcp/README.md](../../tests/mcp/README.md#manual-rows)); SP_MCB_05_01 Claude Desktop over the bridge ([mcp/bridge/README.md](../../mcp/bridge/README.md#manual-rows)), which also keeps [PL_AGS Phase 4](../../docs/agent-skill.plan.md#PL_AGS_P4) and an acceptance criterion of the [epic](../../docs/agent-automation.epic.md) open.
 - **Relevant docs:** steps in the Result blocks of [agent-api.plan.md](../../docs/agent-api.plan.md) and [mcp-server.plan.md](../../docs/mcp-server.plan.md).
 - **Partly covered:** on 2026-12-23 relay, controlled-source, `counter`, `alu74181` and `delta-pwm` examples free-ran headless with no stop and no exception (PL_APC Phase 7). On 2026-10-06 a scripted run in the real NW.js app free-ran `lrc`, `counter` and `alu74181` with no exceptions ([nw_check.mjs](../cache/sparse-spike/nw_check.mjs)); nobody looked at the drawing. Its `ROOT` path is hard-coded and must be set to the checkout.
@@ -82,7 +84,7 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 
 ### TD_20261223_153334_nwjs-update — Update NW.js
 
-> **Status:** candidate — **Created:** 2026-12-23 15:33 — follow-up of [desktop-runtime.spike.md](../../docs/desktop-runtime.spike.md)
+> **Status:** promoted — [task_20261223_225300_nwjs-update](../tasks/task_20261223_225300_nwjs-update.md) (was candidate) — **Created:** 2026-12-23 15:33 — follow-up of [desktop-runtime.spike.md](../../docs/desktop-runtime.spike.md)
 
 - **Trial done 2026-12-23** on 0.123.0: MCP end-to-end 59 rows pass, the 0.64.1 profile is kept, simulation and "Run for" work ([Entry 3](../../docs/desktop-runtime.spike.md)).
 - **Idea:** change the version, download source and `nw-builder` in `scripts/dev_n_build.js` and `package.json`.
@@ -118,6 +120,24 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Progress line:** "Run for: 13%, 262.305 ms of 2 s" runs past the right edge of the window when the info box is narrow (circuit with three scopes, 1300 px).
 - **Fix must also** ignore a stored `0,0`, because existing profiles already hold it.
 - **Relevant docs:** [SP_APC §02_09](../../docs/app-controller.sp.md).
+- **Return trigger:** next; before the next packaged release.
+
+### TD_20261223_225629_mcp-sdk-advisories — Update the MCP SDK
+
+> **Status:** candidate — **Created:** 2026-12-23 22:56 — agent-initiated, from `npm audit`
+
+- **Observation:** advisories against `@modelcontextprotocol/sdk` ≤ 1.31.0 (memory exhaustion by one request, task sessions, bearer tokens, client redirects) and `zod` < 4.6.6 (memory exhaustion). Fixed versions: 1.32.3 and 4.6.7. Which of them reach this server was not checked; it uses the core `Server` with its own HTTP transport and has no OAuth.
+- **Scope:** raise both versions, rebuild the bundle, `npm run test:mcp-unit` and `npm run test:mcp`. The bridge in `mcp/bridge` has its own dependency list.
+- **Return trigger:** the next change to `mcp/`, or before the next packaged release.
+
+### TD_20261223_231700_edit-history-and-modified — Undo and the modified mark
+
+> **Status:** candidate — **Created:** 2026-12-23 23:17 — agent-initiated, observed on NW.js 0.123.0; the causes are in the application code
+
+- **Undo needs two presses after drawing.** `CircuitEditor.onMouseUp` calls `pushUndo()` after the element is added, so the newest entry equals the present state and the first Undo restores the same circuit. The state before the gesture was already pushed at the mouse press. A fix must keep the agent transaction rules (SP_AGA §04_01) and the held switch.
+- **Slider.** Moving an "Adjustable Sliders" slider changes the value but not the modified mark, so nothing warns before the change is lost.
+- **Restored session.** `DocumentManager.saveSession` stores `modified` only for a document with a file path. A changed circuit that was never saved comes back unmodified, and closing its tab would then not ask (not tried).
+- **Relevant docs:** [SP_DOC §02_04](../../docs/document-model.sp.md#SP_DOC_02_04), [SP_FBR](../../docs/browser-file-bridge.sp.md).
 - **Return trigger:** next; before the next packaged release.
 
 ---

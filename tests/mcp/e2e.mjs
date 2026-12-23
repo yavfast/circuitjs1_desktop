@@ -23,7 +23,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = process.env.PROJECT_DIR || path.resolve(HERE, '..', '..');
 const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(PROJECT, 'target/site'));
-const NW_BIN = process.env.NW_BIN || path.join(PROJECT, 'node_modules/nw/nwjs/nw');
+/** The binary of the installed `nw` package (its folder name contains version, platform and flavour). */
+async function findNw() {
+  try { return await (await import('nw')).findpath(); } catch (e) { return `(package nw: ${e.message})`; }
+}
+const NW_BIN = process.env.NW_BIN || await findNw();
 // Artifacts and every scratch HOME / profile go outside the repository (overwritten on every run)
 const OUT_DIR = path.resolve(process.env.OUT_DIR || path.join(os.tmpdir(), 'circuitjs-mcp-e2e'));
 const VERBOSE = !!process.env.VERBOSE;
@@ -2218,7 +2222,7 @@ async function main() {
   for (const f of ['circuitjs.html', 'scripts/mcp-server.js', 'package.json']) {
     if (!fs.existsSync(path.join(SITE_DIR, f))) { console.error(`HARNESS ERROR: ${path.join(SITE_DIR, f)} missing: run npm run buildgwt`); return 2; }
   }
-  if (!fs.existsSync(NW_BIN)) { console.error(`HARNESS ERROR: NW.js binary ${NW_BIN} missing: run npm install`); return 2; }
+  if (!fs.existsSync(NW_BIN)) { console.error(`HARNESS ERROR: NW.js binary ${NW_BIN} missing: run npm install (or npm rebuild nw)`); return 2; }
   const busy = await busyPorts(SERVER_PORTS);
   if (busy.length) { console.error(`HARNESS ERROR: ports ${busy.join(', ')} are in use (another CircuitJS1 instance?); the rows need ${BASE}..${BASE + RANGE - 1} and ${ALT_PORT} free`); return 2; }
   T = { options: texts('Options'), mcp: texts('MCP Server...'), off: texts('(off)'), save: texts('Save'), close: texts('Close'), copy: texts('Copy') };

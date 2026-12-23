@@ -36,7 +36,7 @@ The circuit lives in the running application, so the application itself serves i
 
 - **Projection, not logic.** Each tool maps to [Agent API](./agent-api.concept.md) operations and adds no circuit logic of its own. A capability missing from the Agent API is added there, not here.
 - **Desktop runtime only.** The endpoint runs in the desktop shell's embedded server-side runtime, which the app page can already reach. A plain browser page cannot listen on a port, so a browser-only build is not an MCP target.
-- **Old embedded runtime.** The shell bundles an older server-side runtime version (Node 18.0.0 at the time of the spike; see the `automation/agent-mcp-surface` skill). Stock MCP server libraries partly do not run on it; the library core does, with a custom transport ([C_MCP_DEC_03](#C_MCP_DEC_03)). Everything the endpoint needs ships inside the application package, because the package carries no separately installed modules.
+- **Old embedded runtime.** The shell bundles an older server-side runtime version (Node 18.0.0 at the time of the spike, 26 since 2026-12-23; see the `automation/agent-mcp-surface` skill). Stock MCP server libraries partly do not run on it; the library core does, with a custom transport ([C_MCP_DEC_03](#C_MCP_DEC_03)). Everything the endpoint needs ships inside the application package, because the package carries no separately installed modules.
 - **Always on, local by default** ([C_MCP_DEC_02](#C_MCP_DEC_02)).
   - The server starts with every app instance.
   - By default it listens on loopback (`127.0.0.1`) and is reachable from the local machine only; the user opens it to the private network by setting the listening address (for example `0.0.0.0`).

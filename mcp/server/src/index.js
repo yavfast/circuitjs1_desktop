@@ -9,7 +9,7 @@
 //   CircuitJS1Mcp.status()                              the status object passed to onStatus
 //
 // Node modules are required lazily: a plain browser build loads the same bundle and must get
-// `disabled` without an error. No `require('crypto')` anywhere: the release runtime's Node has no
+// `disabled` without an error. No `require('crypto')` anywhere: not every NW.js build has
 // OpenSSL (Phase 0); the server needs no random ids (no protocol sessions).
 
 const { createProtocol, PROTOCOL_REVISIONS } = require('./protocol.js');

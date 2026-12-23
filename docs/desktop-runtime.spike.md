@@ -93,6 +93,15 @@ NW.js 0.123.0 under Xvfb with the KDE file dialogs, compared with 0.64.1 where s
 - **Not caused by the version:** panels that open over the menu; the same on 0.64.1.
 - **Still not checked:** a GPU, Windows, macOS, the packaged build.
 
+### Entry 5 — 2026-12-23 — after the update
+
+The project moved to 0.123.0 the same day ([PL_PLT Phase 4](./platform-bridge.plan.md)). The packaged Linux application was checked by mouse, keyboard and MCP.
+
+- `nw-builder` had to go to 4.28.1; its Linux launcher file holds absolute paths, so the build script writes that file.
+- The present Chromium downloads its own components from Google at start; the application switches this off.
+- A profile used by 0.123.0 still opens in 0.64.1.
+- The package is 560 MB unpacked and about 211 MB as tar.gz.
+
 ## Alternatives Considered
 
 | # | Approach | Pros | Cons | Verdict |

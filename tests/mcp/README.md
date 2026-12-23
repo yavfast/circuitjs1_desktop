@@ -2,12 +2,12 @@
 
 `e2e.mjs` checks the in-app MCP server ([SP_MCP](../../docs/mcp-server.sp.md), plan [PL_MCP Phase 4](../../docs/mcp-server.plan.md#PL_MCP_P4)) and the path-based file contracts of the Agent API ([SP_AGA_02_14](../../docs/agent-api.sp.md#SP_AGA_02_14), [PL_AGA Phase 9](../../docs/agent-api.plan.md#PL_AGA_P9)) against a real NW.js instance. Headless Chromium (`tests/live`) has no Node, so it cannot run the server or touch the file system.
 
-Every scenario launches the NW.js SDK binary (`node_modules/nw/nwjs/nw`) on `target/site`. Each launch gets its own scratch `HOME` (instance registry `~/.circuitjs1/instances`, XDG directories) and `--user-data-dir` (preferences in `localStorage`) under `OUT_DIR/run/<launch>/`. The harness never touches the real `~/.circuitjs1`, the real NW profile or the Claude Code configuration. It drives the endpoint with raw JSON-RPC (`fetch`, raw sockets) and the MCP SDK client, and drives the page through CDP (`--remote-debugging-port`). At the end of each scenario it ends the NW process group with SIGTERM, then SIGKILL, and waits until the group is gone, so ports 7311..7330 are free for the next scenario.
+Every scenario launches the NW.js SDK binary of the `nw` package on `target/site`. Each launch gets its own scratch `HOME` (instance registry `~/.circuitjs1/instances`, XDG directories) and `--user-data-dir` (preferences in `localStorage`) under `OUT_DIR/run/<launch>/`. The harness never touches the real `~/.circuitjs1`, the real NW profile or the Claude Code configuration. It drives the endpoint with raw JSON-RPC (`fetch`, raw sockets) and the MCP SDK client, and drives the page through CDP (`--remote-debugging-port`). At the end of each scenario it ends the NW process group with SIGTERM, then SIGKILL, and waits until the group is gone, so ports 7311..7330 are free for the next scenario.
 
 ## Requirements
 
-- Node 22 or later for the harness (built-in `WebSocket`, `fetch`). The app itself runs on the embedded Node 18.0.0 of NW.js.
-- `npm install` at the repository root (NW.js 0.64.1 SDK flavor, `@modelcontextprotocol/sdk` for the SDK client rows).
+- Node 22.12 or later for the harness (built-in `WebSocket`, `fetch`, the `nw` package). The app itself runs on the embedded Node 26 of NW.js.
+- `npm install` at the repository root (NW.js SDK flavor, `@modelcontextprotocol/sdk` for the SDK client rows).
 - A compiled build: `npm run buildgwt` (GWT and `scripts/mcp-server.js` in `target/site/`).
 - Linux with `Xvfb` (Arch `xorg-server-xvfb`, Debian/Ubuntu `xvfb`). The harness starts one Xvfb of its own (`-displayfd`, so no fixed display number) and stops it with SIGTERM, which removes its lock file. Without Xvfb, or with `NW_DISPLAY=1`, the NW windows open on `$DISPLAY`. No window manager is needed.
 - Ports 7311..7330 and 7400 free: close every running CircuitJS1 instance first. The harness exits with code 2 when they are busy.
@@ -33,7 +33,7 @@ Each row prints one line, `PASS|FAIL|SKIP <ID> <title> {json}`. A FAIL lists the
 | Variable | Default | Meaning |
 |---|---|---|
 | `SITE_DIR` | `target/site` | Site root with `circuitjs.html` and `scripts/mcp-server.js` |
-| `NW_BIN` | `node_modules/nw/nwjs/nw` | NW.js binary |
+| `NW_BIN` | the binary of the `nw` package | NW.js binary |
 | `OUT_DIR` | `<os tmpdir>/circuitjs-mcp-e2e` | Scratch homes, profiles, fixtures, `nw.log`/`nw.err` per launch, `results.json` |
 | `NW_DISPLAY` | unset | `1`: use `$DISPLAY` instead of an own Xvfb |
 | `INSPECTOR_PKG` | `@modelcontextprotocol/inspector@latest` | Inspector package for `npx` |

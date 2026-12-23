@@ -3,7 +3,7 @@
 > **Code:** PL_PLT
 > **Status:** completed
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-23
 >
 > **Concept:** [C_PLT](./platform-bridge.concept.md)
 > **Specification:** [SP_PLT](./platform-bridge.sp.md)
@@ -34,6 +34,7 @@ Desktop API / `xdg-open` integration in `openURLWithSystemCommand`.
 - [DONE] Phase 1 — PlatformUtils (URL opening + probes) *(deleted 2026-10-01 as dead code, BL-A01)*
 - [DONE] Phase 2 — GWTUtils (CSS sugar)
 - [backlog] Phase 3 — System-command URL fallback
+- [DONE] Phase 4 — NW.js 0.123.0
 
 ## Phases
 
@@ -52,6 +53,26 @@ Implements: [SP_PLT_02_04](./platform-bridge.sp.md#SP_PLT_02_04)–[SP_PLT_02_05
 Shipped: `setStyle`, `setStyles` (pair validation), plus family helpers
 (flex/display/position family — full list in source).
 
+### Phase 4 — NW.js 0.123.0 [DONE]
+
+Implements: [SP_PLT_02_06](./platform-bridge.sp.md#SP_PLT_02_06)
+
+1. `package.json`: `nw` 0.123.0-sdk with its install approval, `nw-builder` 4.28.1.
+2. `scripts/dev_n_build.js`: version from `package.json`; official download; asynchronous `findpath()`; targets in one table without 32-bit Linux; theme icon in the Linux menu entry; a failed step ends with an error.
+3. `scripts/debug_runner.js` and `tests/mcp/e2e.mjs`: binary through `findpath()`.
+   `war/package.json`: background networking and component updates of Chromium off.
+4. Documents that name the old version or its folder: README, `project.md`, `remote_dbg.md`, `tests/mcp/README.md`, the skills `gwt/build-pipeline` and `automation/agent-mcp-surface`.
+5. Checks: `npm start`, `npm run build`, `npm run test:mcp`, the packaged application, the main functions by mouse and keyboard.
+
+**Decisions (agent, under the developer's full autonomy):**
+
+| Question | Choice | Why |
+|----------|--------|-----|
+| `nw-builder`: keep 4.6.4 or update | update to 4.28.1 | verifies checksums; made for the current macOS bundle layout |
+| 32-bit Linux | dropped | no official build |
+| Windows and macOS | menu items kept, not tested | the developer needs Linux x64 only for now (2026-12-23) |
+| arm64 for Linux and Windows | not added | nobody asked; one table row when needed |
+
 ## Backlog
 
 Items transcribed from the analysis "Issues" section and AI_TODO markers:
@@ -69,3 +90,4 @@ Items transcribed from the analysis "Issues" section and AI_TODO markers:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
+| 2026-12-23 | Phase 4: NW.js 0.123.0. |

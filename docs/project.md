@@ -39,9 +39,11 @@
 ### Prerequisites
 
 - **Java JDK 17+**
-- **Node.js** (for development scripts)
+- **Node.js 22.12+** (for development scripts)
 - **Maven** (for building Java components)
 - (Optional) **Inno Setup** (for building Windows installers)
+
+The application runs on NW.js 0.123.0 (Chromium 160, Node 26). The supported target is Linux x64; packages for Windows and macOS can be built but are not tested. The version is set in `package.json` ([SP_PLT §02_06](./platform-bridge.sp.md#SP_PLT_02_06)).
 
 ### Build and Run
 
@@ -62,14 +64,14 @@
      ```
 
    Notes (NW.js):
-   - `npm start` runs `node scripts/dev_n_build.js --rungwt`, which launches the NW.js binary returned by `require('nw').findpath()` against `./target/site`.
-   - If you need to launch NW.js manually (useful for debugging launch issues), the binary is typically at:
+   - `npm start` runs `node scripts/dev_n_build.js --rungwt`, which launches the NW.js binary of the `nw` package (`findpath()`) against `./target/site`.
+   - If you need to launch NW.js manually (useful for debugging launch issues), use the launcher of the `nw` package:
      ```sh
-     ./node_modules/nw/nwjs/nw ./target/site
+     npx nw ./target/site
      ```
    - If your GPU/driver stack is problematic, try adding Chromium flags:
      ```sh
-     ./node_modules/nw/nwjs/nw ./target/site --disable-gpu
+     npx nw ./target/site --disable-gpu
      ```
 
 3. **Full desktop build (packaging):**

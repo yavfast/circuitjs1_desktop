@@ -4,7 +4,7 @@
 
 ![](screenshot.png)
 
-The source code for offline version of the **Circuit Simulator** with minor modifications based on [modified NW.js](https://github.com/SEVA77/nw.js_mod). It was originally written by Paul Falstad as a Java Applet. It was adapted by Iain Sharp to run in the browser using GWT. The program was modified and compiled to offline version for Windows (x32, x64), Linux (x32, x64) and MacOS (x64, arm64) by Usevalad Khatkevich.
+The source code for offline version of the **Circuit Simulator** with minor modifications based on [NW.js](https://nwjs.io). It was originally written by Paul Falstad as a Java Applet. It was adapted by Iain Sharp to run in the browser using GWT. The program was modified and compiled to offline version for Windows (x32, x64), Linux (x32, x64) and MacOS (x64, arm64) by Usevalad Khatkevich.
 
 This program is distributed by me as a program for education. It is not recommended to use the program for modeling real circuits, since many components in the program are idealized.
 
@@ -55,7 +55,7 @@ The tools you will need to build the project are:
 
 * JDK 17+
 * Maven 3+
-* Node.js with npm
+* Node.js 22.12+ with npm
 
 Install the dependencies in the local `node_modules` folder:
 ```
@@ -73,6 +73,8 @@ npm run full
 ```
 
 *Output folder:* `./out/`
+
+The supported target is Linux x64. Packages for Windows and macOS can be built from the menu of `npm run dev`, but they are not tested at the moment.
 
 Also you can build only the GWT application:
 ```

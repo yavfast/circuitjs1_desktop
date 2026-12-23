@@ -12,9 +12,9 @@ simulation.
 - GWT 2.x (Java → JavaScript compiler, produces `war/circuitjs1/*`)
 - Maven 3+ (`pom.xml` — orchestrates GWT compile + package)
 - Node.js + npm (desktop packaging, devmode scripts, icon/test utilities)
-- NW.js modified (`SEVA77/nw.js_mod`) — desktop runtime that hosts the compiled app
+- NW.js (official build, `package.json`) — desktop runtime that hosts the compiled app
 
-**Runtime targets:** Linux x32/x64, Windows x32/x64, macOS x64/arm64.
+**Runtime targets:** Linux x64 (supported and tested); Windows and macOS packages can be built, untested (SP_PLT §02_06).
 
 ## Top-level Layout
 

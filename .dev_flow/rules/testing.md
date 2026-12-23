@@ -71,7 +71,7 @@ The 2026-09-30 audit found undo loading an empty circuit, paste dropping an elem
 After `npm run buildgwt`, run `npm run test:mcp` (`tests/mcp/e2e.mjs`, see `tests/mcp/README.md`). It launches the real NW.js SDK binary under its own Xvfb with a scratch `HOME` and profile per launch and checks the SP_MCP_05 rows (endpoint, Origin, start-up/shutdown and registry, tools and resources with the "no circuit logic" invariant, sizing, info dialog and settings restarts) and the SP_AGA file rows (real `openFile`/`saveFile`, R1/R2 `openFile` step). Run `npm run test:mcp -- slow` when request or run timeouts change, and `-- clients` (Inspector CLI, Claude Code; auto-SKIP without them) when transport or host-facing behaviour changes. Close running CircuitJS1 instances first: ports 7311..7330 and 7400 must be free. `tests/live` cannot replace it: headless Chromium has no Node, so it runs neither the server nor the file system.
 
 ### Rationale
-The server, the instance registry and the file adapter run only on the NW.js embedded Node 18.0; their defects (a dropped request that hangs, a record left after exit, a staging file left behind, a background `openFile` that disturbs the visible tab) are invisible to a GWT compile, the unit tests and the browser harness.
+The server, the instance registry and the file adapter run only on the Node embedded in NW.js; their defects (a dropped request that hangs, a record left after exit, a staging file left behind, a background `openFile` that disturbs the visible tab) are invisible to a GWT compile, the unit tests and the browser harness.
 
 ---
 

@@ -56,12 +56,12 @@ If you want NW.js to start already connected to a specific channel/server (usefu
 Launch it using the bundled NW binary:
 
 ```bash
-./node_modules/nw/nwjs/nw /absolute/path/to/that/wrapper
+npx nw /absolute/path/to/that/wrapper
 ```
 
-### Troubleshooting: "Cannot open .../nwjs/package.nw"
+### Troubleshooting: "Cannot open .../package.nw"
 
-On Linux, this NW.js build may log an attempt to open `.../nwjs/package.nw` even when an app folder is provided. By itself it can be benign noise.
+On Linux, this NW.js build may log an attempt to open `.../package.nw` even when an app folder is provided. By itself it can be benign noise.
 
 Treat it as a real problem only if you also see errors about your app path (e.g. it cannot open your `target/site` or wrapper), or the window never appears / the agent never connects.
 

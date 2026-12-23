@@ -71,17 +71,17 @@ function parseArgs() {
     return options;
 }
 
-function runWithDebug(target, debugArgs) {
+async function runWithDebug(target, debugArgs) {
     let executablePath;
     let targetPath;
 
     switch (target) {
         case 'devmode':
-            executablePath = require('nw').findpath();
+            executablePath = await (await import('nw')).findpath();
             targetPath = './scripts/devmode';
             break;
         case 'gwt':
-            executablePath = require('nw').findpath();
+            executablePath = await (await import('nw')).findpath();
             targetPath = './target/site';
             break;
         case 'release':
@@ -110,13 +110,7 @@ function runWithDebug(target, debugArgs) {
     let spawnOptions;
 
     if (target === 'release') {
-        // For nw.js_mod release, try different approaches
-        console.log('Note: nw.js_mod has limited debug capabilities due to optimization');
-        console.log('Attempting to capture output through stdio redirection...');
-
-        // Since nw.js_mod may not support standard Chromium debug flags,
-        // we'll focus on capturing any available output
-        spawnArgs = []; // No debug args for nw.js_mod
+        spawnArgs = debugArgs;
         spawnOptions = {
             cwd: '.',
             stdio: 'inherit',
@@ -168,4 +162,7 @@ if (!DEBUG_LEVELS[options.level]) {
 }
 
 const debugArgs = DEBUG_LEVELS[options.level];
-runWithDebug(options.target, debugArgs);
+runWithDebug(options.target, debugArgs).catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

@@ -4,9 +4,9 @@
 // the Maven resource copy puts into target/site. Run with `npm run build:mcp`; scripts/dev_n_build.js
 // runs it before every GWT build and devmode.
 //
-// Target: the embedded Node 18.0.0 / Chromium 101 of NW.js 0.64.1. Node built-ins stay
+// The syntax target below is lower than the embedded Node 26 / Chromium 160 of NW.js 0.123.0. Node built-ins stay
 // `require(...)` calls (the NW page context provides `require`); the bundle must not contain
-// `require("crypto")` — the release runtime's Node has no OpenSSL (PL_MCP Phase 0).
+// `require("crypto")` — the Node of the earlier release runtime (0.64.1-mod1) had no OpenSSL (PL_MCP Phase 0).
 
 const path = require('path');
 const fs = require('fs');
@@ -33,7 +33,7 @@ function buildMcpServer() {
   });
   const text = fs.readFileSync(OUTFILE, 'utf8');
   if (/require\(\s*["'](node:)?crypto["']\s*\)/.test(text)) {
-    throw new Error('mcp-server.js requires Node crypto, which the release runtime lacks');
+    throw new Error('mcp-server.js requires Node crypto, which not every NW.js build has');
   }
   const kb = Math.round(fs.statSync(OUTFILE).size / 1024);
   console.log(`MCP server bundle: ${path.relative(ROOT, OUTFILE)} (${kb} KB, ${Date.now() - t0} ms)`);
