@@ -2903,7 +2903,7 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     void onMouseWheel(MouseWheelEvent e) {
-        wheelDeltaY += e.getDeltaY() * circuitEditor().wheelSensitivity;
+        wheelDeltaY += CirSim.wheelUnits(e.getNativeEvent()) * circuitEditor().wheelSensitivity;
         if (wheelDeltaY > 5) {
             slowDown();
             wheelDeltaY = 0;

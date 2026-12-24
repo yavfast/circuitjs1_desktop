@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | wheel_zoom | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -11461,6 +11461,144 @@ async function scenarioScopeDisplay(s) {
   report('SCP.scope_display', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- wheel_zoom
+// wheel_zoom: the wheel acts on what is under the cursor; a zoom keeps the point under the cursor, stops at its limits
+// without a move and never enlarges on the way out (SP_EDI_02_07); undo leaves the view alone unless the step changed
+// the view or replaced the circuit (SP_UND_02_05).
+async function scenarioWheelZoom(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})()`);
+  await s.eval(`(() => { const C = window.CircuitJS1, I = window.__I;
+    const field = I.field = (o, name) => { for (const k in o) if (k.endsWith('_' + name)) return o[k]; };
+    I.doc = () => I.call(C.getElements()[0], 'getCircuitDocument');
+    I.manager = () => field(I.doc(), 'scopeManager');
+    I.scope = () => field(I.manager(), 'scopes')[0];
+    I.num = (o, k) => (o[k] !== undefined ? o[k] : field(o, k));
+    I.wheelEdits = (on) => { const it = field(I.call(I.doc(), 'getMenuManager'), 'mouseWheelEditCheckItem'); I.call(it, 'setState', on); };
+  })()`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1; try { ${body} } catch (x) { return { exc: 'EXC ' + x }; } })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const view = async () => (await s.call('visibleTab')).view.transform;
+  const same = (a, b, d = 1e-6) => Math.abs(a[0] - b[0]) <= d && Math.abs(a[4] - b[4]) <= d * 1000 && Math.abs(a[5] - b[5]) <= d * 1000;
+  let at, rect, k;
+  const place = async () => { rect = await s.call('canvasRect'); const v = (await s.call('visibleTab')).view, t = v.transform; k = rect.w / v.canvas.width; at = (x, y) => [rect.x + (t[0] * x + t[4]) * k, rect.y + (t[3] * y + t[5]) * k]; };
+  const load = async (lines) => { await s.call('closeDialogs'); await s.eval(`CircuitJS1.setSimRunning(false); CircuitJS1.importCircuit(${JSON.stringify('$ 1 0.000005 10 50 5 50\n' + lines.join('\n') + '\n')}, false); CircuitJS1.setSimRunning(false); true`); await sleep(250); await place(); await s.call('focus'); await s.key('Escape'); };
+  const m = (type, [x, y], extra = {}) => s.cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', ...extra });
+  const hover = async (p) => { await m('mouseMoved', p, { button: 'none' }); await sleep(80); };
+  const wheel = async (p, deltaY, times = 1) => { for (let i = 0; i < times; i++) await m('mouseWheel', p, { button: 'none', deltaX: 0, deltaY }); await sleep(80); };
+  // turns by parts of a notch or by many: the browser of the test makes a notch of every wheel event
+  const turn = async ([x, y], units, times = 1) => { for (let i = 0; i < times; i++) await s.eval(`document.elementFromPoint(${x}, ${y}).dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, view: window, clientX: ${x}, clientY: ${y}, deltaY: ${units * 40}, wheelDeltaY: ${-units * 40} })); true`); await sleep(80); };
+  const drag = async (from, to, extra = {}) => { await hover(from); await m('mousePressed', from, { clickCount: 1, buttons: 1, ...extra }); await sleep(200); for (const f of [.4, .8, 1]) { await m('mouseMoved', [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f], { buttons: 1, ...extra }); await sleep(20); } await m('mouseReleased', to, { clickCount: 1, ...extra, buttons: 0 }); await sleep(100); };
+  const undo = async () => { await s.key('KeyZ', { ctrl: true }); await sleep(150); }, redo = async () => { await s.key('KeyY', { ctrl: true }); await sleep(150); };
+  const lines = () => s.eval(`CircuitJS1.exportCircuit().split('\\n').filter((l) => /^[rw] /.test(l)).join('|')`);
+  const pause = () => sleep(1100); // for a second after a zoom the wheel only zooms
+
+  // over a docked scope the wheel sets the time per division, whatever the plotted element is and the setting says
+  const pot = ['174 200 200 296 200 1 1000 0.5 Resistance', 'r 200 300 296 300 0 1000', 'o 0 64 0 4098 5 0.1 0 1'];
+  const state = () => E(`return { speed: I.num(I.scope(), 'speed'), pot: C.exportCircuit().split('\\n').find((l) => l.startsWith('174 ')), selected: I.num(I.manager(), 'scopeSelected') };`);
+  for (const on of [false, true]) {
+    await load(pot); await E(`I.wheelEdits(${on});`); await pause();
+    const r = await E(`const q = I.field(I.scope(), 'rect'); return [I.num(q, 'x'), I.num(q, 'y'), I.num(q, 'width'), I.num(q, 'height')];`);
+    const p = [rect.x + r[0] + r[2] * .5, rect.y + r[1] + r[3] * .5], a = await state(), v = await view();
+    await hover(p); await wheel(p, 120, 2); // 120 is one notch of a mouse
+    const b = await state();
+    ck(on ? 'scopeOfAPot' : 'scopeWithoutEdits', b.speed === a.speed * 2 && b.pot === a.pot && same(v, await view()), { a, b, v, w: await view() });
+  }
+  // over the element itself the wheel changes it only when the setting says so
+  const body = at(248, 200), before = await state();
+  await hover(body); await wheel(body, 120);
+  ck('potByWheel', (await state()).pot !== before.pot, [before, await state()]);
+  // two notches over a resistor choose the next usual value
+  await load(['r 160 160 256 160 0 1000', 'r 160 256 256 256 0 1000']); await pause();
+  await hover(at(208, 160)); await wheel(at(208, 160), 120, 2);
+  ck('resistorByWheel', (await lines()).startsWith('r 160 160 256 160 0 1200|'), await lines());
+  await s.key('Escape'); await s.call('closeDialogs'); await m('mousePressed', at(208, 160), { clickCount: 1, buttons: 1 }); await m('mouseReleased', at(208, 160), { clickCount: 1 });
+  await E('I.wheelEdits(false);');
+
+  // the point under the cursor stays, steps back lead back, a limit stops the view
+  const two = ['r 160 160 256 160 0 1000', 'r 160 256 256 256 0 1000'];
+  await load(two);
+  const p = [Math.round(rect.x + rect.w * .37), Math.round(rect.y + rect.h * .29)], v0 = await view(), px = (p[0] - rect.x) / k, py = (p[1] - rect.y) / k;
+  const point = (t) => [(px - t[4]) / t[0], (py - t[5]) / t[3]];
+  await hover(p); await turn(p, .25, 12); await wheel(p, 120);
+  const v1 = await view(), g0 = point(v0), g1 = point(v1);
+  ck('cursorPointStays', Math.abs(g0[0] - g1[0]) < 1e-6 && Math.abs(g0[1] - g1[1]) < 1e-6 && Math.abs(v1[0] / v0[0] - Math.exp(-.06)) < 1e-6, { v0, v1, g0, g1 });
+  await wheel(p, -120); await turn(p, -.25, 12);
+  ck('stepsBack', same(v0, await view(), 1e-3), { v0, v1, v2: await view() });
+  for (const [name, dy] of [['Large', -50], ['Small', 50]]) {
+    await turn(p, dy, 7);
+    const a = await view(), q = [rect.x + rect.w * .7, rect.y + rect.h * .5]; await hover(q); await turn(q, dy, 3); await wheel(q, dy, 2);
+    ck('limit' + name, same(a, await view()) && (dy < 0 ? a[0] === 2.5 : Math.abs(a[0] - .2) < 1e-9), [a, await view()]);
+    await hover(p);
+  }
+  // a circuit larger than the window at the usual smallest scale
+  await load(['r 0 0 96 0 0 1000', 'r 16000 12000 16096 12000 0 1000']);
+  const big = await view(); await hover(p); await wheel(p, 40);
+  const less = await view(); await turn(p, 50, 4);
+  const least = await view();
+  ck('largeCircuit', big[0] < .2 && less[0] < big[0] && Math.abs(least[0] / big[0] - .5) < .06, [big[0], less[0], least[0]]);
+
+  // undo of an edit leaves the view alone
+  await load(two); await E('window.__doc = I.doc();');
+  const l0 = await lines();
+  await drag(at(208, 160), at(208, 208));
+  const l1 = await lines(), e0 = await view();
+  await hover(p); await wheel(p, -40, 6);
+  const e1 = await view(); await undo();
+  const l2 = await lines(), e2 = await view(); await redo();
+  ck('undoKeepsView', l1 !== l0 && l2 === l0 && !same(e0, e1) && same(e1, e2) && same(e1, await view()) && (await lines()) === l1, { l0, l1, l2, e0, e1, e2, e3: await view() });
+  // a pan is a step of its own: undo and redo move the view back and forth
+  await place(); await undo();
+  const c = [rect.x + rect.w * .5, rect.y + rect.h * .15];
+  const n0 = await view(); await drag(c, [c[0] + 60, c[1] + 30], { button: 'middle', buttons: 4 });
+  const n1 = await view(); await undo(); const n2 = await view(); await redo();
+  ck('undoOfAPan', !same(n0, n1) && same(n0, n2) && same(n1, await view()), { n0, n1, n2, n3: await view() });
+  // an edit right after a pan: its undo reverts the edit and leaves the pan
+  await place(); const l3 = await lines();
+  await drag(at(208, 256), at(208, 304));
+  const l4 = await lines(), n4 = await view(); await undo();
+  ck('undoAfterAPan', l3 !== l4 && (await lines()) === l3 && same(n4, await view()), { l3, l4, l5: await lines(), n1, n4, n5: await view() });
+  await undo();
+  ck('panBeforeAnEdit', (await lines()) === l3 && same(n0, await view()), { n0, n6: await view() });
+  // a dialog closed without a change does not use up the pan
+  await drag(c, [c[0] + 60, c[1] + 30], { button: 'middle', buttons: 4 }); await place();
+  const r1 = at(208, 160); await hover(r1);
+  for (const clickCount of [1, 2]) { await m('mousePressed', r1, { clickCount, buttons: 1 }); await m('mouseReleased', r1, { clickCount }); }
+  await sleep(200);
+  const opened = await E(`const o = !!I.dlg(); I.press('Cancel'); return o;`);
+  await s.call('focus'); await undo(); await undo();
+  ck('panBeforeADialog', opened === true && same(n0, await view()), { opened, n0, n7: await view() });
+  // Center Circuit too
+  await hover(p); await wheel(p, -40, 6);
+  const c0 = await view(); await s.call('clickMenuPath', [await menuTexts('Edit'), await menuTexts('Center Circuit')]); await sleep(150);
+  const c1 = await view(); await undo();
+  ck('undoOfCenter', !same(c0, c1) && same(c0, await view()), { c0, c1, c2: await view() });
+
+  // a paste into an empty circuit centres it: its undo brings the view back
+  await load([...two, 'r 2000 1500 2096 1500 0 1']); await hover(p); await wheel(p, -120, 5);
+  const q0 = await view(); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); await sleep(150);
+  await E(`I.call(I.field(window.__doc, 'circuitEditor'), 'doPaste', 'r 160 160 256 160 0 50\\nr 160 256 256 256 0 60\\n');`); await sleep(150);
+  const q1 = await view(), q2 = await lines(); await undo();
+  ck('undoOfAPaste', q2.split('|').length === 2 && !same(q0, q1) && (await lines()) === '' && same(q0, await view()), { q0, q1, q2, q3: await view(), l: await lines() });
+
+  // undo of the opening of another circuit brings back the circuit with its view
+  await load(two); await E(`I.call(I.field(I.doc(), 'circuitEditor'), 'pushUndo');`); await hover(p); await wheel(p, -40, 5);
+  const o0 = await view(), l6 = await lines();
+  await E(`I.call(I.field(I.doc(), 'circuitEditor'), 'pushUndo'); C.importCircuit('$ 1 0.000005 10 50 5 50\\nr 3000 3000 3096 3000 0 50\\n', false); C.setSimRunning(false);`);
+  await sleep(150);
+  const o1 = await view(); await undo();
+  const o2 = await view(), l7 = await lines(); await redo();
+  ck('undoOfALoad', !same(o0, o1) && same(o0, o2) && l7 === l6 && same(o1, await view()), { o0, o1, o2, o3: await view(), l6, l7 });
+
+  await E('I.wheelEdits(true); delete window.__I; delete window.__doc;');
+  ck('noExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark, exMark + 3));
+  const failed = Object.keys(out.checks).filter((n) => !out.checks[n]);
+  fs.writeFileSync(path.join(OUT_DIR, 'wheel_zoom.json'), JSON.stringify(out, null, 2));
+  report('EDI.wheel_zoom', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -11742,7 +11880,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -11786,7 +11924,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

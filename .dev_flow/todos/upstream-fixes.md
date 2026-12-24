@@ -237,6 +237,7 @@
 
 - **Return trigger:** the next change to the wheel or zoom code, or a user report.
 - **Relevant docs:** [C_EDI](../../docs/canvas-editor.concept.md) · [C_UND](../../docs/commands-undo.concept.md)
+- **Status note:** done on 2026-12-24 in [task_20261224_185500_wheel-and-zoom](../tasks/task_20261224_185500_wheel-and-zoom.md) ([SP_EDI_02_07](../../docs/canvas-editor.sp.md#SP_EDI_02_07), [SP_UND_02_05](../../docs/commands-undo.sp.md#SP_UND_02_05)).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

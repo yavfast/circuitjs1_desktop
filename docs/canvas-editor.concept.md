@@ -68,7 +68,7 @@ GWT DOM event → CircuitEditorEventHandler → active document's CircuitEditor
               | dragSplitter;  else mouseSelect → findElm / findElmInScope / findElmByPost
   mouseUp:    finalise dragElm (or delete if creationFailed); needAnalyze;
               pushUndo on change; setUnsavedChanges
-  wheel:      scrollValues (element-specific) OR zoomCircuit
+  wheel:      docked scope OR element value OR zoomCircuit (SP_EDI_02_07)
   contextMenu: menuManager.doPopupMenu
   doubleClick: doEditElementOptions(mouseElm)
 

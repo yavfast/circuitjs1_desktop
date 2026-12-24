@@ -536,6 +536,14 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         return event.buttons === 0;
     }-*/;
 
+    /**
+     * How far the wheel was turned: 3 for one notch of a mouse, a part of 1 for a slow touchpad, positive towards
+     * the user. GWT's getDeltaY() of a wheel event tells only the direction, 1 or -1.
+     */
+    public static native double wheelUnits(NativeEvent event) /*-{
+        return event.wheelDeltaY ? -event.wheelDeltaY / 40 : (event.deltaY || 0) / (event.deltaMode ? 1 : 40);
+    }-*/;
+
     public static native void debugger() /*-{ debugger; }-*/;
 
     public static native void js_console(String text)

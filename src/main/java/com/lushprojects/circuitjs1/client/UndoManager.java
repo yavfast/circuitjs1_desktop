@@ -67,6 +67,10 @@ public class UndoManager extends BaseCirSimDelegate {
          * elements used, and cannot say that a built-in name was free.
          */
         private final CircuitModels.Snapshot models;
+        /** The content lifetime of the circuit ([SP_UND_02_05]): another one than now = the circuit was replaced. */
+        private final int contentLifetime;
+        /** The step this entry stands for changed only the view: its undo and redo bring the view back. */
+        private boolean viewStep;
         /** Checkpoint comment; null for user edits ([SP_AGA_01_10] comment). */
         String comment;
         /** Present on sealed agent entries ([SP_AGA_01_10] checkpointId). */
@@ -85,6 +89,7 @@ public class UndoManager extends BaseCirSimDelegate {
             elementIds = document.getDumpedElementIds();
             openMarks = document.getOpenMarks();
             models = document.getModels().snapshot();
+            contentLifetime = document.contentLifetime;
             // The document's own view: the renderer holds it while the document is bound,
             // its saved UI state otherwise.
             double[] t = cirSim.getActiveDocument() == document ? renderer().transform : document.transform;
@@ -106,6 +111,7 @@ public class UndoManager extends BaseCirSimDelegate {
             openMarks = content.openMarks;
             endpoints = content.endpoints;
             models = content.models;
+            contentLifetime = content.contentLifetime;
             copyLabels(labels);
         }
 
@@ -113,6 +119,7 @@ public class UndoManager extends BaseCirSimDelegate {
             comment = labels.comment;
             checkpointId = labels.checkpointId;
             auto = labels.auto;
+            viewStep = labels.viewStep;
         }
 
         /** True when restoring this entry would recreate {@code other}'s circuit, own models, IDs and open marks. */
@@ -242,10 +249,19 @@ public class UndoManager extends BaseCirSimDelegate {
      * touched.
      */
     public void restoreState(UndoItem item) {
-        loadUndoItem(item);
+        loadUndoItem(item, item.viewTransform);
     }
 
     void pushUndo() {
+        pushUndo(false);
+    }
+
+    /** The step of a command that changes only the view ([SP_UND_02_05]). */
+    void pushViewUndo() {
+        pushUndo(true);
+    }
+
+    private void pushUndo(boolean viewStep) {
         // [SP_AGA_04_01] "Agent origin": editor paths reused inside an agent mutation do not push
         // (and never seal); the agent transaction holds the pre-mutation entry.
         CircuitDocument document = getActiveDocument();
@@ -257,7 +273,9 @@ public class UndoManager extends BaseCirSimDelegate {
         // a gesture's tentative entry goes first (it holds the state before the gesture)
         resolveTentativePush();
         gestureInterrupted = gestureActive;
-        pushUserEntry(new UndoItem());
+        UndoItem item = new UndoItem();
+        item.viewStep = viewStep;
+        pushUserEntry(item);
     }
 
     /**
@@ -287,8 +305,23 @@ public class UndoManager extends BaseCirSimDelegate {
             }
         }
         redoStack.removeAllElements();
-        if (!undoStack.isEmpty() && item.sameContent(undoStack.lastElement()))
-            return;
+        if (!undoStack.isEmpty() && item.sameContent(undoStack.lastElement())) {
+            UndoItem newest = undoStack.lastElement();
+            if (newest.comment != null) {
+                return;
+            }
+            if (newest.contentLifetime == item.contentLifetime && newest.viewStep) {
+                if (item.viewStep) {
+                    return; // several pans in a row: back to the view before the first
+                }
+                // the pan keeps a step of its own: many commands push before it is known whether
+                // they change anything
+            } else {
+                // the newest led to no change of the circuit: the later one has the present view
+                // and lifetime (the same file may have been opened again)
+                undoStack.remove(undoStack.size() - 1);
+            }
+        }
         undoStack.add(item);
         trimToMaxDepth(undoStack);
     }
@@ -305,6 +338,9 @@ public class UndoManager extends BaseCirSimDelegate {
      * because a running simulation changes it too (capacitor voltages, scope scales).
      */
     private boolean gestureChanged;
+
+    /** Like {@link #gestureChanged}, for a change of the circuit, not of the view alone. */
+    private boolean gestureEdited;
 
     /** True once an entry of the current gesture was pushed. */
     private boolean gesturePushed;
@@ -347,6 +383,7 @@ public class UndoManager extends BaseCirSimDelegate {
         gestureActive = true;
         gesturePushed = false;
         gestureInterrupted = false;
+        gestureEdited = false;
         tentative = new UndoItem();
     }
 
@@ -358,7 +395,7 @@ public class UndoManager extends BaseCirSimDelegate {
         if (gestureActive && gestureInterrupted) {
             gestureInterrupted = false;
             tentative = new UndoItem();
-            gestureChanged = false;
+            gestureChanged = gestureEdited = false;
         }
     }
 
@@ -368,6 +405,7 @@ public class UndoManager extends BaseCirSimDelegate {
      */
     void noteGestureChange(boolean viewOnly) {
         if (!viewOnly) {
+            gestureEdited = true;
             cancelAgentRun();
         }
         if (!viewOnly || !transactionOpen) {
@@ -412,7 +450,7 @@ public class UndoManager extends BaseCirSimDelegate {
                         && undoStack.lastElement().checkpointId == null;
                 if (transactionOpen || !after.sameContent(before) || !ownEntryOnTop) {
                     tentative = after;
-                    gestureChanged = false;
+                    gestureChanged = gestureEdited = false;
                     gestureInterrupted = false;
                 }
             }
@@ -433,12 +471,13 @@ public class UndoManager extends BaseCirSimDelegate {
      */
     private void resolveTentativePush() {
         UndoItem t = tentative;
-        boolean changed = gestureChanged;
+        boolean changed = gestureChanged, edited = gestureEdited;
         tentative = null;
-        gestureChanged = false;
+        gestureChanged = gestureEdited = false;
         if (t == null || !changed) {
             return;
         }
+        t.viewStep = !edited;
         pushUserEntry(t);
         gesturePushed = true;
     }
@@ -481,7 +520,8 @@ public class UndoManager extends BaseCirSimDelegate {
      * Pops {@code steps} undo entries (there must be at least that many) and restores the last
      * one popped. Each popped entry E moves to the redo stack as the state being left, carrying
      * E's comment, checkpoint ID and auto flag ([SP_AGA_01_10] move rule); only the final state
-     * is loaded. Does not seal: the callers do.
+     * is loaded. The view stays unless one of the steps changed it ([SP_UND_02_05]). Does not
+     * seal: the callers do.
      *
      * @return the {@code ids_regenerated} warning of the restore, or null
      */
@@ -505,10 +545,17 @@ public class UndoManager extends BaseCirSimDelegate {
         Vector<UndoItem> toBefore = new Vector<>(to);
         UndoItem leaving = current;
         UndoItem target = null;
+        double[] view = null;
         for (int i = 0; i < steps; i++) {
             target = from.remove(from.size() - 1);
+            if (target.viewStep) {
+                view = target.viewTransform;
+            }
             to.add(new UndoItem(leaving, target));
             leaving = target;
+        }
+        if (target.contentLifetime != current.contentLifetime) {
+            view = target.viewTransform; // another circuit, which has a view of its own
         }
         if (trimTo) {
             trimToMaxDepth(to);
@@ -516,17 +563,17 @@ public class UndoManager extends BaseCirSimDelegate {
         try {
             if (failNextLoad) {
                 failNextLoad = false;
-                loadUndoItem(target);
+                loadUndoItem(target, view);
                 throw new IllegalStateException("debugFailNextUndoLoad: forced failure after the undo/redo load");
             }
-            return loadUndoItem(target);
+            return loadUndoItem(target, view);
         } catch (RuntimeException e) {
             from.clear();
             from.addAll(fromBefore);
             to.clear();
             to.addAll(toBefore);
             try {
-                loadUndoItem(current);
+                loadUndoItem(current, current.viewTransform);
             } catch (RuntimeException rollbackFailure) {
                 // the original failure propagates; the failed reload is logged and attached to it
                 cirSim.logManager.logError("Undo/redo rollback: reloading the state before the move failed: "
@@ -556,8 +603,11 @@ public class UndoManager extends BaseCirSimDelegate {
         }
     }
 
-    /** @return the {@code ids_regenerated} warning of the restore, or null */
-    String loadUndoItem(UndoItem ui) {
+    /**
+     * @param view the view {@code {scale, tx, ty}} to set, or null to leave the present one
+     * @return the {@code ids_regenerated} warning of the restore, or null
+     */
+    private String loadUndoItem(UndoItem ui, double[] view) {
         // [SP_AGA_03_02] "Undo/redo restore": the import keeps the content lifetime (no counter
         // reset) and gives element i the snapshot's elementIds[i], raising the counters; a count
         // mismatch regenerates the IDs in order with an ids_regenerated warning in the session
@@ -570,13 +620,14 @@ public class UndoManager extends BaseCirSimDelegate {
         } finally {
             document.endElementIdRestore();
         }
+        document.contentLifetime = ui.contentLifetime;
         document.setOpenMarks(ui.openMarks);
         restoreEndpoints(document, ui);
-        if (ui.viewTransform[0] != 0) {
+        if (view != null && view[0] != 0) {
             double[] t = cirSim.getActiveDocument() == document ? renderer().transform : document.transform;
-            t[0] = t[3] = ui.viewTransform[0];
-            t[4] = ui.viewTransform[1];
-            t[5] = ui.viewTransform[2];
+            t[0] = t[3] = view[0];
+            t[4] = view[1];
+            t[5] = view[2];
         }
         return document.takeIdRestoreWarning();
     }
@@ -628,10 +679,11 @@ public class UndoManager extends BaseCirSimDelegate {
             pendingEdits++;
         } else {
             UndoItem newest = undoStack.isEmpty() ? null : undoStack.lastElement();
-            if (newest == null || newest.comment != null || !newest.sameContent(preMutation)) {
-                undoStack.add(preMutation);
-                trimToMaxDepth(undoStack);
+            if (newest != null && newest.comment == null && !newest.viewStep && newest.sameContent(preMutation)) {
+                undoStack.remove(undoStack.size() - 1); // this one has the present view
             }
+            undoStack.add(preMutation);
+            trimToMaxDepth(undoStack);
             redoStack.removeAllElements();
             transactionOpen = true;
             pendingEdits = 1;
@@ -689,7 +741,7 @@ public class UndoManager extends BaseCirSimDelegate {
     /** Document closed: the open transaction is discarded with it ([SP_AGA_04_01]). */
     void discardTransaction() {
         tentative = null;
-        gestureChanged = false;
+        gestureChanged = gestureEdited = false;
         gestureActive = false;
         gestureInterrupted = false;
         closeTransaction();

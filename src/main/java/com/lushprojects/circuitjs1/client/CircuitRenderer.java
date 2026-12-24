@@ -159,17 +159,36 @@ public class CircuitRenderer extends BaseCirSimDelegate {
 
     void zoomCircuit(double zoomIncrement, boolean fromMenu) {
         double oldScale = transform[0];
-        double zoomFactor = zoomIncrement * 0.01;
-        double newScale = Math.max(oldScale + zoomFactor, 0.2);
-        newScale = Math.min(newScale, 2.5);
-        setCircuitScale(newScale, fromMenu);
+        // a step is a ratio, so it looks the same at every scale and the step back leads back;
+        // a scale beyond a limit (a large circuit when centred) is never pushed back to it
+        double newScale = Math.max(oldScale * Math.exp(zoomIncrement * 0.01), Math.min(getMinScale(), oldScale));
+        newScale = Math.min(newScale, Math.max(MAX_SCALE, oldScale));
+        if (newScale != oldScale) {
+            setCircuitScale(newScale, fromMenu);
+        }
+    }
+
+    private static final double MIN_SCALE = 0.2;
+    private static final double MAX_SCALE = 2.5;
+
+    /** The smallest scale of a zoom: a large circuit may shrink to half of the window. */
+    private double getMinScale() {
+        Rectangle bounds = getCircuitBounds();
+        return bounds == null ? MIN_SCALE : Math.min(MIN_SCALE, getFitScale(bounds, circuitArea.height) / 2);
+    }
+
+    /** The scale at which the circuit fills the circuit area down to {@code height}. */
+    private double getFitScale(Rectangle bounds, int height) {
+        // Add some space on edges because bounds calculation is not perfect
+        return Math.min(circuitArea.width / (double) (bounds.width + 140), height / (double) (bounds.height + 100));
     }
 
     void setCircuitScale(double newScale, boolean fromMenu) {
         int zoomCenterX = !fromMenu ? circuitEditor().mouseCursorX : circuitArea.width / 2;
         int zoomCenterY = !fromMenu ? circuitEditor().mouseCursorY : circuitArea.height / 2;
-        int gridX = inverseTransformX(zoomCenterX);
-        int gridY = inverseTransformY(zoomCenterY);
+        // not rounded, or the circuit would creep at every step
+        double gridX = (zoomCenterX - transform[4]) / transform[0];
+        double gridY = (zoomCenterY - transform[5]) / transform[3];
         transform[0] = transform[3] = newScale;
 
         // adjust translation to keep center of screen constant
@@ -782,9 +801,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         }
 
         if (bounds != null) {
-            // Add some space on edges because bounds calculation is not perfect
-            scale = Math.min(circuitArea.width / (double) (bounds.width + 140),
-                    effectiveCircuitHeight / (double) (bounds.height + 100));
+            scale = getFitScale(bounds, effectiveCircuitHeight);
         }
         scale = Math.min(scale, 1.5); // Limit scale for large windows
 

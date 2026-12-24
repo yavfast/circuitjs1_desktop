@@ -3,7 +3,7 @@
 > **Code:** C_UND
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-24
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** C_IOF (io-framework), [C_DOC](./document-model.concept.md)
@@ -28,7 +28,7 @@ The undo engine stores full textual dumps, not inverse commands. This keeps the 
 
 - **Full-snapshot only.** No inverse commands, no deltas. The only merge is the agent transaction: consecutive successful agent mutations of a document share one undo entry until it is sealed ([SP_AGA_04_01](./agent-api.sp.md#SP_AGA_04_01)); user edits never merge.
 - **Dedup on push.** A push equal to the newest entry is skipped; equality (`UndoItem.sameContent`) compares the dump, the element IDs and the open marks.
-- **Transform captured.** The document's own view transform (`{scale, tx, ty}`) is stored in the `UndoItem` — taken from the renderer while the document is bound, from the document's saved `transform` otherwise — and restored after `readCircuit(RC_NO_CENTER)`. Scale 0 means the document had no view yet; such a transform is not restored.
+- **Transform captured.** The document's own view transform (`{scale, tx, ty}`) is stored in the `UndoItem` — taken from the renderer while the document is bound, from the document's saved `transform` otherwise — and restored only by the steps the view belongs to ([SP_UND_02_05](./commands-undo.sp.md#SP_UND_02_05)): an undone edit leaves the view the user has now. Scale 0 means the document had no view yet; such a transform is not restored.
 - **Bounded depth.** At most `MAX_UNDO_DEPTH = 150` entries per stack; the oldest entries are dropped first.
 - **No crash-recovery slot.** The former "Recover Auto-Save" slot (one global `circuitRecovery` localStorage key) was removed on 2026-10-01: its read side had long been disabled while every edit still wrote a full dump. Restoring open tabs on restart is the session-restore job of [C_DOC](./document-model.concept.md); `CirSim` deletes the stale key once at startup.
 - **Redo cleared on every push.** A new edit always invalidates the redo path.
@@ -131,3 +131,4 @@ doRedo(): symmetric (redo(1)).
 | 2026-10-01 | Crash-recovery slot ("Recover Auto-Save") removed — developer decision, PL_AUDIT_20260930_173830 BL-C01. |
 | 2026-10-02 | PL_AGA Phase 10 propagate: snapshot captured from the manager's own document through the default exporter with element IDs, open marks, endpoints and own view transform; `sameContent` dedup, 150-entry cap; agent transaction (merge, seal, no-net drop), tentative gesture push and `splitGesture`; load with ID-restore bracket, open marks, endpoint re-apply and failure rollback; seed seals first; background restore; API surface and `Undo: <comment>` menu labels. |
 | 2026-12-24 | §3.1: one history step per mouse edit, none for a press that changes nothing. |
+| 2026-12-24 | Undo and redo of an edit leave the view alone; a pan, Center Circuit and the replacement of the circuit restore it. |

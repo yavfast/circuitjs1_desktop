@@ -270,9 +270,20 @@ public class Scrollbar extends Composite implements
 
     public void onMouseWheel(MouseWheelEvent e) {
         e.preventDefault();
-        if (enabled)
-            setValue(val + e.getDeltaY() / 3);
+        if (!enabled) {
+            return;
+        }
+        double steps = CirSim.wheelUnits(e.getNativeEvent()) / 3; // one step for a notch
+        wheelRest = steps * wheelRest < 0 ? steps : wheelRest + steps;
+        int whole = (int) (wheelRest + Math.copySign(1e-9, wheelRest));
+        if (whole != 0) {
+            wheelRest -= whole;
+            setValue(val + whole);
+        }
     }
+
+    /** The part of a step the wheel was turned by so far (a touchpad). */
+    private double wheelRest;
 
     public void onClick(ClickEvent e) {
 //		GWT.log("Click");

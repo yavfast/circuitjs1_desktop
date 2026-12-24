@@ -335,7 +335,7 @@ public class ActionManager extends BaseCirSimDelegate {
             circuitEditor().doSelectAll();
 
         if (item == "centrecircuit") {
-            circuitEditor().pushUndo();
+            circuitEditor().pushViewUndo();
             renderer().centreCircuit();
         }
         if (item == "flipx") {

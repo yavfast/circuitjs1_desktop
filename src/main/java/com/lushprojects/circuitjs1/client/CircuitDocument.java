@@ -233,8 +233,16 @@ public class CircuitDocument {
         elementIdRegistry.raise(id);
     }
 
+    /**
+     * The number of the present content lifetime: another one after the circuit was replaced (a
+     * load, a clear), the former one again after the undo of that ([SP_UND_02_05]).
+     */
+    int contentLifetime;
+    private int lastContentLifetime;
+
     /** Starts a new content lifetime ([SP_AGA_04_03]): all ID counters reset. */
     public void resetElementIds() {
+        contentLifetime = ++lastContentLifetime;
         elementIdRegistry.reset();
         drawFailures.clear();
     }

@@ -3,7 +3,7 @@
 > **Code:** SP_UND
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_UND](./commands-undo.concept.md)
 > **Depends on specs:** SP_IOF, SP_DOC
@@ -19,7 +19,9 @@
 | Field | Type | Required | Constraints | Description |
 |-------|------|----------|-------------|-------------|
 | dump | String | yes | non-empty | Full circuit dump of the manager's own document from the default (text) exporter. |
-| viewTransform | double[3] | yes | scale ≥ 0 | `{scale, tx, ty}` of the document's own view (renderer `transform[0/4/5]` while bound, `document.transform` otherwise); scale 0 = no view, not restored. |
+| viewTransform | double[3] | yes | scale ≥ 0 | `{scale, tx, ty}` of the document's own view (renderer `transform[0/4/5]` while bound, `document.transform` otherwise); scale 0 = no view, not restored. Restored by some steps only (§02_05). |
+| viewStep | bool | yes | default false | The step changed only the view (a pan, Center Circuit). A label: moves with comment and checkpointId to the entry of the other stack. |
+| contentLifetime | int | yes | — | Number of the content lifetime of the circuit; `CircuitDocument.resetElementIds()` starts a new one (a load, a clear), a restore brings back the entry's. |
 | elementIds | String[] | yes | — | IDs of the dumped elements in dump order (`getDumpedElementIds`), [SP_AGA_01_10](./agent-api.sp.md#SP_AGA_01_10). |
 | openMarks | String[] | yes | — | Open marks of the snapshot ([SP_AGA_01_12](./agent-api.sp.md#SP_AGA_01_12)). |
 | endpoints | int[][] | yes | aligned with `elementIds` | `{x1, y1, x2, y2}` per dumped element; re-applied where the text reload rewrote them. |
@@ -59,7 +61,7 @@ Purpose: Record current state before a mutation.
             undoStack.pop()                    -- sealed agent entry without net change
         redoStack.clear()
         IF undoStack not empty AND item.sameContent(undoStack.last()):
-            RETURN                             -- dedup
+            §02_05: RETURN, or undoStack.pop(), or go on   -- dedup
         undoStack.push(item); trimToMaxDepth(undoStack)
 
     FUNCTION pushUndoForGesture():             -- CircuitEditor.onMouseDown
@@ -101,21 +103,22 @@ Purpose: Record current state before a mutation.
         leaving = current
         REPEAT steps: target = from.pop(); to.push(copy of leaving's content with target's labels); leaving = target
         IF redo: trimToMaxDepth(to)
-        TRY: RETURN loadUndoItem(target)       -- ids_regenerated warning or null
-        CATCH e: restore both stacks; loadUndoItem(current) (a failure is logged, attached as suppressed); RETHROW e
+        TRY: RETURN loadUndoItem(target, view)       -- ids_regenerated warning or null
+        CATCH e: restore both stacks; loadUndoItem(current, current.viewTransform) (a failure is logged, attached as suppressed); RETHROW e
 
-    FUNCTION loadUndoItem(item):               -- always the manager's own document
+    FUNCTION loadUndoItem(item, view):         -- view: §02_05; always the manager's own document
         document.beginElementIdRestore(item.elementIds)
         TRY: circuitLoader.readCircuit(item.dump, RC_NO_CENTER)
         FINALLY: document.endElementIdRestore()
         document.setOpenMarks(item.openMarks)
         re-apply item.endpoints that differ (only when count and IDs match one to one)
-        IF item.viewTransform.scale != 0:
+        document.contentLifetime = item.contentLifetime
+        IF view != null AND view.scale != 0:
             t = renderer.transform IF document is bound ELSE document.transform
             t[0] = t[3] = scale; t[4] = tx; t[5] = ty
         RETURN document.takeIdRestoreWarning()
 
-During the restore the import keeps the ID counters and gives element i `elementIds[i]`; a count mismatch regenerates the IDs in order with an `ids_regenerated` warning ([SP_AGA_03_02](./agent-api.sp.md#SP_AGA_03_02)). `captureState()` returns an unpushed `UndoItem`; `restoreState(item)` is `loadUndoItem(item)` without touching the stacks ([SP_AGA_03_04](./agent-api.sp.md#SP_AGA_03_04)). The menu shows `Undo: <comment>` / `Redo: <comment>` when `getUndoComment()` / `getRedoComment()` is non-null.
+During the restore the import keeps the ID counters and gives element i `elementIds[i]`; a count mismatch regenerates the IDs in order with an `ids_regenerated` warning ([SP_AGA_03_02](./agent-api.sp.md#SP_AGA_03_02)). `captureState()` returns an unpushed `UndoItem`; `restoreState(item)` is `loadUndoItem(item, item.viewTransform)` without touching the stacks ([SP_AGA_03_04](./agent-api.sp.md#SP_AGA_03_04)). The menu shows `Undo: <comment>` / `Redo: <comment>` when `getUndoComment()` / `getRedoComment()` is non-null.
 
 ### 02_03. Recovery slot (removed)  {#SP_UND_02_03}
 
@@ -125,6 +128,19 @@ Removed 2026-10-01 (PL_AUDIT_20260930_173830 BL-C01): no `recovery` field, no `w
 
     FUNCTION clearStacks(): undoStack.clear(); redoStack.clear()
     FUNCTION resetAndSeedFromCurrentCircuit(): sealTransaction(); tentative = null; clearStacks; pushUndo()
+
+### 02_05. The view in the history  {#SP_UND_02_05}
+
+Purpose: undo reverts the circuit, not the place the user looks at.
+
+- The view of `move(from, to, steps)`: when the target has another `contentLifetime` than the document, `target.viewTransform` (the undo or redo of a load: another circuit, with a view of its own). Otherwise the `viewTransform` of the last popped entry with `viewStep`. Otherwise the present view stays.
+- `pushViewUndo()` (Center Circuit) and a gesture that only panned push an entry with `viewStep`. The wheel and the zoom commands are no steps.
+- `pushViewUndo()` is also the push of a paste into an empty circuit, which centres it. Right after a pan of the empty circuit both are one step.
+- An entry equal to the newest one takes its place: that one led to no change, and the later one has the present view. Exceptions: the newest has a comment (nothing is added); both are view steps (the first stays: undo leads back to the view before the first pan); the newest is a view step and the new one is not (added, the pan stays a step of its own: many commands push before they know whether they change anything). The same holds for the first agent mutation.
+- Undo of a pan also takes back a zoom made after it.
+- The rules hold for the agent's `undo`, `redo` and `restoreCheckpoint`. `restoreState` and the rollback of a failed load put back the whole state, the view included.
+
+Decision (2026-12-24): before, every undo restored the view saved with its entry, so Ctrl+Z after a zoom changed the zoom (sharpie7/circuitjs1#1053). Not restoring any view (upstream `b19860b3`, where a pan is no step) would leave the entries of a pan and of Center Circuit without an effect.
 
 ## 03. Validation Rules  {#SP_UND_03}
 
@@ -162,7 +178,7 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 | Invariant | Verification |
 |-----------|--------------|
 | redo always empty after pushUndo | inspect redoStack after edit |
-| consecutive entries with the same content (`sameContent`) collapse | inspect undoStack size |
+| consecutive entries with the same content (`sameContent`) collapse, except an edit after a view step (§02_05) | inspect undoStack size |
 
 ### 05_03. Edge Cases  {#SP_UND_05_03}
 
@@ -170,7 +186,8 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 |------|-------|----------|
 | Gesture that places or moves an element | mouseDown … mouseUp, circuit running | one entry (the state before the press); one Undo reverts it |
 | Press that changes nothing | select click, rubber band | no entry; redo kept; an open transaction stays open |
-| Pan | drag of the view | one entry (deduped against an equal newest entry); none while a transaction is open |
+| Pan | drag of the view | one entry with `viewStep` (several pans in a row share the first one); none while a transaction is open |
+| Undo after a zoom | edit, wheel, Ctrl+Z | the edit is reverted, the zoom stays |
 | Switch click | toggle, or press and release of a momentary switch | no entry; a drag that starts on the switch is one entry |
 | Key while the button is held | Ctrl+Z or Delete while drawing an element | the element placed at mouse-up has its own entry |
 | doUndo / doRedo with an empty stack | Ctrl+Z | nothing changes, the modified mark included |
@@ -189,3 +206,4 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 | 2026-10-01 | SP_UND_02_03 recovery slot removed (BL-C01). |
 | 2026-10-02 | PL_AGA Phase 10 propagate: UndoItem fields (viewTransform, elementIds, openMarks, endpoints, labels) and invariants; manager state (transaction, tentative, gestureActive, 150 cap); pushUndo / gesture / doUndo / undo(n) / loadUndoItem pseudo-code; seed seals first; agent-transaction transitions (ref SP_AGA_04_01); edge cases (conditional two entries, own document, transformer endpoints, ids_regenerated, load rollback). |
 | 2026-12-24 | §01_02, §02_01, §04, §05_03: a gesture gives one entry, and only when it changed something (`noteGestureChange`); the push at mouse-up removed; `doUndo`/`doRedo` report whether they did anything. |
+| 2026-12-24 | §02_05 added: which steps restore the view; §01 `viewStep`, `contentLifetime`; §02_02, §05_03 follow. |

@@ -214,7 +214,7 @@ Undo entry extension (added to every undo entry, user or agent):
 |-------|------|---------|-------------|
 | elementIds | ElementId[] | — | IDs of the snapshot's elements in snapshot order |
 | openMarks | PostRef[] | [] | Open marks of the snapshot |
-| viewTransform | number[3] | — | The snapshot document's own view scale/offset (replaces the session renderer transform) |
+| viewTransform | number[3] | — | The snapshot document's own view scale/offset; restored by the steps it belongs to ([SP_UND_02_05](./commands-undo.sp.md#SP_UND_02_05)) |
 | comment | string? | absent | Checkpoint comment; absent for user edits |
 | checkpointId | CheckpointId? | absent | Present on sealed agent entries |
 | auto | bool | false | true when sealed automatically |
@@ -707,7 +707,7 @@ Errors: `invalid_value` (empty, too long, or multi-line comment); `busy`.
 
 Rules:
 - **Auto-seal.** An open transaction is sealed automatically before `undo` and `restoreCheckpoint` (`auto = true`, comment `"agent edits (auto)"`).
-- **Restore.** Restoring an entry restores its circuit text, `elementIds`, `openMarks` and `viewTransform` ([§03_02](#SP_AGA_03_02)).
+- **Restore.** Restoring an entry restores its circuit text, `elementIds` and `openMarks` ([§03_02](#SP_AGA_03_02)). The view the user has stays, unless the step changed only the view or replaced the circuit ([SP_UND_02_05](./commands-undo.sp.md#SP_UND_02_05)).
 
 Errors: `nothing_to_undo`, `nothing_to_redo` (fewer entries than `steps`; nothing is undone); `unknown_checkpoint` (not in the undo stack); `busy`.
 
@@ -968,7 +968,7 @@ The protected state:
 - adjustable sliders and control rows;
 - hint;
 - centring on load;
-- undo/redo view restore;
+- undo/redo view restore (since 2026-12-24 by [SP_UND_02_05](./commands-undo.sp.md#SP_UND_02_05));
 - the analysis request;
 - the stop state;
 - the modified-flag, file-name and title setters;
@@ -1624,3 +1624,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-24 | §03_01 Replaced end: the end of a potentiometer, SCR or triac beside the axis is kept and places the third pin (SP_ELB_01_05) |
 | 2026-12-24 | §01_13 Subcircuit source: labels with different texts on one node are separate pins, no longer an error (task_20261224_144800_subcircuit-inner) |
 | 2026-12-24 | Stop trigger of a run: fires at a crossing ([SP_EIO_02_04](./elements-io-probes-meters.sp.md#SP_EIO_02_04)) |
+| 2026-12-24 | §01_10, §02_13: undo and redo of an edit leave the view alone (SP_UND_02_05) |

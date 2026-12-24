@@ -176,6 +176,25 @@ Purpose: Flip X, Flip Y and Flip XY turn elements into their mirror image, so a 
 | Switch2Elm, MBBSwitchElm | 8 | §02_01 of the switches |
 | CustomTransformerElm | 1 | [SP_EMG_03_01](./elements-magnetics-transmission.sp.md#SP_EMG_03_01) |
 
+### 02_07. Wheel and zoom  {#SP_EDI_02_07}
+
+Purpose: the wheel acts on what is under the cursor, and a zoom moves nothing it should not.
+
+- **Amount.** `CirSim.wheelUnits(event)`: 3 for one notch of a mouse, fractions for a touchpad, positive towards the user. Never `getDeltaY()` of a GWT wheel event: it tells the direction only. One notch moves a slider by one step; two notches step the value of a resistor, capacitor or inductor, and the time per division of a scope (at `wheelSensitivity` 1).
+- **Target**, the first that applies:
+
+| Under the cursor | Condition | Effect |
+|---|---|---|
+| a docked scope | none | its time per division; never the plotted element |
+| PotElm, VarRailElm, LDRElm, ThermistorNTCElm | editing by the wheel is on | the built-in slider |
+| ResistorElm, CapacitorElm, InductorElm | editing by the wheel is on | the value pop-up opens and takes the next events; no zoom |
+| anything else | no dialog is open | zoom |
+
+  Editing by the wheel is on when "Edit Values With Mouse Wheel" is checked, "Disable Editing" is not, and the last zoom was over a second ago.
+- **Zoom step.** `scale *= exp(units * wheelSensitivity / 100)`, `units` at most 50; the menu uses ±20. A ratio, so steps back lead back to the same view.
+- **Fixed point.** The point of the circuit under the cursor (from the menu: in the middle of the circuit area) stays, computed without rounding.
+- **Limits.** 0.2 to 2.5. For a circuit so large that half of its fitting scale is below 0.2, that half is the lower limit. At a limit nothing changes, the position included. A scale already beyond a limit is not pushed back to it.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -238,3 +257,4 @@ Purpose: Flip X, Flip Y and Flip XY turn elements into their mirror image, so a 
 | 2026-12-24 | §02_04: failures while drawing, the stopped element last, the measured speed, info lines. |
 | 2026-12-24 | §02_05 added: what a gesture takes and when it ends; §01_01, §01_02, §04_01, §05_03 follow. |
 | 2026-12-24 | §02_06 added: mirroring. |
+| 2026-12-24 | §02_07 added: wheel and zoom. |

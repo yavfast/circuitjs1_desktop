@@ -950,15 +950,16 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
 
         if (!zoomOnly) {
-            scrollValues(event.getNativeEvent().getClientX(), event.getNativeEvent().getClientY(), event.getDeltaY());
+            scrollValues(event.getNativeEvent().getClientX(), event.getNativeEvent().getClientY(), CirSim.wheelUnits(event.getNativeEvent()));
         }
 
-        if (mouseElm instanceof MouseWheelHandler && !zoomOnly) {
-            ((MouseWheelHandler) mouseElm).onMouseWheel(event);
-        } else if (scopeManager().scopeSelected != -1 && !zoomOnly) {
+        // the docked scope first: mouseElm is the plotted element there. Its time per division is no edit.
+        if (scopeManager().scopeSelected != -1) {
             scopeManager().scopes[scopeManager().scopeSelected].onMouseWheel(event);
+        } else if (mouseElm instanceof MouseWheelHandler && !zoomOnly) {
+            ((MouseWheelHandler) mouseElm).onMouseWheel(event);
         } else if (!cirSim.dialogIsShowing()) {
-            double zoomDelta = -event.getDeltaY() * wheelSensitivity;
+            double zoomDelta = -CirSim.wheelUnits(event.getNativeEvent()) * wheelSensitivity;
             zoomDelta = Math.max(-50, Math.min(50, zoomDelta));
             renderer().zoomCircuit(zoomDelta, false);
             zoomTime = System.currentTimeMillis();
@@ -998,7 +999,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     ScrollValuePopup scrollValuePopup;
 
-    void scrollValues(int x, int y, int deltay) {
+    void scrollValues(int x, int y, double deltay) {
         if (mouseElm != null && !cirSim.dialogIsShowing() && scopeManager().scopeSelected == -1) {
             if (mouseElm instanceof ResistorElm || mouseElm instanceof CapacitorElm
                     || mouseElm instanceof InductorElm) {
@@ -1165,6 +1166,12 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.enableUndoRedo();
     }
 
+    /** The undo step of a command that changes only the view. */
+    void pushViewUndo() {
+        undoManager().pushViewUndo();
+        cirSim.enableUndoRedo();
+    }
+
     void doUndo() {
         boolean undone = undoManager().doUndo();
         cirSim.enableUndoRedo();
@@ -1270,10 +1277,14 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             }
         }
 
-        pushUndo();
+        int oldSize = simulator().elmList.size();
+        if (oldSize > 0) {
+            pushUndo();
+        } else {
+            pushViewUndo(); // the paste into an empty circuit centres it
+        }
         clearSelection();
         Rectangle oldBoundingBox = getBoundingBoxOfCircuit();
-        int oldSize = simulator().elmList.size();
         int flags = CircuitConst.RC_RETAIN;
         if (oldSize > 0) {
             flags |= CircuitConst.RC_NO_CENTER;
