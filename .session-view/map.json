@@ -1,0 +1,614 @@
+{
+  "version": 1,
+  "objects": [
+    {
+      "id": "app",
+      "name": "Simulator application",
+      "kind": "component",
+      "about": "The circuit simulator: Java code compiled to JavaScript",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/*.gwt.xml",
+        "src/main/java/com/lushprojects/circuitjs1/client/*.java"
+      ]
+    },
+    {
+      "id": "app.shell",
+      "name": "Application shell",
+      "kind": "module",
+      "about": "Start-up, tabs, menus, commands, dialog routing and settings",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/CirSim.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/BaseCirSim*.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/circuitjs1.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/*Manager.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/*Settings*.java"
+      ]
+    },
+    {
+      "id": "app.document",
+      "name": "Circuit document",
+      "kind": "module",
+      "about": "One open circuit: its elements, history, own models and loading",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitDocument.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/DocumentScope.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitLoader.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitInfo.java"
+      ]
+    },
+    {
+      "id": "app.simulation",
+      "name": "Simulation engine",
+      "kind": "module",
+      "about": "Builds the circuit equations and solves them step by step",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitSimulator.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitMath.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/solver/**",
+        "src/main/java/com/lushprojects/circuitjs1/client/run/**"
+      ]
+    },
+    {
+      "id": "app.elements",
+      "name": "Circuit elements",
+      "kind": "module",
+      "about": "Resistors, sources, transistors, chips and every other part of a circuit",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/element/**",
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitElmCreator.java"
+      ]
+    },
+    {
+      "id": "app.models",
+      "name": "Component models",
+      "kind": "module",
+      "about": "Named diode, transistor, logic and subcircuit models of the session and of each circuit",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/*Model.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/ModelCatalogue.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitModels.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/ModelNaming.java"
+      ]
+    },
+    {
+      "id": "app.formats",
+      "name": "Circuit files",
+      "kind": "module",
+      "about": "Reads and writes circuits as text and JSON",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/io/**"
+      ]
+    },
+    {
+      "id": "app.editor",
+      "name": "Canvas editor and drawing",
+      "kind": "module",
+      "about": "Drawing the circuit, mouse and keyboard editing, clipboard and Undo",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitEditor.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/CircuitRenderer.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/Graphics.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/UndoManager.java",
+        "src/main/java/com/lushprojects/circuitjs1/client/ClipboardManager.java"
+      ]
+    },
+    {
+      "id": "app.scopes",
+      "name": "Oscilloscope",
+      "kind": "module",
+      "about": "Scope panels, plots and measurements",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/Scope*.java"
+      ]
+    },
+    {
+      "id": "app.dialogs",
+      "name": "Dialogs",
+      "kind": "module",
+      "about": "Windows for editing elements, models, scopes and options",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/dialog/**"
+      ]
+    },
+    {
+      "id": "app.widgets",
+      "name": "Widgets and helpers",
+      "kind": "module",
+      "about": "Tab bar, small controls, units, colours and translation helpers",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/ui/**",
+        "src/main/java/com/lushprojects/circuitjs1/client/util/**"
+      ]
+    },
+    {
+      "id": "app.agent",
+      "name": "Agent interface",
+      "kind": "module",
+      "about": "Operations that let an AI agent build, run and read circuits",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/client/agent/**"
+      ]
+    },
+    {
+      "id": "app.resources",
+      "name": "Examples and translations",
+      "kind": "module",
+      "about": "Example circuits, interface translations, styles and images",
+      "bind": [
+        "src/main/java/com/lushprojects/circuitjs1/public/**"
+      ]
+    },
+    {
+      "id": "host",
+      "name": "Desktop shell and pages",
+      "kind": "component",
+      "about": "Host page, help pages, fonts and the desktop window settings",
+      "bind": [
+        "war/**",
+        "src/main/webapp/**"
+      ]
+    },
+    {
+      "id": "mcp",
+      "name": "Agent server",
+      "kind": "component",
+      "about": "Lets AI agents work with the running simulator",
+      "bind": [
+        "mcp/**"
+      ]
+    },
+    {
+      "id": "mcp.server",
+      "name": "In-app server",
+      "kind": "module",
+      "about": "Server inside the application: tools and their descriptions",
+      "bind": [
+        "mcp/server/**"
+      ]
+    },
+    {
+      "id": "mcp.bridge",
+      "name": "Command-line bridge",
+      "kind": "module",
+      "about": "Starts the application and passes an agent's calls to it",
+      "bind": [
+        "mcp/bridge/**"
+      ]
+    },
+    {
+      "id": "mcp.skill",
+      "name": "Agent guide",
+      "kind": "document",
+      "about": "How an agent should build and check circuits",
+      "bind": [
+        "mcp/skill/**"
+      ]
+    },
+    {
+      "id": "tests",
+      "name": "Tests",
+      "kind": "component",
+      "about": "Checks of the built application and of single classes",
+      "bind": [
+        "tests/**",
+        "src/test/**"
+      ]
+    },
+    {
+      "id": "tests.live",
+      "name": "Browser scenarios",
+      "kind": "module",
+      "about": "Drives the built application in a browser and compares results",
+      "bind": [
+        "tests/live/**"
+      ]
+    },
+    {
+      "id": "tests.unit",
+      "name": "Unit tests",
+      "kind": "module",
+      "about": "Fast checks of the solver and of the model catalogue",
+      "bind": [
+        "src/test/**"
+      ]
+    },
+    {
+      "id": "docs",
+      "name": "Project documents",
+      "kind": "document",
+      "about": "Concepts, specifications and plans of every part, formats and guides",
+      "bind": [
+        "docs/**",
+        "INTERNALS.md"
+      ]
+    },
+    {
+      "id": "docs.models",
+      "name": "Component model documents",
+      "kind": "document",
+      "about": "How named models are stored, shared between tabs and loaded",
+      "bind": [
+        "docs/shared-models.*"
+      ]
+    },
+    {
+      "id": "docs.agent",
+      "name": "Agent interface documents",
+      "kind": "document",
+      "about": "The agent operations, their rules and the server",
+      "bind": [
+        "docs/agent-*",
+        "docs/mcp-*"
+      ]
+    },
+    {
+      "id": "docs.elements",
+      "name": "Element documents",
+      "kind": "document",
+      "about": "Behaviour of each group of circuit elements",
+      "bind": [
+        "docs/element*"
+      ]
+    },
+    {
+      "id": "docs.simulation",
+      "name": "Simulation documents",
+      "kind": "document",
+      "about": "Theory and design of the solver",
+      "bind": [
+        "docs/simulator*",
+        "docs/linear-solver.*",
+        "docs/sparse-solver.*",
+        "INTERNALS.md"
+      ]
+    },
+    {
+      "id": "docs.adoption",
+      "name": "Notes on other projects",
+      "kind": "document",
+      "about": "What can be taken from related simulators and tools",
+      "bind": [
+        "docs/ext_adoption/**"
+      ]
+    },
+    {
+      "id": "process",
+      "name": "Working records",
+      "kind": "document",
+      "about": "Tasks, deferred work, project rules and collected know-how",
+      "bind": [
+        ".dev_flow/**",
+        "ai_memory/**"
+      ]
+    },
+    {
+      "id": "process.todos",
+      "name": "Deferred work",
+      "kind": "document",
+      "about": "Fixes and features to do later",
+      "bind": [
+        ".dev_flow/todos/**"
+      ]
+    },
+    {
+      "id": "process.tasks",
+      "name": "Tasks",
+      "kind": "document",
+      "about": "State and history of each piece of work",
+      "bind": [
+        ".dev_flow/tasks/**",
+        ".dev_flow/active_context.md"
+      ]
+    },
+    {
+      "id": "process.rules",
+      "name": "Project rules",
+      "kind": "document",
+      "about": "Rules the code has to follow",
+      "bind": [
+        ".dev_flow/rules/**"
+      ]
+    },
+    {
+      "id": "circuits",
+      "name": "User circuits",
+      "kind": "entity",
+      "about": "The author's own circuit collection",
+      "bind": [
+        "Схеми/**"
+      ]
+    },
+    {
+      "id": "tools",
+      "name": "Build and development tools",
+      "kind": "module",
+      "about": "Building, packaging and remote debugging",
+      "bind": [
+        "scripts/**",
+        "server/**",
+        "templates/**",
+        "pom.xml",
+        "package.json"
+      ]
+    },
+    {
+      "id": "root",
+      "name": "Repository root",
+      "kind": "other",
+      "about": "Read-me, licence and settings of the repository",
+      "bind": [
+        "*.md",
+        "LICENSE",
+        ".git*",
+        ".classpath",
+        "ai_mem.sh",
+        "ai_skills",
+        "screenshot.png"
+      ]
+    },
+    {
+      "id": "nwjs",
+      "name": "NW.js",
+      "kind": "system",
+      "about": "Desktop runtime: a browser window with access to files"
+    },
+    {
+      "id": "upstream",
+      "name": "Original CircuitJS1",
+      "kind": "system",
+      "about": "Paul Falstad's simulator, from which this project was forked"
+    }
+  ],
+  "links": [
+    {
+      "from": "app.shell",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.shell",
+      "to": "app.document",
+      "kind": "uses"
+    },
+    {
+      "from": "app.document",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.document",
+      "to": "app.simulation",
+      "kind": "uses"
+    },
+    {
+      "from": "app.simulation",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.elements",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.elements",
+      "to": "app.simulation",
+      "kind": "uses"
+    },
+    {
+      "from": "app.elements",
+      "to": "app.models",
+      "kind": "uses"
+    },
+    {
+      "from": "app.models",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.formats",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.formats",
+      "to": "app.models",
+      "kind": "uses"
+    },
+    {
+      "from": "app.formats",
+      "to": "app.document",
+      "kind": "creates"
+    },
+    {
+      "from": "app.editor",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.editor",
+      "to": "app.document",
+      "kind": "uses"
+    },
+    {
+      "from": "app.scopes",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.scopes",
+      "to": "app.simulation",
+      "kind": "uses"
+    },
+    {
+      "from": "app.dialogs",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.dialogs",
+      "to": "app.models",
+      "kind": "uses"
+    },
+    {
+      "from": "app.widgets",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.agent",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "app.agent",
+      "to": "app.document",
+      "kind": "uses"
+    },
+    {
+      "from": "app.resources",
+      "to": "app",
+      "kind": "partOf"
+    },
+    {
+      "from": "host",
+      "to": "nwjs",
+      "kind": "uses"
+    },
+    {
+      "from": "host",
+      "to": "app",
+      "kind": "uses"
+    },
+    {
+      "from": "mcp",
+      "to": "app.agent",
+      "kind": "uses"
+    },
+    {
+      "from": "mcp.server",
+      "to": "mcp",
+      "kind": "partOf"
+    },
+    {
+      "from": "mcp.bridge",
+      "to": "mcp",
+      "kind": "partOf"
+    },
+    {
+      "from": "mcp.bridge",
+      "to": "mcp.server",
+      "kind": "uses"
+    },
+    {
+      "from": "mcp.skill",
+      "to": "mcp",
+      "kind": "partOf"
+    },
+    {
+      "from": "tests",
+      "to": "app",
+      "kind": "uses"
+    },
+    {
+      "from": "tests.live",
+      "to": "tests",
+      "kind": "partOf"
+    },
+    {
+      "from": "tests.unit",
+      "to": "tests",
+      "kind": "partOf"
+    },
+    {
+      "from": "tests.unit",
+      "to": "app.simulation",
+      "kind": "uses"
+    },
+    {
+      "from": "docs.models",
+      "to": "docs",
+      "kind": "partOf"
+    },
+    {
+      "from": "docs.models",
+      "to": "app.models",
+      "kind": "refines"
+    },
+    {
+      "from": "docs.agent",
+      "to": "docs",
+      "kind": "partOf"
+    },
+    {
+      "from": "docs.agent",
+      "to": "app.agent",
+      "kind": "refines"
+    },
+    {
+      "from": "docs.elements",
+      "to": "docs",
+      "kind": "partOf"
+    },
+    {
+      "from": "docs.elements",
+      "to": "app.elements",
+      "kind": "refines"
+    },
+    {
+      "from": "docs.simulation",
+      "to": "docs",
+      "kind": "partOf"
+    },
+    {
+      "from": "docs.simulation",
+      "to": "app.simulation",
+      "kind": "refines"
+    },
+    {
+      "from": "docs.adoption",
+      "to": "docs",
+      "kind": "partOf"
+    },
+    {
+      "from": "docs.adoption",
+      "to": "upstream",
+      "kind": "uses"
+    },
+    {
+      "from": "process.todos",
+      "to": "process",
+      "kind": "partOf"
+    },
+    {
+      "from": "process.tasks",
+      "to": "process",
+      "kind": "partOf"
+    },
+    {
+      "from": "process.rules",
+      "to": "process",
+      "kind": "partOf"
+    },
+    {
+      "from": "process.rules",
+      "to": "app",
+      "kind": "refines"
+    },
+    {
+      "from": "circuits",
+      "to": "app.formats",
+      "kind": "uses"
+    },
+    {
+      "from": "tools",
+      "to": "app",
+      "kind": "creates"
+    },
+    {
+      "from": "tools",
+      "to": "host",
+      "kind": "creates"
+    }
+  ]
+}
