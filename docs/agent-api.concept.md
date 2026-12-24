@@ -212,7 +212,7 @@ Nets are named by their label when a labelled node is on them, `gnd` for ground,
   - the solver's current warning;
   - the issues of the last import;
   - recent log entries, read through a cursor so the agent fetches only new lines.
-- **Models.** Where the app lets a user create a component model — diode (LED, zener, varactor), BJT, custom logic, subcircuit — an agent can define one too, in the same edit batch as the elements that use it, and list the existing ones. Names are strictly create-only: defining a model and importing a circuit never change an existing model (a definition identical to an existing one is accepted as is); to change a model an agent defines a new name and points its elements at it, so no other tab changes behaviour through them. Opening a file loads its model lines like a user file open and may overwrite, as the editor does. A circuit read or saved by an agent carries the models it uses, with the models they depend on (SP_AGA_DEC_07).
+- **Models.** Where the app lets a user create a component model — diode (LED, zener, varactor), BJT, custom logic, subcircuit — an agent can define one too, in the same edit batch as the elements that use it, and list the existing ones. Names are strictly create-only: defining a model and importing a circuit never change an existing model (a definition identical to an existing one is accepted as is); to change a model an agent defines a new name and points its elements at it, so no other tab changes behaviour through them. Opening a file gives its document the models the file defines, as its own; other documents and the session's models stay as they are ([C_SHM_03_03](./shared-models.concept.md#C_SHM_03_03)). A circuit read or saved by an agent carries the models it uses, with the models they depend on (SP_AGA_DEC_07).
 - **Documents.** Documents can be listed, created, activated and closed.
   - Operations on a background document do not switch the visible tab.
   - Readings by net name use the document's own analysis, never the session-wide label registry (which holds the labels of whichever document was analysed last), so a label in one tab never answers for another.
@@ -346,6 +346,7 @@ These are operation groups; their contracts belong to the specification.
 | 2026-10-01 | Initial version from the spike and the concept interview |
 | 2026-10-01 | Spec review round 1: content-lifetime ID rule with counter raising, unique pin names, grid size pinned for agent geometry, recovery-mode warnings, any-document routing, path-based file adapter, issue code list aligned with SP_AGA |
 | 2026-10-04 | §3.6 Models: agents define and list component models (SP_AGA_DEC_07); `symbol_overlap` row in §3.3 |
+| 2026-12-24 | §3.6 Models: a file's models are its document's own (C_SHM DEC_01) |
 | 2026-10-04 | §3.6 Models: strictly create-only names, models carried with their dependencies (SP_AGA model review round 1) |
 | 2026-10-04 | Model definitions review round 2: §3.6 states that opening a file may overwrite models, as the editor does |
 | 2026-10-04 | §3.3 `text_overlap` row (live agent series T3, T8, T9; SP_AGA §03_13, SP_AGA_DEC_09/DEC_10 proposed) |

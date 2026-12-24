@@ -163,8 +163,8 @@ Any element the factory does not know about cannot be round-tripped through save
 ### Description
 Separate document-scoped state from session-scoped state:
 
-- **Document-scoped** (`CircuitDocument`, one per open circuit): `elmList`, `scopes`, `simulator`, `editor`, `renderer`, `undoManager`, `scopeManager`, `adjustableManager`, `logBuffer`, `dcAnalysisFlag`, element `elementId`s. Everything that should be forgotten when the user closes/re-opens a tab.
-- **Session-scoped** (`BaseCirSim`/`CirSim`, one per JVM/GWT module): `logManager`, `dialogManager`, `menuManager`, `documentManager`, `clipboardManager`, `actionManager`, `displaySettings`, `loadFileInput`, global catalogs (`DiodeModel.modelMap`, etc.), JSNI bridge. Everything that survives a document switch.
+- **Document-scoped** (`CircuitDocument`, one per open circuit): `elmList`, `scopes`, `simulator`, `editor`, `renderer`, `undoManager`, `scopeManager`, `adjustableManager`, `logBuffer`, `models` (the circuit's own models), `dcAnalysisFlag`, element `elementId`s. Everything that should be forgotten when the user closes/re-opens a tab.
+- **Session-scoped** (`BaseCirSim`/`CirSim`, one per JVM/GWT module): `logManager`, `dialogManager`, `menuManager`, `documentManager`, `clipboardManager`, `actionManager`, `displaySettings`, `loadFileInput`, the session tier of the model catalogs (`DiodeModel.modelMap`, etc.), JSNI bridge. Everything that survives a document switch.
 
 ### Examples
 **Correct:**

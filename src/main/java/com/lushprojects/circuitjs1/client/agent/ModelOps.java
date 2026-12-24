@@ -6,7 +6,9 @@ import com.google.gwt.json.client.JSONObject;
 import com.google.gwt.json.client.JSONString;
 import com.google.gwt.json.client.JSONValue;
 import com.lushprojects.circuitjs1.client.CirSim;
+import com.lushprojects.circuitjs1.client.CatalogueModel;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.CustomCompositeModel;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
@@ -21,6 +23,7 @@ import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
 import com.lushprojects.circuitjs1.client.io.ModelDependencies;
 import com.lushprojects.circuitjs1.client.io.ModelDependencies.Ref;
 import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
+import com.lushprojects.circuitjs1.client.io.ModelTransfer;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * [SP_AGA_01_13] / [SP_AGA_03_11] Model definitions of the Agent API: the orchestration around
@@ -152,10 +156,51 @@ final class ModelOps {
             }
             m.name = name;
             m.setShowLabel(showLabel);
+            bringInnerModels(m, src);
             // [SP_AGA_01_13] "Build": modelCircuit is the source document's own circuit dump
             m.modelCircuit = DocumentScope.call(sim, src,
                     () -> CircuitFormatRegistry.getDefault().createExporter().export(src));
             return m;
+        }
+
+        /** The models the subcircuit being decoded brings from its source document. */
+        private List<ModelSpecCodec.Definition> brought = new ArrayList<>();
+
+        /**
+         * [SP_SHM_02_07] The source document's own models that the inner elements use are defined
+         * with the subcircuit, renamed where the session or this call has another model of the name.
+         */
+        private void bringInnerModels(CustomCompositeModel m, CircuitDocument src) {
+            brought = new ArrayList<>();
+            CircuitModels before = CircuitModels.bind(src.getModels());
+            try {
+                ModelTransfer.inner(m, m.name, ModelTransfer.VISIBLE, new ModelTransfer.Target() {
+                    @Override
+                    public CatalogueModel entry(String kind, String n) {
+                        for (ModelSpecCodec.Definition d : brought) {
+                            if (d.kind.equals(kind) && d.name.equals(n)) {
+                                return d.catalogueModel();
+                            }
+                        }
+                        ModelSpecCodec.Definition d = pending(kind, n);
+                        return d != null ? d.catalogueModel() : ModelSpecCodec.sessionEntry(kind, n);
+                    }
+
+                    @Override
+                    public void add(String kind, String n, CatalogueModel model) {
+                        brought.add(ModelSpecCodec.definitionOf(kind, model));
+                    }
+                });
+            } finally {
+                CircuitModels.bind(before);
+            }
+        }
+
+        /** @return the models {@link #bringInnerModels} found for the last definition; each is given once */
+        List<ModelSpecCodec.Definition> takeBrought() {
+            List<ModelSpecCodec.Definition> l = brought;
+            brought = new ArrayList<>();
+            return l;
         }
 
         /** Inner-reference names: the session catalogues plus the earlier definitions of the call. */
@@ -189,10 +234,17 @@ final class ModelOps {
         final ModelSpecCodec.Definition def;
         /** True when the definition is identical to an entry (or an earlier one of the call): nothing to write. */
         final boolean existing;
+        /** New models defined before {@link #def}: those a subcircuit brings from its source document. */
+        final List<ModelSpecCodec.Definition> inner;
 
         Planned(ModelSpecCodec.Definition def, boolean existing) {
+            this(def, existing, new ArrayList<>());
+        }
+
+        Planned(ModelSpecCodec.Definition def, boolean existing, List<ModelSpecCodec.Definition> inner) {
             this.def = def;
             this.existing = existing;
+            this.inner = inner;
         }
     }
 
@@ -211,6 +263,7 @@ final class ModelOps {
         for (ModelSpecCodec.Problem p : problems) {
             issues.add(Issue.of(codeOf(p.code), p.message, p.hint));
         }
+        List<ModelSpecCodec.Definition> inner = scope.takeBrought();
         if (d == null) {
             return null;
         }
@@ -239,11 +292,14 @@ final class ModelOps {
             issues.add(Issue.of(codeOf(p.code), p.message, p.hint));
             return null;
         }
+        for (ModelSpecCodec.Definition i : inner) {
+            scope.add(i);
+        }
         if (d.innerField != null && !checkInner(d, scope, issues)) {
             return null;
         }
         scope.add(d);
-        return new Planned(d, false);
+        return new Planned(d, false, inner);
     }
 
     private static IssueCode codeOf(String problemCode) {
@@ -297,6 +353,7 @@ final class ModelOps {
      */
     static String trialBuild(CustomCompositeModel m, Scope scope) {
         final List<Runnable> restorers = new ArrayList<>();
+        restorers.add(scope.target.getModels().snapshot()::restore);
         Map<String, List<String>> before = new HashMap<>();
         for (String k : ModelSpecCodec.KINDS) {
             before.put(k, ModelSpecCodec.names(k));
@@ -380,13 +437,25 @@ final class ModelOps {
     }
 
     /**
-     * Writes a planned definition when it is new.
+     * Writes a planned definition, and the models it brings, when it is new.
      *
      * @return the restorer that removes the entry again (taken before the write), or null when
      *         the definition was identical to an existing entry
      */
     static Runnable define(Planned p) {
-        return p.existing ? null : ModelSpecCodec.define(p.def);
+        if (p.existing) {
+            return null;
+        }
+        final List<Runnable> restorers = new ArrayList<>();
+        for (ModelSpecCodec.Definition d : p.inner) {
+            restorers.add(ModelSpecCodec.define(d));
+        }
+        restorers.add(ModelSpecCodec.define(p.def));
+        return () -> {
+            for (int i = restorers.size() - 1; i >= 0; i--) {
+                restorers.get(i).run();
+            }
+        };
     }
 
     // ---------------------------------------------------------------- listModels
@@ -404,22 +473,29 @@ final class ModelOps {
         ModelNames.ensureDefaults();
         Usage usage = Usage.scan(call.sim);
         JSONArray list = new JSONArray();
-        if (name != null) {
-            Object entry = ModelSpecCodec.entry(kind, name);
-            if (entry == null || ModelSpecCodec.isInternal(entry)) {
-                return OperationResult.failure(Issue.of(IssueCode.UNKNOWN_MODEL, "Argument 'name' names no listed " + kind
-                        + " model: '" + EchoText.clip(name) + "'.", "Call listModels with kind " + kind + " to see its models."));
+        for (String k : ModelSpecCodec.KINDS) {
+            if (kind != null && !kind.equals(k)) {
+                continue;
             }
-            list.set(0, record(kind, entry, usage, false));
-        } else {
-            for (String k : ModelSpecCodec.KINDS) {
-                if (kind != null && !kind.equals(k)) {
-                    continue;
-                }
-                for (Object e : ModelSpecCodec.listed(k)) {
+            // the call addresses no document: these are the session's models
+            for (Object e : ModelSpecCodec.listed(k)) {
+                if (name == null || name.equals(ModelSpecCodec.nameOf(e))) {
                     list.set(list.size(), record(k, e, usage, false));
                 }
             }
+            for (CircuitDocument doc : call.sim.documentManager.getDocuments()) {
+                TreeMap<String, CatalogueModel> own = new TreeMap<>(doc.getModels().entries(k));
+                for (Map.Entry<String, CatalogueModel> e : own.entrySet()) {
+                    // a model renamed in the editor is known under both names: listed once
+                    if (e.getKey().equals(e.getValue().getCatalogueName()) && (name == null || name.equals(e.getKey()))) {
+                        list.set(list.size(), record(k, e.getValue(), usage, false));
+                    }
+                }
+            }
+        }
+        if (name != null && list.size() == 0) {
+            return OperationResult.failure(Issue.of(IssueCode.UNKNOWN_MODEL, "Argument 'name' names no listed " + kind
+                    + " model: '" + EchoText.clip(name) + "'.", "Call listModels with kind " + kind + " to see its models."));
         }
         JSONObject data = new JSONObject();
         data.put("models", list);
@@ -437,6 +513,10 @@ final class ModelOps {
         r.put("builtIn", JSONBoolean.getInstance(ModelSpecCodec.isBuiltIn(entry)));
         if (existing) {
             r.put("existing", JSONBoolean.getInstance(true));
+        }
+        String owner = usage.owner(kind, entry);
+        if (owner != null) {
+            r.put("doc", new JSONString(owner));
         }
         JSONObject params = ModelSpecCodec.parameters(entry);
         if (params != null) {
@@ -465,7 +545,7 @@ final class ModelOps {
             }
             r.put("pins", pins);
         }
-        r.put("usedBy", usage.usedBy(kind, name));
+        r.put("usedBy", usage.usedBy(entry));
         return r;
     }
 
@@ -540,41 +620,74 @@ final class ModelOps {
      * subcircuit model depends on.
      */
     static final class Usage {
-        /** kind + "\u0000" + name → doc handle → element IDs */
-        private final Map<String, LinkedHashMap<String, List<String>>> uses = new HashMap<>();
+        /** catalogue entry → doc handle → element IDs (one name may mean several entries) */
+        private final Map<Object, LinkedHashMap<String, List<String>>> uses = new HashMap<>();
+        private final List<CircuitDocument> documents;
+
+        private Usage(List<CircuitDocument> documents) {
+            this.documents = documents;
+        }
 
         static Usage scan(CirSim sim) {
-            Usage u = new Usage();
-            Map<String, List<Ref>> cache = new HashMap<>();
-            for (CircuitDocument doc : sim.documentManager.getDocuments()) {
-                String handle = DocumentHandles.of(doc);
-                for (CircuitElm elm : doc.simulator.elmList) {
-                    for (Ref r : usedModels(elm, cache)) {
-                        String key = r.kind + "\u0000" + r.name;
-                        LinkedHashMap<String, List<String>> byDoc = u.uses.get(key);
-                        if (byDoc == null) {
-                            byDoc = new LinkedHashMap<>();
-                            u.uses.put(key, byDoc);
-                        }
-                        List<String> ids = byDoc.get(handle);
-                        if (ids == null) {
-                            ids = new ArrayList<>();
-                            byDoc.put(handle, ids);
-                        }
-                        String id = elm.getElementId();
-                        if (!ids.contains(id)) {
-                            ids.add(id);
-                        }
-                    }
+            Usage u = new Usage(sim.documentManager.getDocuments());
+            CircuitModels before = CircuitModels.bind(null);
+            try {
+                for (CircuitDocument doc : u.documents) {
+                    // names mean what they mean in this document
+                    CircuitModels.bind(doc.getModels());
+                    u.scan(doc);
                 }
+            } finally {
+                CircuitModels.bind(before);
             }
             return u;
         }
 
+        /** @return the handle of the document whose own model {@code entry} is, or null for a session model */
+        String owner(String kind, Object entry) {
+            String name = ModelSpecCodec.nameOf(entry);
+            if (ModelSpecCodec.sessionEntry(kind, name) == entry) {
+                return null;
+            }
+            for (CircuitDocument doc : documents) {
+                if (doc.getModels().entry(kind, name) == entry) {
+                    return DocumentHandles.of(doc);
+                }
+            }
+            return null;
+        }
+
+        private void scan(CircuitDocument doc) {
+            Map<String, List<Ref>> cache = new HashMap<>();
+            String handle = DocumentHandles.of(doc);
+            for (CircuitElm elm : doc.simulator.elmList) {
+                for (Ref r : usedModels(elm, cache)) {
+                    Object entry = ModelSpecCodec.entry(r.kind, r.name);
+                    if (entry == null) {
+                        continue;
+                    }
+                    LinkedHashMap<String, List<String>> byDoc = uses.get(entry);
+                    if (byDoc == null) {
+                        byDoc = new LinkedHashMap<>();
+                        uses.put(entry, byDoc);
+                    }
+                    List<String> ids = byDoc.get(handle);
+                    if (ids == null) {
+                        ids = new ArrayList<>();
+                        byDoc.put(handle, ids);
+                    }
+                    String id = elm.getElementId();
+                    if (!ids.contains(id)) {
+                        ids.add(id);
+                    }
+                }
+            }
+        }
+
         /** @return {@code usedBy}: one {@code {doc, ids}} per open document that uses the model */
-        JSONArray usedBy(String kind, String name) {
+        JSONArray usedBy(Object entry) {
             JSONArray out = new JSONArray();
-            LinkedHashMap<String, List<String>> byDoc = uses.get(kind + "\u0000" + name);
+            LinkedHashMap<String, List<String>> byDoc = uses.get(entry);
             if (byDoc == null) {
                 return out;
             }

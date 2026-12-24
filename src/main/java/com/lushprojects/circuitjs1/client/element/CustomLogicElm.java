@@ -1,12 +1,14 @@
 package com.lushprojects.circuitjs1.client.element;
 
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 
 import com.google.gwt.user.client.ui.Button;
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 public class CustomLogicElm extends ChipElm {
@@ -23,14 +25,15 @@ public class CustomLogicElm extends ChipElm {
 
     public CustomLogicElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
-        modelName = lastModelName;
+        // the last used model may be another circuit's own
+        modelName = CustomLogicModel.findEntry(lastModelName) != null ? lastModelName : "default";
         setupPins();
     }
 
     public CustomLogicElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                           StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
-        modelName = CustomLogicModel.unescape(st.nextToken());
+        modelName = CircuitModels.loadedName(ModelSpecCodec.LOGIC, CustomLogicModel.unescape(st.nextToken()));
         // [SP_AGA_03_03] decided before the fallback below creates an entry for the name
         unresolvedModelName = CustomLogicModel.isUnresolved(modelName) ? modelName : null;
         updateModels();
@@ -59,7 +62,7 @@ public class CustomLogicElm extends ChipElm {
     }
 
     public String dumpModel() {
-        if (model.dumped)
+        if (model.isDumped())
             return "";
         return model.dump();
     }
@@ -305,6 +308,7 @@ public class CustomLogicElm extends ChipElm {
         // input_count / output_count are derived from the bound model
         String name = getJsonString(properties, "model_name", null);
         if (name != null && !name.isEmpty()) {
+            name = CircuitModels.loadedName(ModelSpecCodec.LOGIC, name);
             modelName = name;
             // [SP_AGA_03_03] a JSON load copies the previous model under an unknown name
             unresolvedModelName = CustomLogicModel.isUnresolved(name) ? name : null;

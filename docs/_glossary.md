@@ -106,6 +106,16 @@ _Avoid_: regression test, golden test
 The definitions a user keeps between sessions.
 _Avoid_: catalogue (that is the list of all types and models available now)
 
+### Component models
+
+**Session model**
+A named diode, transistor, logic or subcircuit model that every open circuit sees: built in, stored across sessions, made in a dialog, or defined by an agent ([C_SHM](./shared-models.concept.md#C_SHM_03_03)).
+_Avoid_: global model, shared model
+
+**Own model**
+A named model that one circuit brought with it (by its file, a paste, an import) because its definition differs from the session model of that name, or the session has none. Only that circuit sees it, and there it hides the session model.
+_Avoid_: local model, document model
+
 ## Flagged ambiguities
 
 - **Node vs net** — the simulator's "node" is a solver row; agent-facing text says "net" for the electrical set of posts and "post" for a connection point. Existing simulator concepts keep "node".

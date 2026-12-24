@@ -25,6 +25,7 @@
 | simulator | CircuitSimulator | yes | new | MNA engine |
 | scopeManager | ScopeManager | yes | new | scope traces |
 | undoManager | UndoManager | yes | new | undo stack |
+| models | CircuitModels | yes | new | the models the circuit holds as its own ([SP_SHM_01_05](./shared-models.sp.md#SP_SHM_01_05)); `getModels()`, bound with the document |
 | adjustableManager | AdjustableManager | yes | new | sliders |
 | circuitEditor | CircuitEditor | yes | new | selection / drag / mouse |
 | circuitLoader | CircuitLoader | yes | new | format adapter |
@@ -289,6 +290,7 @@ Tab selection: `[inactive] --setActiveDocument--> [active]`; `[inactive] --Docum
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | §01: `models`, the circuit's own models (SP_SHM_01_05) |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-09-30 | `unsavedChanges`/`savedFlag` merged into `CircuitInfo.modified`; undo depth cap 150; closed-tab history cap 20. |
 | 2026-10-02 | PL_AGA Phase 10 propagate: §01_01 new fields (document number, display title, agent state, voltage range, hint), corrected toggle defaults, busy invariant; §02_01 ctor time-step defaults; §02_02 restoreUIState via `syncTimeStepBar`/`applyViewState` + `enableUndoRedo`; §02_03 `cancelAgentRun` + `DocumentScope` dump replaces the temporary switch; §02_04 `displayTitle`; §02_05 report overload; new §02_07 `discardDocument`, §02_08 `DocumentScope`; §04 busy and stop-trigger transitions; §05 checks. |

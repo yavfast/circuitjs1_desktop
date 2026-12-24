@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -5031,19 +5031,21 @@ async function scenarioAgentModelsLogic(s) {
       ck('userRedo_alerts', afterUserRedo.length >= 1 && afterUserRedo.every((m) => m === 'Model must have >= 2 digits on left side'));
       userAlerts = afterLoad.length + afterUserRedo.length;
 
-      // a session entry whose stored rules do not parse (the user's load kept them) travels as
-      // ModelText and re-imports where the identical entry exists (§02_05 Round trip, its exception);
-      // as a new name (the fresh-session case) the same line is invalid_value
+      // a model whose stored rules do not parse (the user's load kept them) is the circuit's own: it
+      // travels as ModelText and re-imports into its document, where the identical entry exists
+      // (§02_05 Round trip, its exception); in another document its name is new and the same line
+      // is invalid_value
       const vg = await A('getCircuit', { doc: V, detail: 'full' });
       const ubad = (vg.data.models || []).find((m) => m.name === 'lg-ubad');
       const ar0 = (await alerts()).length;
       const RB = (await A('createDocument', { title: 'Logic bad rt' })).data.doc;
       const cb0 = await catalogue();
       const rb = await A('importCircuit', { doc: RB, circuit: { elements: vg.data.elements, simulation: vg.data.simulation, models: vg.data.models } });
+      const rbv = await A('importCircuit', { doc: V, circuit: { elements: vg.data.elements, simulation: vg.data.simulation, models: vg.data.models } });
       const cb1 = await catalogue();
-      const rbm = await A('importCircuit', { doc: RB, circuit: { elements: [], models: [ubad] } });
-      out.notes.badRoundtrip = { model: ubad, import: rb.ok ? 'ok' : (rb.issues || []).map((i) => i.code + ': ' + i.message), models: rbm.ok };
-      ck('badRules_sameSessionReimport', ubad && typeof ubad.modelText === 'string' && rb.ok && rbm.ok && cb0 === cb1);
+      const rbm = await A('importCircuit', { doc: V, circuit: { elements: [], models: [ubad] } });
+      out.notes.badRoundtrip = { model: ubad, import: rbv.ok ? 'ok' : (rbv.issues || []).map((i) => i.code + ': ' + i.message), other: (rb.issues || []).map((i) => i.code), models: rbm.ok };
+      ck('badRules_sameDocumentReimport', ubad && typeof ubad.modelText === 'string' && rbv.ok && rbm.ok && !rb.ok && rb.issues[0].code === 'invalid_value' && cb0 === cb1);
       const renamed = ubad ? { kind: 'logic', name: 'lg-ubad-new', modelText: ubad.modelText.replace(/lg-ubad/g, 'lg-ubad-new') } : null;
       await rejects('badRules_newNameRejected', RB, () => A('importCircuit', { doc: RB, circuit: { elements: [], models: [renamed] } }), 'invalid_value', /modelText'.*do not parse/);
       ck('badRules_noAlert', (await alerts()).length === ar0);
@@ -7715,7 +7717,7 @@ async function scenarioJsonModels(s) {
     for (const [k, n] of [['diode', 'jm-led'], ['transistor', 'jm-bjt'], ['logic', 'jm-and'], ['diode', 'jm-file'], ['diode', 'jm-dd'], ['subcircuit', 'jm-dsub'], ['diode', 'jm-paste']]) {
       recs[n] = await record(k, n);
     }
-    const noUse = (r) => { if (!r) return r; const c = Object.assign({}, r); delete c.usedBy; return c; };
+    const noUse = (r) => { if (!r) return r; const c = Object.assign({}, r); delete c.usedBy; delete c.doc; return c; };
 
     // ---------------------------------------------------------------- side page: a fresh session
     await withSidePage(s, async (s2) => {
@@ -7763,7 +7765,8 @@ async function scenarioJsonModels(s) {
       const p2 = await s2.call('count');
       side.paste = { counts: [p0, p1, p2], rec: pasted, console: s2.console.slice(-8).map((c) => c.text.slice(0, 200)), logs: (await s2.call('logsSince', Math.max(0, (await s2.call('logCount')) - 8))).map((l) => l.slice(0, 200)) };
       ck('fresh_pasteDefines', p1 === p0 + 1 && same(noUse(pasted), noUse(recs['jm-paste'])));
-      ck('fresh_pasteUndoKeepsModel', p2 === p0 && same(noUse(await rec2('diode', 'jm-paste')), noUse(recs['jm-paste'])));
+      // the pasted model was the circuit's own ([SP_SHM_02_06]): it goes with the paste
+      ck('fresh_pasteUndoDropsModel', p2 === p0 && !(await rec2('diode', 'jm-paste')), await rec2('diode', 'jm-paste'));
       // a user JSON load defines diode, transistor and logic models as the writing session had them
       await s2.call('importJson', JSON.stringify(jD));
       ck('fresh_userLoadDefines', same(noUse(await rec2('diode', 'jm-led')), noUse(recs['jm-led']))
@@ -9796,9 +9799,288 @@ async function scenarioUserRun(s) {
   report('APC.user_run', failed.length === 0, { checks: Object.keys(out.checks).length, failed, details: path.join(OUT_DIR, 'user_run.json') });
 }
 
+// ---------------------------------------------------------------- model_tiers
+// [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
+// `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
+// Create Subcircuit must not change the circuit of another tab, nor lose a definition. Files are
+// opened through the application's file input. Correct values: A 5 V and 0.829 V, B 0.099 V and
+// 3.186 V; A's `amp` is two 500 Ω resistors and B's one of 100 kΩ, so a mixed-up definition shows
+// as 6.667 V or as a lost element.
+const MT_OPTS = '$ 1 0.000005 10.20027730826997 50 5 50 5e-11\n';
+const MT_AMP = {
+  a: { line: '. amp 0 2 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s3\\rResistorElm\\s3\\s2 0\\\\s500\\s0\\\\s500', state: '0\\s500 0\\s500' },
+  b: { line: '. amp 0 2 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s2 0\\\\s100000', state: '0\\s100000' },
+};
+const MT_DIODE = { a: '34 mydiode 0 1e-9 0 2 0 0', b: '34 mydiode 0 1e-20 0 3 0 0' };
+const mtFile = (k) => MT_OPTS + MT_AMP[k].line + '\n' + MT_DIODE[k] + '\n'
+  + 'v 200 296 200 200 0 0 40 10 0 0 0.5\ng 200 296 200 312 0 0\nw 200 296 296 296 0\n'
+  + `410 200 200 232 200 1 amp ${MT_AMP[k].state}\nr 296 200 296 296 0 1000\n207 296 200 344 200 4 out\n`
+  + 'r 200 200 200 104 0 1000\nd 200 104 296 104 2 mydiode\ng 296 104 296 88 0 0\n207 200 104 152 104 4 dn\n';
+const MT_VOLTS = { a: '5 0.829', b: '0.099 3.186' };
+const MT_BUILTIN = MT_OPTS + 'v 200 200 200 104 0 0 40 10 0 0 0.5\ng 200 200 200 216 0 0\nr 200 104 296 104 0 1000\n'
+  + 'd 296 104 296 200 2 1N4148\ng 296 200 296 216 0 0\n207 296 104 344 104 4 dn\n207 296 104 344 88 4 out\n';
+
+async function scenarioModelTiers(s) {
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const exMark = s.exceptions.length;
+  const ev = (e) => s.eval(e);
+  const docs = async () => (await s.call('agentCall', 'listDocuments', {})).data.documents;
+  const go = async (doc) => { await s.call('agentCall', 'activateDocument', { doc }); await sleep(100); };
+  const open = async (name, text) => {
+    const n = (await docs()).length;
+    await ev(`(() => { const i = document.getElementById('LoadFileElement'); const d = new DataTransfer(); d.items.add(new File([${JSON.stringify(text)}], ${JSON.stringify(name)})); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await waitFor(async () => { const l = await docs(); return l.length > n || l.some((d) => d.active && d.title.startsWith(name.replace('.txt', ''))); }, 5000, 'opening ' + name);
+    await sleep(150);
+    return (await docs()).find((d) => d.active).doc;
+  };
+  const closeAll = async () => { for (const d of await docs()) await s.call('agentCall', 'closeDocument', { doc: d.doc, discardChanges: true }); };
+  const lines = async (re) => (await s.call('exportText')).split('\n').filter((l) => re.test(l));
+  const defs = () => lines(/^(\. |34 )/);
+  const volts = async () => {
+    await ev('CircuitJS1.resetSimulation(); CircuitJS1.setSimRunning(true); true');
+    await waitFor(() => ev('CircuitJS1.getTime() > 2e-4'), 5000, 'simulated time');
+    const v = await ev(`['out', 'dn'].map((n) => +CircuitJS1.getNodeVoltage(n).toFixed(3)).join(' ')`);
+    await ev('CircuitJS1.setSimRunning(false); true');
+    return v;
+  };
+  // the whole state of one of the two circuits: values, element count, its own definitions
+  const intact = async (k) => {
+    const st = { v: await volts(), n: await s.call('count'), defs: (await defs()).sort() };
+    st.ok = st.v === MT_VOLTS[k] && st.n === 10 && JSON.stringify(st.defs) === JSON.stringify([MT_AMP[k].line, MT_DIODE[k]]);
+    return st;
+  };
+  const ckIntact = async (name, k) => { const st = await intact(k); ck(name, st.ok, st); };
+  const restart = async () => {
+    await sleep(1200); // the session is stored a second after a change
+    await s.cdp.send('Page.reload', { ignoreCache: false });
+    await sleep(500);
+    await waitFor(() => ev(`typeof CircuitJS1 !== 'undefined' && typeof CircuitJS1.getElementCount === 'function' && typeof CircuitJS1Agent !== 'undefined'`), LOAD_TIMEOUT_MS, 'restart');
+    await ev(`(${pageHelpers.toString()})()`);
+    await waitFor(() => s.call('ready'), 20000, 'app ready after restart');
+    await waitFor(async () => (await docs()).length > 1, 5000, 'restored tabs');
+    await ev('window.__asked = []; window.__answer = true; window.confirm = (m) => { window.__asked.push(m); return window.__answer; }; true');
+  };
+  const block = (r) => MT_OPTS + `r 200 200 296 200 0 ${r}\n207 200 200 152 200 4 in\n207 296 200 344 200 4 out\n`;
+  const byTitle = async (t) => (await docs()).find((d) => d.title.startsWith(t)).doc;
+  await resetApp(s);
+  await ev('window.__asked = []; window.__answer = true; window.confirm = (m) => { window.__asked.push(m); return window.__answer; }; true');
+  await closeAll();
+
+  // 1. two files, one name; Undo; a restart in either order
+  let a = await open('a.txt', mtFile('a'));
+  await ckIntact('openA', 'a');
+  let b = await open('b.txt', mtFile('b'));
+  await ckIntact('openB', 'b');
+  await go(a);
+  await ckIntact('aAfterB', 'a');
+  await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete');
+  const cut = await s.call('count');
+  await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  await ckIntact('aUndo', 'a');
+  ck('aCut', cut === 0, cut);
+  await go(b);
+  await ckIntact('bAfterUndoInA', 'b');
+  const listed = (await s.call('agentCall', 'listModels', { kind: 'subcircuit', name: 'amp' })).data.models;
+  ck('agentSeesBoth', JSON.stringify(listed.map((m) => [m.doc, m.usedBy.map((u) => u.doc).join()]).sort()) === JSON.stringify([[a, a], [b, b]].sort()), listed);
+  await restart();
+  await go(await byTitle('a')); await ckIntact('aRestart', 'a');
+  await go(await byTitle('b')); await ckIntact('bRestart', 'b');
+  await closeAll();
+  await open('b.txt', mtFile('b')); await open('a.txt', mtFile('a'));
+  await restart();
+  await go(await byTitle('b')); await ckIntact('bRestartOtherOrder', 'b');
+  await go(await byTitle('a')); await ckIntact('aRestartOtherOrder', 'a');
+
+  // 2. paste B into A
+  await go(await byTitle('b'));
+  await s.call('focus'); await s.key('Escape'); await s.key('KeyA', { ctrl: true }); await s.key('KeyC', { ctrl: true });
+  await go(await byTitle('a'));
+  const pasteAll = async () => { await s.call('focus'); await s.key('Escape'); await s.key('KeyV', { ctrl: true }); await sleep(200); };
+  await pasteAll();
+  const pasted = await defs();
+  const want = [MT_AMP.a.line, MT_AMP.b.line.replace('amp', 'amp-2'), MT_DIODE.a, MT_DIODE.b.replace('mydiode', 'mydiode-2')].sort();
+  ck('pasteKeepsBoth', JSON.stringify([...pasted].sort()) === JSON.stringify(want), pasted);
+  const used = await lines(/^(410|d) /);
+  ck('pasteUsesItsOwn', used.filter((l) => / amp 0\\s500 0\\s500$/.test(l)).length === 1 && used.filter((l) => / amp-2 0\\s100000$/.test(l)).length === 1
+    && used.filter((l) => / mydiode$/.test(l)).length === 1 && used.filter((l) => / mydiode-2$/.test(l)).length === 1, used);
+  await pasteAll();
+  ck('secondPasteAddsNoModel', (await s.call('count')) === 30 && (await defs()).length === 4, [await s.call('count'), await defs()]);
+  await s.key('KeyZ', { ctrl: true }); await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  await ckIntact('pasteUndone', 'a');
+  await s.key('KeyA', { ctrl: true }); await s.key('KeyD', { ctrl: true }); await sleep(100);
+  ck('duplicateAddsNoModel', (await s.call('count')) === 20 && (await defs()).length === 2, await defs());
+  await s.key('KeyZ', { ctrl: true });
+  ck('nothingAsked', (await ev('window.__asked.length')) === 0, await ev('window.__asked'));
+
+  // a clipboard that holds `amp` and another `amp-2` (as after an earlier paste) stays two models
+  const other = MT_AMP.b.line.replace('amp', 'amp-2').replace('100000', '7777');
+  await open('two.txt', mtFile('b').replace(MT_DIODE.b, MT_DIODE.b + '\n' + other) + '410 200 400 232 400 1 amp-2 0\\s7777\n');
+  await s.call('focus'); await s.key('Escape'); await s.key('KeyA', { ctrl: true }); await s.key('KeyC', { ctrl: true });
+  await open('a2.txt', mtFile('a'));
+  await pasteAll();
+  // which of the two gets which number depends on their order in the clipboard
+  const threeDefs = await lines(/^\. /);
+  const three = (await lines(/^410 /)).map((l) => { const [name, ...state] = l.split(' ').slice(6); const def = threeDefs.find((d) => d.startsWith(`. ${name} `)) || ''; return state.length + ':' + state[0].slice(3) + ':' + def.split('\\\\s').pop(); }).sort();
+  ck('pasteOfTwoStaysTwo', threeDefs.length === 3 && JSON.stringify(three) === JSON.stringify(['1:100000:100000', '1:7777:7777', '2:500:500']), [three, threeDefs]);
+
+  // subcircuits imported without elements stay after an Undo
+  await open('lib.txt', block(1000));
+  await ev(`CircuitJS1.importCircuit(${JSON.stringify(MT_OPTS + MT_AMP.b.line + '\n')}, true); true`);
+  await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  const lib = (await s.call('agentCall', 'listModels', { kind: 'subcircuit', name: 'amp' })).data.models;
+  const libDoc = (await docs()).find((d) => d.active).doc;
+  ck('importedLibraryStaysAfterUndo', (await s.call('count')) === 3 && lib.some((m) => m.doc === libDoc), lib);
+
+  // Undo of an import that redefined a built-in model
+  const pl = await open('plain3.txt', MT_BUILTIN);
+  const v0 = await volts();
+  await s.call('clickMenuPath', [['File', 'Файл'], ['Import From Text...', 'Імпорт з тексту...']]);
+  const imp = await ev(`(async () => { const d = Array.from(document.querySelectorAll('.gwt-DialogBox')).filter((x) => x.offsetWidth > 0 && x.querySelector('textarea')).pop(); if (!d) return 'no dialog';
+    d.querySelector('textarea').value = ${JSON.stringify(MT_BUILTIN.replace('v 200', '34 1N4148 0 1e-20 0 3 0 0\nv 200'))}; Array.from(d.querySelectorAll('button')).find((x) => /^(OK|Завантажити|Load)$/.test(x.textContent.trim())).click(); await new Promise((f) => setTimeout(f, 200)); return 'ok'; })()`);
+  const v1 = await volts();
+  await s.call('focus'); await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  ck('undoOfImportFreesBuiltIn', v1 === '3.186 3.186' && (await volts()) === v0 && (await defs()).length === 0, { pl, imp, v0, v1, v: await volts(), defs: await defs() });
+
+  // a model line after its element (a hand-made file) counts, also over a built-in name
+  const late = MT_BUILTIN + '34 1N4148 0 1e-20 0 3 0 0\n';
+  await open('late.txt', late);
+  ck('lateDefinition', (await volts()) === '3.186 3.186' && (await defs()).join() === '34 1N4148 0 1e-20 0 3 0 0', [await volts(), await defs()]);
+
+  // 3. a file redefines a built-in diode
+  await open('plain.txt', MT_BUILTIN);
+  const plain = await volts();
+  await open('own.txt', MT_BUILTIN.replace('v 200', '34 1N4148 0 1e-20 0 3 0 0\nv 200'));
+  const own = [await volts(), await defs()];
+  await open('plain2.txt', MT_BUILTIN);
+  const plain2 = [await volts(), await defs()];
+  ck('builtInStaysItsOwn', own[0] === '3.186 3.186' && own[1].join() === '34 1N4148 0 1e-20 0 3 0 0' && plain2[0] === plain && plain2[1].length === 0, { plain, own, plain2 });
+  await closeAll();
+
+  // 4. Create Subcircuit: a name in use asks; other tabs keep the old model
+  const create = async (name, { save = false, answer = true } = {}) => {
+    await ev(`window.__asked = []; window.__answer = ${answer}; true`);
+    await s.call('clickMenuPath', [['File', 'Файл'], ['Create Subcircuit...', 'Створити блок з цієї схеми...']]);
+    const r = await ev(`(async () => { const dlg = () => Array.from(document.querySelectorAll('.gwt-DialogBox')).find((x) => x.offsetWidth > 0 && x.querySelector('input.gwt-TextBox')); const d = dlg(); if (!d) return null;
+      d.querySelector('input.gwt-TextBox').value = ${JSON.stringify(name)}; if (${save}) d.querySelectorAll('input[type=checkbox]')[1].click();
+      Array.from(d.querySelectorAll('button')).find((x) => x.textContent.trim() === 'OK').click(); await new Promise((f) => setTimeout(f, 200));
+      const open = !!dlg(); return { open, asked: window.__asked.length }; })()`);
+    if (r && r.open) await ev(`Array.from(document.querySelectorAll('.gwt-DialogBox button')).filter((x) => x.offsetWidth > 0 && /^(Cancel|Скасувати)$/.test(x.textContent.trim())).forEach((x) => x.click()); true`);
+    await ev('window.__answer = true; true');
+    return r;
+  };
+  const stored = (n) => ev(`localStorage.getItem('subcircuit:${n}')`);
+  await open('c1.txt', block(1000));
+  const c1 = await create('amp', { save: true });
+  ck('createFree', c1 && !c1.open && c1.asked === 0 && /0\\\\s1000$/.test((await stored('amp') || '').split('\n')[0]), [c1, await stored('amp')]);
+  // `amp` of this file equals the session's: the tab shares it
+  const shared = (await stored('amp')).split('\n')[0];
+  const user = await open('user.txt', mtFile('a').replace(MT_AMP.a.line, shared).replace(MT_AMP.a.state, '0\\s1000'));
+  ck('sharesEqual', (await s.call('agentCall', 'listModels', { kind: 'subcircuit', name: 'amp' })).data.models.every((m) => !m.doc), null);
+  a = await open('a.txt', mtFile('a'));
+  await ckIntact('ownBesideStored', 'a');
+  ck('storedUnchanged', (await stored('amp')).split('\n')[0] === shared, await stored('amp'));
+  await open('c2.txt', block(47000));
+  const no = await create('amp', { answer: false });
+  ck('replaceNo', no && no.open && no.asked === 1 && (await stored('amp') || '').split('\n')[0] === shared, [no, await stored('amp')]);
+  const yes = await create('amp');
+  ck('replaceYes', yes && !yes.open && yes.asked === 1 && (await stored('amp')) === null, [yes, await stored('amp')]);
+  const reserved = await create('default');
+  ck('builtInNameRefused', reserved && reserved.open, reserved);
+  await go(user);
+  await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  const kept = { v: await volts(), n: await s.call('count'), defs: await lines(/^\. /) };
+  ck('otherTabKeepsReplaced', kept.v === MT_VOLTS.a && kept.n === 10 && kept.defs.join() === shared, kept);
+
+  // 5. a subcircuit takes the models of its inner elements along: into a new tab, into a tab that
+  // has another model of the name, and over a restart
+  await open('d1.txt', MT_OPTS + MT_DIODE.a + '\nr 200 200 296 200 0 1000\nd 296 200 296 296 2 mydiode\ng 296 296 296 312 0 0\n207 200 200 152 200 4 in\n207 296 200 344 200 4 out\n');
+  ck('createWithDiode', (await create('s1', { save: true }) || {}).asked === 0, await stored('s1'));
+  const place = async () => {
+    const steps = await s.call('clickMenuPath', [['Draw', 'Малювати'], ['Subcircuits', 'Користувацькі блоки схем'], ['Add s1', 'Додати s1']]);
+    const cr = await s.call('canvasRect');
+    await s.mouseDrag(Math.round(cr.x + 80), Math.round(cr.y + 60), Math.round(cr.x + 144), Math.round(cr.y + 60));
+    await s.call('focus'); await s.key('Escape');
+    return steps;
+  };
+  const newTab = async () => { const d = (await s.call('agentCall', 'createDocument', { activate: true })).data.doc; await sleep(100); return d; };
+  await newTab();
+  let steps = await place();
+  let got = await defs();
+  ck('innerDiodeInNewTab', got.length === 2 && got[0] === MT_DIODE.a && /^\. s1 /.test(got[1]), { steps, got });
+  b = await open('b.txt', mtFile('b'));
+  steps = await place();
+  got = await defs();
+  ck('innerDiodeBesideAnother', got.includes(MT_DIODE.b) && got.includes(MT_DIODE.a.replace('mydiode', 'mydiode-2')) && got.some((l) => /^\. s1 .*mydiode-2/.test(l)) && got.includes(MT_AMP.b.line), { steps, got });
+  await restart();
+  await newTab();
+  steps = await place();
+  got = await defs();
+  ck('innerDiodeAfterRestart', got.length === 2 && got[0] === MT_DIODE.a && /^\. s1 /.test(got[1]), { steps, got });
+
+  // an agent's subcircuit built from a tab with its own diode brings the diode along; the session
+  // already has a `mydiode` with other values here, so the brought one gets a free name
+  await closeAll();
+  const src = await open('src.txt', MT_OPTS + MT_DIODE.b + '\nr 200 200 296 200 0 1000\nd 296 200 296 296 2 mydiode\ng 296 296 296 312 0 0\n207 200 200 152 200 4 in\n207 296 200 344 200 4 out\n');
+  const tgt = (await s.call('agentCall', 'createDocument', {})).data.doc;
+  const dm = await s.call('agentCall', 'applyEdits', { doc: tgt, edits: [{ op: 'defineModel', model: { kind: 'subcircuit', name: 'ag1', source: { doc: src } } }] });
+  const dl = (await s.call('agentCall', 'listModels', { kind: 'diode' })).data.models.filter((m) => /^mydiode/.test(m.name)).map((m) => [m.name, m.doc || '', m.parameters.saturation_current]);
+  ck('agentSourceBringsModels', dm.ok && JSON.stringify(dl) === JSON.stringify([['mydiode', '', '1 nA'], ['mydiode-2', '', '1e-20 A'], ['mydiode', src, '1e-20 A']]), { dm: dm.issues, dl });
+
+  // renames the model of the diode at (200, 104)–(296, 104) in its dialog
+  const renameDiode = async (name) => {
+    const vw = JSON.parse(await ev('CircuitJS1Agent.debugViewState()'));
+    const m = vw.transform || vw; const c0 = await s.call('canvasRect');
+    await s.mouseDoubleClick(Math.round(c0.x + 248 * m[0] + m[4]), Math.round(c0.y + 104 * m[3] + m[5]));
+    return ev(`(async () => { const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+    const dlg = () => Array.from(document.querySelectorAll('.gwt-DialogBox')).filter((x) => x.offsetWidth > 0).pop();
+    const btn = (re) => Array.from(document.querySelectorAll('.gwt-DialogBox button')).filter((x) => x.offsetWidth > 0 && re.test(x.textContent.trim())).pop();
+    const b = btn(/^(Edit Model|Редагувати модель)$/); if (!b) return 'no Edit Model button'; b.click(); await wait(300);
+    const t = dlg().querySelector('input[type=text]'); t.value = ${JSON.stringify(name)}; btn(/^OK$/).click(); await wait(200);
+    for (let i = 0; i < 3 && btn(/^(Cancel|Скасувати)$/); i++) { btn(/^(Cancel|Скасувати)$/).click(); await wait(100); } return 'ok'; })()`);
+  };
+  // a file's own diode is renamed in its dialog: the subcircuit that uses it inside follows
+  await closeAll();
+  const dd = '. dd 0 2 1 2 in 1 0 2 out 2 0 3 DiodeElm\\s1\\s2 2\\\\smydiode';
+  await open('dd.txt', MT_OPTS + MT_DIODE.a + '\n' + dd + '\nd 200 104 296 104 2 mydiode\n410 200 200 232 200 1 dd 2\\smydiode\nr 296 200 296 296 0 1000\n');
+  const ddLines = async () => (await lines(/^(34 |\. |d |410 )/)).sort().join('\n');
+  const dd0 = await ddLines();
+  const renamed = await renameDiode('foo');
+  const dd1 = await ddLines();
+  await s.call('focus'); await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  const dd2 = await ddLines();
+  await s.key('KeyY', { ctrl: true }); await sleep(100);
+  ck('renameUndoRedo', dd1 !== dd0 && dd2 === dd0 && (await ddLines()) === dd1, { dd0, dd1, dd2, dd3: await ddLines() });
+  await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  got = await lines(/^(34 |\. |d |410 )/);
+  ck('renameFollowsInside', got.includes('34 foo 0 1e-9 0 2 0 0') && got.includes(dd.replace('mydiode', 'foo')) && !got.some((l) => /mydiode|default/.test(l)), { renamed, got });
+
+  // a model two tabs share is renamed to a name that the other tab uses for a model of its own
+  await closeAll();
+  const share = MT_OPTS + MT_DIODE.a + '\n';
+  const ddUse = 'd 200 104 296 104 2 mydiode\n410 200 200 232 200 1 dd 2\\smydiode\nr 296 200 296 296 0 1000\n';
+  const other2 = await open('other.txt', share + MT_DIODE.b.replace('mydiode', 'bar') + '\n' + dd + '\n' + ddUse + 'd 200 8 296 8 2 bar\n');
+  const before2 = (await lines(/^(34 |\. |d |410 )/)).sort();
+  await open('sharer.txt', share + 'd 200 104 296 104 2 mydiode\nr 200 200 296 200 0 1000\n');
+  const ren2 = await renameDiode('bar');
+  const mine = await defs();
+  await go(other2);
+  const after2 = (await lines(/^(34 |\. |d |410 )/)).sort();
+  await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  const undone2 = (await lines(/^(34 |\. |d |410 )/)).sort();
+  ck('renameLeavesOtherTab', mine.join() === MT_DIODE.a.replace('mydiode', 'bar') && before2.length === 6 && JSON.stringify(after2) === JSON.stringify(before2) && JSON.stringify(undone2) === JSON.stringify(before2), { ren2, mine, before2, after2, undone2 });
+
+  await ev(`Object.keys(localStorage).filter((k) => k.startsWith('subcircuit:')).forEach((k) => localStorage.removeItem(k)); true`);
+  await closeAll();
+  ck('noPageExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark).map((e) => e.slice(0, 600)));
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'model_tiers.json'), JSON.stringify(out, null, 2));
+  report('SHM.model_tiers', failed.length === 0, { checks: Object.keys(out.checks).length, failed, details: path.join(OUT_DIR, 'model_tiers.json') });
+}
+
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -9842,7 +10124,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

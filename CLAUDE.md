@@ -43,8 +43,8 @@ New code must not import downstream layers. `element/` reaches managers **only**
 ### Document / session scopes
 The key structural idea after refactoring:
 
-- **`BaseCirSim` / `CirSim`** — one per app session (GWT module). Owns session-scoped managers: `logManager`, `dialogManager`, `menuManager`, `documentManager`, `clipboardManager`, `actionManager`, `displaySettings`, the renderer, and global model catalogs (`DiodeModel.modelMap`, etc.). `CirSim` is the UI shell (`extends BaseCirSim`); `BaseCirSim.bindDocument()` swaps the active document.
-- **`CircuitDocument`** — one per open tab/circuit. Owns document-scoped state: the element list, `simulator` (`CircuitSimulator`), `circuitEditor` (`CircuitEditor`), `scopeManager`, `undoManager`, adjustables, log buffer.
+- **`BaseCirSim` / `CirSim`** — one per app session (GWT module). Owns session-scoped managers: `logManager`, `dialogManager`, `menuManager`, `documentManager`, `clipboardManager`, `actionManager`, `displaySettings`, the renderer, and the session's models (`DiodeModel.modelMap`, etc.). `CirSim` is the UI shell (`extends BaseCirSim`); `BaseCirSim.bindDocument()` swaps the active document.
+- **`CircuitDocument`** — one per open tab/circuit. Owns document-scoped state: the element list, `simulator` (`CircuitSimulator`), `circuitEditor` (`CircuitEditor`), `scopeManager`, `undoManager`, adjustables, log buffer, and the models its circuit holds as its own (`CircuitModels`, looked up before the session's).
 - **`BaseCirSimDelegate`** — base class for the managers/sub-systems. Provides delegated accessors (`simulator()`, `renderer()`, `circuitEditor()`, `undoManager()`, etc.) that resolve through the active `CircuitDocument`. Most subsystems extend this.
 
 Putting state in the wrong scope is a real bug: catalog-style state on a document leaks-or-dies across tab switches; per-circuit state on the session leaks across documents.

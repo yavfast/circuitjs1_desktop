@@ -22,6 +22,7 @@ package com.lushprojects.circuitjs1.client.io.text;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitEditor;
 import com.lushprojects.circuitjs1.client.CircuitElmCreator;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.CircuitRenderer;
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.CirSim;
@@ -92,9 +93,20 @@ public class TextCircuitImporter implements CircuitImporter {
             CustomLogicModel.beginFallbackRecording(report::addModelRestorer);
             DiodeModel.beginFallbackRecording(report::addModelRestorer);
         }
+        CircuitModels.Load models = ImportLifecycle.beginModels(document, flags, report);
         try {
             importLines(data, document, flags);
+            if (models.isLate()) {
+                // a model line after an element that had taken the session's model of the name
+                try {
+                    document.simulator.updateModels();
+                } catch (RuntimeException e) {
+                    // RULE_ERR_003: a model that does not build never aborts the load
+                    CirSim.console("Text import: the elements could not take the models defined after them (" + e + ")");
+                }
+            }
         } finally {
+            ImportLifecycle.endModels(models);
             if (report != null) {
                 CustomLogicModel.endFallbackRecording();
                 DiodeModel.endFallbackRecording();
@@ -107,7 +119,7 @@ public class TextCircuitImporter implements CircuitImporter {
 
         // Reset circuit state unless retaining
         if ((flags & RC_RETAIN) == 0) {
-            ImportLifecycle.resetCircuitState(document);
+            ImportLifecycle.resetCircuitState(document, report);
         }
 
         // Parse circuit data

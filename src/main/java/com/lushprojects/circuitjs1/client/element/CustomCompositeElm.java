@@ -1,6 +1,7 @@
 package com.lushprojects.circuitjs1.client.element;
 
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.Button;
@@ -12,6 +13,8 @@ import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
+import com.lushprojects.circuitjs1.client.io.ModelTransfer;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.Vector;
@@ -35,7 +38,8 @@ public class CustomCompositeElm extends CompositeElm {
         // use last model as default when creating new element in UI.
         // use default otherwise, to avoid infinite recursion when creating nested
         // subcircuits.
-        modelName = (xx == 0 && yy == 0) ? "default" : lastModelName;
+        // the last used model may be another circuit's own
+        modelName = (xx == 0 && yy == 0) || CustomCompositeModel.findEntry(lastModelName) == null ? "default" : lastModelName;
 
         flags |= FLAG_ESCAPE;
         // Note: displaySettings() may not be available during factory registration
@@ -54,7 +58,7 @@ public class CustomCompositeElm extends CompositeElm {
     public CustomCompositeElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f);
-        modelName = CustomLogicModel.unescape(st.nextToken());
+        modelName = CircuitModels.loadedName(ModelSpecCodec.SUBCIRCUIT, CustomLogicModel.unescape(st.nextToken()));
         updateModels(st);
     }
 
@@ -79,7 +83,7 @@ public class CustomCompositeElm extends CompositeElm {
                 modelStr += m;
             }
         }
-        if (model.dumped)
+        if (model.isDumped())
             return modelStr;
 
         // dump our model
@@ -190,9 +194,11 @@ public class CustomCompositeElm extends CompositeElm {
     }
 
     public void updateModels(StringTokenizer st) {
-        model = CustomCompositeModel.getModelWithName(modelName);
-        if (model == null)
+        CustomCompositeModel named = CustomCompositeModel.getModelWithName(modelName);
+        if (named == null)
             return;
+        // [SP_SHM_02_07] the session's subcircuit keeps its inner models in a circuit that has others of their names
+        model = ModelTransfer.forBoundCircuit(named);
         applyModel(st);
     }
 
@@ -236,8 +242,8 @@ public class CustomCompositeElm extends CompositeElm {
     Vector<CustomCompositeModel> models;
 
     public EditInfo getEditInfo(int n) {
-        // if model is built in, don't allow it to be changed
-        if (model.builtin)
+        // the subcircuits of built-in chips (~...) cannot be changed; "default" only stands for a choice
+        if (model.isInternal())
             n += 2;
 
         if (n == 0) {
@@ -267,7 +273,7 @@ public class CustomCompositeElm extends CompositeElm {
     }
 
     public void setEditValue(int n, EditInfo ei) {
-        if (model.builtin)
+        if (model.isInternal())
             n += 2;
         if (n == 0) {
             model = models.get(ei.choice.getSelectedIndex());
@@ -296,7 +302,7 @@ public class CustomCompositeElm extends CompositeElm {
 
     public void getInfo(String[] arr) {
         super.getInfo(arr);
-        if (model.builtin)
+        if (model.isInternal())
             arr[0] = model.name.substring(1);
         else
             arr[0] = "subcircuit (" + model.name + ")";
@@ -335,7 +341,7 @@ public class CustomCompositeElm extends CompositeElm {
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
         // input_count/output_count are informational only (never assigned; derived from the model)
-        String name = getJsonString(properties, "model_name", modelName);
+        String name = CircuitModels.loadedName(ModelSpecCodec.SUBCIRCUIT, getJsonString(properties, "model_name", modelName));
         unresolvedModelName = null;
         if (name.equals(modelName))
             return;

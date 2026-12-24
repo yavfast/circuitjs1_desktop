@@ -18,8 +18,8 @@ public class EditTransistorModelDialog extends EditDialog {
 
     void apply() {
         super.apply();
-//	if (model.name == null || model.name.length() == 0)
-//	    model.pickName();
+        if (model.name == null || model.name.length() == 0)
+            model.pickName();
         if (transistorElm != null)
             transistorElm.newModelCreated(model);
     }

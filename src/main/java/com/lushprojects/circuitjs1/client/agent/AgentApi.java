@@ -3,6 +3,7 @@ package com.lushprojects.circuitjs1.client.agent;
 import com.google.gwt.json.client.JSONValue;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
 import java.util.LinkedHashMap;
@@ -189,7 +190,21 @@ public final class AgentApi {
             deliver(callback, p.failure);
             return;
         }
-        contract.asyncHandler.handle(p.call, result -> deliver(callback, result));
+        CircuitModels.bind(modelsOf(contract, p.call));
+        try {
+            contract.asyncHandler.handle(p.call, result -> deliver(callback, result));
+        } finally {
+            CircuitModels.bind(sim.getActiveDocument().getModels());
+        }
+    }
+
+    /**
+     * [SP_AGA_03_11] "Scope": the models a call's names are looked up in — its document's own
+     * and the session's; the session's only when the contract addresses no document. After the call
+     * the visible tab's are bound again (the call may have changed the tab).
+     */
+    private static CircuitModels modelsOf(Contract contract, Call call) {
+        return call.doc == null || contract.docPolicy == DocPolicy.NONE ? null : call.doc.getModels();
     }
 
     private static void deliver(ResultCallback callback, OperationResult result) {
@@ -238,7 +253,15 @@ public final class AgentApi {
 
     private OperationResult dispatch(Contract contract, String op, AgentArgs args) {
         Prepared p = prepare(contract, op, args);
-        return p.failure != null ? p.failure : contract.handler.handle(p.call);
+        if (p.failure != null) {
+            return p.failure;
+        }
+        CircuitModels.bind(modelsOf(contract, p.call));
+        try {
+            return contract.handler.handle(p.call);
+        } finally {
+            CircuitModels.bind(sim.getActiveDocument().getModels());
+        }
     }
 
     /** Outcome of the common rules: the call for the handler, or the rejection. */

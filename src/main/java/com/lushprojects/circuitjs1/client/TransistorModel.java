@@ -2,60 +2,35 @@ package com.lushprojects.circuitjs1.client;
 
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.dialog.Editable;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
 import java.util.Vector;
 
-public class TransistorModel implements Editable, Comparable<TransistorModel>, SimulationContextAware {
+public class TransistorModel implements Editable, Comparable<TransistorModel>, SimulationContextAware, CatalogueModel {
 
-    static HashMap<String, TransistorModel> modelMap;
+    static ModelCatalogue<TransistorModel> modelMap;
 
     int flags;
     public String name, description;
     public double satCur, invRollOffF, BEleakCur, leakBEemissionCoeff, invRollOffR, BCleakCur, leakBCemissionCoeff;
     public double emissionCoeffF, emissionCoeffR, invEarlyVoltF, invEarlyVoltR, betaR;
 
-    public boolean dumped;
+    /** Number of the export that wrote this model last ([SP_SHM_01_05] "Exported already"). */
+    private int exportedIn;
     public boolean readOnly;
     public boolean builtIn;
     boolean internal;
     private CircuitDocument circuitDocument;
     /**
      * [SP_AGA_03_04] "Model catalogues": captures catalogue entry {@code name} as it is now and
-     * returns the action that puts it back — the entry's current values are re-applied in place
-     * (elements keep their model object), or an entry that does not exist yet is removed again.
-     * The text importer records one restorer before it undumps a model line; a caller that
-     * rejects the import runs them.
+     * returns the action that puts it back ({@link ModelCatalogue#restorer}). The importers
+     * record one restorer before they read a model line; a caller that rejects the import runs them.
      */
     public static Runnable entryRestorer(final String name) {
         createModelMap();
-        final TransistorModel old = modelMap == null ? null : modelMap.get(name);
-        if (old == null) {
-            return () -> {
-                if (modelMap != null) {
-                    modelMap.remove(name);
-                }
-            };
-        }
-        final boolean wasDumped = old.dumped;
-        final String line = old.dump();
-        old.dumped = wasDumped;
-        if (line == null || line.isEmpty()) {
-            return () -> modelMap.put(name, old);
-        }
-        return () -> {
-            StringTokenizer st = new StringTokenizer(line, " +\t\n\r\f");
-            st.nextToken(); // line type
-            st.nextToken(); // name
-            boolean dumped = old.dumped;
-            old.undump(st);
-            old.dumped = dumped;
-            modelMap.put(name, old);
-        };
+        return modelMap.restorer(name);
     }
 
     TransistorModel(String d, double sc) {
@@ -75,7 +50,7 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
             return lm;
         lm = new TransistorModel();
         lm.name = name;
-        modelMap.put(name, lm);
+        modelMap.create(name, lm);
         return lm;
     }
 
@@ -85,7 +60,7 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
      */
     public static boolean hasModel(String name) {
         createModelMap();
-        return name != null && modelMap.containsKey(name);
+        return name != null && modelMap.has(name);
     }
 
     /**
@@ -94,8 +69,8 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
      */
     public static void removeFallback(String name, TransistorModel fallback) {
         createModelMap();
-        if (fallback != null && !fallback.builtIn && modelMap.get(name) == fallback) {
-            modelMap.remove(name);
+        if (fallback != null && !fallback.builtIn) {
+            modelMap.remove(name, fallback);
         }
     }
 
@@ -110,14 +85,14 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
         }
         lm = new TransistorModel(oldmodel);
         lm.name = name;
-        modelMap.put(name, lm);
+        modelMap.create(name, lm);
         return lm;
     }
 
     static void createModelMap() {
         if (modelMap != null)
             return;
-        modelMap = new HashMap<String, TransistorModel>();
+        modelMap = new ModelCatalogue<>(ModelSpecCodec.TRANSISTOR);
         addDefaultModel("default", new TransistorModel("default", 1e-13));
         addDefaultModel("spice-default", new TransistorModel("spice-default", 1e-16));
 
@@ -148,7 +123,7 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
     }
 
     static void addDefaultModel(String name, TransistorModel dm) {
-        modelMap.put(name, dm);
+        modelMap.putSession(name, dm);
         dm.readOnly = dm.builtIn = true;
         dm.name = name;
     }
@@ -158,22 +133,14 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
     }
 
     public static void clearDumpedFlags() {
-        if (modelMap == null)
-            return;
-        Iterator<Map.Entry<String, TransistorModel>> it = modelMap.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, TransistorModel> pair = it.next();
-            pair.getValue().dumped = false;
-        }
+        if (modelMap != null)
+            modelMap.beginExport();
     }
 
     public static Vector<TransistorModel> getModelList() {
         createModelMap();
         Vector<TransistorModel> vector = new Vector<TransistorModel>();
-        Iterator<Map.Entry<String, TransistorModel>> it = modelMap.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, TransistorModel> pair = it.next();
-            TransistorModel tm = pair.getValue();
+        for (TransistorModel tm : modelMap.visible()) {
             if (tm.internal)
                 continue;
             if (!vector.contains(tm))
@@ -216,18 +183,20 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
 
     static void loadInternalModel(String s) {
         StringTokenizer st = new StringTokenizer(s);
-        TransistorModel tm = undumpModel(st);
+        String name = CustomLogicModel.unescape(st.nextToken());
+        TransistorModel tm = undumpDetached(name, st);
         tm.builtIn = tm.internal = true;
+        modelMap.putSession(name, tm);
     }
 
     public static TransistorModel undumpModel(StringTokenizer st) {
         String name = CustomLogicModel.unescape(st.nextToken());
-        TransistorModel dm = TransistorModel.getModelWithName(name);
-        dm.undump(st);
-        return dm;
+        createModelMap();
+        return modelMap.load(name, undumpDetached(name, st), true);
     }
 
-    void undump(StringTokenizer st) {
+    @Override
+    public void undump(StringTokenizer st) {
         flags = Integer.parseInt(st.nextToken());
 
         satCur = Double.parseDouble(st.nextToken());
@@ -275,9 +244,8 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
 
     public void setEditValue(int n, EditInfo ei) {
         if (n == 0) {
-            name = ei.textf.getText();
-            if (!name.isEmpty())
-                modelMap.put(name, this);
+            createModelMap();
+            name = ModelNaming.claim(modelMap, ei.textf.getText(), this, circuitDocument);
         }
         if (n == 1) satCur = ei.value;
         if (n == 2) betaR = ei.value;
@@ -306,8 +274,30 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
     }
 
     public String dump() {
-        dumped = true;
+        createModelMap();
+        exportedIn = modelMap.exportPass();
         return modelLine();
+    }
+
+    /** @return true when the running export has written this model */
+    public boolean isDumped() {
+        return modelMap != null && exportedIn == modelMap.exportPass();
+    }
+
+    @Override
+    public String getCatalogueName() {
+        return name;
+    }
+
+    @Override
+    public void setCatalogueName(String name) {
+        this.name = name;
+    }
+
+    /** Gives an unnamed model the first free generated name, as {@link DiodeModel#pickName} does. */
+    public void pickName() {
+        createModelMap();
+        name = modelMap.freeName("transistormodel");
     }
 
     // ------------------------------------------------------------------ [SP_AGA_01_13] agent models
@@ -331,7 +321,7 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
     /** @return every catalogue entry, internal ones included (unordered) */
     public static java.util.List<TransistorModel> entries() {
         createModelMap();
-        return new java.util.ArrayList<TransistorModel>(modelMap.values());
+        return modelMap.visible();
     }
 
     /** @return a copy of {@code base} under {@code name} that is not in the catalogue */
@@ -358,13 +348,14 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
     public static void defineEntry(TransistorModel tm) {
         createModelMap();
         tm.readOnly = tm.builtIn = tm.internal = false;
-        modelMap.put(tm.name, tm);
+        modelMap.putSession(tm.name, tm);
     }
 
     /**
      * [SP_AGA_03_11] "Identical": the model line {@link #dump()} writes, without marking the
      * entry dumped.
      */
+    @Override
     public String modelLine() {
         return "32 " + CustomLogicModel.escape(name) + " " + flags + " " +
                 satCur + " " + invRollOffF + " " + BEleakCur + " " + leakBEemissionCoeff + " " + invRollOffR + " " +

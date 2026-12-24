@@ -3,17 +3,15 @@ package com.lushprojects.circuitjs1.client;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.dialog.Editable;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
 import java.util.Vector;
 
-public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationContextAware {
+public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationContextAware, CatalogueModel {
 
-    static HashMap<String, DiodeModel> modelMap;
+    static ModelCatalogue<DiodeModel> modelMap;
 
     int flags;
     public String name, description;
@@ -22,7 +20,8 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
     // used for UI code, not guaranteed to be set
     double forwardVoltage, forwardCurrent;
 
-    public boolean dumped;
+    /** Number of the export that wrote this model last ([SP_SHM_01_05] "Exported already"). */
+    private int exportedIn;
     public boolean readOnly;
     public boolean builtIn;
     public boolean oldStyle;
@@ -43,36 +42,12 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
 
     /**
      * [SP_AGA_03_04] "Model catalogues": captures catalogue entry {@code name} as it is now and
-     * returns the action that puts it back — the entry's current values are re-applied in place
-     * (elements keep their model object), or an entry that does not exist yet is removed again.
-     * The text importer records one restorer before it undumps a model line; a caller that
-     * rejects the import runs them.
+     * returns the action that puts it back ({@link ModelCatalogue#restorer}). The importers
+     * record one restorer before they read a model line; a caller that rejects the import runs them.
      */
     public static Runnable entryRestorer(final String name) {
         createModelMap();
-        final DiodeModel old = modelMap == null ? null : modelMap.get(name);
-        if (old == null) {
-            return () -> {
-                if (modelMap != null) {
-                    modelMap.remove(name);
-                }
-            };
-        }
-        final boolean wasDumped = old.dumped;
-        final String line = old.dump();
-        old.dumped = wasDumped;
-        if (line == null || line.isEmpty()) {
-            return () -> modelMap.put(name, old);
-        }
-        return () -> {
-            StringTokenizer st = new StringTokenizer(line, " +\t\n\r\f");
-            st.nextToken(); // line type
-            st.nextToken(); // name
-            boolean dumped = old.dumped;
-            old.undump(st);
-            old.dumped = dumped;
-            modelMap.put(name, old);
-        };
+        return modelMap.restorer(name);
     }
 
     protected DiodeModel(double sc, double sr, double ec, double bv, String d) {
@@ -93,7 +68,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
             return lm;
         lm = new DiodeModel();
         lm.name = name;
-        modelMap.put(name, lm);
+        modelMap.create(name, lm);
         return lm;
     }
 
@@ -103,7 +78,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
      */
     public static boolean hasModel(String name) {
         createModelMap();
-        return name != null && modelMap.containsKey(name);
+        return name != null && modelMap.has(name);
     }
 
     /**
@@ -112,8 +87,8 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
      */
     public static void removeFallback(String name, DiodeModel fallback) {
         createModelMap();
-        if (fallback != null && !fallback.builtIn && modelMap.get(name) == fallback) {
-            modelMap.remove(name);
+        if (fallback != null && !fallback.builtIn) {
+            modelMap.remove(name, fallback);
         }
     }
 
@@ -129,14 +104,14 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
 //	CirSim.console("copying to " + name);
         lm = new DiodeModel(oldmodel);
         lm.name = name;
-        modelMap.put(name, lm);
+        modelMap.create(name, lm);
         return lm;
     }
 
     static void createModelMap() {
         if (modelMap != null)
             return;
-        modelMap = new HashMap<String, DiodeModel>();
+        modelMap = new ModelCatalogue<>(ModelSpecCodec.DIODE);
         addDefaultModel("spice-default", new DiodeModel(1e-14, 0, 1, 0, null));
         addDefaultModel("default", new DiodeModel(1.7143528192808883e-7, 0, 2, 0, null));
         addDefaultModel("default-zener", new DiodeModel(1.7143528192808883e-7, 0, 2, 5.6, null));
@@ -169,7 +144,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
     }
 
     static void addDefaultModel(String name, DiodeModel dm) {
-        modelMap.put(name, dm);
+        modelMap.putSession(name, dm);
         dm.readOnly = dm.builtIn = true;
         dm.name = name;
     }
@@ -188,10 +163,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
         final double emcoef = 2;
 
         // look for existing model with same parameters
-        Iterator<Map.Entry<String, DiodeModel>> it = modelMap.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, DiodeModel> pair = it.next();
-            DiodeModel dm = pair.getValue();
+        for (DiodeModel dm : modelMap.visible()) {
             if (Math.abs(dm.fwdrop - fwdrop) < 1e-8 && dm.seriesResistance == 0 && Math.abs(dm.breakdownVoltage - zvoltage) < 1e-8 && dm.emissionCoefficient == emcoef)
                 return dm;
         }
@@ -203,17 +175,17 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
         String name = "fwdrop=" + fwdrop;
         if (zvoltage != 0)
             name = name + " zvoltage=" + zvoltage;
-        // [SP_AGA_03_04] an import with a report can put the entry back (rejected import)
-        recordFallbackEntry(name, !modelMap.containsKey(name));
-        DiodeModel dm = getModelWithName(name);
-//	CirSim.console("got model with name " + name);
+        DiodeModel dm = new DiodeModel();
+        dm.name = name;
         dm.saturationCurrent = leakage;
         dm.emissionCoefficient = emcoef;
         dm.breakdownVoltage = zvoltage;
-        dm.readOnly = dm.oldStyle = true;
-//	CirSim.console("at drop current is " + (leakage*(Math.exp(fwdrop*vdcoef)-1)));
-//	CirSim.console("sat " + leakage + " em " + emcoef);
         dm.updateModel();
+        // [SP_AGA_03_04] an import with a report can put the entry back (rejected import)
+        recordFallbackEntry(name, !modelMap.has(name));
+        // [SP_SHM_02_06] a definition like a model line: another model of that name stays as it is
+        dm = modelMap.load(name, dm, true);
+        dm.readOnly = dm.oldStyle = true;
         return dm;
     }
 
@@ -223,27 +195,21 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
 
     static void loadInternalModel(String s) {
         StringTokenizer st = new StringTokenizer(s);
-        DiodeModel dm = undumpModel(st);
+        String name = CustomLogicModel.unescape(st.nextToken());
+        DiodeModel dm = undumpDetached(name, st);
         dm.builtIn = dm.internal = true;
+        modelMap.putSession(name, dm);
     }
 
     public static void clearDumpedFlags() {
-        if (modelMap == null)
-            return;
-        Iterator<Map.Entry<String, DiodeModel>> it = modelMap.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, DiodeModel> pair = it.next();
-            pair.getValue().dumped = false;
-        }
+        if (modelMap != null)
+            modelMap.beginExport();
     }
 
     public static Vector<DiodeModel> getModelList(boolean zener) {
         createModelMap();
         Vector<DiodeModel> vector = new Vector<DiodeModel>();
-        Iterator<Map.Entry<String, DiodeModel>> it = modelMap.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, DiodeModel> pair = it.next();
-            DiodeModel dm = pair.getValue();
+        for (DiodeModel dm : modelMap.visible()) {
             if (dm.internal)
                 continue;
             if (zener && dm.breakdownVoltage == 0)
@@ -285,15 +251,19 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
 
     public static DiodeModel undumpModel(StringTokenizer st) {
         String name = CustomLogicModel.unescape(st.nextToken());
-        DiodeModel dm = DiodeModel.getModelWithName(name);
+        createModelMap();
+        DiodeModel loaded = new DiodeModel();
+        loaded.name = name;
+        loaded.undump(st);
+        DiodeModel dm = modelMap.load(name, loaded, true);
         if (fallbackNames != null) {
             fallbackNames.remove(name);
         }
-        dm.undump(st);
         return dm;
     }
 
-    void undump(StringTokenizer st) {
+    @Override
+    public void undump(StringTokenizer st) {
         flags = CircuitElm.parseInt(st.nextToken());
         saturationCurrent = Double.parseDouble(st.nextToken());
         seriesResistance = Double.parseDouble(st.nextToken());
@@ -332,9 +302,8 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
 
     public void setEditValue(int n, EditInfo ei) {
         if (n == 0) {
-            name = ei.textf.getText();
-            if (name.length() > 0)
-                modelMap.put(name, this);
+            createModelMap();
+            name = ModelNaming.claim(modelMap, ei.textf.getText(), this, circuitDocument);
         }
         if (n == 1)
             saturationCurrent = ei.value;
@@ -384,14 +353,31 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
     }
 
     public String dump() {
-        dumped = true;
+        createModelMap();
+        exportedIn = modelMap.exportPass();
         return modelLine();
+    }
+
+    /** @return true when the running export has written this model */
+    public boolean isDumped() {
+        return modelMap != null && exportedIn == modelMap.exportPass();
+    }
+
+    @Override
+    public String getCatalogueName() {
+        return name;
+    }
+
+    @Override
+    public void setCatalogueName(String name) {
+        this.name = name;
     }
 
     /**
      * [SP_AGA_03_11] "Identical": the model line {@link #dump()} writes, without marking the
      * entry dumped (a comparison must not change what the next export writes).
      */
+    @Override
     public String modelLine() {
         return "34 " + CustomLogicModel.escape(name) + " " + flags + " " + saturationCurrent + " " + seriesResistance + " " + emissionCoefficient + " " + breakdownVoltage + " " + forwardCurrent;
     }
@@ -476,7 +462,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
     /** @return every catalogue entry, internal ones included (unordered) */
     public static java.util.List<DiodeModel> entries() {
         createModelMap();
-        return new java.util.ArrayList<DiodeModel>(modelMap.values());
+        return modelMap.visible();
     }
 
     /**
@@ -525,7 +511,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
     public static void defineEntry(DiodeModel dm) {
         createModelMap();
         dm.readOnly = dm.builtIn = dm.internal = false;
-        modelMap.put(dm.name, dm);
+        modelMap.putSession(dm.name, dm);
     }
 
     /**
@@ -560,15 +546,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
             name = "fwdrop=" + CircuitElm.showFormat(forwardVoltage);
         else
             name = "diodemodel";
-        if (modelMap.get(name) != null) {
-            int num = 2;
-            for (; ; num++) {
-                String n = name + "-" + num;
-                if (modelMap.get(n) == null) {
-                    name = n;
-                    break;
-                }
-            }
-        }
+        createModelMap();
+        name = modelMap.freeName(name);
     }
 }

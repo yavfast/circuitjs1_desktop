@@ -160,19 +160,20 @@ Known implementers (5): `CircuitElm` (→ ~135 elements), `EditOptions`, `DiodeM
 
 ### Description
 Shared parameter objects (`*Model`) follow a fixed pattern (`domain-core__shared-models.md:16-29`):
-1. `private static HashMap<String, T> modelMap` — process-wide catalog keyed by model name.
+1. `static ModelCatalogue<T> modelMap` — the catalogue of the kind, keyed by model name, with a session tier and the bound circuit's own models (`SP_SHM_01_05`). Read through it only; never keep a second map.
 2. `public static T getModelWithName(String)` + `public static T getModelWithNameOrCopy(String, T)` entry points; the latter clones when branching off.
 3. `dump()` emits one space-separated line prefixed with a **unique token** (`"34 "` diode, `"32 "` transistor, `"! "` custom logic, `". "` composite); `undumpModel(StringTokenizer)` parses it back.
 4. `createModelMap()` / `initModelMap()` seeds built-in entries once, each flagged `builtIn = true`.
-5. A `dumped` flag is used by `TextCircuitExporter` to avoid emitting the same entry twice; reset via `clearDumpedFlags()` before each export.
-6. Implement `SimulationContextAware` so edits can call `circuitDocument.simulator.updateModels()` (`domain-core__shared-models.md:187-194`).
+5. `isDumped()` tells `TextCircuitExporter` that the running export has written the entry; `clearDumpedFlags()` starts a new export pass.
+6. A load goes through `ModelCatalogue.load`, inside `ImportLifecycle.beginModels`/`endModels`: it never changes a session entry or another circuit (`SP_SHM_02_06`).
+7. Implement `SimulationContextAware` so edits can call `circuitDocument.simulator.updateModels()` (`domain-core__shared-models.md:187-194`).
 
 ### Examples
 **Correct:**
 ```java
 // DiodeModel.java pattern — domain-core__shared-models.md:32-59
-public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationContextAware {
-    private static HashMap<String, DiodeModel> modelMap;
+public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationContextAware, CatalogueModel {
+    static ModelCatalogue<DiodeModel> modelMap;
     public static DiodeModel getModelWithName(String name) { ... }
     public static DiodeModel getModelWithNameOrCopy(String name, DiodeModel oldModel) { ... }
     public String dump() { return "34 " + ... ; }

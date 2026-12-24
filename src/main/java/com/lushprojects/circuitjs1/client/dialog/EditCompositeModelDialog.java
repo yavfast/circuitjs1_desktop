@@ -44,14 +44,18 @@ import com.google.gwt.user.client.ui.TextBox;
 import com.google.gwt.user.client.ui.VerticalPanel;
 import com.lushprojects.circuitjs1.client.Checkbox;
 import com.lushprojects.circuitjs1.client.CirSim;
+import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.CustomCompositeModel;
 import com.lushprojects.circuitjs1.client.ExtListEntry;
 import com.lushprojects.circuitjs1.client.Graphics;
+import com.lushprojects.circuitjs1.client.ModelNaming;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.element.ChipElm;
 import com.lushprojects.circuitjs1.client.element.ChipElm.Pin;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeChipElm;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 public class EditCompositeModelDialog extends Dialog
@@ -83,9 +87,13 @@ public class EditCompositeModelDialog extends Dialog
         return true;
     }
 
+    /** The document the dialog was opened in; another tab may be visible when it is applied. */
+    private final CircuitDocument document;
+
     public EditCompositeModelDialog(CirSim cirSim) {
         super();
         this.cirSim = cirSim;
+        document = cirSim.getActiveDocument();
         closeOnEnter = true;
     }
 
@@ -220,12 +228,50 @@ public class EditCompositeModelDialog extends Dialog
                 Window.alert(Locale.LS("Please enter a model name."));
                 return;
             }
-            model.setName(CustomCompositeElm.lastModelName = name);
+            if (!shareAs(name))
+                return; // the user can type another name
+            CustomCompositeElm.lastModelName = name;
+        } else if (saveCheck.getState() && !model.isShared() && !shareAs(model.name)) {
+            return;
         }
         model.setSaved(saveCheck.getState());
-        cirSim.getActiveDocument().simulator.updateModels();
+        document.simulator.updateModels();
         cirSim.needAnalyze(); // will get singular matrix if we don't do this
         closeDialog();
+    }
+
+    /**
+     * [SP_SHM_02_08] Makes the model one of the session's under {@code name}. A model that has the
+     * name is replaced only when the user agrees; other open circuits that use it keep it.
+     *
+     * @return false when the name is a built-in model's or the user keeps the other model
+     */
+    private boolean shareAs(String name) {
+        CircuitModels bound = CircuitModels.bind(document.getModels());
+        try {
+            return shareInDocument(name);
+        } finally {
+            CircuitModels.bind(bound);
+        }
+    }
+
+    private boolean shareInDocument(String name) {
+        CustomCompositeModel shared = CustomCompositeModel.sharedEntry(name);
+        CustomCompositeModel visible = CustomCompositeModel.findEntry(name);
+        if (shared != null && ModelNaming.isReserved(shared)) {
+            ModelNaming.refuseBuiltIn(name);
+            return false;
+        }
+        boolean storedCopyGoes = shared != null && shared.isSaved() && !saveCheck.getState();
+        if ((shared != null || visible != null && visible != model)
+                && !ModelNaming.confirmReplace(name, storedCopyGoes)) {
+            return false;
+        }
+        if (storedCopyGoes)
+            shared.setSaved(false);
+        document.keepModelInOtherCircuits(ModelSpecCodec.SUBCIRCUIT, name);
+        model.share(name);
+        return true;
     }
 
     double scale;

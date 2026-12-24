@@ -35,7 +35,7 @@ public class ZenerElm extends DiodeElm {
 
     public ZenerElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
-        modelName = lastZenerModelName;
+        modelName = DiodeModel.hasModel(lastZenerModelName) ? lastZenerModelName : "default-zener";
         setup();
     }
 

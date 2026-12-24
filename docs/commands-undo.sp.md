@@ -23,11 +23,12 @@
 | elementIds | String[] | yes | — | IDs of the dumped elements in dump order (`getDumpedElementIds`), [SP_AGA_01_10](./agent-api.sp.md#SP_AGA_01_10). |
 | openMarks | String[] | yes | — | Open marks of the snapshot ([SP_AGA_01_12](./agent-api.sp.md#SP_AGA_01_12)). |
 | endpoints | int[][] | yes | aligned with `elementIds` | `{x1, y1, x2, y2}` per dumped element; re-applied where the text reload rewrote them. |
+| models | CircuitModels.Snapshot | yes | — | The models the circuit held as its own, with names and values; put back before the dump is loaded, compared by `sameContent` ([SP_SHM_02_06](./shared-models.sp.md#SP_SHM_02_06)). |
 | comment | String | no | — | Checkpoint comment; null for user edits ([SP_AGA_01_10](./agent-api.sp.md#SP_AGA_01_10)). |
 | checkpointId | String | no | `cp<n>`, never reused | Present on sealed agent entries. |
 | auto | boolean | no | — | True when sealed automatically (`"agent edits (auto)"`). |
 
-Invariants: the content fields (`dump` … `endpoints`) are final after construction. The label fields (`comment`, `checkpointId`, `auto`) are set when an agent transaction is sealed; the entry an undo/redo pushes onto the other stack copies them from the popped entry. `sameContent(other)` = equal `dump`, `elementIds` and `openMarks`.
+Invariants: the content fields (`dump` … `models`) are final after construction. The label fields (`comment`, `checkpointId`, `auto`) are set when an agent transaction is sealed; the entry an undo/redo pushes onto the other stack copies them from the popped entry. `sameContent(other)` = equal `dump`, `elementIds` and `openMarks`.
 
 ### 01_02. UndoManager state  {#SP_UND_01_02}
 
@@ -183,6 +184,7 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | UndoItem field `models`: the circuit's own models are restored with the snapshot (SP_SHM_02_06) |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-01 | SP_UND_02_03 recovery slot removed (BL-C01). |
 | 2026-10-02 | PL_AGA Phase 10 propagate: UndoItem fields (viewTransform, elementIds, openMarks, endpoints, labels) and invariants; manager state (transaction, tentative, gestureActive, 150 cap); pushUndo / gesture / doUndo / undo(n) / loadUndoItem pseudo-code; seed seals first; agent-transaction transitions (ref SP_AGA_04_01); edge cases (conditional two entries, own document, transformer endpoints, ids_regenerated, load rollback). |

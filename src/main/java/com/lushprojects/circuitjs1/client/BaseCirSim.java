@@ -60,6 +60,9 @@ public class BaseCirSim {
             activeDocument.setActive(false);
         }
         activeDocument = document;
+        // [SP_SHM_01_05] model names are resolved in this circuit; the lists of subcircuits change
+        CircuitModels.bind(document.getModels());
+        CustomCompositeModel.modelsChanged();
         activeDocument.addUpdateListener(updateListener);
         activeDocument.setActive(true);
         renderer.resetTimers();
@@ -76,6 +79,7 @@ public class BaseCirSim {
             throw new IllegalArgumentException("document must not be null");
         }
         activeDocument = document;
+        CircuitModels.bind(document.getModels());
     }
 
     /** @return the next session-unique document number (1, 2, ...); called once per new document */

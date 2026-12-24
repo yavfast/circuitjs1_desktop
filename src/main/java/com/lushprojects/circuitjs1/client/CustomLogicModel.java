@@ -5,16 +5,14 @@ import com.google.gwt.user.client.ui.TextArea;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.dialog.Editable;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
 import java.util.Vector;
 
-public class CustomLogicModel implements Editable, SimulationContextAware {
+public class CustomLogicModel implements Editable, SimulationContextAware, CatalogueModel {
 
     static int FLAG_SCHMITT = 1;
-    static HashMap<String, CustomLogicModel> modelMap;
+    static final ModelCatalogue<CustomLogicModel> modelMap = new ModelCatalogue<>(ModelSpecCodec.LOGIC);
 
     int flags;
     String name;
@@ -23,7 +21,8 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
     public String infoText;
     String rules;
     public Vector<String> rulesLeft, rulesRight;
-    public boolean dumped;
+    /** Number of the export that wrote this model last ([SP_SHM_01_05] "Exported already"). */
+    private int exportedIn;
     public boolean triState;
     /** First error of the stored rules found by the last parse, or null ([SP_AGA_06_01] item 25). */
     private String ruleError;
@@ -31,56 +30,29 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
     private CircuitDocument circuitDocument;
     /**
      * [SP_AGA_03_04] "Model catalogues": captures catalogue entry {@code name} as it is now and
-     * returns the action that puts it back — the entry's current values are re-applied in place
-     * (elements keep their model object), or an entry that does not exist yet is removed again.
-     * The text importer records one restorer before it undumps a model line; a caller that
-     * rejects the import runs them.
+     * returns the action that puts it back ({@link ModelCatalogue#restorer}). The importers
+     * record one restorer before they read a model line; a caller that rejects the import runs them.
      */
     public static Runnable entryRestorer(final String name) {
-        if (modelMap == null) {
-            modelMap = new HashMap<String, CustomLogicModel>();
-        }
-        final CustomLogicModel old = modelMap == null ? null : modelMap.get(name);
-        if (old == null) {
-            return () -> {
-                if (modelMap != null) {
-                    modelMap.remove(name);
-                }
-            };
-        }
-        final boolean wasDumped = old.dumped;
-        final String line = old.dump();
-        old.dumped = wasDumped;
-        if (line == null || line.isEmpty()) {
-            return () -> modelMap.put(name, old);
-        }
-        return () -> {
-            StringTokenizer st = new StringTokenizer(line, " +\t\n\r\f");
-            st.nextToken(); // line type
-            st.nextToken(); // name
-            boolean dumped = old.dumped;
-            old.undump(st);
-            old.dumped = dumped;
-            modelMap.put(name, old);
-        };
+        return modelMap.restorer(name);
     }
 
     public static CustomLogicModel getModelWithName(String name) {
-        if (modelMap == null)
-            modelMap = new HashMap<String, CustomLogicModel>();
         CustomLogicModel lm = modelMap.get(name);
         if (lm != null)
             return lm;
         lm = new CustomLogicModel();
         lm.name = name;
         lm.infoText = (name.equals("default")) ? "custom logic" : name;
-        modelMap.put(name, lm);
+        // every new element starts with "default": it is the session's, whoever asks first
+        if (name.equals("default"))
+            modelMap.putSession(name, lm);
+        else
+            modelMap.create(name, lm);
         return lm;
     }
 
     public static CustomLogicModel getModelWithNameOrCopy(String name, CustomLogicModel oldmodel) {
-        if (modelMap == null)
-            modelMap = new HashMap<String, CustomLogicModel>();
         CustomLogicModel lm = modelMap.get(name);
         if (lm != null)
             return lm;
@@ -94,18 +66,12 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
         lm = new CustomLogicModel(oldmodel);
         lm.name = name;
         lm.infoText = name;
-        modelMap.put(name, lm);
+        modelMap.create(name, lm);
         return lm;
     }
 
     public static void clearDumpedFlags() {
-        if (modelMap == null)
-            return;
-        Iterator<Map.Entry<String, CustomLogicModel>> it = modelMap.entrySet().iterator();
-        while (it.hasNext()) {
-            Map.Entry<String, CustomLogicModel> pair = it.next();
-            pair.getValue().dumped = false;
-        }
+        modelMap.beginExport();
     }
 
     CustomLogicModel() {
@@ -135,8 +101,10 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
      */
     public static String undumpModel(StringTokenizer st) {
         String name = unescape(st.nextToken());
-        CustomLogicModel model = getModelWithName(name);
-        model.undump(st);
+        CustomLogicModel loaded = new CustomLogicModel();
+        loaded.name = name;
+        loaded.undump(st);
+        CustomLogicModel model = modelMap.load(name, loaded, true);
         // a model line of the content defines the name (no longer an element's fallback)
         if (fallbackNames != null) {
             fallbackNames.remove(name);
@@ -204,7 +172,7 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
         if (name == null) {
             return false;
         }
-        if (modelMap == null || !modelMap.containsKey(name)) {
+        if (!modelMap.has(name)) {
             return true;
         }
         return fallbackNames != null && fallbackNames.contains(name);
@@ -222,16 +190,27 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
 
     /** @return the catalogue entry of that name, or null; never creates one */
     public static CustomLogicModel findEntry(String name) {
-        if (modelMap == null || name == null)
-            return null;
-        return modelMap.get(name);
+        return name == null ? null : modelMap.get(name);
     }
 
     /** @return every catalogue entry (unordered) */
     public static java.util.List<CustomLogicModel> entries() {
-        if (modelMap == null)
-            modelMap = new HashMap<String, CustomLogicModel>();
-        return new java.util.ArrayList<CustomLogicModel>(modelMap.values());
+        return modelMap.visible();
+    }
+
+    /** @return true when the running export has written this model */
+    public boolean isDumped() {
+        return exportedIn == modelMap.exportPass();
+    }
+
+    @Override
+    public String getCatalogueName() {
+        return name;
+    }
+
+    @Override
+    public void setCatalogueName(String name) {
+        this.name = name;
     }
 
     public String getName() {
@@ -247,6 +226,7 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
      * [SP_AGA_03_11] "Identical": the model line {@link #dump()} writes (rules with a trailing
      * newline), without marking the entry dumped and without changing the stored rules.
      */
+    @Override
     public String modelLine() {
         return lineOf(name, flags, arrayToList(inputs), arrayToList(outputs), infoText, rules);
     }
@@ -278,7 +258,8 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
         return lineOf(name, flags, inputs, outputs, info, rules);
     }
 
-    void undump(StringTokenizer st) {
+    @Override
+    public void undump(StringTokenizer st) {
         flags = CircuitElm.parseInt(st.nextToken());
         inputs = listToArray(unescape(st.nextToken()));
         outputs = listToArray(unescape(st.nextToken()));
@@ -329,16 +310,13 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
      * check that the name is free; {@link #entryRestorer} taken before removes it again).
      */
     public static void defineEntry(CustomLogicModel lm) {
-        if (modelMap == null) {
-            modelMap = new HashMap<String, CustomLogicModel>();
-        }
-        modelMap.put(lm.name, lm);
+        modelMap.putSession(lm.name, lm);
     }
 
     /** Removes the entry {@code name} that a validation trial created ([SP_AGA_01_13] "Inner references"). */
     public static void discardEntry(String name) {
-        if (modelMap != null && name != null) {
-            modelMap.remove(name);
+        if (name != null) {
+            modelMap.removeSession(name);
         }
     }
 
@@ -527,7 +505,7 @@ public class CustomLogicModel implements Editable, SimulationContextAware {
     }
 
     public String dump() {
-        dumped = true;
+        exportedIn = modelMap.exportPass();
         if (!rules.isEmpty() && !rules.endsWith("\n")) {
             rules += "\n";
         }

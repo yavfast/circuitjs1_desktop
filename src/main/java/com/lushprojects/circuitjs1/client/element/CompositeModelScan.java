@@ -4,7 +4,9 @@ import com.lushprojects.circuitjs1.client.CircuitElmCreator;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -52,6 +54,15 @@ public final class CompositeModelScan {
     /** Gives the node list of a nested subcircuit model, so its element dumps are scanned too. */
     public interface Resolver {
         /** @return the node list of the subcircuit model {@code name}, or null (not scanned further) */
+        String nodeList(String name);
+    }
+
+    /** Gives model names inside element dumps their new names. */
+    public interface Renamer {
+        /** @return the new name of the model, or {@code name}; catalogues as in {@link Listener#reference} */
+        String rename(String catalogue, String name);
+
+        /** @return the node list of the subcircuit model {@code name} (its name before renaming), or null */
         String nodeList(String name);
     }
 
@@ -157,6 +168,100 @@ public final class CompositeModelScan {
                 visiting.remove(name);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ renaming
+
+    /**
+     * [SP_SHM_02_07] Rewrites the model names in the element dumps of a subcircuit model, also
+     * inside the saved state of nested subcircuits. Nested dumps in the old form without
+     * {@code FLAG_ESCAPE} are left as they are.
+     *
+     * @return the element dumps; {@code elmDump} itself when no name changes
+     */
+    public static String rename(String nodeList, String elmDump, Renamer renamer) {
+        if (nodeList == null || elmDump == null) {
+            return elmDump;
+        }
+        List<String> dumps = split(elmDump);
+        return renameList(nodeList, dumps, 0, renamer, new HashSet<String>()) ? String.join(" ", dumps) : elmDump;
+    }
+
+    /** Rewrites the escaped dumps from index {@code at} on, one per node-list line. @return true when one changed */
+    private static boolean renameList(String nodeList, List<String> dumps, int at, Renamer renamer, Set<String> visiting) {
+        boolean changed = false;
+        StringTokenizer lines = new StringTokenizer(nodeList, "\r");
+        while (lines.hasMoreTokens() && at < dumps.size()) {
+            StringTokenizer line = new StringTokenizer(lines.nextToken(), LINE_DELIMITERS);
+            if (!line.hasMoreTokens()) {
+                continue;
+            }
+            List<String> fields = split(CustomLogicModel.unescape(dumps.get(at)));
+            if (renameElement(line.nextToken(), fields, renamer, visiting)) {
+                dumps.set(at, CustomLogicModel.escape(String.join(" ", fields)));
+                changed = true;
+            }
+            at++;
+        }
+        return changed;
+    }
+
+    private static boolean renameElement(String cls, List<String> fields, Renamer renamer, Set<String> visiting) {
+        Integer flags = fields.isEmpty() ? null : flags(new StringTokenizer(fields.get(0), " "));
+        if (flags == null) {
+            return false;
+        }
+        // the positions element() reads the names at
+        switch (cls) {
+            case "DiodeElm":
+            case "LEDElm":
+            case "VaractorElm":
+            case "ZenerElm":
+                return (flags & DiodeElm.FLAG_MODEL) != 0
+                        && renameField("ZenerElm".equals(cls) ? "zener" : "diode", fields, 1, renamer);
+            case "TransistorElm":
+            case "NTransistorElm":
+            case "PTransistorElm":
+                return renameField("transistor", fields, 5, renamer);
+            case "CustomLogicElm":
+                return renameField("logic", fields, (flags & ChipElm.FLAG_CUSTOM_VOLTAGE) != 0 ? 2 : 1, renamer);
+            default:
+                break;
+        }
+        if (!"CustomCompositeElm".equals(cls) && !cls.startsWith("CustomCompositeElm:") || fields.size() < 2) {
+            return false;
+        }
+        String name = CustomLogicModel.unescape(fields.get(1));
+        boolean changed = renameField("subcircuit", fields, 1, renamer);
+        String nested = (flags & CompositeElm.FLAG_ESCAPE) == 0 || visiting.contains(name) ? null : renamer.nodeList(name);
+        if (nested != null) {
+            visiting.add(name);
+            changed |= renameList(nested, fields, 2, renamer, visiting);
+            visiting.remove(name);
+        }
+        return changed;
+    }
+
+    private static boolean renameField(String catalogue, List<String> fields, int at, Renamer renamer) {
+        if (at >= fields.size()) {
+            return false;
+        }
+        String name = CustomLogicModel.unescape(fields.get(at));
+        String renamed = renamer.rename(catalogue, name);
+        if (renamed.equals(name)) {
+            return false;
+        }
+        fields.set(at, CustomLogicModel.escape(renamed));
+        return true;
+    }
+
+    private static List<String> split(String dump) {
+        List<String> out = new ArrayList<>();
+        StringTokenizer st = new StringTokenizer(dump, " ");
+        while (st.hasMoreTokens()) {
+            out.add(st.nextToken());
+        }
+        return out;
     }
 
     private static Integer flags(StringTokenizer st) {

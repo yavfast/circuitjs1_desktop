@@ -20,6 +20,7 @@
 package com.lushprojects.circuitjs1.client.element;
 
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.Button;
@@ -35,6 +36,7 @@ import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.TransistorModel;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.Vector;
@@ -60,7 +62,8 @@ public class TransistorElm extends CircuitElm {
         super(circuitDocument, xx, yy);
         pnp = (pnpflag) ? -1 : 1;
         beta = 100;
-        modelName = lastModelName;
+        // the last used model may be another circuit's own
+        modelName = TransistorModel.hasModel(lastModelName) ? lastModelName : "default";
         setup();
     }
 
@@ -88,7 +91,7 @@ public class TransistorElm extends CircuitElm {
         }
         if (st.hasMoreTokens()) {
             try {
-                modelName = CustomLogicModel.unescape(st.nextToken());
+                modelName = CircuitModels.loadedName(ModelSpecCodec.TRANSISTOR, CustomLogicModel.unescape(st.nextToken()));
             } catch (Exception e) {
                 modelName = "default";
             }
@@ -133,7 +136,7 @@ public class TransistorElm extends CircuitElm {
     }
 
     public String dumpModel() {
-        if (model.builtIn || model.dumped)
+        if (model.builtIn || model.isDumped())
             return null;
         return model.dump();
     }
@@ -837,7 +840,7 @@ public class TransistorElm extends CircuitElm {
         String model = getJsonString(properties, "model", "default");
         if (model != null && !model.isEmpty()) {
             String before = modelName;
-            modelName = model;
+            modelName = CircuitModels.loadedName(ModelSpecCodec.TRANSISTOR, model);
             setup();
             fallbackModelName = unresolvedModelName != null ? before : null;
         }

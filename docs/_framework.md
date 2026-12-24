@@ -10,12 +10,12 @@ Offline analog/digital circuit simulator. **Java** → **JavaScript (GWT 2.12)**
 ## Core abstractions
 | Abstraction | Role | Detail in |
 |---|---|---|
-| `BaseCirSim` / `CirSim` | App-session shell; owns session-scoped managers + global model catalogs | [app-controller](./app-controller.concept.md), RULE_ARCH_006 |
+| `BaseCirSim` / `CirSim` | App-session shell; owns session-scoped managers + the session tier of the model catalogs | [app-controller](./app-controller.concept.md), RULE_ARCH_006 |
 | `CircuitDocument` | One per open tab/circuit; owns element list, simulator, editor, scopes, undo | [document-model](./document-model.concept.md), RULE_ARCH_006 |
 | `BaseCirSimDelegate` | Base for managers/subsystems; resolves `simulator()`/`renderer()`/… through the active document | [document-model](./document-model.concept.md) |
 | `CircuitSimulator` | MNA matrix build/solve, Newton iteration, time-step control | [INTERNALS.md](../INTERNALS.md), `simulator/` skills |
 | `CircuitElm` (`extends BaseCircuitElm implements Editable`) | Abstract base of all 146 elements; `stamp()` + `doStep()` contract; geometry via `ElmGeometry`/`geom()` | [element-base](./element-base.concept.md), RULE_STRUCT_001/002 |
-| `*Model` catalogs | Reusable, named, serializable parameter sets (diode/transistor/logic/composite) | RULE_STRUCT_005, RULE_ARCH_007 |
+| `*Model` catalogs | Reusable, named, serializable parameter sets (diode/transistor/logic/composite); `ModelCatalogue` looks a name up in the circuit's own models (`CircuitModels`), then in the session's | RULE_STRUCT_005, RULE_ARCH_007 |
 | `EditInfo` / `Editable` | Element parameter UI contract (`getEditInfo`/`setEditValue`) | [edit-info-contract](./edit-info-contract.concept.md), RULE_STRUCT_004 |
 
 ## Layers (dependency direction: L0 ← L1 ← L2 ← L3; new code must not import downstream — RULE_ARCH_001)

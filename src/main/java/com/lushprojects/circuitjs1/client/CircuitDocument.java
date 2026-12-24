@@ -11,6 +11,8 @@ import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.solver.SolverInfo;
 import com.lushprojects.circuitjs1.client.solver.SolverMode;
 import com.lushprojects.circuitjs1.client.util.EchoText;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
+import com.lushprojects.circuitjs1.client.io.ModelTransfer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -66,6 +68,65 @@ public class CircuitDocument {
          * an idle document; called from inside a slice, it ends at that slice's boundary.
          */
         void cancel();
+    }
+
+    /** [SP_SHM_01_05] The models this circuit holds as its own. */
+    private final CircuitModels models = new CircuitModels();
+
+    /** @return the models this circuit holds as its own; names are looked up here first */
+    public CircuitModels getModels() {
+        return models;
+    }
+
+    /**
+     * [SP_SHM_02_08] To be called before the session's model {@code name} is replaced: every other
+     * open circuit that uses it keeps the present one as its own.
+     */
+    public void keepModelInOtherCircuits(String kind, String name) {
+        for (CircuitDocument doc : cirSim.documentManager.getDocuments()) {
+            if (doc != this) {
+                ModelTransfer.keep(doc.models, doc.simulator.elmList, kind, name);
+            }
+        }
+    }
+
+    /**
+     * [SP_SHM_02_08] To be called before the visible model {@code name} gets the name
+     * {@code newName}: another open circuit that uses it, but knows a model of its own as
+     * {@code newName}, keeps a copy under the old name.
+     *
+     * @return those circuits; their elements must look their models up after the renaming
+     */
+    java.util.List<CircuitDocument> keepNameInOtherCircuits(String kind, String name, String newName) {
+        java.util.List<CircuitDocument> apart = new java.util.ArrayList<>();
+        if (models.entry(kind, name) != null) {
+            return apart; // this circuit's own model: nobody else sees it
+        }
+        for (CircuitDocument doc : cirSim.documentManager.getDocuments()) {
+            if (doc != this && doc.models.entry(kind, newName) != null
+                    && ModelTransfer.keepCopy(doc.models, doc.simulator.elmList, kind, name)) {
+                apart.add(doc);
+            }
+        }
+        return apart;
+    }
+
+    /**
+     * [SP_SHM_02_08] The visible model {@code name} got the name {@code newName}: subcircuits
+     * whose inner elements use it say the new name, in every open circuit that sees this model.
+     */
+    void renameModelInSubcircuits(String kind, String name, String newName) {
+        CatalogueModel own = models.entry(kind, name);
+        if (own != null) {
+            ModelTransfer.renameInner(models.entries(ModelSpecCodec.SUBCIRCUIT).values(), kind, name, newName);
+            return;
+        }
+        ModelTransfer.renameInner(CustomCompositeModel.sharedEntries(), kind, name, newName);
+        for (CircuitDocument doc : cirSim.documentManager.getDocuments()) {
+            if (doc.models.entry(kind, name) == null) {
+                ModelTransfer.renameInner(doc.models.entries(ModelSpecCodec.SUBCIRCUIT).values(), kind, name, newName);
+            }
+        }
     }
 
     /** [SP_AGA_03_02] Element ID counters of this document (one content lifetime, SP_AGA_04_03). */

@@ -51,7 +51,13 @@ public final class DocumentScope {
     public static <T> T call(CirSim sim, CircuitDocument target, Supplier<T> op) {
         CircuitDocument bound = sim.getActiveDocument();
         if (target == bound) {
-            return op.get();
+            // [SP_SHM_01_05] an agent call for another document may have its models bound
+            CircuitModels models = CircuitModels.bind(target.getModels());
+            try {
+                return op.get();
+            } finally {
+                CircuitModels.bind(models);
+            }
         }
         if (!sim.documentManager.getDocuments().contains(target)) {
             throw new IllegalArgumentException("document is not open");
@@ -64,6 +70,7 @@ public final class DocumentScope {
         // setCircuitArea() replaces the rectangle, so keeping the reference restores it exactly.
         Rectangle circuitArea = renderer.circuitArea;
         int mosfetFlags = MosfetElm.getGlobalFlags();
+        CircuitModels models = CircuitModels.bound();
 
         bound.saveUIState(mm, sim);
         // the outermost scope remembers the visible tab (user hooks skip background documents)
@@ -91,6 +98,7 @@ public final class DocumentScope {
                 target.saveUIState(mm, sim);
             } finally {
                 sim.documentManager.swapActiveSilently(bound);
+                CircuitModels.bind(models);
                 sim.setVisibleWhileBound(visibleBefore);
                 MosfetElm.setGlobalFlags(mosfetFlags);
                 try {

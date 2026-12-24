@@ -23,7 +23,9 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [models-overwritten](task_20261224_093730_models-overwritten.md) | review | done | main | 2026-12-24 |
 | [element-definition-format](task_20261224_093521_element-definition-format.md) | research | done | main | 2026-12-24 |
+| [upstream-adoption](task_20261224_090346_upstream-adoption.md) | adopt | done | main | 2026-12-24 |
 | [history-and-modified](task_20261224_083700_history-and-modified.md) | fix | done | main | 2026-12-24 |
 | [nwjs-update](task_20261223_225300_nwjs-update.md) | verify | done | main | 2026-12-23 |
 | [print-and-panels](task_20261223_195200_print-and-panels.md) | fix | done | main | 2026-12-23 |

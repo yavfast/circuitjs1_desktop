@@ -72,9 +72,11 @@ public class JsonCircuitImporter implements CircuitImporter {
             CustomLogicModel.beginFallbackRecording(report::addModelRestorer);
             DiodeModel.beginFallbackRecording(report::addModelRestorer);
         }
+        CircuitModels.Load models = ImportLifecycle.beginModels(document, flags, report);
         try {
             importJson(data, document, flags);
         } finally {
+            ImportLifecycle.endModels(models);
             if (report != null) {
                 CustomLogicModel.endFallbackRecording();
                 DiodeModel.endFallbackRecording();
@@ -118,7 +120,7 @@ public class JsonCircuitImporter implements CircuitImporter {
 
             // Reset circuit state unless retaining (shared with TextCircuitImporter)
             if ((flags & CircuitConst.RC_RETAIN) == 0) {
-                ImportLifecycle.resetCircuitState(document);
+                ImportLifecycle.resetCircuitState(document, report);
             }
 
             importedElements = new HashMap<>();
@@ -326,8 +328,8 @@ public class JsonCircuitImporter implements CircuitImporter {
             report.addModelRestorer(ModelSpecCodec.define(d));
             return true;
         }
-        // user loads and openFile: the entry's model line overwrites the session entry, as a
-        // text model line does
+        // user loads and openFile: the entry defines the circuit's own model, as a text model
+        // line does ([SP_SHM_02_06])
         if (report != null) {
             report.addModelRestorer(ModelSpecCodec.entryRestorer(d.kind, d.name));
         }

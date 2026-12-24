@@ -23,6 +23,7 @@ import com.google.gwt.user.client.Window;
 import com.lushprojects.circuitjs1.client.CircuitConst;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitEditor;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.CircuitRenderer;
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.CirSim;
@@ -61,9 +62,36 @@ public final class ImportLifecycle {
     }
 
     /**
-     * Reset circuit state to default values.
+     * [SP_SHM_02_06] Starts reading model definitions for {@code document}; every importer calls
+     * it before the first one and ends it with {@link #endModels}, also after an exception.
      */
-    public static void resetCircuitState(CircuitDocument document) {
+    public static CircuitModels.Load beginModels(CircuitDocument document, int flags, ImportReport report) {
+        CircuitModels.Mode mode = CircuitModels.Mode.CIRCUIT;
+        if (report != null && report.isCreateOnlyModels()) {
+            mode = CircuitModels.Mode.SESSION;
+        } else if ((flags & (CircuitConst.RC_RETAIN | CircuitConst.RC_SUBCIRCUITS)) == CircuitConst.RC_RETAIN) {
+            mode = CircuitModels.Mode.PASTE;
+        }
+        return document.getModels().beginLoad(mode);
+    }
+
+    /** Ends {@link #beginModels}; pasted models that got a new name are logged. */
+    public static void endModels(CircuitModels.Load load) {
+        load.end();
+        for (String renamed : load.getRenames()) {
+            CirSim.console("Paste: the circuit has another model of this name, the pasted one is renamed: " + renamed);
+        }
+    }
+
+    /**
+     * Reset circuit state to default values. New content takes the circuit's own models away
+     * ([SP_SHM_02_06]); {@code report} (may be null) gets the action that puts them back. An
+     * undo/redo restore has put back its snapshot's before the load.
+     */
+    public static void resetCircuitState(CircuitDocument document, ImportReport report) {
+        if (!document.isRestoringElementIds()) {
+            CircuitModels.replaceContent(report == null ? null : report::addModelRestorer);
+        }
         CirSim cirSim = document.getCirSim();
         CircuitSimulator simulator = document.simulator;
         CircuitEditor circuitEditor = document.circuitEditor;

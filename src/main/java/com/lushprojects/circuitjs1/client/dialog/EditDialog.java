@@ -38,6 +38,8 @@ import com.google.gwt.user.client.ui.TextBox;
 import com.google.gwt.user.client.ui.VerticalPanel;
 import com.lushprojects.circuitjs1.client.Adjustable;
 import com.lushprojects.circuitjs1.client.CirSim;
+import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.SimulationContextAware;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.VoltageElm;
@@ -53,12 +55,15 @@ public class EditDialog extends Dialog {
     VerticalPanel mainPanel;
     HorizontalPanel bottomButtonPanel;
     static NumberFormat noCommaFormat = NumberFormat.getFormat("####.##########");
+    /** The document the dialog was opened in; another tab may be visible when it is applied. */
+    private final CircuitDocument document;
 
     public EditDialog(Editable ce, CirSim f) {
 //		super(f, "Edit Component", false);
         super(); // Do we need this?
         setText(Locale.LS("Edit Component"));
         cframe = f;
+        document = f.getActiveDocument();
         elm = ce;
         if (elm instanceof SimulationContextAware) {
             ((SimulationContextAware) elm).setSimulationContext(cframe.getActiveDocument());
@@ -80,13 +85,13 @@ public class EditDialog extends Dialog {
         bottomButtonPanel.add(applyButton);
         applyButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                apply();
+                inDocument(EditDialog.this::apply);
             }
         });
         bottomButtonPanel.add(okButton = new Button(Locale.LS("OK")));
         okButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                apply();
+                inDocument(EditDialog.this::apply);
                 closeDialog();
             }
         });
@@ -312,8 +317,26 @@ public class EditDialog extends Dialog {
         cframe.needAnalyze();
     }
 
+    @Override
+    public void enterPressed() {
+        inDocument(super::enterPressed);
+    }
+
+    /** Runs an edit with the model names of the dialog's document ([SP_SHM_01_05]). */
+    private void inDocument(Runnable edit) {
+        CircuitModels bound = CircuitModels.bind(document.getModels());
+        try {
+            edit.run();
+        } finally {
+            CircuitModels.bind(bound);
+        }
+    }
+
     public void itemStateChanged(GwtEvent<?> e) {
-        Object src = e.getSource();
+        inDocument(() -> changeItem(e.getSource()));
+    }
+
+    private void changeItem(Object src) {
         int i;
         boolean changed = false;
         boolean applied = false;

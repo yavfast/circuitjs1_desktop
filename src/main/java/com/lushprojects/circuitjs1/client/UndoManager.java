@@ -62,6 +62,11 @@ public class UndoManager extends BaseCirSimDelegate {
          * every point the reload changed.
          */
         private final int[][] endpoints;
+        /**
+         * [SP_SHM_02_06] The models the circuit held as its own: the dump defines only those its
+         * elements used, and cannot say that a built-in name was free.
+         */
+        private final CircuitModels.Snapshot models;
         /** Checkpoint comment; null for user edits ([SP_AGA_01_10] comment). */
         String comment;
         /** Present on sealed agent entries ([SP_AGA_01_10] checkpointId). */
@@ -79,6 +84,7 @@ public class UndoManager extends BaseCirSimDelegate {
             dump = CircuitFormatRegistry.getDefault().createExporter().export(document);
             elementIds = document.getDumpedElementIds();
             openMarks = document.getOpenMarks();
+            models = document.getModels().snapshot();
             // The document's own view: the renderer holds it while the document is bound,
             // its saved UI state otherwise.
             double[] t = cirSim.getActiveDocument() == document ? renderer().transform : document.transform;
@@ -99,6 +105,7 @@ public class UndoManager extends BaseCirSimDelegate {
             elementIds = content.elementIds;
             openMarks = content.openMarks;
             endpoints = content.endpoints;
+            models = content.models;
             copyLabels(labels);
         }
 
@@ -108,10 +115,10 @@ public class UndoManager extends BaseCirSimDelegate {
             auto = labels.auto;
         }
 
-        /** True when restoring this entry would recreate {@code other}'s circuit, IDs and open marks. */
+        /** True when restoring this entry would recreate {@code other}'s circuit, own models, IDs and open marks. */
         public boolean sameContent(UndoItem other) {
             return dump.equals(other.dump) && Arrays.equals(elementIds, other.elementIds)
-                    && Arrays.equals(openMarks, other.openMarks);
+                    && Arrays.equals(openMarks, other.openMarks) && models.sameModels(other.models);
         }
 
         public String getComment() {
@@ -558,6 +565,7 @@ public class UndoManager extends BaseCirSimDelegate {
         CircuitDocument document = getActiveDocument();
         document.beginElementIdRestore(ui.elementIds);
         try {
+            ui.models.restore();
             document.circuitLoader.readCircuit(ui.dump, CircuitConst.RC_NO_CENTER);
         } finally {
             document.endElementIdRestore();

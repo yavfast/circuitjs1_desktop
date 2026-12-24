@@ -565,6 +565,10 @@ v 208 288 208 176 0 1 40 5 0 0 0.5`;
 
 CircuitJS1.importCircuit(circuitText, false);
 
+// true: take only the subcircuit definitions; they become the current circuit's own models and
+// update its elements that use them
+CircuitJS1.importCircuit(subcircuitText, true);
+
 // Prefer using importFromJson() with JSON format instead
 ```
 

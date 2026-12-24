@@ -61,7 +61,7 @@ Delivered: minimal `EditDialog` subclass; `applyButton.removeFromParent()`; `app
 
 ### Phase 4 — EditTransistorModelDialog [DONE]
 
-Delivered: same shape as Diode dialog; `pickName()` call is commented out (known-issue — see Backlog).
+Delivered: same shape as Diode dialog; an unnamed model gets a generated name (`pickName()`, since 2026-12-24).
 
 ### Phase 5 — ScopePropertiesDialog [DONE]
 
@@ -97,7 +97,6 @@ Delivered: `ListBox` (5 visible) of non-builtin `CustomCompositeModel.getModelLi
 
 Items deferred from current cycle (from `dialog-specialized.md` §Issues):
 
-- **`EditTransistorModelDialog` missing `pickName()` (#1).** Commented-out call at `:21-22`; unnamed transistor models edited here are left with `name==null` → silent catalog-map corruption. Asymmetric with Diode path.
 - **`SliderDialog.einfos[10]` fixed array (#2).** Inherits the `EditDialog` hard cap; any element with >10 adjustable-eligible rows would AIOOBE.
 - **`SliderDialog` silent try/catch on parse (#3).** Logs to console; no user feedback.
 - **`ScrollValuePopup` undo semantics fragile (#4).** Pushes undo only on open; `close(false)` revert re-calls `setEditValue` without a second undo entry; midway snapshots not supported.

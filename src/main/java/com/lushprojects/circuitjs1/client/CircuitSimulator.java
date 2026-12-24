@@ -1524,8 +1524,14 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     }
 
     public void updateModels() {
-        for (CircuitElm elm : elmList) {
-            elm.updateModels();
+        // [SP_SHM_01_05] a model dialog may be applied after a switch to another tab
+        CircuitModels bound = CircuitModels.bind(getActiveDocument().getModels());
+        try {
+            for (CircuitElm elm : elmList) {
+                elm.updateModels();
+            }
+        } finally {
+            CircuitModels.bind(bound);
         }
     }
 

@@ -91,7 +91,7 @@ rules:
     category: structure
     severity: must
     file: structure.md
-    summary: "*Model classes follow the static modelMap + getModelWithName[OrCopy] + dump-prefix + builtIn/dumped pattern."
+    summary: "*Model classes follow the static ModelCatalogue modelMap (session tier + circuit tier) + getModelWithName[OrCopy] + dump-prefix + builtIn pattern; loads go through ModelCatalogue.load."
   - id: RULE_STRUCT_006
     title: Singleton/manager pattern
     category: structure

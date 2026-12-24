@@ -1392,3 +1392,7 @@
 "The file was not saved:"="Файл не збережено:"
 "Part of this file could not be read. To protect it, Save will ask for a file name."="Частину файлу не вдалося прочитати. Щоб його не зіпсувати, «Зберегти» запитає ім'я файлу."
 "the file on disk differs from the one this circuit was opened from or saved to. Overwrite it?"="файл на диску відрізняється від того, з якого відкрито або в який збережено цю схему. Перезаписати його?"
+"A model with this name already exists:"="Модель із такою назвою вже є:"
+"Replace it?"="Замінити її?"
+"Its copy saved across sessions will be deleted."="Її копію, збережену між сеансами, буде видалено."
+"This name belongs to a built-in model:"="Цю назву має вбудована модель:"

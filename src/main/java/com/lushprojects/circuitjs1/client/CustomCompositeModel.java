@@ -1,16 +1,17 @@
 package com.lushprojects.circuitjs1.client;
 
 import com.lushprojects.circuitjs1.client.element.ChipElm;
+import com.lushprojects.circuitjs1.client.element.CompositeModelScan;
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
+import com.lushprojects.circuitjs1.client.io.ModelTransfer;
 
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Vector;
 
 // model for subcircuits
-public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
+public class CustomCompositeModel implements Comparable<CustomCompositeModel>, CatalogueModel {
 
-    static HashMap<String, CustomCompositeModel> modelMap;
+    static ModelCatalogue<CustomCompositeModel> modelMap;
 
     public int flags, sizeX, sizeY;
     public String name;
@@ -18,56 +19,63 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
     public Vector<ExtListEntry> extList;
     public String elmDump;
     public String modelCircuit;
-    public boolean dumped;
+    /** Number of the export that wrote this model last ([SP_SHM_01_05] "Exported already"). */
+    private int exportedIn;
     boolean internal; // don't show in list
     public boolean builtin;  // included by default, don't allow deletion
     static int sequenceNumber;
     /**
      * [SP_AGA_03_04] "Model catalogues": captures catalogue entry {@code name} as it is now and
-     * returns the action that puts it back — the entry's current values are re-applied in place
-     * (elements keep their model object), or an entry that does not exist yet is removed again.
-     * The text importer records one restorer before it undumps a model line; a caller that
-     * rejects the import runs them.
+     * returns the action that puts it back ({@link ModelCatalogue#restorer}). The importers
+     * record one restorer before they read a model line; a caller that rejects the import runs them.
      */
     public static Runnable entryRestorer(final String name) {
         if (modelMap == null) {
             initModelMap();
         }
-        final CustomCompositeModel old = modelMap == null ? null : modelMap.get(name);
-        if (old == null) {
-            return () -> {
-                if (modelMap != null) {
-                    modelMap.remove(name);
-                }
-            };
-        }
-        final boolean wasDumped = old.dumped;
-        final String line = old.dump();
-        old.dumped = wasDumped;
-        if (line == null || line.isEmpty()) {
-            return () -> modelMap.put(name, old);
-        }
-        return () -> {
-            StringTokenizer st = new StringTokenizer(line, " +\t\n\r\f");
-            st.nextToken(); // line type
-            st.nextToken(); // name
-            boolean dumped = old.dumped;
-            old.undump(st);
-            old.dumped = dumped;
-            modelMap.put(name, old);
-        };
+        return modelMap.restorer(name);
     }
     public static final int FLAG_SHOW_LABEL = 1;
 
-    public void setName(String n) {
-        modelMap.remove(name);
-        name = n;
-        modelMap.put(name, this);
+    /** The visible subcircuits changed: menus that list them are rebuilt. */
+    public static void modelsChanged() {
         sequenceNumber++;
     }
 
+    /**
+     * [SP_SHM_02_08] Puts this model into the session's models under {@code newName}, in place of
+     * the session's and the bound circuit's own model of that name, and with it the models its
+     * inner elements use in the bound circuit ([SP_SHM_02_07]).
+     */
+    public void share(String newName) {
+        ModelTransfer.inner(this, newName, ModelTransfer.VISIBLE, ModelTransfer.SESSION);
+        modelMap.removeCircuitEntry(newName);
+        name = newName;
+        modelMap.putSession(newName, this);
+        sequenceNumber++;
+    }
+
+    /** @return true when this is the session's model of its name (not a circuit's own) */
+    public boolean isShared() {
+        return modelMap != null && modelMap.sessionEntry(name) == this;
+    }
+
+    /** @return the session's subcircuits, unordered */
+    static java.util.List<CustomCompositeModel> sharedEntries() {
+        if (modelMap == null)
+            initModelMap();
+        return modelMap.sessionEntries();
+    }
+
+    /** @return the session's model of that name, or null */
+    public static CustomCompositeModel sharedEntry(String name) {
+        if (modelMap == null)
+            initModelMap();
+        return modelMap.sessionEntry(name);
+    }
+
     static void initModelMap() {
-        modelMap = new HashMap<>();
+        modelMap = new ModelCatalogue<>(ModelSpecCodec.SUBCIRCUIT);
 
         // create default stub model
         Vector<ExtListEntry> extList = new Vector<ExtListEntry>();
@@ -75,32 +83,65 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
         CustomCompositeModel d = createModel("default", "0 0", "GroundElm 1", extList);
         d.sizeX = d.sizeY = 1;
         d.builtin = true;
-        modelMap.put(d.name, d);
         sequenceNumber = 1;
 
         // get models from local storage
         if (OptionsManager.hasLocalStorage()) {
             int len = OptionsManager.getStorageLength();
+            Vector<CustomCompositeModel> stored = new Vector<>();
+            Vector<String> innerLines = new Vector<>();
             int i;
             for (i = 0; i != len; i++) {
                 String key = OptionsManager.getStorageKey(i);
                 if (!key.startsWith("subcircuit:"))
                     continue;
-                String data = OptionsManager.getOptionFromStorage(key, null);
-                String firstLine = data;
-                int lineLen = data.indexOf('\n');
-                if (lineLen != -1)
-                    firstLine = data.substring(0, lineLen);
-                StringTokenizer st = new StringTokenizer(firstLine, " ");
-                if (st.nextToken() == ".") {
-                    CustomCompositeModel model = undumpModel(st);
-                    if (lineLen != -1)
-                        model.modelCircuit = data.substring(lineLen + 1);
+                try {
+                    CustomCompositeModel model = readStored(OptionsManager.getOptionFromStorage(key, null), innerLines);
+                    if (model != null)
+                        stored.add(model);
+                } catch (RuntimeException e) {
+                    // one damaged entry does not stop the others
+                    CirSim.console("stored subcircuit '" + key + "' skipped (" + e + ")");
+                }
+            }
+            for (CustomCompositeModel model : stored)
+                modelMap.putSession(model.name, model);
+            // [SP_SHM_02_07] after all of them: a stored subcircuit inside another is the stored one
+            for (i = 0; i != stored.size(); i++) {
+                CustomCompositeModel model = stored.get(i);
+                try {
+                    ModelTransfer.inner(model, null, ModelTransfer.definitions(innerLines.get(i)), ModelTransfer.SESSION);
+                } catch (RuntimeException e) {
+                    CirSim.console("the models inside the stored subcircuit '" + model.name + "' were not read (" + e + ")");
                 }
             }
         }
 
         loadInternalModels();
+    }
+
+    /**
+     * [SP_SHM_04_02] Reads a stored subcircuit: its model line, the lines of the models its inner
+     * elements use, its model circuit.
+     *
+     * @param innerLines gets the text that holds the inner models' lines: the lines stored for
+     *                   them, or the whole model circuit of an entry stored without them
+     * @return the model, in no catalogue yet, or null when the entry is no subcircuit
+     */
+    private static CustomCompositeModel readStored(String data, Vector<String> innerLines) {
+        int lineLen = data.indexOf('\n');
+        StringTokenizer st = new StringTokenizer(lineLen == -1 ? data : data.substring(0, lineLen), " ");
+        if (!".".equals(st.nextToken()))
+            return null;
+        String name = CustomLogicModel.unescape(st.nextToken());
+        CustomCompositeModel model = undumpDetached(name, st);
+        String rest = lineLen == -1 ? "" : data.substring(lineLen + 1);
+        // a subcircuit that came with a file has no model circuit
+        int circuit = rest.startsWith("$") ? 0 : rest.contains("\n$") ? rest.indexOf("\n$") + 1 : rest.length();
+        if (lineLen != -1)
+            model.modelCircuit = rest.substring(circuit);
+        innerLines.add(circuit > 0 ? rest.substring(0, circuit) : rest);
+        return model;
     }
 
     public static CustomCompositeModel getModelWithName(String name) {
@@ -116,23 +157,21 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
         lm.elmDump = elmDump;
         lm.nodeList = nodeList;
         lm.extList = extList;
-        modelMap.put(name, lm);
+        modelMap.putSession(name, lm);
         sequenceNumber++;
         return lm;
     }
 
     public static void clearDumpedFlags() {
-        if (modelMap == null)
-            return;
-        for (Map.Entry<String, CustomCompositeModel> stringCustomCompositeModelEntry : modelMap.entrySet()) {
-            stringCustomCompositeModelEntry.getValue().dumped = false;
-        }
+        if (modelMap != null)
+            modelMap.beginExport();
     }
 
     public static Vector<CustomCompositeModel> getModelList() {
         Vector<CustomCompositeModel> vector = new Vector<>();
-        for (Map.Entry<String, CustomCompositeModel> stringCustomCompositeModelEntry : modelMap.entrySet()) {
-            CustomCompositeModel dm = stringCustomCompositeModelEntry.getValue();
+        if (modelMap == null)
+            initModelMap();
+        for (CustomCompositeModel dm : modelMap.visible()) {
             if (dm.internal) {
                 continue;
             }
@@ -149,25 +188,37 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
     CustomCompositeModel() {
     }
 
+    /** The names the running paste gave to the models it renamed. */
+    private static final CompositeModelScan.Renamer PASTED_NAMES = new CompositeModelScan.Renamer() {
+        @Override
+        public String rename(String catalogue, String name) {
+            String kind = ModelSpecCodec.kindOfCatalogue(catalogue);
+            return kind == null ? name : CircuitModels.loadedName(kind, name);
+        }
+
+        @Override
+        public String nodeList(String name) {
+            CustomCompositeModel m = getModelWithName(CircuitModels.loadedName(ModelSpecCodec.SUBCIRCUIT, name));
+            return m == null ? null : m.nodeList;
+        }
+    };
+
     public static CustomCompositeModel undumpModel(StringTokenizer st) {
         String name = CustomLogicModel.unescape(st.nextToken());
-//	CustomCompositeElm.lastModelName = name;
-        CustomCompositeModel model = getModelWithName(name);
-        if (model == null) {
-            model = new CustomCompositeModel();
-            model.name = name;
-            modelMap.put(name, model);
-            sequenceNumber++;
-        } else if (model.modelCircuit != null) {
-            // if model has an associated model circuit, don't overwrite it.  keep the old one.
-            CirSim.console("ignoring model " + name + ", using stored version instead");
-            return model;
+        if (modelMap == null)
+            initModelMap();
+        CustomCompositeModel loaded = undumpDetached(name, st);
+        if (CircuitModels.hasRenamed()) {
+            // [SP_SHM_02_06] a pasted subcircuit uses the pasted models, whatever name they got
+            loaded.elmDump = CompositeModelScan.rename(loaded.nodeList, loaded.elmDump, PASTED_NAMES);
         }
-        model.undump(st);
-        return model;
+        boolean linkable = !ModelTransfer.hidesInner(CircuitModels.bound(), loaded, ModelTransfer.VISIBLE);
+        sequenceNumber++;
+        return modelMap.load(name, loaded, linkable);
     }
 
-    void undump(StringTokenizer st) {
+    @Override
+    public void undump(StringTokenizer st) {
         flags = Integer.parseInt(st.nextToken());
         sizeX = Integer.parseInt(st.nextToken());
         sizeY = Integer.parseInt(st.nextToken());
@@ -185,16 +236,23 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
         elmDump = CustomLogicModel.unescape(st.nextToken());
     }
 
+    /** @return true when the browser storage holds this model (not another one of its name) */
     public boolean isSaved() {
-        if (name == null)
+        if (name == null || !isShared())
             return false;
         return OptionsManager.hasOption("subcircuit:" + name);
     }
 
+    /**
+     * Stores this model across sessions, or deletes its stored copy. Only the session's model of
+     * a name is stored; for a circuit's own model of that name nothing changes.
+     */
     public void setSaved(boolean sv) {
+        if (!isShared())
+            return;
         if (sv) {
             String cir = (modelCircuit == null) ? "" : modelCircuit;
-            OptionsManager.setOptionInStorage("subcircuit:" + name, dump() + "\n" + cir);
+            OptionsManager.setOptionInStorage("subcircuit:" + name, modelLine() + "\n" + ModelTransfer.innerLines(this) + cir);
         } else
             OptionsManager.removeOptionFromStorage("subcircuit:" + name);
     }
@@ -230,8 +288,23 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
     public String dump() {
         if (internal)
             return "";
-        dumped = true;
+        exportedIn = modelMap.exportPass();
         return modelLine();
+    }
+
+    /** @return true when the running export has written this model */
+    public boolean isDumped() {
+        return modelMap != null && exportedIn == modelMap.exportPass();
+    }
+
+    @Override
+    public String getCatalogueName() {
+        return name;
+    }
+
+    @Override
+    public void setCatalogueName(String name) {
+        this.name = name;
     }
 
     // ------------------------------------------------------------------ [SP_AGA_01_13] agent models
@@ -252,7 +325,7 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
     public static java.util.List<CustomCompositeModel> entries() {
         if (modelMap == null)
             initModelMap();
-        return new java.util.ArrayList<CustomCompositeModel>(modelMap.values());
+        return modelMap.visible();
     }
 
     /**
@@ -298,7 +371,7 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
     public static void defineEntry(CustomCompositeModel m) {
         if (modelMap == null)
             initModelMap();
-        modelMap.put(m.name, m);
+        modelMap.putSession(m.name, m);
         sequenceNumber++;
     }
 
@@ -309,9 +382,9 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
     public static void discardEntry(String name) {
         if (modelMap == null || name == null)
             return;
-        CustomCompositeModel m = modelMap.get(name);
+        CustomCompositeModel m = modelMap.sessionEntry(name);
         if (m != null && !m.builtin) {
-            modelMap.remove(name);
+            modelMap.removeSession(name);
             sequenceNumber++;
         }
     }
@@ -381,6 +454,7 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
      * [SP_AGA_03_11] "Identical": the model line {@link #dump()} writes (empty for an internal
      * entry), without marking the entry dumped.
      */
+    @Override
     public String modelLine() {
         if (internal)
             return "";
@@ -402,7 +476,7 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
 
     public void remove() {
         setSaved(false);
-        modelMap.remove(name);
+        modelMap.remove(name, this);
         sequenceNumber++;
     }
 
@@ -415,8 +489,10 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel> {
         for (int i = 0; i != models.length; i++) {
             StringTokenizer st = new StringTokenizer(models[i], " ");
             st.nextToken();
-            CustomCompositeModel model = undumpModel(st);
+            String name = CustomLogicModel.unescape(st.nextToken());
+            CustomCompositeModel model = undumpDetached(name, st);
             model.internal = model.builtin = true;
+            modelMap.putSession(name, model);
         }
     }
 }

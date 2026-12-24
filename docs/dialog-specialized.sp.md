@@ -74,8 +74,8 @@ ctor: super(model); applyButton.removeFromParent()
 
 apply() override (on OK):
     super.apply()                         # EditDialog row polling
-    IF this is DiodeDialog AND model.name is unnamed:
-        model.pickName()                 # auto-name
+    IF model.name is unnamed:
+        model.pickName()                 # auto-name (diode and transistor)
     elm.newModelCreated(model)           # force getModelWithNameOrCopy rebind
     closeDialog()
 ```
@@ -183,7 +183,7 @@ refreshDraw (every sim step):
 ### 03_01. Input Validation  {#SP_DSP_03_01}
 
 - `EditCompositeModelDialog.createModel` validates: no two pins on same node; at least one external pin. Else throws.
-- `EditTransistorModelDialog` does NOT call `model.pickName()` — unnamed transistor models edited here may have `name==null` (silent catalog-map corruption).
+- A name that another model has is taken only after a question; a built-in model's name never ([SP_SHM_02_08](./shared-models.sp.md#SP_SHM_02_08)). In `EditCompositeModelDialog` the answer "no" keeps the dialog open; the diode and transistor dialogs give the model a free `<name>-N`.
 - `SliderDialog.einfos[10]` hard cap (inherited).
 - `SliderDialog.apply` silent try/catch on parse (like `EditDialog.apply`).
 - `ScrollValuePopup` assumes `getEditInfo(0)` is numeric; NPE otherwise.
@@ -257,8 +257,9 @@ idle ──right-click elm──▶ buildDialog (hijacked EditInfo rows)
 
 | Scenario | Preconditions | Steps | Expected |
 |----------|---------------|-------|----------|
-| Create and save subcircuit | circuit with external pins | Create Subcircuit → name + save checkbox + OK | model persisted; `CustomCompositeElm.lastModelName` set |
-| Delete subcircuit | saved custom model | SubcircuitDialog → select → Delete → confirm | model removed from catalog + local storage |
+| Create and save subcircuit | circuit with external pins | Create Subcircuit → name + save checkbox + OK | model persisted with the models its inner elements use; `CustomCompositeElm.lastModelName` set |
+| Name in use | a subcircuit `amp` exists | Create Subcircuit → `amp` → OK | asked once; "no" keeps the dialog and the old model, "yes" replaces it |
+| Delete subcircuit | saved custom model | SubcircuitDialog → select → Delete → confirm | model removed from the tier that holds it; the stored copy goes only with the session's model |
 | Slider share | two elements + Adjustable on one | SliderDialog on the other → Share → existing slider | `adj.sharedSlider` set; redundant slider deleted |
 | Scope transistor | attach scope to BJT | open ScopePropertiesDialog | checkbox set shows Ib/Ic/Ie/Vbe/Vbc/Vce rather than voltage/current |
 | Search execute | menu with "New Blank Circuit" | type "new" → Enter | command executed |
@@ -287,4 +288,5 @@ Grouped per-dialog in §01_04. Additional:
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | §02_01, §03_01, §05_03: names in use ask (SP_SHM_02_08); unnamed transistor models get a name |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |

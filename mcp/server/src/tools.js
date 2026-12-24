@@ -88,7 +88,7 @@ const TOOLS = [
       'order, geometry (single | two_point | derived), defaultSize and derivedPostsAtDefault in grid cells ' +
       '(1 cell = 16 px), property keys with kind, default and unit (model keys: choices), defaultFlags, ' +
       'quantities. With `models` (diode | transistor | logic | subcircuit | all): the model records ' +
-      '{kind, name, builtIn, parameters, usedBy}; `model` picks one name of one kind. Use it before ' +
+      '{kind, name, builtIn, parameters, usedBy, doc? (a model only that document knows)}; `model` picks one name of one kind. Use it before ' +
       'circuit_import or circuit_edit to learn pin names, property keys and model names. The catalogue is ' +
       'the same for all documents: a given `doc` must be open but does not change the answer. Example: ' +
       '{"type": "Resistor"} or {"models": "diode", "model": "1N4148"}.',
@@ -104,7 +104,7 @@ const TOOLS = [
       geometry: S.STRING, pins: { type: 'array', items: S.STRING }, defaultSize: S.OBJECT,
       derivedPostsAtDefault: S.OBJECT, properties: S.ARRAY_OF_OBJECTS, defaultFlags: S.INT,
       quantities: { type: 'array', items: S.STRING },
-      models: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'ModelRecords {kind, name, builtIn, parameters?, usedBy}.' }),
+      models: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'ModelRecords {kind, name, builtIn, doc?, parameters?, usedBy}.' }),
     }, 'listTypes: {types}; describeType: TypeInfo; listModels: {models}.'),
     annotations: hints(true, false, true, 'Element catalogue'),
     map(args, name) {

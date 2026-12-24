@@ -5,6 +5,8 @@ import com.google.gwt.json.client.JSONNumber;
 import com.google.gwt.json.client.JSONObject;
 import com.google.gwt.json.client.JSONString;
 import com.google.gwt.json.client.JSONValue;
+import com.lushprojects.circuitjs1.client.CatalogueModel;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.CustomCompositeModel;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.DiodeModel;
@@ -128,6 +130,11 @@ public final class ModelSpecCodec {
             this.innerField = innerField;
         }
 
+        /** @return the detached model of any kind */
+        public CatalogueModel catalogueModel() {
+            return (CatalogueModel) model;
+        }
+
         /** @return the detached model when it is a diode model, else null (used as a {@code from} base) */
         public DiodeModel diode() {
             return model instanceof DiodeModel ? (DiodeModel) model : null;
@@ -201,6 +208,84 @@ public final class ModelSpecCodec {
             default:
                 return null;
         }
+    }
+
+    /** [SP_SHM_01_05] @return the session's entry of that kind and name, also when the bound circuit hides it, or null */
+    public static CatalogueModel sessionEntry(String kind, String name) {
+        CircuitModels before = CircuitModels.bind(null);
+        try {
+            return (CatalogueModel) entry(kind, name);
+        } finally {
+            CircuitModels.bind(before);
+        }
+    }
+
+    /** Adds a model to the session's models under its name, in place of one of that name. */
+    static void putSession(String kind, String name, CatalogueModel model) {
+        model.setCatalogueName(name);
+        switch (kind) {
+            case DIODE:
+                DiodeModel.defineEntry((DiodeModel) model);
+                break;
+            case TRANSISTOR:
+                TransistorModel.defineEntry((TransistorModel) model);
+                break;
+            case LOGIC:
+                CustomLogicModel.defineEntry((CustomLogicModel) model);
+                break;
+            case SUBCIRCUIT:
+                CustomCompositeModel.defineEntry((CustomCompositeModel) model);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** @return the kind of a model line by its first token, or null for any other line */
+    static String kindOfLine(String line) {
+        for (String k : KINDS) {
+            if (line.startsWith(lineToken(k) + " ")) {
+                return k;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reads a model line into a model that is in no catalogue.
+     *
+     * @throws RuntimeException when a field is missing or does not parse
+     */
+    static CatalogueModel detached(String kind, String line) {
+        StringTokenizer st = new StringTokenizer(line, DELIMITERS);
+        st.nextToken(); // line type
+        String name = CustomLogicModel.unescape(st.nextToken());
+        switch (kind) {
+            case DIODE:
+                return DiodeModel.undumpDetached(name, st);
+            case TRANSISTOR:
+                return TransistorModel.undumpDetached(name, st);
+            case LOGIC:
+                return CustomLogicModel.undumpDetached(name, st);
+            case SUBCIRCUIT:
+                return CustomCompositeModel.undumpDetached(name, st);
+            default:
+                throw new IllegalArgumentException("model kind " + kind);
+        }
+    }
+
+    /** @return a definition that registers {@code model}, which is in no catalogue, under its name */
+    public static Definition definitionOf(String kind, CatalogueModel model) {
+        return new Definition(kind, model.getCatalogueName(), model.modelLine(), model);
+    }
+
+    /** @return a copy of a (not internal) entry that is in no catalogue */
+    static CatalogueModel detachedCopy(String kind, CatalogueModel entry) {
+        CatalogueModel copy = detached(kind, entry.modelLine());
+        if (copy instanceof CustomCompositeModel) {
+            ((CustomCompositeModel) copy).modelCircuit = ((CustomCompositeModel) entry).modelCircuit;
+        }
+        return copy;
     }
 
     /**
