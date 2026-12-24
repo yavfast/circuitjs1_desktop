@@ -23,6 +23,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [newton-convergence](task_20261224_111329_newton-convergence.md) | review | done | main | 2026-12-24 |
 | [chip-input-sampling](task_20261224_104626_chip-input-sampling.md) | review | done | main | 2026-12-24 |
 | [models-overwritten](task_20261224_093730_models-overwritten.md) | review | done | main | 2026-12-24 |
 | [element-definition-format](task_20261224_093521_element-definition-format.md) | research | done | main | 2026-12-24 |

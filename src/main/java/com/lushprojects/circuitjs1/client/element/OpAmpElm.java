@@ -202,7 +202,15 @@ public class OpAmpElm extends CircuitElm {
                 getVoltageText(maxOut);
     }
 
+    // [SP_EOA_02_01] The output is an ideal voltage source up to this current (A). Past it the voltage sags
+    // by OVERLOAD_RESISTANCE (ohms): an output that drives a P-N junction into another ideal source has
+    // no finite solution otherwise. Iterations before convergence can pass hundreds of amperes in sound
+    // circuits, hence the high limit.
+    private static final double OVERLOAD_CURRENT = 1000;
+    private static final double OVERLOAD_RESISTANCE = 1e-3;
+
     double lastvd;
+    private int lastOverload; // sign of the output current when overloaded, else 0
 
     public void stamp() {
         CircuitSimulator simulator = simulator();
@@ -215,9 +223,15 @@ public class OpAmpElm extends CircuitElm {
         CircuitSimulator simulator = simulator();
         double vd = getNodeVoltage(1) - getNodeVoltage(0);
         double midpoint = (maxOut + minOut) * .5;
+        // the current is the last iteration's, positive into the output
+        int overload = current > OVERLOAD_CURRENT ? 1 : current < -OVERLOAD_CURRENT ? -1 : 0;
+        // the overload moves the output off its ideal value, outside the rails when current is forced into it
+        double idealOut = getNodeVoltage(2);
+        if (overload != 0)
+            idealOut -= OVERLOAD_RESISTANCE * (current - overload * OVERLOAD_CURRENT);
         if (Math.abs(lastvd - vd) > .1)
             simulator.converged = false;
-        else if (getNodeVoltage(2) > maxOut + .1 || getNodeVoltage(2) < minOut - .1)
+        else if (idealOut > maxOut + .1 || idealOut < minOut - .1)
             simulator.converged = false;
         double x = 0;
         int vn = simulator().nodeList.size() + voltSource;
@@ -242,6 +256,15 @@ public class OpAmpElm extends CircuitElm {
         simulator().stampMatrix(vn, getNode(1), -dx);
         simulator().stampMatrix(vn, getNode(2), 1);
         simulator().stampRightSide(vn, x);
+
+        if (overload != lastOverload)
+            simulator.converged = false;
+        lastOverload = overload;
+        if (overload != 0) {
+            // Vout = x + r * (I - overload * OVERLOAD_CURRENT)
+            simulator.stampMatrix(vn, vn, -OVERLOAD_RESISTANCE);
+            simulator.stampRightSide(vn, -OVERLOAD_RESISTANCE * overload * OVERLOAD_CURRENT);
+        }
 
         lastvd = vd;
         /*

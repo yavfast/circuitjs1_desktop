@@ -45,7 +45,8 @@
 
 - **Return trigger:** next; before the next packaged release.
 - **Relevant docs:** [C_SIM](../../docs/simulator-engine.concept.md) · [C_ESRC](../../docs/elements-sources.concept.md) · [C_ETR](../../docs/elements-transistors.concept.md) · [C_EOA](../../docs/elements-opamps-analog.concept.md)
-- **Notes:** Skill: `.dev_flow/skills/simulator/newton-raphson-loop.md`. Compare the results of the example corpus before and after.
+- **Status note:** done on 2026-12-24 in [task_20261224_111329_newton-convergence](../tasks/task_20261224_111329_newton-convergence.md) ([SP_EOA_02](../../docs/elements-opamps-analog.sp.md#SP_EOA_02), [SP_ETR_03](../../docs/elements-transistors.sp.md#SP_ETR_03)).
+- **Notes:** Skill: `.dev_flow/skills/simulator/newton-raphson-loop.md`.
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

@@ -63,6 +63,20 @@ public class VCCSElm extends ChipElm {
 
     double lastVolts[];
 
+    // the linearization stamped last: output = lastOffset + sum(lastSlopes[i] * input i)
+    double lastSlopes[];
+    double lastOffset;
+
+    // How long a step is held for its output, see checkOutputConverged(). An attempt at an adaptive step has
+    // 100 iterations, so a smooth function gets a smaller time step before MAX_OUTPUT_RETRIES is reached.
+    private static final int MAX_OUTPUT_RETRIES = 100;
+    private static final int MAX_JUMP_ITERATIONS = 20;
+    private static final int JUMP_TEST_AFTER = 5;
+    private int outputMismatches; // iterations with a wrong output in this attempt at a step
+    private int outputRetries; // those of them with settled inputs
+    private int jumpIterations; // those of them since a jump of the function was found
+    private boolean jumpFound;
+
     void setupPins() {
         sizeX = 2;
         sizeY = inputCount > 2 ? inputCount : 2;
@@ -73,6 +87,7 @@ public class VCCSElm extends ChipElm {
         pins[inputCount] = new Pin(0, SIDE_E, "C+");
         pins[inputCount + 1] = new Pin(1, SIDE_E, "C-");
         lastVolts = new double[inputCount];
+        lastSlopes = new double[inputCount];
         exprState = new ExprState(inputCount);
         allocNodes();
     }
@@ -108,6 +123,87 @@ public class VCCSElm extends ChipElm {
         return .1;
     }
 
+    /** Input n of the output function as solved: a voltage, or a current for the current-controlled sources. */
+    double getSolvedInput(int n) {
+        return getNodeVoltage(n);
+    }
+
+    /** Input n in the previous iteration. */
+    double getLastInput(int n) {
+        return lastVolts[n];
+    }
+
+    void setExprInput(int n, double value) {
+        exprState.values[n] = value;
+    }
+
+    /**
+     * [SP_EOA_02_02] The solved output comes from the linearization stamped last; the step has converged
+     * only when it agrees with the output function at the solved inputs. An input may settle within its
+     * own limit while a steep function still gives a different output.
+     * A function that jumps inside a feedback loop (a comparator, a bang-bang regulator) may have no
+     * solution at all: once a jump is found between two iterations, settled inputs are enough after
+     * {@link #MAX_JUMP_ITERATIONS} more.
+     *
+     * @param output        the function's value at the solved inputs, with the sign it is stamped with
+     * @param floor         difference that is always small enough (V or A)
+     * @param inputsSettled the inputs passed their own convergence check
+     */
+    void checkOutputConverged(double output, double floor, boolean inputsSettled) {
+        if (simulator().subIterations == 0) {
+            outputMismatches = outputRetries = jumpIterations = 0;
+            jumpFound = false;
+        }
+        double solved = lastOffset;
+        for (int i = 0; i != lastSlopes.length; i++)
+            solved += lastSlopes[i] * getSolvedInput(i);
+        double tolerance = Math.max(floor, Math.abs(output) * .001);
+        if (!(Math.abs(solved - output) > tolerance))
+            return;
+        outputMismatches++;
+        if (inputsSettled)
+            outputRetries++;
+        if (!jumpFound && outputMismatches >= JUMP_TEST_AFTER)
+            jumpFound = jumpsSinceLastIteration(tolerance);
+        if (jumpFound)
+            jumpIterations++;
+        if (jumpFound ? jumpIterations <= MAX_JUMP_ITERATIONS : outputRetries <= MAX_OUTPUT_RETRIES)
+            simulator().converged = false;
+    }
+
+    /**
+     * Whether the output function jumps between the inputs of the previous iteration and the solved ones:
+     * halves the way between them, keeping the half where the function changes more. The change of a
+     * smooth function, however steep, vanishes; a jump stays.
+     */
+    private boolean jumpsSinceLastIteration(double tolerance) {
+        double lo = 0, hi = 1;
+        double atLo = evalBetween(lo), atHi = evalBetween(hi);
+        double change = Math.abs(atHi - atLo);
+        for (int i = 0; i != 36 && Math.abs(atHi - atLo) > tolerance; i++) {
+            double mid = (lo + hi) / 2;
+            double atMid = evalBetween(mid);
+            if (Math.abs(atMid - atLo) > Math.abs(atHi - atMid)) {
+                hi = mid;
+                atHi = atMid;
+            } else {
+                lo = mid;
+                atLo = atMid;
+            }
+        }
+        for (int i = 0; i != lastSlopes.length; i++)
+            setExprInput(i, getSolvedInput(i));
+        double left = Math.abs(atHi - atLo);
+        return left > tolerance && left > change / 16;
+    }
+
+    // the output function on the way from the last inputs (0) to the solved ones (1)
+    private double evalBetween(double part) {
+        for (int i = 0; i != lastSlopes.length; i++)
+            setExprInput(i, getLastInput(i) + (getSolvedInput(i) - getLastInput(i)) * part);
+        return expr.eval(exprState);
+    }
+
     public boolean hasCurrentOutput() {
         return true;
     }
@@ -130,9 +226,10 @@ public class VCCSElm extends ChipElm {
 
         // converged yet?
         double convergeLimit = getConvergeLimit();
+        boolean inputsSettled = true;
         for (i = 0; i != inputCount; i++) {
             if (Math.abs(getNodeVoltage(i) - lastVolts[i]) > convergeLimit) {
-                simulator().converged = false;
+                simulator().converged = inputsSettled = false;
 //        	    sim.console("vcvs " + i + " " + getNodeVoltage(i) + " " + lastVolts[i] + " " + sim.subIterations);
             }
 //        	if (Double.isNaN(getNodeVoltage(i)))
@@ -145,8 +242,7 @@ public class VCCSElm extends ChipElm {
             exprState.t = simulator().t;
             exprState.timeStep = simulator().timeStep;
             double v0 = -expr.eval(exprState);
-//        	if (Math.abs(getNodeVoltage(inputCount)-v0) > Math.abs(v0)*.01 && sim.subIterations < 100)
-//        	    sim.converged = false;
+            checkOutputConverged(v0, 1e-9, inputsSettled);
             double rs = v0;
 
             // calculate and stamp output derivatives
@@ -167,10 +263,12 @@ public class VCCSElm extends ChipElm {
                 //sim.console("ccedx " + i + " " + dx + " " + sim.subIterations + " " + sim.t);
                 // adjust right side
                 rs -= dx * vi;
+                lastSlopes[i] = dx;
                 exprState.values[i] = vi;
             }
 //        	sim.console("ccers " + rs);
             simulator().stampCurrentSource(getNode(inputCount), getNode(inputCount + 1), rs);
+            lastOffset = rs;
             pins[inputCount].current = -v0;
             pins[inputCount + 1].current = v0;
         }

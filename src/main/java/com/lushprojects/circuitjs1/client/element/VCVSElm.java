@@ -45,6 +45,7 @@ public class VCVSElm extends VCCSElm {
         pins[inputCount].output = true;
         pins[inputCount + 1] = new Pin(1, SIDE_E, "V-");
         lastVolts = new double[inputCount];
+        lastSlopes = new double[inputCount];
         exprState = new ExprState(inputCount);
         allocNodes();
     }
@@ -63,9 +64,10 @@ public class VCVSElm extends VCCSElm {
         int i;
         // converged yet?
         double convergeLimit = getConvergeLimit();
+        boolean inputsSettled = true;
         for (i = 0; i != inputCount; i++) {
             if (Math.abs(getNodeVoltage(i) - lastVolts[i]) > convergeLimit)
-                simulator().converged = false;
+                simulator().converged = inputsSettled = false;
 //        	if (Double.isNaN(getNodeVoltage(i)))
 //        	    setNodeVoltageDirect(i, 0);
         }
@@ -77,8 +79,7 @@ public class VCVSElm extends VCCSElm {
             exprState.t = simulator().t;
             exprState.timeStep = simulator().timeStep;
             double v0 = expr.eval(exprState);
-            if (Math.abs(getNodeVoltage(inputCount) - getNodeVoltage(inputCount + 1) - v0) > Math.abs(v0) * .01 && simulator().subIterations < 100)
-                simulator().converged = false;
+            checkOutputConverged(v0, 1e-6, inputsSettled);
             double rs = v0;
 
             // calculate and stamp output derivatives
@@ -99,9 +100,11 @@ public class VCVSElm extends VCCSElm {
                 simulator().stampMatrix(vn, getNode(i), -dx);
                 // adjust right side
                 rs -= dx * vi;
+                lastSlopes[i] = dx;
                 exprState.values[i] = vi;
             }
             simulator().stampRightSide(vn, rs);
+            lastOffset = rs;
         }
 
         for (i = 0; i != inputCount; i++)

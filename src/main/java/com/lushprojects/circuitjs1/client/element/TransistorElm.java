@@ -57,6 +57,8 @@ public class TransistorElm extends CircuitElm {
     final int FLAGS_GLOBAL = FLAG_CIRCLE;
     static int globalFlags;
     int badIters;
+    // iterations of the current attempt at a time step in which this transistor had not converged
+    int unconvergedIters;
 
     TransistorElm(CircuitDocument circuitDocument, int xx, int yy, boolean pnpflag) {
         super(circuitDocument, xx, yy);
@@ -121,6 +123,7 @@ public class TransistorElm extends CircuitElm {
         setNodeVoltageDirect(2, 0);
         lastvbc = lastvbe = curcount_c = curcount_e = curcount_b = 0;
         badIters = 0;
+        unconvergedIters = 0;
     }
 
     int getDumpType() {
@@ -331,10 +334,13 @@ public class TransistorElm extends CircuitElm {
     }
 
     public void doStep() {
+        if (simulator().subIterations == 0)
+            unconvergedIters = 0;
         double vbc = pnp * (getNodeVoltage(0) - getNodeVoltage(1)); // typically negative
         double vbe = pnp * (getNodeVoltage(0) - getNodeVoltage(2)); // typically positive
         if (!CircuitMath.isConverged(vbc, lastvbc) || !CircuitMath.isConverged(vbe, lastvbe)) {
             simulator().converged = false;
+            unconvergedIters++;
         }
 
         // To prevent a possible singular matrix, put a tiny conductance in parallel
@@ -352,10 +358,11 @@ public class TransistorElm extends CircuitElm {
         int gminStartIters = (panicLevel > 0) ? 20 : 100;
         int badIterLimit = (panicLevel > 0) ? 1000000 : 200;
 
-        if (simulator().subIterations > gminStartIters && badIters < badIterLimit) {
-            // if we have trouble converging, put a conductance in parallel with all P-N junctions.
-            // Gradually increase the conductance value for each iteration.
-            gmin = Math.exp(-9 * Math.log(10) * (1 - simulator().subIterations / 300.));
+        if (unconvergedIters > gminStartIters && badIters < badIterLimit) {
+            // if this transistor has trouble converging, put a conductance in parallel with its P-N junctions.
+            // Gradually increase the conductance value for each such iteration. [SP_ETR_03] The count is
+            // its own: slow convergence elsewhere in the circuit must not add current here.
+            gmin = Math.exp(-9 * Math.log(10) * (1 - unconvergedIters / 300.));
             if (gmin > .1)
                 gmin = .1;
         }
@@ -718,7 +725,7 @@ public class TransistorElm extends CircuitElm {
         // If we have 5 of those in a row, give up
         int panicLevel = simulator().getConvergencePanicLevel();
         int badIterThresh = (panicLevel > 0) ? 20 : 100;
-        if (simulator().subIterations > badIterThresh)
+        if (unconvergedIters > badIterThresh)
             badIters++;
         else
             badIters = 0;

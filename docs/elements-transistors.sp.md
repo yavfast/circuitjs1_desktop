@@ -3,7 +3,7 @@
 > **Code:** SP_ETR
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_ETR](./elements-transistors.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_SHM](./shared-models.sp.md)
@@ -59,6 +59,9 @@ Body-diode branch (optional): two `Diode.doStep` calls.
 stamped in the plate block — grid current goes through an explicit
 6 kΩ / 1e8 Ω resistor.
 
+With `ival = Vgk + Vpk/μ ≥ 0` and `q = 1.5·√ival / kg1`, the slopes are
+`gm = ∂I/∂Vgk = q` and `Gds = ∂I/∂Vpk = q/μ`.
+
 ## 02. Contracts  {#SP_ETR_02}
 
 ### 02_01. Polarity flag  {#SP_ETR_02_01}
@@ -113,8 +116,14 @@ subclass is a "new blank element" convenience.
   `gpi`, `gmu`, `go`, `gm`, `ceqbe`, `ceqbc`, `ib`, `ic`, `ie`.
 - **`TransistorElm.stepFinished`** — `|I| ≤ 1e12`; over-limit →
   `converged=false`.
-- **`TransistorElm.badIters`** — threshold 200 (normal) / 1M (panic);
-  gates gmin escalation.
+- **`TransistorElm` gmin escalation** — an extra junction conductance that
+  grows from 1e-9 S to 0.1 S. It is driven by the transistor's own count of
+  iterations in which it had not converged, within one attempt at a time
+  step (over 100; over 20 in panic), never by the simulator's
+  `subIterations`: a slow part elsewhere adds no current to a transistor
+  that has settled.
+- **`TransistorElm.badIters`** — steps in a row that needed the escalation;
+  at 200 (normal) / 1M (panic) the escalation stops.
 - **`MosfetElm.nonConvergence`** — adaptive: diff<10 mV always OK;
   looser than 0.1 % after subIterations>10 and even looser >100.
 - **`MosfetElm`** — `maxDelta=0.5` V (5 V panic); cutoff/saturation
@@ -140,6 +149,7 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 | NMosfetElm | saturation | ids ≈ ½β·(Vgs-Vt)² |
 | NJfetElm | reverse-biased gate | gate diodes off, square-law channel |
 | DarlingtonElm | gain = β₁ · β₂ | current amplification |
+| two PNP current source | shares a supply with an oscillating transformer stage | its current stays steady, no spikes |
 | TriodeElm | plate load line | ids = ival^1.5/kg1; grid conducts via 6kΩ when Vgk>0 |
 
 ### 05_02. Invariant Checks  {#SP_ETR_05_02}
@@ -153,3 +163,4 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-24 | §01_04: triode slopes named. §03: gmin escalation follows the transistor's own convergence; §05_01 row |

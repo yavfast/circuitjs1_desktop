@@ -67,6 +67,7 @@ public class CCVSElm extends VCCSElm {
         pins[i * 2 + 1] = new Pin(1, SIDE_E, "V-");
         exprState = new ExprState(inputPairCount);
         lastCurrents = new double[inputPairCount];
+        lastSlopes = new double[inputPairCount];
         allocNodes();
     }
 
@@ -97,9 +98,22 @@ public class CCVSElm extends VCCSElm {
 
     double lastCurrents[];
 
+    double getSolvedInput(int n) {
+        return pins[n * 2 + 1].current;
+    }
+
+    double getLastInput(int n) {
+        return lastCurrents[n];
+    }
+
+    void setExprInput(int n, double value) {
+        setCurrentExprValue(n, value);
+    }
+
     public void doStep() {
         // converged yet?
         double convergeLimit = getConvergeLimit() * .1;
+        boolean inputsSettled = true;
 
         int i;
         if (isSpiceStyle()) {
@@ -111,7 +125,7 @@ public class CCVSElm extends VCCSElm {
         for (i = 0; i != inputPairCount; i++) {
             double cur = pins[i * 2 + 1].current;
             if (Math.abs(cur - lastCurrents[i]) > convergeLimit)
-				simulator.converged = false;
+				simulator.converged = inputsSettled = false;
         }
 
         int vno = outputVS + simulator().nodeList.size();
@@ -122,14 +136,15 @@ public class CCVSElm extends VCCSElm {
             exprState.t = simulator().t;
             exprState.timeStep = simulator().timeStep;
             double v0 = expr.eval(exprState);
+            checkOutputConverged(v0, 1e-6, inputsSettled);
             double rs = v0;
 
             for (i = 0; i != inputPairCount; i++) {
                 double cur = pins[i * 2 + 1].current;
                 double dv = cur - lastCurrents[i];
                 int vni = pins[i * 2 + 1].voltSource + simulator().nodeList.size();
-                if (Math.abs(dv) < 1e-6)
-                    dv = 1e-6;
+                if (Math.abs(dv) < 1e-9)
+                    dv = 1e-9;
                 setCurrentExprValue(i, cur);
                 double v = expr.eval(exprState);
                 setCurrentExprValue(i, cur - dv);
@@ -140,11 +155,13 @@ public class CCVSElm extends VCCSElm {
 				simulator.stampMatrix(vno, vni, -dx);
                 // adjust right side
                 rs -= dx * cur;
+                lastSlopes[i] = dx;
                 //if (sim.subIterations > 1)
                 //sim.console("ccedx " + i + " " + cur + " " + dx + " " + rs + " " + sim.subIterations + " " + sim.t);
                 setCurrentExprValue(i, cur);
             }
 			simulator.stampRightSide(vno, rs);
+            lastOffset = rs;
         }
 
         for (i = 0; i != inputPairCount; i++)

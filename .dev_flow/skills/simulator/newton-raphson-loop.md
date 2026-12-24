@@ -3,7 +3,7 @@ skill: newton-raphson-loop
 domain: simulator
 topics: [newton-raphson, convergence, panic-level, gmin, recovery]
 source: onboard
-updated: 2026-10-05
+updated: 2026-12-24
 ---
 
 # Newton-Raphson Loop and Convergence Recovery
@@ -84,7 +84,19 @@ failure.
   re-stamp.
 - `simulator.subIterations` is readable by elements — used by `Diode`
   for the gmin ramp. Do not drive control flow from it unless you are
-  writing a numerical helper.
+  writing a numerical helper. It counts the slowest part of the whole
+  circuit: an element that adds conductance must count its own
+  unconverged iterations (`TransistorElm.unconvergedIters`, since
+  2026-12-24), or a settled part gets false current.
+- "The input settled" is not "the output is right". An element with a steep
+  or user-written function checks the output of its last linearization
+  against the function at the solved inputs
+  (`VCCSElm.checkOutputConverged`), with a relative limit: an absolute one
+  passes any error on small signals. Such a check needs an exit: a
+  function that jumps inside a feedback loop has no solution in some steps,
+  and a check that never passes freezes the whole circuit (forced steps).
+  A plain iteration limit is not that exit: at 10 it accepted unsolved steps
+  of smooth steep functions. Tell a jump from a slope first.
 - `nonConvergenceRecoveryEnabled = true` is the default
   (`CircuitSimulator.java:979`). No UI setter yet; users who need hard
   failures for device-model debugging must flip the flag in code.

@@ -9880,6 +9880,114 @@ async function scenarioChipSampling(s) {
   report('ECH.chip_sampling', failed.length === 0, { ...out, failed });
 }
 
+// ---------------------------------------------------------------- newton_convergence
+// [SP_EOA_02_01, SP_EOA_02_02, SP_ETR_03]: a step is accepted only when it is solved.
+// Square-law controlled sources on small inputs must follow their input; CCVS `abs(dadt)` is never
+// negative (pfalstad#43); an op-amp may drive a diode into an ideal source (sharpie7#1014); a current
+// source of two PNPs stays steady beside an oscillating transformer stage (pfalstad#77).
+const NC_OPTS = '$ 1 0.000005 10 50 5 50 5e-11\n';
+const NC_OUT = 'g 320 64 320 90 0 0\nr 320 32 420 32 0 1000\ng 420 32 420 60 0 0\n207 320 32 320 0 4 out\n207 100 32 100 0 4 in\n';
+const ncByCurrent = (type, expr) => `${NC_OPTS}${type} 224 32 320 32 0 2 ${expr}\nR 100 32 60 32 0 1 1000 1 0 0 0.5\nr 100 32 224 32 0 1000000\ng 224 64 224 90 0 0\n${NC_OUT}`;
+const ncByVoltage = (type, expr) => `${NC_OPTS}${type} 224 32 320 32 0 2 ${expr}\nR 100 32 60 32 0 1 1000 0.001 0 0 0.5\nw 100 32 224 32 0\ng 224 64 224 90 0 0\n${NC_OUT}`;
+const NC_IND = 'R 600 400 560 400 0 0 40 5 0 0 0.5\nr 600 400 700 400 0 1000\nc 700 400 700 460 0 0.000001 0 0\ng 700 460 700 480 0 0\n207 700 400 740 400 4 ind\n';
+const NC_BANG = (expr, r) => `224 32 320 32 0 2 ${expr}\nr 320 32 320 -40 0 ${r}\nw 320 -40 224 -40 0\nw 224 -40 224 32 0\nc 224 32 160 32 0 0.000001 0 0.001\ng 160 32 160 60 0 0\ng 224 64 224 90 0 0\ng 320 64 320 90 0 0\n207 224 -40 160 -40 4 out\n${NC_IND}`;
+const NC_LOOP = (expr) => `224 32 320 32 0 2 ${expr}\nr 320 32 320 -40 0 1000\nw 320 -40 224 -40 0\nw 224 -40 224 32 0\nc 224 32 160 32 0 0.000001 0 0.001\ng 160 32 160 60 0 0\ng 320 64 320 90 0 0\n207 224 -40 160 -40 4 na\n207 224 64 224 110 4 nb\n207 320 32 380 32 4 out\n`;
+const NEWTON_CIRCUITS = {
+  // name: [circuit, factor k of out = k * in^2]
+  square: {
+    ccvs: [ncByCurrent(214, '1e12*a*a'), 1], cccs: [ncByCurrent(215, '1e9*a*a'), 1],
+    vccs: [ncByVoltage(213, '1e3*a*a'), 1e6], vcvs: [ncByVoltage(212, '1e6*a*a'), 1e6],
+  },
+  absDerivative: '$ 1 0.000005 54 47 5 50 5e-11\nc 176 64 224 64 2 0.00001 1.0794454695837479 5\n214 224 32 320 32 0 2 abs(dadt)\n'
+    + 'g 320 64 320 90 0 0\nr 320 32 420 32 0 1000\ng 420 32 420 60 0 0\n207 320 32 320 0 4 out\nl 176 32 224 32 0 1 -0.014894344722485907 0\nw 176 32 176 64 0\n',
+  // no solution exists in a step where the function jumps; [circuit, regulated value of `out`]. The RC pair
+  // `ind` is a separate circuit: 3.88 V at 1.5 ms unless forced steps freeze the simulation
+  jump: {
+    cccs: [`${NC_OPTS}215 224 32 320 32 0 2 a<0.001?0.002:0\ng 224 64 224 90 0 0\ng 320 64 320 90 0 0\nw 320 32 320 -40 0\nr 320 -40 224 -40 0 1000\nw 224 -40 224 32 0\nc 320 -40 320 -100 0 0.000001 0 0.001\ng 320 -100 340 -100 0 0\n207 320 -40 380 -40 4 out\n${NC_IND}`, 1],
+    vccs: [`${NC_OPTS}213 ${NC_BANG('a<2.5?0.05:-0.05', 10)}`, 2.5],
+    vcvs: [`${NC_OPTS}212 ${NC_BANG('a<2.5?5:0', 1000)}`, 2.5],
+    ccvs: [`${NC_OPTS}214 224 32 320 32 0 2 a<0.001?5:0\ng 224 64 224 90 0 0\ng 320 64 320 90 0 0\nl 320 32 320 -40 0 0.1 0 0\nr 320 -40 224 -40 0 1000\nw 224 -40 224 32 0\n207 320 -40 380 -40 4 out\n${NC_IND}`, 1],
+  },
+  // a solution exists and must be found: [circuit, function of a and b]. A steep smooth function (adaptive
+  // step), and a comparator whose input decays above its threshold
+  solvable: {
+    steep: [`$ 65 0.000005 10 50 5 50 5e-11\n212 ${NC_LOOP('5*tanh(5000*(b-a))')}R 224 64 180 64 0 1 200 2 0 0 0.5\n`, '(a, b) => 5 * Math.tanh(5000 * (b - a))'],
+    decay: [`${NC_OPTS}212 ${NC_LOOP('a<b?5:0')}g 224 64 224 90 0 0\n`, '(a, b) => (a < b ? 5 : 0)'],
+  },
+  // the output is pushed outside its rail: by the current of a capacitor, by an ideal source
+  opampForced: [
+    `${NC_OPTS}a 200 200 300 200 8 15 -15 1000000 0 0 100000\nR 200 184 150 184 0 0 40 0 0 0 0.5\nR 200 216 150 216 0 2 5000 1 0 0 0.5\nc 300 200 400 200 0 0.00022 0 0\ng 400 200 400 230 0 0\n`,
+    `${NC_OPTS}a 200 200 300 200 8 5 -5 1000000 0 0 100000\nR 200 184 150 184 0 0 40 0 0 0 0.5\nR 200 216 150 216 0 0 40 1 0 0 0.5\nr 300 200 400 200 0 0.01\nR 400 200 450 200 0 0 40 40 0 0 0.5\n`,
+  ],
+  opampDiode: `${NC_OPTS}a 200 200 300 200 8 5 -5 1000000 0 0 100000\nR 200 184 150 184 0 0 40 0 0 0 0.5\nR 200 216 150 216 0 0 40 1 0 0 0.5\n`
+    + 'd 300 200 400 200 2 default\nR 400 200 450 200 0 0 40 0.5 0 0 0.5\n207 300 200 300 250 4 out\n',
+  currentSource: '$ 1 0.000001 1 42 5 50 5e-11\nR 224 144 160 144 0 0 40 10 0 0 0.5\nr 224 144 288 144 0 10\nr 288 144 288 192 0 1000\n'
+    + 't 288 192 288 224 1 -1 0 0 100 default\nw 272 224 224 224 0\nw 224 224 224 144 0\nw 304 224 336 224 0\nt 336 176 336 144 1 -1 0 0 100 default\n'
+    + 'w 288 144 320 144 0\nr 336 224 400 224 0 1000\nw 400 144 400 224 0\nw 400 144 352 144 0\nw 400 144 528 128 0\nw 528 128 624 128 0\n'
+    + 't 720 224 752 224 0 -1 0 0 100 default\nc 624 128 624 176 0 0.00001 0.001 0.001\ng 624 176 624 192 0 0\nw 624 128 688 128 0\nw 752 128 752 208 0\n'
+    + 'T 688 304 752 352 4 0.000047 1 0 0 0.999\nr 688 304 688 224 0 1000\nw 688 224 720 224 0\nw 752 240 752 272 0\nw 752 272 752 304 0\n'
+    + 'g 688 352 688 368 0 0\ng 752 352 752 368 0 0\n34 TEST_1A 1 0.000001 0 1.3992346493588088 40 1\nd 800 272 752 272 2 TEST_1A\n'
+    + 'c 816 272 816 320 0 0.00001 0.001 0.001\nw 800 272 816 272 0\ng 816 320 816 336 0 0\nw 816 272 880 272 0\nr 880 272 880 320 0 100\ng 880 320 880 336 0 0\n'
+    + 'r 752 128 832 128 0 100000\ng 832 128 848 128 0 0\nd 688 224 688 128 2 1N4148\nw 688 128 752 128 0\nr 336 176 336 224 0 1000\n207 288 144 288 100 4 rail\n',
+};
+
+// runs in the page; returns what the checks compare
+async function newtonProbe(circuits, steps) {
+  const C = window.CircuitJS1, H = window.__H, out = { square: {} };
+  const V = (n) => C.getNodeVoltage(n);
+  const load = (text) => { C.setSimRunning(false); H.importText(text); C.resetSimulation(); C.setSimRunning(false); };
+  const step = (n, each) => { for (let i = 0; i < n; i++) { C.stepSimulation(); each(); } };
+  for (const [name, [text, k]] of Object.entries(circuits.square)) {
+    load(text);
+    let worst = 0, top = 0;
+    step(steps.square, () => { const x = V('in'), want = k * x * x; top = Math.max(top, want); worst = Math.max(worst, (Math.abs(V('out') - want) - 2e-6) / Math.max(want, 1e-3)); });
+    out.square[name] = { top: +top.toFixed(3), worst: +worst.toPrecision(3) };
+  }
+  let lo = 1e9, hi = -1e9;
+  const range = () => { const r = [+lo.toFixed(3), +hi.toFixed(3)]; lo = 1e9; hi = -1e9; return r; };
+  const see = (n) => () => { const v = V(n); lo = Math.min(lo, v); hi = Math.max(hi, v); };
+  load(circuits.absDerivative); step(100, see('out')); out.absDerivative = range();
+  load(circuits.opampDiode); step(5, see('out')); out.opampDiode = range();
+  const issues = async (span) => ((await H.agentAsync('run', { span, reset: true, budgetMs: 20000 }, 30000)).issues || []).map((i) => i.code);
+  out.opampIssues = await issues(2e-5);
+  out.forcedIssues = [];
+  for (const text of circuits.opampForced) { load(text); out.forcedIssues.push(...await issues(5e-4)); }
+  out.solvable = {};
+  for (const [name, [text, fn]] of Object.entries(circuits.solvable)) {
+    const f = (0, eval)(fn); let worst = 0;
+    load(text); step(steps.solvable, () => { worst = Math.max(worst, Math.abs(V('out') - f(V('na'), V('nb')))); });
+    out.solvable[name] = +worst.toPrecision(3);
+  }
+  out.jump = {};
+  for (const [name, [text, want]] of Object.entries(circuits.jump)) {
+    load(text); const codes = await issues(0.0015);
+    out.jump[name] = { out: +V('out').toFixed(3), want, ind: +V('ind').toFixed(2), codes };
+  }
+  load(circuits.currentSource); step(steps.source, see('rail')); out.rail = range();
+  return out;
+}
+
+async function scenarioNewtonConvergence(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  const out = await s.eval(`(${newtonProbe.toString()})(${JSON.stringify(NEWTON_CIRCUITS)}, ${JSON.stringify({ square: 200, source: 400, solvable: 150 })})`);
+  const checks = {
+    absDerivative: out.absDerivative[0] > 2.4 && // the first step after a reset covers half a step
+      out.absDerivative[1] < 5.01,
+    opampDiode: out.opampDiode[0] > 0.5 && out.opampDiode[1] < 5 && out.opampIssues.length === 0,
+    steepSolved: out.solvable.steep < 0.1,
+    decaySolved: out.solvable.decay < 0.01,
+    opampForced: out.forcedIssues.length === 0,
+    currentSourceSteady: out.rail[0] > 9.2 && out.rail[1] < 9.4,
+    noExceptions: s.exceptions.length === exMark,
+  };
+  for (const [name, r] of Object.entries(out.square)) checks[name] = r.top > 0.9 && r.worst < 0.0011;
+  for (const [name, r] of Object.entries(out.jump)) checks[name + 'Jump'] = r.codes.length === 0 && r.ind === 3.88 && Math.abs(r.out - r.want) < 0.1 * r.want;
+  const failed = Object.keys(checks).filter((k) => !checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'newton_convergence.json'), JSON.stringify({ checks, notes: out }, null, 2));
+  report('SIM.newton_convergence', failed.length === 0, { ...out, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -10161,7 +10269,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'chip_sampling', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'chip_sampling', 'newton_convergence', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -10205,7 +10313,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

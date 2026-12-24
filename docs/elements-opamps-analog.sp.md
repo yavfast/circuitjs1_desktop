@@ -3,7 +3,7 @@
 > **Code:** SP_EOA
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_EOA](./elements-opamps-analog.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_GEO](./geometry.sp.md), expression-engine spec
@@ -51,17 +51,45 @@ Stamp: `(vn, in-) = +gain`, `(vn, in+) = −gain`, `(vn, out) = 1`,
 RHS = offset. Convergence: `|Δvd| > 0.1 V` or out-of-rail by >0.1 V →
 `converged=false`. `RandomUtils.getRand(4) == 1` kicks limit cycles.
 
+**Overload.** Up to 1000 A the output is an ideal source. Past it the output
+voltage sags by 1 mΩ: `Vout = x + r·(I − sign(I)·1000 A)`, stamped as
+`(vn, vn) = −r` and its right side. `I` is the output current of the last
+iteration; a change of the overload state → `converged=false`. The rail check
+above applies to `Vout` without the sag: current forced into an output at its
+rail moves it outside the rails. An output that
+drives a P-N junction into another ideal source has a finite solution only
+this way.
+
 ### 02_02. VCCS-family finite-difference Jacobian  {#SP_EOA_02_02}
 
 For each Newton iteration:
 
 1. Set `exprState.values[i] = V_i` for every input `i ∈ [0..inputCount)`.
 2. Evaluate `v0 = expr.eval(exprState)`.
-3. For each input i: `Δv = max(v − lastV, 1e-6)`,
+3. For each input i: `Δv = v − lastV`, at least 1e-6 V (1e-9 A for a
+   current input),
    `dx = (expr(v) − expr(v − Δv)) / Δv`.
 4. Stamp partial via appropriate primitive (per SP_EOA_01 table).
 5. `rs -= dx * x_i`; stamp final RHS (or current source).
-6. If `|V_i − lastV_i| > getConvergeLimit()` → `converged=false`.
+6. If `|V_i − lastV_i| > getConvergeLimit()` → `converged=false` (a tenth of
+   it, in amperes, for a current input).
+7. **Output check.** The solved output, taken from the linearization stamped
+   in the previous iteration at the solved inputs, must agree with `v0`:
+   a difference above `max(floor, 0.1 % of |v0|)` → `converged=false`. The
+   floor is 1 µV for a voltage output and 1 nA for a current output. It holds
+   for VCVS, VCCS, CCVS and CCCS: an input that settled within its own limit
+   does not prove the output of a steep function.
+   **Exit.** A function that jumps inside a negative feedback loop (a
+   comparator, a bang-bang regulator) may have no solution in a step. From
+   the fifth mismatch in one attempt at a step the way between the inputs of
+   the last two iterations is halved 36 times, towards the larger change: a
+   change that stays, above the tolerance and above 1/16 of the whole change,
+   is a jump. After 20 more mismatches (settled inputs or not) settled inputs
+   are then enough. A smooth function, however steep, is held for 100 mismatches
+   with settled inputs; with an adaptive time step the step is halved
+   before that. Limit: a jump found in an attempt stays found, so a function
+   with a jump close to a steep smooth part may still pass a few unsolved
+   steps.
 
 `getConvergeLimit()` = 0.001 V initially, relaxed to 0.1 V after 200
 sub-iterations.
@@ -121,7 +149,8 @@ slewRate is in V/ns).
 
 - OpAmpElm: `gain ∈ [10, 1_000_000]` via EditInfo. Legacy `FLAG_LOWGAIN`
   → 1000; no flag → 100000.
-- OpAmpElm: out-of-rail by >0.1 V → `converged=false`.
+- OpAmpElm: out-of-rail by >0.1 V, without the overload sag →
+  `converged=false`.
 - OpAmpRealElm: editing model rebuilds composite (`ei.newDialog = true`).
 - OTAElm: EditInfo range enforces `posVolt ∈ [5,20]`, `negVolt ∈ [-20,-5]`.
 - InvertingSchmittElm: auto-swap lower/upper if inverted; thresholds
@@ -145,6 +174,13 @@ Schmitt state machine — see 02_04. VCO direction flip — see 02_06.
 | OpAmpElm | linear region | `Vout = gain · Vd`, clipped to [minOut, maxOut] |
 | InvertingSchmittElm | Vi crosses upperTrigger | output snaps low (with slew) |
 | VCCSElm | expr = `a*b` | output current = `V(in0)·V(in1)` |
+| VCCS, VCVS, CCVS, CCCS | square-law function of a 1 mV or 1 µA input | the output equals the function of the input at every step, within 0.1 % |
+| CCVSElm | `abs(dadt)` in a 1 H, 10 µF loop | output is `|di/dt|`, never negative |
+| VCVSElm | `5*tanh(5000*(b-a))` follower through an RC pair, adaptive step | the output equals the function at every step |
+| VCVSElm | `a<b?5:0`, the input decays from 1 mV to 0 | the output stays 0 |
+| VCCS, VCVS, CCVS, CCCS | function that jumps at a threshold, in a negative feedback loop | the loop regulates; no recovery, no forced steps |
+| OpAmpElm | saturated output into 220 µF, or held by an ideal 40 V source through 10 mΩ | converges without recovery |
+| OpAmpElm | saturated output into a diode, or a base-collector junction, held by an ideal source | converges without recovery; the output sags below the rail |
 | VCOElm | Vi step | output frequency changes accordingly |
 | PhaseCompElm | two aligned clocks | output Hi-Z steady |
 
@@ -153,3 +189,4 @@ Schmitt state machine — see 02_04. VCO direction flip — see 02_06.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-24 | §02_01: output overload past 1000 A. §02_02: the output check, finer current difference; §05_01 rows |

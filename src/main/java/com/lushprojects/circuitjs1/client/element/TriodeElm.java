@@ -212,8 +212,8 @@ public class TriodeElm extends CircuitElm {
             double q = 1.5 * Math.sqrt(ival) / kg1;
             // gm = dids/dgk;
             // Gds = dids/dpk;
-            Gds = q;
-            gm = q / mu;
+            gm = q;
+            Gds = q / mu;
         }
         currentp = ids;
         currentc = ids + currentg;
