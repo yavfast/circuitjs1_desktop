@@ -81,11 +81,11 @@ Items deferred (from analysis Issues):
 
 1. Document and possibly fix WattmeterElm V-pair shorting behavior —
    surface in dialog (Issue #1).
-2. Guard `ProbeElm.stepFinished` against multiple Newton iterations per
+2. (done 2026-12-24: it runs once per finished step) Guard `ProbeElm.stepFinished` against multiple Newton iterations per
    timestep (Issue #2).
-3. Replace wall-clock `System.currentTimeMillis()` with `simulator().t`
+3. (done 2026-12-24) Replace wall-clock `System.currentTimeMillis()` with `simulator().t`
    in period/PW measurements (Issue #3).
-4. Extract shared `WaveformStats` helper from ProbeElm/TestPointElm
+4. (done 2026-12-24: `WaveformMeter`, `VoltageReadings`) Extract shared `WaveformStats` helper from ProbeElm/TestPointElm
    (Issue #4).
 5. LRU or reference-count `DataInputElm.dataFileMap` to fix leak
    (Issue #5).

@@ -39,20 +39,11 @@ public class ProbeElm extends CircuitElm {
     int units;
     int scale;
     double resistance;
-    final int TP_VOL = 0;
-    final int TP_RMS = 1;
-    final int TP_MAX = 2;
-    final int TP_MIN = 3;
-    final int TP_P2P = 4;
-    final int TP_BIN = 5;
-    final int TP_FRQ = 6;
-    final int TP_PER = 7;
-    final int TP_PWI = 8;
-    final int TP_DUT = 9; // mark to space ratio
+    private final VoltageReadings readings = new VoltageReadings();
 
     public ProbeElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
-        meter = TP_VOL;
+        meter = VoltageReadings.VOLTAGE;
 
         // default for new elements
         flags = FLAG_SHOWVOLTAGE | FLAG_CIRCLE;
@@ -63,11 +54,11 @@ public class ProbeElm extends CircuitElm {
     public ProbeElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f);
-        meter = TP_VOL;
+        meter = VoltageReadings.VOLTAGE;
         scale = SCALE_AUTO;
         resistance = 0;
         try {
-            meter = Integer.parseInt(st.nextToken()); // get meter type from saved dump
+            meter = VoltageReadings.savedMode(Integer.parseInt(st.nextToken())); // get meter type from saved dump
             scale = Integer.parseInt(st.nextToken());
             resistance = Double.parseDouble(st.nextToken());
         } catch (Exception e) {
@@ -82,90 +73,11 @@ public class ProbeElm extends CircuitElm {
         return dumpValues(super.dump(), meter, scale, resistance);
     }
 
-    String getMeter() {
-        switch (meter) {
-            case TP_VOL:
-                return "V";
-            case TP_RMS:
-                return "V(rms)";
-            case TP_MAX:
-                return "Vmax";
-            case TP_MIN:
-                return "Vmin";
-            case TP_P2P:
-                return "Peak to peak";
-            case TP_BIN:
-                return "Binary";
-            case TP_FRQ:
-                return "Frequency";
-            case TP_PER:
-                return "Period";
-            case TP_PWI:
-                return "Pulse width";
-            case TP_DUT:
-                return "Duty cycle";
-        }
-        return "";
-    }
-
-    double rmsV = 0, total, count;
-    double binaryLevel = 0;// 0 or 1 - double because we only pass doubles back to the web page
-    int zerocount = 0;
-    double maxV = 0, lastMaxV;
-    double minV = 0, lastMinV;
-    double frequency = 0;
-    double period = 0;
-    double pulseWidth = 0;
-    double dutyCycle = 0;
-    double selectedValue = 0;
-
-    boolean increasingV = true, decreasingV = true;
-    long periodStart, periodLength, pulseStart;// time between consecutive max values
-
     Point center;
 
     public void setPoints() {
         super.setPoints();
         center = interpPoint(geom().getPoint1(), geom().getPoint2(), .5);
-    }
-
-    /** The reading shown with "Show Voltage", by meter kind. */
-    private String readingText() {
-        String s = "";
-        switch (meter) {
-            case TP_VOL:
-                s = getUnitTextWithScale(getVoltageDiff(), "V", scale);
-                break;
-            case TP_RMS:
-                s = getUnitTextWithScale(rmsV, "V(rms)", scale);
-                break;
-            case TP_MAX:
-                s = getUnitTextWithScale(lastMaxV, "Vpk", scale);
-                break;
-            case TP_MIN:
-                s = getUnitTextWithScale(lastMinV, "Vmin", scale);
-                break;
-            case TP_P2P:
-                s = getUnitTextWithScale(lastMaxV - lastMinV, "Vp2p", scale);
-                break;
-            case TP_BIN:
-                s = binaryLevel + "";
-                break;
-            case TP_FRQ:
-                s = getUnitText(frequency, "Hz");
-                break;
-            case TP_PER:
-                // s = "percent:"+period + " " + sim.timeStep + " " + sim.simTime + " " +
-                // sim.getIterCount();
-                break;
-            case TP_PWI:
-                s = getUnitText(pulseWidth, "S");
-                break;
-            case TP_DUT:
-                s = showFormat(dutyCycle);
-                break;
-        }
-        return s;
     }
 
     /**
@@ -184,7 +96,7 @@ public class ProbeElm extends CircuitElm {
                 layoutCentered(out, "Y", center.x, center.y, true, f, 0);
         }
         if (mustShowVoltage())
-            layoutValue(out, readingText(), drawAsCircle() ? circleSize + 3 : 4, 0, true);
+            layoutValue(out, readings.text(meter, getVoltageDiff(), scale), drawAsCircle() ? circleSize + 3 : 4, 0, true);
         double len = (highlighted || mustShowVoltage()) ? 16 : (getDn() - 32);
         if (drawAsCircle())
             len = circleSize * 2;
@@ -243,77 +155,14 @@ public class ProbeElm extends CircuitElm {
         return (flags & FLAG_CIRCLE) != 0;
     }
 
+    @Override
+    public void reset() {
+        super.reset();
+        readings.reset();
+    }
+
     public void stepFinished() {
-        count++;// how many counts are in a cycle
-        double v = getVoltageDiff();
-        total += v * v; // sum of squares
-
-        if (v < 2.5)
-            binaryLevel = 0;
-        else
-            binaryLevel = 1;
-
-        // V going up, track maximum value with
-        if (v > maxV && increasingV) {
-            maxV = v;
-            increasingV = true;
-            decreasingV = false;
-        }
-        if (v < maxV && increasingV) {// change of direction V now going down - at start of waveform
-            lastMaxV = maxV; // capture last maximum
-            // capture time between
-            periodLength = System.currentTimeMillis() - periodStart;
-            periodStart = System.currentTimeMillis();
-            period = periodLength;
-            pulseWidth = System.currentTimeMillis() - pulseStart;
-            dutyCycle = pulseWidth / periodLength;
-            minV = v; // track minimum value with V
-            increasingV = false;
-            decreasingV = true;
-
-            // rms data
-            total = total / count;
-            rmsV = Math.sqrt(total);
-            if (Double.isNaN(rmsV))
-                rmsV = 0;
-            count = 0;
-            total = 0;
-
-        }
-        if (v < minV && decreasingV) { // V going down, track minimum value with V
-            minV = v;
-            increasingV = false;
-            decreasingV = true;
-        }
-
-        if (v > minV && decreasingV) { // change of direction V now going up
-            lastMinV = minV; // capture last minimum
-            pulseStart = System.currentTimeMillis();
-            maxV = v;
-            increasingV = true;
-            decreasingV = false;
-
-            // rms data
-            total = total / count;
-            rmsV = Math.sqrt(total);
-            if (Double.isNaN(rmsV))
-                rmsV = 0;
-            count = 0;
-            total = 0;
-
-        }
-        // need to zero the rms value if it stays at 0 for a while
-        if (v == 0) {
-            zerocount++;
-            if (zerocount > 5) {
-                total = 0;
-                rmsV = 0;
-                maxV = 0;
-                minV = 0;
-            }
-        } else {
-            zerocount = 0;
-        }
+        readings.step(getVoltageDiff(), simulator().t);
     }
 
     void calculateCurrent() {
@@ -328,6 +177,8 @@ public class ProbeElm extends CircuitElm {
     public void getInfo(String arr[]) {
         arr[0] = "voltmeter";
         arr[1] = "Vd = " + getVoltageText(getVoltageDiff());
+        if (meter != VoltageReadings.VOLTAGE)
+            arr[2] = readings.infoLine(meter, getVoltageDiff());
     }
 
     public boolean getConnection(int n1, int n2) {
@@ -341,19 +192,8 @@ public class ProbeElm extends CircuitElm {
             return ei;
         }
         if (n == 1) {
-            EditInfo ei = new EditInfo("Value", selectedValue, -1, -1);
-            ei.choice = new Choice();
-            ei.choice.add("Voltage");
-            ei.choice.add("RMS Voltage");
-            ei.choice.add("Max Voltage");
-            ei.choice.add("Min Voltage");
-            ei.choice.add("P2P Voltage");
-            ei.choice.add("Binary Value");
-            // ei.choice.add("Frequency");
-            // ei.choice.add("Period");
-            // ei.choice.add("Pulse Width");
-            // ei.choice.add("Duty Cycle");
-            ei.choice.select(meter);
+            EditInfo ei = new EditInfo("Value", 0, -1, -1);
+            ei.choice = VoltageReadings.createChoice(meter);
             return ei;
         }
         if (n == 2) {
@@ -394,17 +234,6 @@ public class ProbeElm extends CircuitElm {
             resistance = ei.value;
     }
 
-    // JSON "mode" names, indexed by meter (TP_*)
-    static final String[] JSON_MODES = { "voltage", "rms", "max", "min", "p2p", "binary", "frequency", "period",
-            "pulse_width", "duty_cycle" };
-
-    static int jsonModeIndex(String mode, int def) {
-        for (int i = 0; i != JSON_MODES.length; i++)
-            if (JSON_MODES[i].equals(mode))
-                return i;
-        return def;
-    }
-
     @Override
     public String getJsonTypeName() {
         return "Probe";
@@ -413,7 +242,7 @@ public class ProbeElm extends CircuitElm {
     @Override
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();
-        props.put("mode", JSON_MODES[meter]);
+        props.put("mode", VoltageReadings.jsonMode(meter));
         props.put("scale", scale == SCALE_AUTO ? "auto" : scale == 1 ? "V" : scale == 2 ? "mV" : "uV");
         props.put("show_voltage", mustShowVoltage());
         props.put("circular_symbol", drawAsCircle());
@@ -433,7 +262,7 @@ public class ProbeElm extends CircuitElm {
     @Override
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
-        meter = jsonModeIndex(getJsonString(properties, "mode", null), meter);
+        meter = VoltageReadings.jsonModeIndex(getJsonString(properties, "mode", null), meter);
         String sc = getJsonString(properties, "scale", null);
         if ("auto".equals(sc))
             scale = SCALE_AUTO;

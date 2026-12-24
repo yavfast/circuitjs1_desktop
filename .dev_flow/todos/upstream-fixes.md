@@ -164,6 +164,7 @@
 - **Return trigger:** after the first wave of fixes, or the next change to `ProbeElm` / `TestPointElm`.
 - **Relevant docs:** [C_EIO](../../docs/elements-io-probes-meters.concept.md)
 - **Notes:** The same task can add the average voltage (591a3892).
+- **Status note:** done on 2026-12-24 in [task_20261224_163000_meters-time](../tasks/task_20261224_163000_meters-time.md) ([SP_EIO_02_01](../../docs/elements-io-probes-meters.sp.md#SP_EIO_02_01)), with the average voltage. The frequency was computed nowhere, and Reset kept the old readings.
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

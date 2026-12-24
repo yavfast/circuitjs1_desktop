@@ -38,14 +38,7 @@ public class AmmeterElm extends CircuitElm {
     int scale;
     final int AM_VOL = 0;
     final int AM_RMS = 1;
-    int zerocount = 0;
-    double rmsI = 0, total, count;
-    double maxI = 0, lastMaxI;
-    double minI = 0, lastMinI;
-    double selectedValue = 0;
-
-    double currents[];
-    boolean increasingI = true, decreasingI = true;
+    private final WaveformMeter wave = new WaveformMeter(1e-15);
 
     public AmmeterElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -93,73 +86,14 @@ public class AmmeterElm extends CircuitElm {
     static final int FLAG_SHOWCURRENT = 1;
     static final int FLAG_CIRCLE = 2;  // Add this line
 
+    @Override
+    public void reset() {
+        super.reset();
+        wave.reset();
+    }
+
     public void stepFinished() {
-        count++;//how many counts are in a cycle    
-        total += current * current; //sum of squares
-        if (current > maxI && increasingI) {
-            maxI = current;
-            increasingI = true;
-            decreasingI = false;
-        }
-        if (current < maxI && increasingI) {//change of direction I now going down - at start of waveform
-            lastMaxI = maxI; //capture last maximum
-            //capture time between
-            minI = current; //track minimum value
-            increasingI = false;
-            decreasingI = true;
-
-            //rms data
-            total = total / count;
-            rmsI = Math.sqrt(total);
-            if (Double.isNaN(rmsI))
-                rmsI = 0;
-            count = 0;
-            total = 0;
-
-        }
-        if (current < minI && decreasingI) { //I going down, track minimum value
-            minI = current;
-            increasingI = false;
-            decreasingI = true;
-        }
-
-        if (current > minI && decreasingI) { //change of direction I now going up
-            lastMinI = minI; //capture last minimum
-
-            maxI = current;
-            increasingI = true;
-            decreasingI = false;
-
-            //rms data
-            total = total / count;
-            rmsI = Math.sqrt(total);
-            if (Double.isNaN(rmsI))
-                rmsI = 0;
-            count = 0;
-            total = 0;
-
-
-        }
-        //need to zero the rms value if it stays at 0 for a while
-        if (current == 0) {
-            zerocount++;
-            if (zerocount > 5) {
-                total = 0;
-                rmsI = 0;
-                maxI = 0;
-                minI = 0;
-            }
-        } else {
-            zerocount = 0;
-        }
-        switch (meter) {
-            case AM_VOL:
-                selectedValue = current;
-                break;
-            case AM_RMS:
-                selectedValue = rmsI;
-                break;
-        }
+        wave.step(current, simulator().t);
     }
 
     Polygon arrowPoly;
@@ -217,7 +151,7 @@ public class AmmeterElm extends CircuitElm {
                 s = getUnitTextWithScale(getCurrent(), "A", scale);
                 break;
             case AM_RMS:
-                s = getUnitTextWithScale(rmsI, "A(rms)", scale);
+                s = getUnitTextWithScale(wave.rms, "A(rms)", scale);
                 break;
         }
 
@@ -250,7 +184,7 @@ public class AmmeterElm extends CircuitElm {
                 arr[1] = "I = " + getUnitText(current, "A");
                 break;
             case AM_RMS:
-                arr[1] = "Irms = " + getUnitText(rmsI, "A");
+                arr[1] = "Irms = " + getUnitText(wave.rms, "A");
                 break;
         }
     }
@@ -275,7 +209,7 @@ public class AmmeterElm extends CircuitElm {
 
     public EditInfo getEditInfo(int n) {
         if (n == 0) {
-            EditInfo ei = new EditInfo("Value", selectedValue, -1, -1);
+            EditInfo ei = new EditInfo("Value", 0, -1, -1);
             ei.choice = new Choice();
             ei.choice.add("Current");
             ei.choice.add("RMS Current");

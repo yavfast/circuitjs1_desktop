@@ -61,11 +61,46 @@ Invariants:
 
 ### 02_01. Probe Statistics  {#SP_EIO_02_01}
 
-ProbeElm / TestPointElm share modes: `TP_VOL, TP_RMS, TP_MAX, TP_MIN,
-TP_P2P, TP_BIN, TP_FREQ, TP_PERIOD, TP_PW, TP_DUTY`.
+`ProbeElm` and `TestPointElm` share `VoltageReadings`: the modes, their names,
+texts and values. The number of a mode is saved in the text format, so a new
+one goes to the end; an unknown number reads the voltage.
 
-Timing note: frequency / period / PW use `System.currentTimeMillis()` —
-**wall-clock dependent** (known issue).
+| Number | JSON `mode` | Reading |
+|---|---|---|
+| 0 | `voltage` | present voltage |
+| 1, 10 | `rms`, `average` | means of the last period |
+| 2, 3, 4 | `max`, `min`, `p2p` | extremes of the last period and their difference |
+| 5 | `binary` | 0 below 2.5 V, else 1 |
+| 6, 7 | `frequency`, `period` | of the last period, Hz and s |
+| 8, 9 | `pulse_width`, `duty_cycle` | time above the midpoint, s and part of the period |
+
+`WaveformMeter` computes them, and the RMS current of `AmmeterElm`:
+
+- **Time** is the simulated one (`CircuitSimulator.t`), taken once per finished
+  step. The means are weighted by the length of the steps.
+- **A period** runs from one rising crossing of the midpoint to the next. The
+  midpoint lies between the extremes of the period before; a crossing must
+  clear it by 10 % of the peak-to-peak value, so ringing, further local peaks
+  and ripple below that start no period.
+- **Ripple on a slower signal** is found first. A second finder takes the
+  range of a long time instead of that of the period before. Its signal is
+  measured once it has found two periods in a row that differ by at most 25 %
+  and are over 1.5 times those of the ripple: after about three slow periods
+  from the start. After a long constant or a larger signal this can take as
+  long as that lasted, at worst three times. The ripple is back when the slow
+  signal has no crossing for three of its periods, or its periods differ.
+  A slow change that does not repeat (a supply that starts, a step of the load)
+  leaves the readings to the ripple. Ripple over about a tenth of the
+  peak-to-peak value of the slow signal may stay the signal measured.
+- **Without a period** — a constant, less than one period so far, or no
+  crossing for three periods — the extremes and means are those of the recent
+  samples (at least 16 steps, longer while the signal changes), and frequency, period, pulse width and duty cycle are 0. A
+  peak-to-peak value under 1 nV (1 fA) or 1e-7 of the value is rounding of the
+  solver, no signal.
+- **Reset** clears all readings.
+
+Mode `voltage` and `binary` read the present voltage, also of a circuit restored
+while paused. The info box shows it and, in another mode, its reading.
 
 ### 02_02. Series Ammeter  {#SP_EIO_02_02}
 
@@ -106,8 +141,6 @@ Processing logic (stepFinished):
 - `DecimalDisplayElm.setChipEditValue` clamps `[1,16]` (dialog caps 8 —
   silent widening).
 - `DataInputElm`: `sampleLength > 0`, another value is refused.
-- `TestPointElm.stepFinished` guards against double-sampling;
-  `ProbeElm.stepFinished` does NOT guard (Issue #2).
 - `DataInputElm.fileNumCounter` / `dataFileMap` persist across delete —
   `clearCache()` only release path.
 - `StopTriggerElm.reset()` clears `triggered` but not `stopped` (benign).
@@ -132,6 +165,8 @@ Processing logic (stepFinished):
 |---|---|---|---|
 | AmmeterElm | 1 A through branch | — | getCurrent()=1.0 |
 | ProbeElm | V(a)-V(b)=3.3V, R=10MΩ | — | V reading=3.3, current≈0 |
+| VoltageReadings | 500 Hz sine, 5 V, with 1.5 V of the 5th harmonic | — | 500 Hz, RMS 3.69 V |
+| VoltageReadings | 5 V constant, then 3 V | — | RMS, average, max 5 V, then 3 V; 0 Hz |
 | WattmeterElm | 5 V × 1 A load | — | getPower()=5 W |
 | OhmMeterElm | 100 Ω resistor | — | R=100 Ω ±1% |
 | StopTriggerElm | V crosses 2.5 V rising | delay=0 | sim stops within 1 timestep |
@@ -171,4 +206,5 @@ Processing logic (stepFinished):
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-24 | Readings of the voltmeter, test point and ammeter by simulated time over whole periods; mode `average` |
 | 2026-12-24 | DataInputElm: a file without numbers, sample length; DecimalDisplayElm: wide numbers |

@@ -25,7 +25,6 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 */
 
 import com.google.gwt.canvas.dom.client.Context2d;
-import com.lushprojects.circuitjs1.client.Choice;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.Font;
 import com.lushprojects.circuitjs1.client.Graphics;
@@ -35,44 +34,20 @@ import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
 public class TestPointElm extends CircuitElm {
     int meter;
-    final int TP_VOL = 0;
-    final int TP_RMS = 1;
-    final int TP_MAX = 2;
-    final int TP_MIN = 3;
-    final int TP_P2P = 4;
-    final int TP_BIN = 5;
-    final int TP_FRQ = 6;
-    final int TP_PER = 7;
-    final int TP_PWI = 8;
-    final int TP_DUT = 9; // mark to space ratio
     final int FLAG_LABEL = 1;
-    int zerocount = 0;
-    double rmsV = 0, total, count;
-    double maxV = 0, lastMaxV;
-    double minV = 0, lastMinV;
-    double frequency = 0;
-    double period = 0;
-    double binaryLevel = 0;// 0 or 1 - double because we only pass doubles back to the web page
-    double pulseWidth = 0;
-    double dutyCycle = 0;
-    double selectedValue = 0;
-    int lastStepCount;
-
-    double voltages[];
-    boolean increasingV = true, decreasingV = true;
-    long periodStart, periodLength, pulseStart;// time between consecutive max values
+    private final VoltageReadings readings = new VoltageReadings();
     String label;
 
     public TestPointElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
-        meter = TP_VOL;
+        meter = VoltageReadings.VOLTAGE;
         label = "TP";
     }
 
     public TestPointElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f);
-        meter = parseInt(st.nextToken()); // get meter type from saved dump
+        meter = VoltageReadings.savedMode(parseInt(st.nextToken())); // get meter type from saved dump
         if ((flags & FLAG_LABEL) != 0)
             label = CustomLogicModel.unescape(st.nextToken());
         else
@@ -107,32 +82,6 @@ public class TestPointElm extends CircuitElm {
         if (writeLabel)
             values[1] = CustomLogicModel.escape(label);
         return dumpValues(super.dump(), values);
-    }
-
-    String getMeter() {
-        switch (meter) {
-            case TP_VOL:
-                return "V";
-            case TP_RMS:
-                return "V(rms)";
-            case TP_MAX:
-                return "Vmax";
-            case TP_MIN:
-                return "Vmin";
-            case TP_P2P:
-                return "Peak to peak";
-            case TP_BIN:
-                return "Binary";
-            case TP_FRQ:
-                return "Frequency";
-            case TP_PER:
-                return "Period";
-            case TP_PWI:
-                return "Pulse width";
-            case TP_DUT:
-                return "Duty cycle";
-        }
-        return "";
     }
 
     void drawText(Graphics g, String str, String str2, Point pt1, Point pt2) {
@@ -175,7 +124,6 @@ public class TestPointElm extends CircuitElm {
         g.setColor(selected ? selectColor() : foregroundColor());
         // depending upon flags show voltage or TP
 
-        String s = label;
         double dn = getDn();
         // Recalculate lead1 in draw where we have Graphics g to measure text
         interpPoint(geom().getPoint1(), geom().getPoint2(), geom().getLead1(),
@@ -184,40 +132,7 @@ public class TestPointElm extends CircuitElm {
 
         // draw selected value
         double v0 = getNodeVoltage(0);
-        switch (meter) {
-            case TP_VOL:
-                s = getUnitText(v0, "V");
-                break;
-            case TP_RMS:
-                s = getUnitText(rmsV, "V(rms)");
-                break;
-            case TP_MAX:
-                s = getUnitText(lastMaxV, "Vpk");
-                break;
-            case TP_MIN:
-                s = getUnitText(lastMinV, "Vmin");
-                break;
-            case TP_P2P:
-                s = getUnitText(lastMaxV - lastMinV, "Vp2p");
-                break;
-            case TP_BIN:
-                s = binaryLevel + "";
-                break;
-            case TP_FRQ:
-                s = getUnitText(frequency, "Hz");
-                break;
-            case TP_PER:
-                // s = "percent:"+period + " " + sim.timeStep + " " + sim.simTime + " " +
-                // sim.getIterCount();
-                break;
-            case TP_PWI:
-                s = getUnitText(pulseWidth, "S");
-                break;
-            case TP_DUT:
-                s = showFormat(dutyCycle);
-                break;
-        }
-        drawText(g, label, s, geom().getPoint1(), geom().getLead1());
+        drawText(g, label, readings.text(meter, v0, SCALE_AUTO), geom().getPoint1(), geom().getLead1());
 
         setVoltageColor(g, v0);
         if (selected)
@@ -227,113 +142,14 @@ public class TestPointElm extends CircuitElm {
         g.restore();
     }
 
+    @Override
+    public void reset() {
+        super.reset();
+        readings.reset();
+    }
+
     public void stepFinished() {
-        if (simulator().timeStepCount == lastStepCount)
-            return;
-        lastStepCount = simulator().timeStepCount;
-        double v0 = getNodeVoltage(0);
-        count++;// how many counts are in a cycle
-        total += v0 * v0; // sum of squares
-
-        if (v0 < 2.5)
-            binaryLevel = 0;
-        else
-            binaryLevel = 1;
-
-        // V going up, track maximum value with
-        if (v0 > maxV && increasingV) {
-            maxV = v0;
-            increasingV = true;
-            decreasingV = false;
-        }
-        if (v0 < maxV && increasingV) {// change of direction V now going down - at start of waveform
-            lastMaxV = maxV; // capture last maximum
-            // capture time between
-            periodLength = System.currentTimeMillis() - periodStart;
-            periodStart = System.currentTimeMillis();
-            period = periodLength;
-            pulseWidth = System.currentTimeMillis() - pulseStart;
-            dutyCycle = pulseWidth / periodLength;
-            minV = v0; // track minimum value with V
-            increasingV = false;
-            decreasingV = true;
-
-            // rms data
-            total = total / count;
-            rmsV = Math.sqrt(total);
-            if (Double.isNaN(rmsV))
-                rmsV = 0;
-            count = 0;
-            total = 0;
-
-        }
-        if (v0 < minV && decreasingV) { // V going down, track minimum value with V
-            minV = v0;
-            increasingV = false;
-            decreasingV = true;
-        }
-
-        if (v0 > minV && decreasingV) { // change of direction V now going up
-            lastMinV = minV; // capture last minimum
-            pulseStart = System.currentTimeMillis();
-            maxV = v0;
-            increasingV = true;
-            decreasingV = false;
-
-            // rms data
-            total = total / count;
-            rmsV = Math.sqrt(total);
-            if (Double.isNaN(rmsV))
-                rmsV = 0;
-            count = 0;
-            total = 0;
-
-        }
-        // need to zero the rms value if it stays at 0 for a while
-        if (v0 == 0) {
-            zerocount++;
-            if (zerocount > 5) {
-                total = 0;
-                rmsV = 0;
-                maxV = 0;
-                minV = 0;
-            }
-        } else {
-            zerocount = 0;
-        }
-        switch (meter) {
-            case TP_VOL:
-                selectedValue = v0;
-                break;
-            case TP_RMS:
-                selectedValue = rmsV;
-                break;
-            case TP_MAX:
-                selectedValue = lastMaxV;
-                break;
-            case TP_MIN:
-                selectedValue = lastMinV;
-                break;
-            case TP_P2P:
-                selectedValue = lastMaxV - lastMinV;
-                break;
-            case TP_BIN:
-                selectedValue = binaryLevel;
-                break;
-            case TP_FRQ:
-                selectedValue = frequency;
-                break;
-            case TP_PER:
-                selectedValue = period;
-                break;
-            case TP_PWI:
-                selectedValue = pulseWidth;
-                break;
-            case TP_DUT:
-                selectedValue = dutyCycle;
-                break;
-        }
-
+        readings.step(getNodeVoltage(0), simulator().t);
     }
 
     // alert the user
@@ -342,7 +158,7 @@ public class TestPointElm extends CircuitElm {
     }-*/;
 
     public double getScopeValue(int x) {
-        return selectedValue;
+        return readings.value(meter, getNodeVoltage(0));
     }
 
     double getVoltageDiff() {
@@ -351,39 +167,9 @@ public class TestPointElm extends CircuitElm {
 
     public void getInfo(String arr[]) {
         arr[0] = "Test Point";
-        switch (meter) {
-            case TP_VOL:
-                arr[1] = "V = " + getUnitText(getNodeVoltage(0), "V");
-                break;
-            case TP_RMS:
-                arr[1] = "V(rms) = " + getUnitText(rmsV, "V");
-                break;
-            case TP_MAX:
-                arr[1] = "Vmax = " + getUnitText(lastMaxV, "Vpk");
-                break;
-            case TP_MIN:
-                arr[1] = "Vmin = " + getUnitText(lastMinV, "Vmin");
-                break;
-            case TP_P2P:
-                arr[1] = "Vp2p = " + getUnitText(lastMaxV - lastMinV, "Vp2p");
-                break;
-            case TP_BIN:
-                arr[1] = "Binary:" + binaryLevel + "";
-                break;
-            case TP_FRQ:
-                arr[1] = "Freq = " + getUnitText(frequency, "Hz");
-                break;
-            case TP_PER:
-                arr[1] = "Period = " + getUnitText(period * simulator().maxTimeStep / cirSim().getIterCount(), "S");
-                break;
-            case TP_PWI:
-                arr[1] = "Pulse width = "
-                        + getUnitText(pulseWidth * simulator().maxTimeStep * cirSim().getIterCount(), "S");
-                break;
-            case TP_DUT:
-                arr[1] = "Duty cycle = " + showFormat(dutyCycle);
-                break;
-        }
+        arr[1] = "V = " + getVoltageText(getNodeVoltage(0));
+        if (meter != VoltageReadings.VOLTAGE)
+            arr[2] = readings.infoLine(meter, getNodeVoltage(0));
     }
 
     // void drawHandles(Graphics g, Color c) {
@@ -393,19 +179,8 @@ public class TestPointElm extends CircuitElm {
 
     public EditInfo getEditInfo(int n) {
         if (n == 0) {
-            EditInfo ei = new EditInfo("Value", selectedValue, -1, -1);
-            ei.choice = new Choice();
-            ei.choice.add("Voltage");
-            ei.choice.add("RMS Voltage");
-            ei.choice.add("Max Voltage");
-            ei.choice.add("Min Voltage");
-            ei.choice.add("P2P Voltage");
-            ei.choice.add("Binary Value");
-            // ei.choice.add("Frequency");
-            // ei.choice.add("Period");
-            // ei.choice.add("Pulse Width");
-            // ei.choice.add("Duty Cycle");
-            ei.choice.select(meter);
+            EditInfo ei = new EditInfo("Value", 0, -1, -1);
+            ei.choice = VoltageReadings.createChoice(meter);
             return ei;
         }
         if (n == 1) {
@@ -425,17 +200,6 @@ public class TestPointElm extends CircuitElm {
             label = ei.textf.getText();
     }
 
-    // JSON "mode" names, indexed by meter (TP_*)
-    static final String[] JSON_MODES = { "voltage", "rms", "max", "min", "p2p", "binary", "frequency", "period",
-            "pulse_width", "duty_cycle" };
-
-    static int jsonModeIndex(String mode, int def) {
-        for (int i = 0; i != JSON_MODES.length; i++)
-            if (JSON_MODES[i].equals(mode))
-                return i;
-        return def;
-    }
-
     @Override
     public String getJsonTypeName() {
         return "TestPoint";
@@ -444,7 +208,7 @@ public class TestPointElm extends CircuitElm {
     @Override
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();
-        props.put("mode", JSON_MODES[meter]);
+        props.put("mode", VoltageReadings.jsonMode(meter));
         props.put("label", label);
         return props;
     }
@@ -452,7 +216,7 @@ public class TestPointElm extends CircuitElm {
     @Override
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
-        meter = jsonModeIndex(getJsonString(properties, "mode", null), meter);
+        meter = VoltageReadings.jsonModeIndex(getJsonString(properties, "mode", null), meter);
         // raw string in JSON; FLAG_LABEL is recomputed by dump()
         label = getJsonString(properties, "label", label);
     }

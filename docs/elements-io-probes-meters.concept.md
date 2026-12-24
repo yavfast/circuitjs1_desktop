@@ -127,10 +127,9 @@ threshold protocol into an unsigned integer; `ScopeElm` hosts an embedded
   to ground so floating outputs have a DC path.
 - `DataRecorderElm` uses `lastTimeStepCount` guard to avoid double-writes
   during Newton re-convergence.
-- `ProbeElm.stepFinished` is **not guarded** against multiple Newton
-  iterations — RMS/avg may over-count.
-- Period/pulse-width measurements use `System.currentTimeMillis()` (wall
-  clock) — break when simulator is paused or scaled.
+- Wave statistics use the simulated time and whole periods; a signal with
+  ringing or harmonics has several local peaks in a period
+  ([SP_EIO_02_01](./elements-io-probes-meters.sp.md#SP_EIO_02_01)).
 - `ScopeElm.dump()` can return null — propagates through the dump pipeline.
 - `DataInputElm.dataFileMap` is a static cache; never pruned on delete.
 
