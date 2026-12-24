@@ -140,6 +140,14 @@
 - [desktop-runtime.spike.md](desktop-runtime.spike.md) — concluded 2026-12-23: should NW.js be replaced; verdict: no, update it from 0.64.1-mod1 (Chromium 101) to the current official build; Electron is the fallback with named triggers; Tauri does not fit (no Node for the MCP server, WebKitGTK on Linux)
 - [element-definition-format.spike.md](element-definition-format.spike.md) — concluded 2026-12-24: elements and their logic as importable data; verdict: feasible in steps — interface (pins, parameters, dialog, saving, symbol) first, then Verilog-A-like equations with derived matrix entries; twelve prototype definitions matched the native elements; SPICE and a Verilog-A subset for exchange; feeds epic E_EAD (scripts and a visual editor were added by the developer against the spike's recommendation)
 
+## Adoption notes
+
+Advisory notes on external repositories: no gates, no backlog.
+
+| Source | Analysis | Adoption | Ideas | Outcome |
+|---|---|---|---|---|
+| pfalstad/circuitjs1 (and SEVA77/circuitjs1) | [analysis](ext_adoption/pfalstad-circuitjs1.concept.md) | [what to port](ext_adoption/pfalstad-circuitjs1.md) | XML format, device models, buses, routed wires, model scopes, SPICE / KiCad export, scope measurements | 2026-12-24: SEVA77 has nothing new; Falstad: 84 fixes to check here (a few unconfirmed), XML import and a feature list; filed as 51 todos |
+
 ## Pre-existing hand-written docs (cross-reference)
 
 - [INTERNALS.md](../INTERNALS.md) — core simulator architecture notes
