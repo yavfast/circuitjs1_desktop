@@ -649,7 +649,7 @@ public class ActionManager extends BaseCirSimDelegate {
      */
     public String dumpCircuit(String formatId) {
         CircuitFormat format = CircuitFormatRegistry.getById(formatId);
-        if (format == null) {
+        if (format == null || format.isReadOnly()) {
             format = CircuitFormatRegistry.getDefault();
         }
         CircuitExporter exporter = format.createExporter();
@@ -664,7 +664,7 @@ public class ActionManager extends BaseCirSimDelegate {
      */
     public String dumpCircuitWithState(String formatId) {
         CircuitFormat format = CircuitFormatRegistry.getById(formatId);
-        if (format == null) {
+        if (format == null || format.isReadOnly()) {
             format = CircuitFormatRegistry.getDefault();
         }
         CircuitExporter exporter = format.createExporter();

@@ -65,8 +65,16 @@ public interface CircuitFormat {
     String getVersion();
 
     /**
+     * Check if circuits of this format can only be read.
+     * @return true when {@link #createExporter()} returns null; a file of it is never saved back
+     */
+    default boolean isReadOnly() {
+        return false;
+    }
+
+    /**
      * Create an exporter for this format.
-     * @return New exporter instance
+     * @return New exporter instance, or null for a read-only format
      */
     CircuitExporter createExporter();
 

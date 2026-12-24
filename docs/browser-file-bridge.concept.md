@@ -63,7 +63,7 @@ ImportFromDropbox  (cross-reference; see [C_IEU](./import-export-ui.concept.md))
 File → Open (text circuit)
   LoadFile.click() -> browser picker -> ChangeEvent
     -> LoadFile.doLoad() JSNI
-       reject if size >= 128000 (alert "File too large!")
+       reject if size >= 2000000 (alert "File too large!")
        new FileReader().readAsText(files[0])
        onload -> @doLoadCallback(text, name)
   -> sLoadFile.doLoad(s, t)

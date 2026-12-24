@@ -552,7 +552,7 @@ const textData = CircuitJS1.exportCircuit();
 ```
 
 ### importCircuit(text: string, subcircuitsOnly: boolean): void
-Import circuit from text format (legacy format).
+Import a circuit; the format is detected: text (legacy), JSON, or the XML of Falstad 4.0 and later (read only; what is not available here is left out and named in a message).
 
 ```javascript
 // Legacy text format (still supported)

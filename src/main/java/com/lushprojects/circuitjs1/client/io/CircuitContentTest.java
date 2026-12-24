@@ -8,6 +8,8 @@ import com.google.gwt.json.client.JSONString;
 import com.lushprojects.circuitjs1.client.CircuitElmCreator;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.io.text.TextCircuitImporter;
+import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitFormat;
+import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitImporter;
 
 /**
  * [SP_AGA_03_09] "Circuit test": whether a file's content is a circuit. A side-effect-free parse:
@@ -89,6 +91,9 @@ public final class CircuitContentTest {
         // canImport is the importer's own check: a JSON object with the circuitjs 2.x schema
         if (json != null && json.createImporter().canImport(content)) {
             return new Result("json");
+        }
+        if (XmlCircuitImporter.isXmlCircuit(content) && XmlCircuitImporter.translate(content, CircuitImporter.RC_RETAIN) != null) {
+            return new Result(XmlCircuitFormat.ID);
         }
         return testText(content);
     }

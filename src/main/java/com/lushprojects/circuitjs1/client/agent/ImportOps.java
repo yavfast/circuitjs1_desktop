@@ -12,9 +12,13 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.ElementIdRegistry;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.io.ImportReport;
+import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitFormat;
+import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitImporter;
+import com.lushprojects.circuitjs1.client.io.xml.XmlTextTranslator;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
 import java.util.ArrayList;
+import java.util.function.IntFunction;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -145,14 +149,22 @@ final class ImportOps {
      *
      * @param cat the catalogue for the model-name check of agent JSON content ([SP_AGA_03_03]),
      *            or null for a user file (no model-name check)
-     * @return the format the string is loaded with: {@code "json"} or {@code "text"}
+     * @return the format the string is loaded with: {@code "json"}, {@code "xml"} or {@code "text"}
      */
     static String checkString(String text, List<Issue> issues, Catalogue cat) {
         if (text.trim().startsWith("{")) {
             checkJsonText(text, issues, cat);
             return "json";
         }
-        checkLegacyText(text, issues);
+        if (XmlCircuitImporter.isXmlCircuit(text)) {
+            // the coordinates are those of the translated lines; what is wrong with the XML itself the import reports
+            XmlTextTranslator.Result circuit = XmlCircuitImporter.translate(text, 0);
+            if (circuit != null) {
+                checkLegacyText(circuit.getText(), issues, circuit::getPlace);
+            }
+            return XmlCircuitFormat.ID;
+        }
+        checkLegacyText(text, issues, line -> "Line " + line);
         return "text";
     }
 
@@ -374,7 +386,7 @@ final class ImportOps {
      * within ±4096 cells (±65536 px); out of range is {@code invalid_value} with the line number.
      * Text coordinates are whole pixels, so they are always on the import lattice.
      */
-    private static void checkLegacyText(String text, List<Issue> issues) {
+    private static void checkLegacyText(String text, List<Issue> issues, IntFunction<String> place) {
         String[] lines = text.split("\r\n|\n|\r");
         int limit = (int) (CellGeometry.MAX_CELLS * CellGeometry.CELL_PX);
         for (int i = 0; i < lines.length; i++) {
@@ -390,7 +402,7 @@ final class ImportOps {
                     break; // left to the importer, which reports the line
                 }
                 if (Math.abs(v) > limit) {
-                    issues.add(Issue.of(IssueCode.INVALID_VALUE, "Line " + (i + 1) + ": coordinate " + k
+                    issues.add(Issue.of(IssueCode.INVALID_VALUE, place.apply(i + 1) + ": coordinate " + k
                             + " is out of range.", "Keep coordinates within ±4096 cells (±65536 px)."));
                     break;
                 }

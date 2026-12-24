@@ -173,7 +173,7 @@ const TOOLS = [
     inputSchema: inputSchema({
       circuit: {
         type: ['object', 'string'],
-        description: 'AgentCircuit object, or a JSON v2 or legacy text circuit passed as a string.',
+        description: 'AgentCircuit object, or a JSON v2, legacy text or Falstad 4+ XML circuit passed as a string.',
         oneOf: [S.AGENT_CIRCUIT, { type: 'string', maxLength: 10 * 1024 * 1024 }],
       },
     }, ['circuit']),

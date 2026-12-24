@@ -36,6 +36,7 @@ Invariants:
 - `nonLinear()==true` for RelayElm, RelayContactElm, TimeDelayRelayElm
   (state-switched resistor each Newton iter).
 - `RelayElm` pole count clamped to `[1, 4]`.
+- `RelayElm` flag 16 (`FLAG_PULLDOWN`, JSON `pulldown`, checkbox "Pulldown Resistor"): an open contact has `r_off` to ground and none to its pole; between the contacts the pole keeps `r_off` to both. New relays and older files do not have it; relays of Falstad 4.0+ do.
 - `ThreePhaseMotorElm` pole pairs `Zp=2` hardcoded.
 - Motor `reset()` clears coil currents but NOT angle/speed (intentional).
 
@@ -170,6 +171,7 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 | Coil broadcast idempotent | repeat setSwitchPositions → same contact states |
 | 3-phase inv. matrix stable | couplingCoef ∈ (0,1) property test |
 | A relay keeps all its poles through JSON | live scenario `saved_pins` |
+| The pull-down of a relay is read from XML and written to text and JSON | live scenario `xml_import` |
 
 ### 05_03. Integration Scenarios  {#SP_EEM_05_03}
 
@@ -195,4 +197,5 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 | 2026-04-19 | Initial version |
 | 2026-10-05 | RelayCoilElm `setParentList` overrides the base again (SP_AGA §06_01 item 31). |
 | 2026-12-24 | §03_01: JSON import keeps up to 64 poles of a relay; it cut them to four. |
+| 2026-12-24 | §01_01: pull-down of the open contacts of a relay (flag 16), as Falstad 4.0+ has it. |
 | 2026-12-24 | §02_03: a new stamp of the three-phase motor keeps its coil currents |

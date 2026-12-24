@@ -24,6 +24,7 @@ import com.google.gwt.event.dom.client.ChangeHandler;
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.FileUpload;
 import com.lushprojects.circuitjs1.client.io.CircuitContentTest;
+import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
 import com.lushprojects.circuitjs1.client.io.ImportReport;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
@@ -62,6 +63,9 @@ public class LoadFile extends FileUpload implements ChangeHandler {
 
         ImportReport report = new ImportReport().userLoad();
         sim.getActiveDocument().circuitLoader.readCircuit(s, null, 0, report);
+        // [SP_IOF_02_07] the XML of newer Falstad versions is only read: the importer has told what is
+        // missing, and Save asks for a name because this program writes another format
+        boolean readOnly = CircuitFormatRegistry.detectFormatOrDefault(s).isReadOnly();
         // [SP_FBR_02_05] a file that was not read whole must not be overwritten by Save
         // (U+FFFD: the file is not UTF-8, some characters are lost)
         boolean complete = !report.isIncomplete() && s.indexOf('\uFFFD') < 0
@@ -77,11 +81,11 @@ public class LoadFile extends FileUpload implements ChangeHandler {
             sim.renderer.getCanvas().setFocus(true);
         }
 
-        sim.createNewLoadFile(complete ? path : null, t, s);
+        sim.createNewLoadFile(complete && !readOnly ? path : null, t, s);
         sim.setCircuitTitle(t);
         sim.setLastFileName(t);
         sim.setUnsavedChanges(false);
-        if (!complete && PathFileAdapter.isAvailable()) {
+        if (!complete && !readOnly && PathFileAdapter.isAvailable()) {
             Window.alert(Locale.LS("Part of this file could not be read. To protect it, Save will ask for a file name."));
         }
     }
@@ -110,7 +114,7 @@ public class LoadFile extends FileUpload implements ChangeHandler {
         var oFiles = input.files,
         nFiles = oFiles.length;
         if (nFiles>=1) {
-            if (oFiles[0].size >= 128000)
+            if (oFiles[0].size >= 2000000)
                 alert("File too large!");
             else {
             // taken before the asynchronous read: another file may be picked meanwhile.

@@ -64,6 +64,7 @@ public class PotElm extends CircuitElm implements HasBuiltInSlider, MouseWheelHa
         sliderText = st.nextToken();
         while (st.hasMoreTokens())
             sliderText += ' ' + st.nextToken();
+        sliderText = sliderText.replaceAll("%2[bB]", "+");
         position = clampPosition(position);
     }
 
@@ -83,7 +84,7 @@ public class PotElm extends CircuitElm implements HasBuiltInSlider, MouseWheelHa
     }
 
     public String dump() {
-        return dumpValues(super.dump(), maxResistance, position, sliderText);
+        return dumpValues(super.dump(), maxResistance, position, sliderText.replaceAll("\\+", "%2B"));
     }
 
     static double clampPosition(double p) {

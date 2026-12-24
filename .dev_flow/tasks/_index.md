@@ -26,6 +26,7 @@ headers if they drift.
 | [old-leftovers](task_20261224_190900_old-leftovers.md) | review | done | main | 2026-12-24 |
 | [build-settings](task_20261224_140547_build-settings.md) | verify | done | main | 2026-12-24 |
 | [light-shell-research](task_20261224_125508_light-shell-research.md) | research | done | main | 2026-12-24 |
+| [import-xml](task_20261224_210500_import-xml.md) | review | done | main | 2026-12-24 |
 | [validation-messages](task_20261224_194100_validation-messages.md) | review | done | main | 2026-12-24 |
 | [export-and-bounds](task_20261224_192000_export-and-bounds.md) | review | done | main | 2026-12-24 |
 | [wheel-and-zoom](task_20261224_185500_wheel-and-zoom.md) | review | done | main | 2026-12-24 |

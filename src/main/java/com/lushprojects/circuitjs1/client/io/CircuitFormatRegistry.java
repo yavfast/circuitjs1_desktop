@@ -21,6 +21,7 @@ package com.lushprojects.circuitjs1.client.io;
 
 import com.lushprojects.circuitjs1.client.io.json.JsonCircuitFormat;
 import com.lushprojects.circuitjs1.client.io.text.TextCircuitFormat;
+import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitFormat;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -41,6 +42,7 @@ public class CircuitFormatRegistry {
         // Register built-in formats
         register(new TextCircuitFormat());
         register(new JsonCircuitFormat());
+        register(new XmlCircuitFormat());
     }
 
     /**

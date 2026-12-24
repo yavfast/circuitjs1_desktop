@@ -48,7 +48,8 @@ Fields:
 | DEFAULT_FORMAT_ID | static String | yes | `"text"` | must match a registered id or `getDefault()` returns null | Fallback format id |
 
 Invariants:
-- Static initialiser registers `TextCircuitFormat` first, `JsonCircuitFormat` second.
+- Static initialiser registers `TextCircuitFormat` first, `JsonCircuitFormat` second, `XmlCircuitFormat` third.
+- A format whose `isReadOnly()` is true has no exporter (`createExporter()` returns null); every caller that writes uses `text` or `json`.
 - All API is static; no instance exists.
 - `getByExtension(filename)` preserves compound extensions like `.circuit.json` within a 10-char window (`prevDot` scan).
 
@@ -135,6 +136,8 @@ Line dispatch (`TextCircuitImporter.processCircuitLine`):
 | `.` | `CustomCompositeModel.undumpModel` |
 | other | `CircuitElmCreator.createCe` |
 
+An `o` line with per-plot flags gives for each trace: the flags (hex), element and value (not for the first trace, whose are at the start of the line), the scale when the unit is neither V nor A, the manual scale and position. A scale that is not above zero is replaced when the scope is drawn.
+
 `$` max step: a value that does not parse to a positive finite number (garbled, ≤ 0, NaN, infinite) falls back to 5 µs with a console line. The time-step bar is moved to the nearest position with `setValueWithoutCommand`, so the file's max step is kept exactly (no re-quantisation to the bar table, [SP_AGA_06_01](./agent-api.sp.md#SP_AGA_06_01) item 18). Lines are split on single line breaks (`\r\n|\n|\r`, blank lines skipped), so reported line numbers match the source text.
 
 ### 01_06. UnitParser grammar  {#SP_IOF_01_06}
@@ -170,6 +173,26 @@ Invariants:
 - Factory registry is code-driven (manual `register(...)` call in `init()`); adding an element requires editing `io/json/CircuitElementFactory.java`.
 - `XNORGate` is not registered (there is no XNOR element; mapping it to `XorGateElm` imported an XNOR as a plain XOR); such an entry is reported as an unknown type.
 - `createDefault(jsonType, doc, x, y)` creates a default element with its placement constructor (both endpoints at `(x, y)`, no JSON properties), as the editor does before dragging; it is not added to any list; null for an unknown type or a failing constructor.
+
+### 01_08. Falstad XML document  {#SP_IOF_01_08}
+
+Root `<cir>`: attributes `f ts ic cb pb vr mts` are the options of the `$` line; missing ones take the values of a blank circuit. Children:
+
+| Tag | Meaning | Text line |
+|-----|---------|-----------|
+| any with `x="x1 y1 x2 y2"` (not a reserved tag) | element, `f` = flags | element line, by the row of `XmlElementTable` |
+| `rw` | routed wire, points `x,y;x,y;…` as contents | one `w` line per segment |
+| `o` | scope: `en` element, `sp` speed, `f` flags (decimal or `0x`), `p` position, `md` divisions, `x` label, trigger; children `p`: `v` value, `e` element, `sc` scale, `f` plot flags (hex), `ms`/`mp` manual scale and position | `o` line with per-plot flags and, when manual, per-plot scale |
+| `adj` | slider: `e`, `en` parameter name, `ei`, `mn`, `mx`, `st`, `ss` shared slider | `38` line |
+| `h` | hint `t i1 i2` | `h` line |
+| `dm` `tm` `clm` | diode, transistor, logic model | `34`, `32`, `!` lines |
+| `mm` `rlm` | MOSFET/JFET and relay models | no line: their values go into the elements that name them |
+| `ccm` | subcircuit: `nm f sx sy`; children `ext` (pin: `nm nd ps sd`), element tags with `nn` (node numbers, 0 = ground), nested models | `.` line |
+| `test` `switchevent` `scopedata` | the upstream test recorder | ignored |
+
+Attribute values are unescaped once more after the XML parser (`&quot; &apos; &lt; &gt; &amp;`): the writer escapes them twice.
+
+`XmlElementTable` row: `tag, class, dumpType, fields`. A field is an attribute with its default (`r=1000`), a text attribute (`$te=`), a literal (`#0`) or a chip header (`@bits`, state pins). Rows also hold: flag bits to set and clear; `skip` bits and attributes (another pin layout: the element is left out); `warn` bits and attributes with their neutral value. An attribute that is in no list is named in a warning, unless it is cosmetic.
 
 ## 02. Contracts  {#SP_IOF_02}
 
@@ -208,7 +231,7 @@ Errors: exceptions thrown by individual `canImport` calls are caught and treated
 
 Processing logic:
     FUNCTION detectFormat(data):
-        FOR EACH format IN formats.values():      // insertion order: text, json
+        FOR EACH format IN formats.values():      // insertion order: text, json, xml
             TRY:
                 importer = format.createImporter()
                 IF importer.canImport(data): RETURN format
@@ -310,6 +333,8 @@ Processing logic (text): `trim(data)` starts with `$` OR a letter OR a digit.
 
 Processing logic (JSON): `trim(data)` starts with `{`, strict-parses, passes `validateSchema`.
 
+Processing logic (XML): after an optional `<?xml … ?>` and comments the text starts with the tag `<cir`.
+
 ### 02_06. CircuitElementFactory.createFromJson  {#SP_IOF_02_06}
 
 Purpose: construct a concrete `CircuitElm` from a JSON element entry.
@@ -342,6 +367,30 @@ Processing logic:
         elm.finalizeJsonImport()
         IF bounds present: re-apply bounds + setBbox        // idempotency
         RETURN elm
+
+### 02_07. XML translation  {#SP_IOF_02_07}
+
+Purpose: load a circuit saved by Falstad 4.0 or later.
+
+    FUNCTION importCircuit(data, doc, flags, report):            // XmlCircuitImporter
+        root = parse(data); not well-formed or root is not <cir>: report import_schema_invalid (ERROR); RETURN, doc untouched
+        t = XmlTextTranslator.translate(root, flags & RC_RETAIN)     // RC_SUBCIRCUITS: translateModels, nothing about elements is said
+        TextCircuitImporter.importCircuit(t.lines, doc, flags, report)   // its messages name the XML element, not a line
+        each t.problem: console, report
+        user load: one alert with these and with every loss the text importer reported
+
+Rules:
+- Models first (subcircuits after the models and subcircuits they use), then elements in their order, scopes, sliders, hint.
+- Left out, `import_element_skipped` (ERROR): unknown tag; an option of the row's `skip` list; a bus (`bo="2"`); an element without four whole coordinates; a subcircuit that holds one of these or a bus pin, and every element that uses it.
+- Ignored, `value_adjusted` (WARNING): an unknown or `warn` attribute that is not at its neutral value; a scope plot, slider or hint of a left-out element; a slider whose parameter this program does not have.
+- Element numbers of `en`, `e`, `i1`, `i2` count the element children of `<cir>` from 0; each is mapped to the number of its (first) text line. With `RC_RETAIN` scopes, sliders and hints are dropped, as a paste of text has none.
+- A slider's parameter is the edit field whose name equals `en`, first exactly, then without the part in brackets; the elements exist when the `38` line is read, so the index is looked up then.
+- A value stays one field: `+` is removed from exponents, line breaks and tabs in texts become spaces, a field takes one number, only the contents of a shift register or a sequence generator (`dt`) are a list. Limits against damaged files: 64 bits of a chip, 100 coils, 2,000,000 characters of a subcircuit's inner elements.
+- Saved state is read: pin voltages of chips, `vG vS vD` of a MOSFET or JFET, `vd` of an op-amp.
+- An element line the text importer does not take shifts the numbers after it: the scopes, scope elements, sliders and the hint are then left out and this is told.
+- The inner state of a subcircuit (`ix` children) is not read: it starts from its model's state.
+- User load (no report, or `userLoad()`; not agent origin): one alert lists what was left out or ignored, at most 12 entries and a count of the rest. Agent loads only report.
+- `LoadFile` and `openFile` treat the circuit as one that Save must not write back ([SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05)): no path is kept, and Save As proposes `.txt` for a name that ends in `.xml`. The content test ([SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09)) reports kind `xml`.
 
 ## 03. Validation Rules  {#SP_IOF_03}
 
@@ -450,3 +499,4 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | 2026-10-02 | PL_AGA Phase 10 propagate: JSON element keys = registry IDs (per-prefix, duplicates suffixed) and `getIdPrefix` table; `auto_time_step` always written, `exportSimulation`; `importCircuit` report overload with report-code column; JSON keys as IDs only without `RC_RETAIN`; 5 µs max-step fallback, time-step bar without its command, single-line-break split; `XNORGate` unregistered, `createDefault`; shared `resetCircuitState` steps (seal, ID reset, open marks) and `settleElementIds` in finalize; model-catalogue restore. |
 | 2026-10-04 | PL_AGA Phase 14: JSON 2.2 — `models` section (export through `ModelDependencies` + `ModelSpecCodec.encode`; import `defineModels` create-only on agent content, editor overwrite otherwise; `RC_SUBCIRCUITS` imports subcircuit entries and their dependencies), the `Scope` element's `scope` property (`JsonScopeCodec`, shared with `scopes`). |
 | 2026-12-24 | createFromJson: the pin positions are applied again when the properties changed the names of the first two pins (SP_ELB_02_05) |
+| 2026-12-24 | Falstad XML, read only: 01_08 document, 02_07 translation; `isReadOnly` formats. |

@@ -32,6 +32,7 @@ The registration cycle (`io` ↔ `io/text`, `io` ↔ `io/json`) is accepted as t
 - **Two round-trip guarantees.** (a) `TextCircuitExporter.exportSelection` -> `TextCircuitImporter` preserves copy/paste. (b) `JsonCircuitExporter.export` -> `JsonCircuitImporter.importCircuit` preserves geometry via a two-pass `bounds` application around `needAnalyze`.
 - **Permissive parsing.** Unknown element types / malformed properties log to `CirSim.console` and the import continues; a single bad line never aborts a document. A caller that needs the outcome passes an `ImportReport`: every skipped, failed or adjusted item is added with a stable code (`import_element_skipped`, `import_schema_invalid`, `import_wire_skipped`, `import_setting_invalid`, `import_geometry_adjusted`, `scope_limit`, `ids_regenerated`), a severity and its location (text line number or JSON element key) ([SP_AGA_03_04](./agent-api.sp.md#SP_AGA_03_04)). User loads pass none and behave as before.
 - **Version policy asymmetric.** Text has an emitted but unchecked version `"1.0"`. JSON requires `schema.version` prefix `"2."` and rejects future `3.x` — no semver comparator.
+- **One element, one reader.** A dialect that only has to be read does not get its own element readers: it is translated into the text dialect, and the text importer does the rest. The rules of a load (models, paste, reports, limits, IDs) then hold for it without a second copy.
 - **Default format is text.** `DEFAULT_FORMAT_ID = "text"` — text is registered first and wins auto-detection ties.
 
 ## 2. Domain Model  {#C_IOF_02}
@@ -58,6 +59,11 @@ The registration cycle (`io` ↔ `io/text`, `io` ↔ `io/json`) is accepted as t
 - `CircuitElementFactory` — lazy-initialised map of ~150 `"JsonType" -> ElementConstructor` lambdas with historical aliases (`MosfetN`/`NMosfet`, `MosfetP`/`PMosfet`, `JfetN`/`NJFET`, `VoltageSourceVar`->`WF_DC`).
 - `UnitParser` — SI-prefix aware `"10 kOhm"` parser; used by the JSON importer and by ~13 element classes' `applyJsonProperties`.
 
+**Falstad XML dialect (`io/xml/`), read only**
+- `XmlCircuitFormat` — id `"xml"`; the format falstad.com and CircuitJS1 save since version 4.0. No exporter: circuits are saved as text or JSON.
+- `XmlTextTranslator` — turns the XML tree into the lines of the text dialect, driven by a table (`XmlElementTable`): one row per tag with the element class, its dump type and the attributes in the order of the text fields. It knows no document and no GWT class, so it runs in plain JVM tests.
+- `XmlCircuitImporter` — parses, translates, hands the lines to `TextCircuitImporter`, and reports what the translation left out by the names the user sees in the XML.
+
 ### 2.2. Data Flows  {#C_IOF_02_02}
 
 Export flow:
@@ -79,7 +85,8 @@ Registration flow (class init):
 first touch of CircuitFormatRegistry
        -> static block: register(new TextCircuitFormat())
                         register(new JsonCircuitFormat())
-       -> map = {"text": ..., "json": ...}
+                        register(new XmlCircuitFormat())
+       -> map = {"text": ..., "json": ..., "xml": ...}
 ```
 
 ## 3. Mechanisms  {#C_IOF_03}
@@ -106,6 +113,9 @@ first touch of CircuitFormatRegistry
 - **JSON keys as IDs.** A content replacement keeps the JSON element keys as element IDs; a paste (`RC_RETAIN`) gives the pasted elements generated IDs, the keys only resolve references inside the payload.
 - **Model catalogues.** Text model lines (`!`, `34`, `32`, `.`) write into session-wide catalogues; with a report the importer records restorers first, so a rejected import leaves the catalogues as they were.
 - **Auto-wire synthesis.** When pins reference `connected_to` without coincident coordinates, the importer inserts `WireElm`s keyed by undirected `"x1,y1-x2,y2"` strings to avoid duplicates. Not idempotent at export — a subsequent round-trip will emit the synthetic wire.
+- **XML of a newer program.** An element this program does not have (bus elements, ROM, battery, IGBT, …), or one set to an option that changes its pins, is left out and named; the rest of the circuit loads. An option that only changes a value or behaviour (internal resistance, junction capacitance) is ignored and named. The user is told once per load; pure looks (colours, arrow heads) are not worth a message.
+- **XML references by position.** Scopes, sliders and hints name an element by its number among the elements of the XML. Left-out elements and routed wires (one XML element, several wires here) shift the numbers, so the translation renumbers them and drops what points at a left-out element. A slider names its parameter by text; it is found by that text, never by the number of another program's dialog.
+- **XML and Save.** A file opened from XML is not overwritten by Save: the program cannot write that format, so Save asks for a name.
 - **UnitParser suffix order.** `UNIT_NAMES` order matters: `"H"` appears before `"Hz"` in the stripping pass, so `"10 Hz"` is stripped as `"H"` leaving `"z"` (no prefix match) — benign because callers know the target unit, but strictly positional.
 - **Adjustable `current_value` loss.** JSON importer reads the value but cannot apply it because sliders do not yet exist; post-creation defaults win.
 
@@ -136,3 +146,4 @@ Round-trip test dialogs (`ExportAsJsonDialog`, `ExportAsTextDialog`) exercise th
 |------|--------|
 | 2026-04-19 | Initial version derived from .dev_flow/onboard/analysis/io-framework.md |
 | 2026-10-02 | PL_AGA Phase 10 propagate: flag values corrected (`RC_NO_CENTER=2`, `RC_SUBCIRCUITS=4`); `importCircuit(..., ImportReport)` overload, `ImportReport` (codes, model restorers) and `ImportLifecycle` entities; JSON keys from the runtime ID registry (per-prefix, duplicates suffixed), `auto_time_step` always written; edge cases for the 5 µs max-step fallback, time-step bar without its command, content replacement (seal, ID reset, open marks, ID settle), JSON keys as IDs, model-catalogue restore. |
+| 2026-12-24 | Falstad XML (4.0+) as a third, read-only dialect: translated into text lines, not read by a second set of element readers. |

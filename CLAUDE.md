@@ -67,7 +67,7 @@ Element parameter UI is exposed via the `Editable` contract — `getEditInfo(n)`
 Reusable, named, serializable parameter sets (diode physics, transistor Gummel-Poon coefficients, custom logic truth tables, composite subcircuits) become a `*Model` class with a global registry; one-off instance values stay as element fields.
 
 ### File formats
-`io/CircuitFormatRegistry` is the single dispatch point. Concrete formats (`io/text/TextCircuitFormat`, `io/json/JsonCircuitFormat`) are **registered centrally in the registry's own static block**, in detection order — a static initializer inside a format class would never run under GWT (RULE_ARCH_004). The text format is the legacy `.txt` "dump" encoding (default, `DEFAULT_FORMAT_ID = "text"`); JSON is the modern self-describing schema. See `docs/EXPORT_OLD.md` and `docs/EXPORT_CJS.md`.
+`io/CircuitFormatRegistry` is the single dispatch point. Concrete formats (`io/text/TextCircuitFormat`, `io/json/JsonCircuitFormat`) are **registered centrally in the registry's own static block**, in detection order — a static initializer inside a format class would never run under GWT (RULE_ARCH_004). The text format is the legacy `.txt` "dump" encoding (default, `DEFAULT_FORMAT_ID = "text"`); JSON is the modern self-describing schema. `io/xml/XmlCircuitFormat` reads (never writes) the XML of Falstad 4.0+ by translating it into text lines. See `docs/EXPORT_OLD.md` and `docs/EXPORT_CJS.md`.
 
 ## Testing
 

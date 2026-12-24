@@ -45,6 +45,8 @@ public class RelayElm extends CircuitElm {
     final int FLAG_SHOW_BOX = 2;
     final int FLAG_BOTH_SIDES_COIL = 4;
     final int FLAG_FLIP = 8;
+    /** An open contact is pulled to ground instead of to its pole; circuits of Falstad 4.0+ have it set. */
+    static final int FLAG_PULLDOWN = 16;
     private static final int MAX_JSON_POLES = 64;
 
     double inductance;
@@ -355,6 +357,22 @@ public class RelayElm extends CircuitElm {
         int i;
         for (i = 0; i != poleCount * 3; i++)
             simulator().stampNonLinear(getNode(nSwitch0 + i));
+
+        if (needsPulldown()) {
+            for (i = 0; i != poleCount * 3; i += 3) {
+                simulator().stampResistor(getNode(nSwitch1 + i), 0, r_off);
+                simulator().stampResistor(getNode(nSwitch2 + i), 0, r_off);
+            }
+        }
+    }
+
+    boolean needsPulldown() {
+        return hasFlag(FLAG_PULLDOWN);
+    }
+
+    @Override
+    public boolean hasGroundConnection(int n1) {
+        return needsPulldown() && n1 < nCoil1;
     }
 
     public void startIteration() {
@@ -424,10 +442,14 @@ public class RelayElm extends CircuitElm {
         double voltdiff = getNodeVoltage(nCoil1) - getNodeVoltage(nCoil3);
         ind.doStep(voltdiff);
         for (int p = 0; p != poleCount * 3; p += 3) {
-            simulator().stampResistor(getNode(nSwitch0 + p), getNode(nSwitch1 + p),
-                    i_position == 0 ? r_on : r_off);
-            simulator().stampResistor(getNode(nSwitch0 + p), getNode(nSwitch2 + p),
-                    i_position == 1 ? r_on : r_off);
+            // between the contacts the pole would float without r_off
+            boolean leaks = !needsPulldown() || i_position == 2;
+            if (i_position == 0 || leaks)
+                simulator().stampResistor(getNode(nSwitch0 + p), getNode(nSwitch1 + p),
+                        i_position == 0 ? r_on : r_off);
+            if (i_position == 1 || leaks)
+                simulator().stampResistor(getNode(nSwitch0 + p), getNode(nSwitch2 + p),
+                        i_position == 1 ? r_on : r_off);
         }
     }
 
@@ -510,6 +532,8 @@ public class RelayElm extends CircuitElm {
         // show switching time only for new model, since it is meaningless for old one
         if (n == 9 && switchingTime > 0)
             return new EditInfo("Switching Time (s)", switchingTime, 0, 0);
+        if (n == (switchingTime > 0 ? 10 : 9))
+            return EditInfo.createCheckbox("Pulldown Resistor", needsPulldown());
         return null;
     }
 
@@ -548,7 +572,9 @@ public class RelayElm extends CircuitElm {
         }
         if (n == 8)
             flags = ei.changeFlag(flags, FLAG_SHOW_BOX);
-        if (n == 9 && ei.value > 0)
+        if (ei.checkbox != null && n >= 9)
+            flags = ei.changeFlag(flags, FLAG_PULLDOWN);
+        else if (n == 9 && ei.value > 0)
             switchingTime = ei.value;
     }
 
@@ -603,6 +629,9 @@ public class RelayElm extends CircuitElm {
         if (switchingTime > 0) {
             props.put("switching_time", getJsonUnitText(switchingTime, "s"));
         }
+        if (needsPulldown()) {
+            props.put("pulldown", true);
+        }
         return props;
     }
 
@@ -611,6 +640,7 @@ public class RelayElm extends CircuitElm {
     public java.util.Map<String, Object> getJsonConditionalProperties() {
         java.util.Map<String, Object> props = super.getJsonConditionalProperties();
         props.put("switching_time", getJsonUnitText(0, "s"));
+        props.put("pulldown", false);
         return props;
     }
 
@@ -650,6 +680,11 @@ public class RelayElm extends CircuitElm {
         } else {
             switchingTime = 0;
         }
+
+        if (getJsonBoolean(props, "pulldown", needsPulldown()))
+            flags |= FLAG_PULLDOWN;
+        else
+            flags &= ~FLAG_PULLDOWN;
 
         setupPoles();
     }

@@ -1598,6 +1598,9 @@ public class Scope extends BaseCirSimDelegate {
         }
         double max = 0;
         double gridMax = scale[plot.units];
+        if (!(gridMax > 0)) {
+            gridMax = 1e-4; // a damaged file: doubling zero would never end
+        }
         for (int i = 0; i != rect.width; i++) {
             if (useFrame) {
                 if (maxV[i] > max) {
@@ -2509,7 +2512,7 @@ public class Scope extends BaseCirSimDelegate {
                 }
                 int i;
                 int u = ce.getScopeUnits(value);
-                if (u > UNITS_A) {
+                if (u > UNITS_A && !hasPlotFlags) {
                     scale[u] = CircuitElm.parseDouble(st.nextToken());
                 }
                 setValue(value);
@@ -2522,6 +2525,10 @@ public class Scope extends BaseCirSimDelegate {
                 for (i = 0; i != sz; i++) {
                     if (hasPlotFlags) {
                         plotFlags = CircuitElm.parseInt(st.nextToken(), 16); // Import in hex (no prefix)
+                        if (i == 0 && u > UNITS_A) {
+                            // dump() writes the flags of the first plot before its scale
+                            scale[u] = CircuitElm.parseDouble(st.nextToken());
+                        }
                     }
                     if (i != 0) {
                         int ne = CircuitElm.parseInt(st.nextToken());

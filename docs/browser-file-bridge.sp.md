@@ -20,7 +20,7 @@
 | sim | final BaseCirSim | parent simulator. |
 | DOM id | "LoadFileElement" | offscreen; located by JSNI and Electron bridge. |
 
-Constants: 128000-byte size cap (hard-coded).
+Constants: size cap 2000000 bytes for a circuit file (XML of newer Falstad versions is long), 128000 for a memory file (hard-coded).
 
 ### 01_02. SRAMLoadFile  {#SP_FBR_01_02}
 
@@ -39,7 +39,7 @@ Produced payload grammar: `"0: <b0> <b1> … <bN-1>"` — single line, decimal v
 
     FUNCTION LoadFile.doLoad():
         f = this.files[0]
-        IF f.size >= 128000: alert("File too large!"); RETURN
+        IF f.size >= 2000000: alert("File too large!"); RETURN
         reader = new FileReader()
         reader.onload = function(e) { @doLoadCallback(e.target.result, f.name) }
         reader.readAsText(f)
@@ -119,7 +119,7 @@ Rules:
 
 ## 03. Validation Rules  {#SP_FBR_03}
 
-- Both paths reject files `>= 128000` bytes.
+- A circuit file of 2000000 bytes or more and a memory file of 128000 or more are rejected.
 - `LoadFile.doLoadCallback` is re-entered on the UI thread; must not block.
 - `SRAMElm.contentsOverride` is non-null only during the window between `handleLoad` and dialog rebuild.
 - `isSupported()` gates menu item visibility.
@@ -177,3 +177,4 @@ Rules:
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-23 | §02_05 Save and Save As write to the file; §05_01 rows. |
 | 2026-12-24 | §02_05: the session keeps the modified state of a document without a file too. |
+| 2026-12-24 | Size cap of a circuit file 2 MB; a file in a read-only format (Falstad XML) is opened without its path ([SP_IOF_02_07](./io-framework.sp.md#SP_IOF_02_07)). |

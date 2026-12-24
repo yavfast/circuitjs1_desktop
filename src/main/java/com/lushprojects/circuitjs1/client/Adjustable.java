@@ -30,7 +30,7 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
     // null if this Adjustable has its own slider, non-null if it's sharing another one.
     public Adjustable sharedSlider;
 
-    final int FLAG_SHARED = 1;
+    public static final int FLAG_SHARED = 1;
 
     // index of value in getEditInfo() list that this slider controls
     int editItem;

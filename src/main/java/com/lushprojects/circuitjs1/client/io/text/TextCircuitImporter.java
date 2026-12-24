@@ -144,12 +144,14 @@ public class TextCircuitImporter implements CircuitImporter {
         unresolvedModels.clear();
         unresolvedLines.clear();
 
+        afterLines(document, flags);
+
         // Finalize loading
         ImportLifecycle.finalizeCircuitLoading(document, flags, report);
 
         // reported after the IDs are settled, so each item names its element
         for (int i = 0; i < still.size(); i++) {
-            report.addUnresolvedModel("line " + stillLines.get(i), stillNames.get(i), stillLines.get(i),
+            report.addUnresolvedModel(where(stillLines.get(i)), stillNames.get(i), stillLines.get(i),
                     still.get(i).getElementId());
         }
     }
@@ -179,6 +181,24 @@ public class TextCircuitImporter implements CircuitImporter {
         }
         
         return false;
+    }
+
+    /** @return how a report names the line; a reader that made the lines names their source ([SP_IOF_02_07]) */
+    protected String where(int line) {
+        return "line " + line;
+    }
+
+    /** Called when the line of an element makes none ([SP_IOF_02_07]). */
+    protected void elementFailed() {
+    }
+
+    /** @return true when a line of that type is not read ([SP_IOF_02_07]) */
+    protected boolean skips(int type) {
+        return false;
+    }
+
+    /** Called when every line is read and before the load is finished ([SP_IOF_02_07]). */
+    protected void afterLines(CircuitDocument document, int flags) {
     }
 
     /**
@@ -212,6 +232,9 @@ public class TextCircuitImporter implements CircuitImporter {
         
         // Convert digit characters to numbers (shared with the circuit-content test, SP_AGA_03_09)
         int typeId = CircuitElmCreator.dumpTypeId(type);
+        if (skips(typeId)) {
+            return;
+        }
 
         try {
             // In subcircuit mode, only process composite model definitions
@@ -230,13 +253,20 @@ public class TextCircuitImporter implements CircuitImporter {
             }
 
             // Create standard circuit element
-            createStandardElement(tokenizer, document, typeId);
+            int count = document.simulator.elmList.size();
+            try {
+                createStandardElement(tokenizer, document, typeId);
+            } finally {
+                if (document.simulator.elmList.size() == count) {
+                    elementFailed();
+                }
+            }
 
         } catch (Exception e) {
             CirSim.console("Exception while parsing: " + tokenizer.getOriginalString() + " (" + e + ")");
             // A line whose parsing throws counts as failed (SP_AGA_03_04)
             reportItem(ImportReport.ELEMENT_SKIPPED, ImportReport.Severity.ERROR,
-                    "line " + lineNumber + ": the line could not be parsed");
+                    where(lineNumber) + ": the line could not be parsed");
         }
     }
 
@@ -305,7 +335,7 @@ public class TextCircuitImporter implements CircuitImporter {
         if (!ModelSpecCodec.isInternal(entry) && line.equals(ModelSpecCodec.lineOf(entry))) {
             return true;
         }
-        reportItem(ImportReport.NAME_TAKEN, ImportReport.Severity.ERROR, "line " + lineNumber + ": the " + kind
+        reportItem(ImportReport.NAME_TAKEN, ImportReport.Severity.ERROR, where(lineNumber) + ": the " + kind
                 + " model '" + EchoText.clip(name) + "' exists in the session with a different definition");
         return true;
     }
@@ -346,7 +376,7 @@ public class TextCircuitImporter implements CircuitImporter {
         if (problem == null) {
             return false;
         }
-        report.addModelLineProblem("line " + lineNumber + ": subcircuit model '" + EchoText.clip(name) + "': " + problem,
+        report.addModelLineProblem(where(lineNumber) + ": subcircuit model '" + EchoText.clip(name) + "': " + problem,
                 model.extList.isEmpty() ? "Give the subcircuit at least one external pin (a labelled node)."
                         : "Define the models its elements use first (model lines before it, dependencies first).", lineNumber);
         return true;
@@ -373,7 +403,7 @@ public class TextCircuitImporter implements CircuitImporter {
         String name = st.hasMoreTokens() ? CustomLogicModel.unescape(st.nextToken()) : "";
         CustomLogicModel model = CustomLogicModel.findEntry(name);
         int ruleLine = model == null ? -1 : model.getRuleErrorLine();
-        String message = "line " + lineNumber + ": the rules of logic model '" + EchoText.clip(name) + "' do not parse"
+        String message = where(lineNumber) + ": the rules of logic model '" + EchoText.clip(name) + "' do not parse"
                 + (ruleLine >= 0 ? " at rule line " + (ruleLine + 1) : "") + " (" + error + ")";
         CirSim.console("Text import: " + message);
         if (report != null) {
@@ -397,7 +427,7 @@ public class TextCircuitImporter implements CircuitImporter {
                 if (scopeCount >= scopeManager.getMaxScopes()) {
                     CirSim.console("Text import: ignoring scope beyond the limit of " + scopeManager.getMaxScopes());
                     reportItem(ImportReport.SCOPE_LIMIT, ImportReport.Severity.WARNING,
-                            "line " + lineNumber + ": scope beyond the limit of " + scopeManager.getMaxScopes() + " ignored");
+                            where(lineNumber) + ": scope beyond the limit of " + scopeManager.getMaxScopes() + " ignored");
                     return true;
                 }
                 Scope scope = new Scope(cirSim, document);
@@ -492,7 +522,7 @@ public class TextCircuitImporter implements CircuitImporter {
         if (element == null) {
             CirSim.console("Unrecognized element type: " + tokenizer.getOriginalString());
             reportItem(ImportReport.ELEMENT_SKIPPED, ImportReport.Severity.ERROR,
-                    "line " + lineNumber + ": unknown element type");
+                    where(lineNumber) + ": unknown element type");
             return;
         }
 

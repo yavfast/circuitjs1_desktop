@@ -165,7 +165,8 @@ public class BaseCirSim {
         if (s == null || s.startsWith("circuitjs-"))
             activeDocument.circuitInfo.lastFileName = null;
         else
-            activeDocument.circuitInfo.lastFileName = s;
+            // [SP_IOF_02_07] XML is only read: text must not be proposed for the name of the XML file
+            activeDocument.circuitInfo.lastFileName = s.toLowerCase().endsWith(".xml") ? s.substring(0, s.length() - 4) + ".txt" : s;
     }
 
     public String getLastFileName() {

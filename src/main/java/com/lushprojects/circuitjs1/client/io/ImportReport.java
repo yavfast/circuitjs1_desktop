@@ -121,12 +121,16 @@ public final class ImportReport {
     /** @return true when the document does not hold everything the content describes */
     public boolean isIncomplete() {
         for (Item item : items) {
-            // everything else leaves something out: an element, a wire, a scope, a setting, a model name
-            if (!GEOMETRY_ADJUSTED.equals(item.code) && !IDS_REGENERATED.equals(item.code)) {
+            if (isLoss(item)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** @return true when the item leaves something out: an element, a wire, a scope, a setting, a model name */
+    public static boolean isLoss(Item item) {
+        return !GEOMETRY_ADJUSTED.equals(item.code) && !IDS_REGENERATED.equals(item.code);
     }
 
     /** @return true when model lines must not change existing entries ({@link #createOnlyModels()}) */

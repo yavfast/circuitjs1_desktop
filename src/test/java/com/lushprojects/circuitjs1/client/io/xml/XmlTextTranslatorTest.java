@@ -1,0 +1,217 @@
+package com.lushprojects.circuitjs1.client.io.xml;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.junit.jupiter.api.Test;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.xml.sax.InputSource;
+
+/** [SP_IOF_02_07] The lines a circuit of Falstad 4.0+ becomes. */
+class XmlTextTranslatorTest {
+
+    private static final class DomNode implements XmlNode {
+        private final Element element;
+
+        DomNode(Element element) {
+            this.element = element;
+        }
+
+        @Override
+        public String tag() {
+            return element.getTagName();
+        }
+
+        @Override
+        public String attribute(String name) {
+            return element.hasAttribute(name) ? element.getAttribute(name) : null;
+        }
+
+        @Override
+        public List<String> attributeNames() {
+            List<String> names = new ArrayList<>();
+            for (int i = 0; i < element.getAttributes().getLength(); i++) {
+                names.add(element.getAttributes().item(i).getNodeName());
+            }
+            return names;
+        }
+
+        @Override
+        public List<XmlNode> children() {
+            List<XmlNode> children = new ArrayList<>();
+            for (Node n = element.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n instanceof Element) {
+                    children.add(new DomNode((Element) n));
+                }
+            }
+            return children;
+        }
+
+        @Override
+        public String text() {
+            StringBuilder sb = new StringBuilder();
+            for (Node n = element.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n.getNodeType() == Node.TEXT_NODE) {
+                    sb.append(n.getNodeValue());
+                }
+            }
+            return sb.toString().trim();
+        }
+    }
+
+    private static XmlTextTranslator.Result translate(String body, boolean paste) {
+        try {
+            Element root = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                    .parse(new InputSource(new StringReader("<cir f=\"1\" ts=\"1e-6\">" + body + "</cir>"))).getDocumentElement();
+            return XmlTextTranslator.translate(new DomNode(root), name -> name.equals("~known") ? "0\\s5" : null, paste);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The lines after the options and the messages of what is left out or ignored. */
+    private static void becomes(String body, String lines, String... problems) {
+        XmlTextTranslator.Result r = translate(body, false);
+        assertEquals(lines, r.getText().substring(r.getText().indexOf('\n') + 1).trim());
+        List<String> messages = new ArrayList<>();
+        for (XmlTextTranslator.Problem p : r.getProblems()) {
+            messages.add((p.leftOut ? "- " : "~ ") + p.message);
+        }
+        assertEquals(List.of(problems), messages);
+    }
+
+    @Test
+    void optionsAndElements() {
+        assertTrue(translate("", false).getText().startsWith("$ 1 1e-6 10.20027730826997 50 5 50 5e-11\n"));
+        becomes("<r x=\"0 0 64 0\" f=\"0\" r=\"470\"/>", "r 0 0 64 0 0 470");
+        becomes("<c x=\"0 0 0 64\" f=\"0\" c=\"1e-6\" vd=\"2\" iv=\"0\" sr=\"0.1\"/>", "c 0 0 0 64 4 1e-6 2 0 0.1");
+        becomes("<L x=\"0 0 16 0\" f=\"0\" p=\"1\" mm=\"true\" lo=\"-5\"/>", "L 0 0 16 0 0 1 true 5 -5");
+        // the text of the attribute is escaped twice by the writer
+        becomes("<ln x=\"0 0 16 0\" f=\"0\" te=\"a &amp;lt; b+c\"/>", "207 0 0 16 0 4 a\\s<\\sb\\pc");
+        becomes("<v x=\"0 0 0 64\" f=\"2\" wf=\"1\" fr=\"50\" maxv=\"9\" phaseShift=\"0.5\"/>", "v 0 0 0 64 4 1 50 9 0 0.5 .5");
+    }
+
+    @Test
+    void chipFields() {
+        becomes("<ctr2 x=\"0 0 64 0\" f=\"0\" bi=\"3\" mo=\"6\" v1=\"5\"/>", "421 0 0 64 0 0 3 0 5 0 6");
+        becomes("<ctr x=\"0 0 64 0\" f=\"1\" bi=\"2\" hv=\"3.3\" in=\"true\" mo=\"0\" v3=\"3.3\"/>", "164 0 0 64 0 8193 2 3.3 0 3.3 true 0");
+        becomes("<SRAM x=\"0 0 64 0\" f=\"0\" ab=\"4\" db=\"4\">0: 1 2\n8: 7</SRAM>", "413 0 0 64 0 0 4 4 0 1 2 -1 8 7 -1 -2");
+        becomes("<SRAM x=\"0 0 64 0\" f=\"4\" ab=\"4\" db=\"8\">a: ff</SRAM>", "413 0 0 64 0 4 4 8 10 255 -1 -2");
+        becomes("<Latch x=\"0 0 64 0\" f=\"10\" bi=\"4\"/>", "", "- Latch with reset input is not available");
+        becomes("<ctr2 x=\"0 0 64 0\" f=\"0\" bi=\"4\" bo=\"2\"/>", "", "- Counter2 with a bus is not available");
+        becomes("<Monostable x=\"0 0 64 0\" f=\"2\" rt=\"true\" dl=\"0.1\"/>", "194 0 0 64 0 2 true 0.1",
+                "~ Monostable: the inverted trigger input is ignored");
+    }
+
+    @Test
+    void modelsBecomeValues() {
+        String mm = "<mm nm=\"m1\" f=\"0\" vt=\"2\" be=\"0.5\" sb=\"1\" dsy=\"0\" bd=\"1\" bt=\"1\" la=\"0.01\"/>";
+        becomes(mm + "<f x=\"0 0 64 0\" f=\"33\" mo=\"m1\"/>", "f 0 0 64 0 97 2 0.5",
+                "~ MOSFET model 'm1': the channel-length modulation is ignored");
+        becomes("<f x=\"0 0 64 0\" f=\"0\" mo=\"default-digital\"/>", "f 0 0 64 0 4 1.5 0.02");
+        becomes("<f x=\"0 0 64 0\" f=\"16\" vt=\"3\" be=\"1\"/>", "f 0 0 64 0 16 3 1");
+        becomes("<j x=\"0 0 64 0\" f=\"9\" mo=\"default-jfet\"/>", "j 0 0 64 0 129 -4 0.00125");
+        becomes("<rlm nm=\"k\" f=\"0\" in=\"1\" ron=\"0.1\" rof=\"1e9\" on=\"0.03\" of=\"0.01\" coR=\"50\" sw=\"0\" cs=\"2\" po=\"2\" sb=\"0\" pd=\"1\"/>"
+                + "<rl x=\"0 0 64 0\" f=\"14\" mo=\"k\" i=\"0.01\" ip=\"1\"/>", "178 0 0 64 0 25 2 1 0.01 0.1 1e9 0.03 50 0.01 0 1");
+        becomes("<t x=\"0 0 64 0\" f=\"0\" pn=\"-1\" be=\"50\" mo=\"default\" vBE=\"-0.6\" vBC=\"4\"/>", "t 0 0 64 0 0 -1 4 -0.6 50 default");
+        // the first releases swapped the names
+        becomes("<t x=\"0 0 64 0\" f=\"0\" pn=\"1\" be=\"50\" mo=\"default\" vbe=\"-4\" vbc=\"0.6\"/>", "t 0 0 64 0 0 1 -4 0.6 50 default");
+        becomes("<f x=\"0 0 64 0\" f=\"0\" mo=\"other\"/>", "", "- transistor model 'other' is not in the file");
+    }
+
+    @Test
+    void numbersOfElements() {
+        String body = "<rw x=\"0 0 64 64\" f=\"1\">0,0;64,0;64,64</rw><ROM x=\"0 0 64 0\" f=\"0\"/><r x=\"0 0 64 0\" f=\"0\" r=\"1\"/>";
+        String lines = "w 0 0 64 0 1\nw 64 0 64 64 0\nr 0 0 64 0 0 1";
+        String rom = "- ROM is not available";
+        becomes(body + "<h t=\"1\" i1=\"0\" i2=\"2\"/>", lines + "\nh 1 0 2", rom);
+        becomes(body + "<h t=\"1\" i1=\"1\" i2=\"2\"/>", lines, rom, "~ hint about an element that is left out");
+        XmlTextTranslator.Result r = translate(body + "<adj e=\"2\" ei=\"0\" en=\"Resistance (ohms)\" mn=\"1\" mx=\"9\" st=\"R\"/>"
+                + "<adj e=\"1\" ei=\"0\" en=\"x\" mn=\"1\" mx=\"9\" st=\"gone\"/>", false);
+        assertEquals(2, r.getSliders().get(0).element);
+        assertEquals(-1, r.getSliders().get(1).element);
+        assertEquals(2, r.getProblems().size());
+        // as a pasted text: no references
+        assertEquals(4, translate(body + "<h t=\"1\" i1=\"0\" i2=\"2\"/>", true).getText().trim().split("\n").length);
+    }
+
+    @Test
+    void scopes() {
+        String r = "<r x=\"0 0 64 0\" f=\"0\" r=\"1\"/>";
+        String line = "r 0 0 64 0 0 1\n";
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"x3\" p=\"1\" x=\"a b\"><p v=\"0\" sc=\"2\"/><p v=\"3\" sc=\"0.5\" f=\"1\"/></o>",
+                line + "o 0 32 0 x41003 2 0.5 1 2 0 1 0 3 a\\sb");
+        // power has a scale of its own; the old bits of the flags mean other things here
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"0x401000\" p=\"0\"><p v=\"7\" sc=\"2\"/></o>", line + "o 0 32 7 x41000 5 0.1 0 1 0 2");
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"18\" p=\"0\" md=\"6\" triggerMode=\"2\" triggerEdge=\"1\" triggerLevel=\"0.5\"><p v=\"0\" sc=\"5\" ms=\"1\" mp=\"3\"/></o>",
+                line + "o 0 32 0 x6c1012 5 0.1 0 1 6 0 1 3 1 0 1 0.5 0 0.5 0");
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"0\" p=\"0\"><p v=\"8\" sc=\"2\"/><p v=\"0\" sc=\"2\"/></o>", line + "o 0 32 0 x41000 2 0.1 0 1 0",
+                "~ scope: a trace of a value that is not available");
+        // an element with a scope whose trace is gone does not shift the others
+        becomes("<Scope x=\"0 0 64 64\" f=\"0\"><o en=\"1\" sp=\"8\" f=\"0\" p=\"0\"><p v=\"0\" sc=\"1\"/></o></Scope><ROM x=\"0 0 1 1\"/>" + r
+                + "<h t=\"1\" i1=\"2\" i2=\"2\"/>", line + "h 1 0 0", "- scope of an element that is left out", "- ROM is not available");
+    }
+
+    @Test
+    void subcircuits() {
+        String half = "<ccm nm=\"half\" f=\"0\" sx=\"2\" sy=\"1\"><ext nm=\"in\" nd=\"1\" ps=\"0\" sd=\"2\"/><ext nm=\"out\" nd=\"2\" ps=\"0\" sd=\"3\"/>"
+                + "<r nn=\"1 2\" x=\"0 0 64 0\" f=\"0\" r=\"10\"/><w nn=\"2 2\" x=\"0 0 1 1\" f=\"0\"/><r nn=\"2 0\" x=\"0 0 0 64\" f=\"0\" r=\"20\"/><ln nn=\"1\" x=\"0 0 1 1\" te=\"in\"/></ccm>";
+        String model = ". half 0 2 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s2\\rResistorElm\\s2\\s0 0\\\\s10\\s0\\\\s20";
+        becomes(half + "<cc x=\"0 0 64 0\" f=\"0\" mo=\"half\"/>", model + "\n410 0 0 64 0 1 half 0\\s10 0\\s20");
+        String outer = "<ccm nm=\"outer\" f=\"0\" sx=\"1\" sy=\"1\"><ext nm=\"p\" nd=\"1\" ps=\"0\" sd=\"2\"/><cc nn=\"1 1\" x=\"0 0 64 0\" f=\"0\" mo=\"half\"/></ccm>";
+        // the inner one first, whatever the order of the file
+        becomes(outer + half, model + "\n. outer 0 1 1 1 p 1 0 2 CustomCompositeElm\\s1\\s1 1\\\\shalf\\\\s0\\\\\\\\s10\\\\s0\\\\\\\\s20");
+        becomes("<cc x=\"0 0 64 0\" f=\"0\" mo=\"~known\"/>", "410 0 0 64 0 1 ~known 0\\s5");
+        becomes("<cc x=\"0 0 64 0\" f=\"0\" mo=\"gone\"/>", "", "- subcircuit 'gone' is not in the file");
+        String self = "<ccm nm=\"s\" sx=\"1\" sy=\"1\"><ext nm=\"p\" nd=\"1\" ps=\"0\" sd=\"2\"/><cc nn=\"1\" x=\"0 0 1 1\" mo=\"s\"/></ccm>";
+        becomes(self, "", "- subcircuit 's': subcircuit 's' contains itself");
+        becomes(half.replace("<r nn=\"1 2\"", "<ROM nn=\"1 2\"") + "<cc x=\"0 0 64 0\" f=\"0\" mo=\"half\"/>", "",
+                "- subcircuit 'half': ROM is not available", "- subcircuit 'half' could not be loaded");
+    }
+
+    @Test
+    void whatIsNotRead() {
+        becomes("<Gizmo x=\"0 0 1 1\"/><r x=\"0 0 1\" r=\"5\"/><r x=\"0 0 1 1\" r=\"5k\"/>", "", "- element <Gizmo> is not available",
+                "- element <r> has no position", "- <r>: \"r\" is not a number");
+        becomes("<r x=\"0 0 64 0\" r=\"5\" tol=\"1\"/><v x=\"0 0 0 64\" maxv=\"5\" ir=\"0.5\"/><l x=\"0 0 0 64\" l=\"1\" isat=\"0\"/>",
+                "r 0 0 64 0 0 5\nv 0 0 0 64 4 0 40 5 0 0 .5\nl 0 0 0 64 0 1 0 0", "~ <r>: the attribute \"tol\" is ignored",
+                "~ Voltage: the internal resistance is ignored");
+        becomes("<VCVS x=\"0 0 64 0\" ic=\"2\" ex=\"2*v(out)\"/>", "212 0 0 64 0 0 2 2*v(out)",
+                "~ VCVS: the expression \"2*v(out)\" cannot be read here");
+    }
+
+    @Test
+    void savedState() {
+        becomes("<f x=\"0 0 64 0\" f=\"0\" mo=\"default\" vG=\"5\" vD=\"0.1\"/>", "f 0 0 64 0 32 1.5 0.02 5 0 0.1");
+        becomes("<a x=\"0 0 64 0\" f=\"8\" vd=\"0.3\"/>", "a 0 0 64 0 8 15 -15 1000000 0 0.3 100000");
+    }
+
+    @Test
+    void oneFieldStaysOneField() {
+        becomes("<r x=\"0 0 64 0\" f=\"0\" r=\"1e+21\"/>", "r 0 0 64 0 0 1e21");
+        becomes("<as x=\"0 0 64 0\" f=\"0\" ron=\"20 30\"/>", "", "- <as>: \"ron\" is not a number");
+        becomes("<pt x=\"0 0 64 0\" f=\"0\" sl=\"a+b&#10;r 1 1 2 2 0 7\"/>", "174 0 0 64 0 0 1000 0.5 a%2Bb r 1 1 2 2 0 7");
+        becomes("<ln x=\"0 0 16 0\" f=\"0\" te=\"a&#9;b\"/>", "207 0 0 16 0 4 a\\sb");
+    }
+
+    @Test
+    void sizesAndOptionsOfChips() {
+        // one number for every 32 bits
+        becomes("<PisoShift x=\"0 0 64 0\" f=\"2\" bi=\"40\" dt=\"5 6\"/>", "186 0 0 64 0 2 40 5 6");
+        becomes("<SeqGen x=\"0 0 64 0\" f=\"2\" bc=\"64\" dt=\"123 456\"/>", "188 0 0 64 0 2 64 123 456");
+        becomes("<CC2Neg x=\"0 0 64 0\" f=\"0\"/>", "179 0 0 64 0 0 -1");
+        becomes("<ADC x=\"0 0 64 0\" f=\"0\" bi=\"1000000\"/>", "", "- a chip of 1000000 bits is not available");
+        becomes("<CustomTransformer x=\"0 0 64 0\" f=\"0\" nc=\"1000000000\"/>", "",
+                "- a transformer of 1000000000 coils is not available");
+        becomes("<dd x=\"0 0 64 0\" f=\"1026\" bc=\"8\"/>", "419 0 0 64 0 1026 8");
+        becomes("<dd x=\"0 0 64 0\" f=\"1026\" bc=\"16\"/>", "", "- DecimalDisplay that is wide and mirrored is not available");
+        becomes("<SevenSegDecoder x=\"0 0 64 0\" f=\"8\"/>", "197 0 0 64 0 8", "~ SevenSegDecoder: the '148 font is ignored");
+    }
+}

@@ -14,6 +14,8 @@ import com.lushprojects.circuitjs1.client.io.CircuitContentTest;
 import com.lushprojects.circuitjs1.client.io.CircuitFormat;
 import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
 import com.lushprojects.circuitjs1.client.io.ImportReport;
+import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitFormat;
+import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitImporter;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
 import java.util.ArrayList;
@@ -130,7 +132,7 @@ final class FileOps {
         ImportOps.keepLastImport(doc, loaded);
         // applied last: the modified flag the mutation set is cleared
         final String path = file.path;
-        DocumentScope.run(call.sim, doc, () -> call.sim.setFileState(path, leftOut(loaded) ? null : file.text));
+        DocumentScope.run(call.sim, doc, () -> call.sim.setFileState(path, leftOut(loaded) || XmlCircuitImporter.isXmlCircuit(file.text) ? null : file.text));
         return loaded.withData(openData(doc));
     }
 
@@ -176,7 +178,7 @@ final class FileOps {
                 // nodes only, as importCircuit: the stamp waits for a run or reading
                 doc.ensureNodesAnalysed();
                 // [SP_FBR_02_05] what the load left out is not lost unnoticed: the user's Save asks
-                sim.setFileState(path, report.isIncomplete() ? null : content);
+                sim.setFileState(path, report.isIncomplete() || XmlCircuitFormat.ID.equals(formatId) ? null : content);
             });
         } catch (Throwable t) {
             report.restoreModels();

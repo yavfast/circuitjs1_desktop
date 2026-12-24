@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -11784,6 +11784,109 @@ async function scenarioWiringFaults(s) {
   report('NET.wiring_faults', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- xml_import
+// xml_import: circuits saved as XML by Falstad 4.0 and later load as text circuits do; what is not available is named
+// (SP_IOF_01_08, SP_IOF_02_07); a scope of power with a flagged trace survives a reload (SP_IOF_01_05).
+const XML_CIRCUIT = `<?xml version="1.0"?>
+<!-- saved elsewhere -->
+<cir f="1" ts="0.000002" ic="10.2" cb="40" pb="50" vr="7" mts="5e-11">
+  <ccm nm="half" f="0" sx="2" sy="1"><ext nm="in" nd="1" ps="0" sd="2"/><ext nm="out" nd="2" ps="0" sd="3"/>
+    <r nn="1 2" x="0 0 64 0" f="0" r="1000"/><w nn="2 2" x="64 0 96 0" f="0"/><r nn="2 0" x="64 0 64 64" f="0" r="1000"/><g nn="0" x="64 64 64 96" f="0"/></ccm>
+  <mm nm="strong" f="0" vt="2" be="0.5" sb="1" dsy="0" bd="1" bt="0" sbd="0"/>
+  <v x="100 300 100 100" f="0" wf="0" maxv="10"/>
+  <g x="100 300 100 340" f="0"/>
+  <ROM x="700 100 800 100" f="0" bi="4" ab="4" db="4">0: 1</ROM>
+  <rw x="100 100 200 100" f="0">100,100;100,60;200,60;200,100</rw>
+  <cc x="200 100 232 100" f="0" mo="half"/>
+  <ln x="296 100 344 100" f="0" te="mid &amp;amp; out"/>
+  <r x="500 100 500 300" f="0" r="100"/>
+  <w x="200 60 500 60" f="0"/><w x="500 60 500 100" f="0"/><g x="500 300 500 340" f="0"/>
+  <f x="600 300 664 300" f="32" mo="strong"/>
+  <VCVS x="700 400 764 400" f="0" ic="2" ex="v(node)"/>
+  <o en="6" sp="16" f="x1003" p="0" x="load &amp;lt;R&amp;gt;"><p v="7" sc="2" f="1"/><p e="2" v="0" sc="5"/></o>
+  <adj e="6" ei="4" en="Resistance (ohms)" mn="10" mx="200" st="Load"/><adj e="2" ei="0" en="Bits" mn="1" mx="8" st="Gone"/>
+  <test len="1"/>
+</cir>`;
+async function scenarioXmlImport(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  const E = (body) => s.eval(`(async () => { const C = window.CircuitJS1, H = window.__H, A = (op, a) => H.agentCall(op, a || {}); ${body} })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, ok, note) => { out.checks[name] = !!ok; if (!ok) out.notes[name] = note === undefined ? null : note; };
+  const lines = (t) => t.split('\n').filter((l) => l);
+  const xml = JSON.stringify(XML_CIRCUIT);
+  await s.eval('window.__alert = window.alert; window.__said = []; window.alert = (m) => window.__said.push(String(m)); true');
+
+  // --- a whole circuit: values, subcircuit, routed wire, numbers of scopes and sliders after a left-out element
+  const load = await E(`C.setSimRunning(false); C.importCircuit(${xml}, false); C.setSimRunning(false); C.resetSimulation(); C.setSimRunning(false); for (let i = 0; i < 20; i++) C.stepSimulation();
+    return { text: C.exportCircuit(), said: __said.splice(0), types: C.getElements().map((e) => e.getType()), mid: C.getNodeVoltage('mid & out'), t: C.getTime() };`);
+  const L = lines(load.text), has = (re) => L.some((l) => re.test(l));
+  ck('elements', load.types.length === 13 && load.types.filter((t) => t === 'WireElm').length === 5 && load.types.includes('CustomCompositeElm'), load.types);
+  ck('options', /^\$ 1 0\.000002 .* 40 7 50 5e-11/.test(L.find((l) => l[0] === '$')), L[0]);
+  ck('subcircuitRuns', Math.abs(load.mid - 5) < 1e-6 && load.t > 3.9e-5, load);
+  ck('mosfetModel', has(/^f 600 300 664 300 32 2 0\.5/), L);
+  ck('labelText', has(/^207 296 100 344 100 4 mid\\s\\amp;\\sout|^207 296 100 344 100 4 mid\\s\\a\\sout/), L);
+  const said = load.said.join('\n');
+  ck('toldOnce', load.said.length === 1 && /ROM is not available/.test(said) && /slider of an element that is left out/.test(said) && /v\(node\)/.test(said) && /trace of an element/.test(said), load.said);
+  const scope = L.find((l) => l.startsWith('o '));
+  ck('scope', scope && scope.split(' ')[1] === '7' && scope.split(' ')[3] === '7' && scope.endsWith('load\\s<R>'), scope);
+  const slider = L.filter((l) => l.startsWith('38 '));
+  ck('slider', slider.length === 1 && /^38 7 F\d 0 10 200 (-1 )?Load/.test(slider[0]), slider);
+
+  // --- the scope of power with a flag: reading put the flag into the scale, and drawing never ended
+  const again = await E(`C.importCircuit(${JSON.stringify(load.text)}, false); C.setSimRunning(true); await new Promise((r) => setTimeout(r, 400)); C.setSimRunning(false); return C.exportCircuit();`);
+  const field = (l) => l.split(' ').slice(0, 9).join(' ') + ' | ' + l.split(' ').slice(9, 10);
+  const o2 = lines(again).find((l) => l.startsWith('o '));
+  ck('scopeAgain', o2 && field(o2) === field(scope) && +o2.split(' ')[10] > 0, { scope, o2 });
+  const zero = await E(`C.importCircuit('$ 1 0.000005 10.2 50 5 50 5e-11\\nv 100 300 100 100 0 0 40 5 0 0 0.5\\nr 100 100 100 300 0 10\\no 1 64 7 x41003 5 0.1 0 1 0 0\\n', false); C.setSimRunning(true); await new Promise((r) => setTimeout(r, 400)); C.setSimRunning(false); return C.getTime();`);
+  ck('scopeOfZeroScale', zero > 0, zero);
+
+  // --- damaged text leaves the circuit as it is
+  const bad = await E(`const n = C.getElements().length; C.importCircuit('<cir f="1"><r x="0 0 64 0" r="1"></cir>', false); return { n, after: C.getElements().length, said: __said.splice(0) };`);
+  ck('damaged', bad.n === 2 && bad.after === 2 && bad.said.length === 1 && /damaged|пошкоджено/.test(bad.said[0]), bad);
+
+  // --- a file: the tab has its name, Save does not know its path; a clean circuit says nothing
+  const clean = '<cir f="1" ts="0.000005"><v x="100 300 100 100" f="0" wf="0" maxv="5"/><r x="100 100 100 300" f="0" r="10"/></cir>';
+  const file = await E(`const i = document.getElementById('LoadFileElement'), d = new DataTransfer(), f = new File([${JSON.stringify(clean)}], 'from-web.txt'); Object.defineProperty(f, 'path', { value: '/tmp/from-web.txt' });
+    d.items.add(f); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 500));
+    const a = A('listDocuments').data.documents.find((x) => x.active); return { a, n: C.getElements().length, said: __said.splice(0) };`);
+  ck('file', file.n === 2 && file.a.title.includes('from-web') && !file.a.path && !file.a.modified && !file.said.length, file);
+
+  // --- the content test and the agent: a clean circuit loads, one with a left-out element is refused whole
+  const agent = await E(`const ok = A('importCircuit', { circuit: ${JSON.stringify(clean)} }), n = C.getElements().length, no = A('importCircuit', { circuit: ${xml} }), far = A('importCircuit', { circuit: ${JSON.stringify(clean.replace('100 100 100 300', '100 100 100 990000'))} });
+    return { ok: ok.ok, n, no: no.ok, codes: (no.issues || []).map((i) => i.code + ' ' + i.message), far: (far.issues || []).map((i) => i.code), after: C.getElements().length, said: __said.splice(0) };`);
+  ck('agent', agent.ok && agent.n === 2 && !agent.no && agent.codes.some((c) => /import_element_skipped.*ROM/.test(c)) && agent.far[0] === 'invalid_value' && agent.after === 2 && !agent.said.length, agent);
+
+  // --- state: a counter goes on from the saved outputs
+  const state = await E(`C.importCircuit('<cir f="1" ts="0.000005"><ctr2 x="272 256 368 256" f="0" bi="4" mo="0" v1="5" v3="5"/></cir>', false); C.setSimRunning(false); return C.exportCircuit();`);
+  ck('state', lines(state).some((l) => l.startsWith('421 272 256 368 256 0 4 0 5 0 5 0')), state);
+
+  // --- the saved side of a latch, an open contact of a relay at ground, what the text importer leaves out is told
+  const latch = (a, b) => `<cir f="1" ts="0.000005"><R x="0 0 0 -32" f="0" wf="0" maxv="5"/><r x="0 0 0 100" f="0" r="10000"/><w x="0 0 300 0" f="0"/><r x="300 0 300 100" f="0" r="10000"/>
+    <f x="-60 116 0 116" f="0" vt="1.5" be="0.02" vG="${b}" vS="0" vD="${a}"/><f x="240 116 300 116" f="0" vt="1.5" be="0.02" vG="${a}" vS="0" vD="${b}"/>
+    <g x="0 132 0 160" f="0"/><g x="300 132 300 160" f="0"/><ln x="0 100 40 100" f="0" te="A"/><ln x="300 100 340 100" f="0" te="B"/><ln x="-60 116 -90 116" f="0" te="B"/><ln x="240 116 210 116" f="0" te="A"/></cir>`;
+  const side = await E(`const v = []; for (const x of [${JSON.stringify(latch(5, 0.1))}, ${JSON.stringify(latch(0.1, 5))}]) { C.importCircuit(x, false); C.setSimRunning(false); for (let i = 0; i < 50; i++) C.stepSimulation(); v.push(C.getNodeVoltage('A'), C.getNodeVoltage('B')); } return v;`);
+  ck('latch', side[0] > 4.5 && side[1] < 0.5 && side[2] < 0.5 && side[3] > 4.5, side);
+  const relay = await E(`C.importCircuit('<cir f="1" ts="0.000005"><rl x="100 100 200 100" f="6" mo="default"/></cir>', false); C.setSimRunning(false); const line = C.exportCircuit().split(String.fromCharCode(10)).find((l) => l.startsWith('178 ')), json = JSON.parse(C.exportAsJson()); return { line, json: JSON.stringify(json).includes('"pulldown":true'), said: __said.splice(0) };`);
+  ck('relayPulldown', / 22 1 0\.2/.test(relay.line) && relay.json && !relay.said.length, relay);
+  const contact = await E(`const v = []; for (const f of [6, 22]) { C.importCircuit('$ 1 0.000005 10.2 50 5 50 5e-11\\nR 100 100 60 100 0 0 40 5 0 0 0.5\\n178 100 100 200 100 ' + f + ' 1 0.2 0 0.05 1000000 0.02 20 0.015 0.005 0\\n207 200 84 240 84 4 C1\\n207 200 116 240 116 4 C2\\n', false); C.setSimRunning(false); for (let i = 0; i < 20; i++) C.stepSimulation(); v.push(C.getNodeVoltage('C1'), C.getNodeVoltage('C2')); } return v;`);
+  const near0 = contact.slice(2).filter((v) => Math.abs(v) < 1e-3).length, near5 = contact.slice(2).filter((v) => Math.abs(v - 5) < 1e-3).length;
+  ck('relayContact', contact.slice(0, 2).every((v) => Math.abs(v - 5) < 1e-3) && near0 === 1 && near5 === 1, contact);
+  const over = await E(`C.importCircuit('<cir f="1"><R x="0 0 0 -32" f="0"/><r x="0 0 0 96" f="0" r="100"/><g x="0 96 0 128" f="0"/>' + '<o en="1" sp="64" f="0" p="0"><p v="0" sc="5"/></o>'.repeat(25) + '</cir>', false); C.setSimRunning(false);
+    const a = __said.splice(0); C.importCircuit('<cir f="1"><StopTrigger x="0 0 50 0" f="0" tp="0.0"/><r x="0 0 0 96" f="0" r="100"/><r x="0 0 96 0" f="0" r="200"/><adj e="1" ei="0" en="Resistance (ohms)" mn="1" mx="9" st="R100"/></cir>', false);
+    return { a, b: __said.splice(0), text: C.exportCircuit() };`);
+  ck('limitTold', over.a.length === 1 && /scope beyond the limit/.test(over.a[0]), over.a);
+  ck('lostLine', over.b.length === 1 && /could not be parsed/.test(over.b[0]) && !/^38 /m.test(over.text), over);
+  const near = await E(`const no = A('importCircuit', { circuit: '<cir f="1"><r x="0 0 0 990000" f="0" r="1"/></cir>' }); __said.splice(0); return no.issues[0].message;`);
+  ck('agentPlace', /^<r> \(0 0 0 990000\): coordinate 4/.test(near), near);
+
+  await s.eval('window.alert = window.__alert; delete window.__alert; delete window.__said; true');
+  ck('noExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark, exMark + 3));
+  const failed = Object.keys(out.checks).filter((n) => !out.checks[n]);
+  fs.writeFileSync(path.join(OUT_DIR, 'xml_import.json'), JSON.stringify(out, null, 2));
+  report('IOF.xml_import', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -12065,7 +12168,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -12109,7 +12212,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, xml_import: scenarioXmlImport, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

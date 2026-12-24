@@ -30,6 +30,7 @@
   - Unknown elements are skipped with a warning, as the error-handling rule for importers says. A routed wire becomes plain wires.
   - `TextCircuitImporter.canImport` does not claim text that starts with `<`, so detection is simple.
 - **Return trigger:** developer picks it, or the next planning; first of the features: others depend on it.
+- **Status note:** done on 2026-12-24 in [task_20261224_210500_import-xml](../tasks/task_20261224_210500_import-xml.md) ([SP_IOF_02_07](../../docs/io-framework.sp.md#SP_IOF_02_07)).
 
 ### TD_20261224_093025_xml-examples — New examples and a regression corpus
 

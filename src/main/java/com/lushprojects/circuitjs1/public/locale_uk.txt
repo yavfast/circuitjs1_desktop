@@ -1395,6 +1395,8 @@
 "The circuit is empty."="Схема порожня."
 "The simulation has stopped with an error. Reset it first."="Симуляція зупинилася через помилку. Спершу скиньте її."
 "The file was not saved:"="Файл не збережено:"
+"This circuit was made in another version of the simulator. Some of it is not available here:"="Цю схему створено в іншій версії симулятора. Дещо з неї тут недоступне:"
+"This XML circuit is damaged and could not be read."="Цю XML-схему пошкоджено, прочитати її не вдалося."
 "Part of this file could not be read. To protect it, Save will ask for a file name."="Частину файлу не вдалося прочитати. Щоб його не зіпсувати, «Зберегти» запитає ім'я файлу."
 "the file on disk differs from the one this circuit was opened from or saved to. Overwrite it?"="файл на диску відрізняється від того, з якого відкрито або в який збережено цю схему. Перезаписати його?"
 "A model with this name already exists:"="Модель із такою назвою вже є:"

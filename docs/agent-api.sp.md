@@ -415,7 +415,7 @@ Input:
 | Parameter | Type | Required | Constraints |
 |-----------|------|----------|-------------|
 | doc | DocumentHandle? | no | — |
-| circuit | AgentCircuit \| string | yes | An AgentCircuit object (`elements` ≤ 5000, `scopes` ≤ 20), a JSON v2 circuit text, or a legacy text circuit (string ≤ 10 MB) |
+| circuit | AgentCircuit \| string | yes | An AgentCircuit object (`elements` ≤ 5000, `scopes` ≤ 20), a JSON v2 circuit text, a legacy text circuit, or Falstad XML ([SP_IOF_02_07](./io-framework.sp.md#SP_IOF_02_07)) (string ≤ 10 MB) |
 
 AgentCircuit (coordinates may be any multiple of 1/16 cell, [§01_01](#SP_AGA_01_01)): `{elements: (ElementSpec | ElementRecord)[], simulation: map<string, number|string|bool>?, scopes: {element: ElementId, quantity: "voltage"|"current"|"power"?}[]?, models: (ModelSpec | ModelText)[]?}`
 
@@ -997,6 +997,7 @@ The protected state:
 - **Circuit test.** A file's content *is a circuit* when:
   - JSON: it parses as JSON and passes the JSON circuit schema validation (`schema.format = "circuitjs"`, `schema.version` starting with `2.`);
   - text: every non-empty line is a line type the text importer recognizes — options (`$`), a known element dump type, scope, hint, adjustable, model, or the lines it deliberately ignores (`%`, `?`, `B`) — with zero unknown lines, and at least one element or options line is present. An element line also carries four whole-number coordinates and whole-number flags after its dump type, so a prose line that happens to start with a dump-type letter is not an element line.
+  - Falstad XML: well-formed, the first element is `<cir>` ([SP_IOF_01_08](./io-framework.sp.md#SP_IOF_01_08)); kind `xml`. `openFile` keeps no file text for it, so the user's Save asks before it writes over the file.
   - The test is a side-effect-free parse: it creates no elements and no documents and writes no model catalogue.
 
   Format detection by first character alone is not a circuit test.
