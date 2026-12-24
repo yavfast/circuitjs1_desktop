@@ -89,3 +89,12 @@ This repo already carries extensive structured documentation — consult it befo
 - `docs/*.concept.md` / `*.sp.md` / `*.plan.md` — per-feature concept→spec→plan pipeline (the `dev-flow` workflow).
 - `.dev_flow/rules/` — codified rules for architecture, structure, naming, style, error-handling, testing (with severities and rationale). `.dev_flow/onboard/` holds the dependency graph, layer analysis, and known issues.
 - `INTERNALS.md` — simulation theory.
+
+## dev-flow
+
+This project is run through the dev-flow skill: concept-driven development — a change starts from its concept and specification in `docs/`, then a plan, code, tests, a review and a commit the developer approves; the context of each task lives in `.dev_flow/`. Before work on code or documents, load the skill and read `.dev_flow/active_context.md`. After a context compaction, load the skill again if its text is absent, and read the `Next` item of the task file.
+
+When the skill is not installed, read these first:
+
+- `docs/_dev_flow.md` — the development process and the rules of `docs/`
+- `.dev_flow/README.md` — the structure of `.dev_flow/` and what each part is for

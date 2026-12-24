@@ -36,3 +36,11 @@ entries:
     trust: project
     sources:
       - written by main for docs/element-definition-format.spike.md (2026-12-24)
+  - id: desktop-shell-spike
+    path: desktop-shell-spike/README.md
+    description: Probe scripts of the desktop-shell spike — archive sizes of the NW.js package full and locale-trimmed (gzip/xz/zstd), start test of a trimmed hard-link copy under Xvfb, and a CDP probe of what the page gets in a `chromium --app` window (file pickers, sync request, window.open, second start, close prompt)
+    topics: [nw-js, packaging, size, locales, app-mode, chromium, xvfb, desktop-shell]
+    fetched: 2026-12-24
+    trust: project
+    sources:
+      - written by main in the session of docs/desktop-shell.spike.md (2026-12-24)

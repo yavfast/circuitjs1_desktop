@@ -1,0 +1,19 @@
+date: 2026-12-24T12:57:53+02:00
+unpacked_full_kb: 572724
+locales_all_kb: 121556
+locales_pak_info_kb: 69540
+locales_dropped_files: 384
+locales_kept_files: 72
+locales_kept_kb: 13240
+full_tar_bytes: 584816640
+full_gzip6_bytes: 210929059
+full_xz6_bytes: 150255592
+--- second run 2026-12-24T13:11:29+02:00: trimmed = 18 languages, no .pak.info
+trimmed_tar_bytes: 474275840
+trimmed_gzip6_bytes: 192882096
+trimmed_xz6_bytes: 143610288
+trimmed_zstd19_bytes: 147088534
+runtime_only_trimmed_xz6_bytes: 141256368
+site_only_gzip6_bytes: 3233862
+site_only_xz6_bytes: 2291412
+done: 2026-12-24T13:20:38+02:00

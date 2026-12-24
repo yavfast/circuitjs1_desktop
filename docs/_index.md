@@ -139,6 +139,7 @@
 - [sparse-solver.spike.md](sparse-solver.spike.md) — concluded 2026-10-05: sparse solver for large circuits; verdict: in-engine CPU sparse LU (Gilbert–Peierls + ordering + transversal + refactor, dense path below m ≈ 64) is the lever (100–1000× per factorization at m ≥ 500); WebGPU (absent in NW.js 0.64.1, no f64) and server offload rejected; WASM-KLU conditional; feeds a C_SIM update (PL_SIM backlog TD_20261005_145712_sparse-solver)
 - [desktop-runtime.spike.md](desktop-runtime.spike.md) — concluded 2026-12-23: should NW.js be replaced; verdict: no, update it from 0.64.1-mod1 (Chromium 101) to the current official build; Electron is the fallback with named triggers; Tauri does not fit (no Node for the MCP server, WebKitGTK on Linux)
 - [element-definition-format.spike.md](element-definition-format.spike.md) — concluded 2026-12-24: elements and their logic as importable data; verdict: feasible in steps — interface (pins, parameters, dialog, saving, symbol) first, then Verilog-A-like equations with derived matrix entries; twelve prototype definitions matched the native elements; SPICE and a Verilog-A subset for exchange; feeds epic E_EAD (scripts and a visual editor were added by the developer against the spike's recommendation)
+- [desktop-shell.spike.md](desktop-shell.spike.md) — concluded 2026-12-24: a lighter desktop shell than NW.js; verdict: no ready-made shell reaches a few MB with a Chromium-grade engine; the present package can lose a third by trimming and xz; a helper plus the installed Chromium-family browser as an application window is worth a prototype; follow-up of desktop-runtime.spike.md
 
 ## Adoption notes
 
@@ -167,6 +168,12 @@ Advisory notes on external repositories: no gates, no backlog.
 - [.dev_flow/onboard/layers.md](../.dev_flow/onboard/layers.md)
 - [.dev_flow/onboard/analysis/](../.dev_flow/onboard/analysis/) — per-module analyses backing the concepts above
 - [.dev_flow/onboard/report.md](../.dev_flow/onboard/report.md) — final onboard report
+
+## Service files
+
+| File | What it holds |
+|---|---|
+| [_dev_flow.md](_dev_flow.md) | dev-flow project primer: the development process and the rules of `docs/` (generated; do not edit) |
 
 ## Notes
 

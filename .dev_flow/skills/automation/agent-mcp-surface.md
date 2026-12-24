@@ -3,7 +3,7 @@ skill: agent-mcp-surface
 domain: automation
 topics: [mcp, nw-js-runtime, node-version, streamable-http, stdio-bridge, tool-design, agent-skill, grid-cells, nw-flavor, node-crypto, script-loading, shutdown-events, instance-registry, mcp-server-status, tool-catalogue, result-shaping, output-schema, resources]
 source: research
-updated: 2026-12-23
+updated: 2026-12-24
 verified: prototype PL_MCP Phase 0 (2026-10-01); implementation PL_MCP Phases 1–4 (2026-10-02); docs PL_MCP Phase 5 (2026-10-02)
 ---
 
@@ -50,6 +50,8 @@ Tool-design conventions recommended by the spike (prior art: circuitjs-mcp, SPIC
 - **Shutdown.** `unload`, `pagehide` and `beforeunload` fire on both a window-manager close and `close(true)`. The NW `close` event fires only on the former, and Node `process` `exit` fires on neither. Remove registry records in `unload` with synchronous `fs`.
 - **New window.** `new_instance: true` gives a separate renderer process with its own `process.pid` under the same NW browser process (same `ppid`). Each window runs its own server on the next free port.
 - **Paths.** `process.cwd()` and `nw.__dirname` are the package root: `target/site`, `package.nw`, or `scripts/devmode/` in devmode. `nw.App.startPath` is the launch directory.
+- **The bundle runs outside the page (probe 2026-12-24, `docs/desktop-shell.spike.md` Entry 3).** Under Node 26 and Bun 1.4, with three globals set (`window`, `require`, `nw.App.manifest.version`) and no-op `addEventListener`/`removeEventListener`, `initialize` answered 200 and `tools/list` gave 15 tools. The only gate is `isDesktopRuntime()` in `index.js` (it wants `globalThis.require` and `process.versions.node`; without them the server reports "no desktop runtime"). The whole coupling to the page is the `{callAsync, reportError}` object given to `createAgentClient`, so a server in another process needs only a proxy of that object.
+- **A page cannot listen on a port without Node.** `TCPServerSocket` (Direct Sockets) exists only in Isolated Web Apps, and those only on ChromeOS under enterprise policy (blink-dev, 2026-06). A shell without Node in the page must move the listening socket to another process; the page connects out to it.
 - **The bundle also loads in the browser build.** Require Node built-ins only inside functions. esbuild keeps `require("http")` where it is written, and a top-level one throws in a plain browser. The live scenario `mcp_browser` guards this.
 - **One shared SDK `Server`.** All HTTP clients use the same stateless server, so the transport replaces client request ids with internal ones and puts them back on the reply. Equal ids of concurrent clients would otherwise collide inside the SDK. `notifications/cancelled` is dropped, so a client cannot abort another client's request.
 - **The SDK drops what it cannot parse, without an answer.** Its JSON-RPC request schema is strict: an extra top-level key, `params: []` or a non-object `_meta` gets no response, and the HTTP request would hang. Check messages with `isJSONRPCRequest`/`isJSONRPCNotification` and the method's request schema before `onmessage` (-32600/-32602). A failed param parse inside the SDK comes back as -32603 with raw validator text. Keep a backstop timeout on every pending request.

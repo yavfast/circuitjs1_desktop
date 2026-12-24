@@ -1,4 +1,4 @@
-updated: 2026-04-18
+updated: 2026-12-24
 domain: gwt
 skills:
   - file: jsni-patterns.md
@@ -11,3 +11,8 @@ skills:
     topics: [maven, gwt-compile, npm, nw-builder, packaging, java17]
     source: onboard
     updated: 2026-04-18
+  - file: desktop-shell.md
+    skill: desktop-shell
+    topics: [nw-js, desktop-shell, packaging, package-size, locales, pak-info, app-mode, installed-browser, loopback-helper, system-webview, xvfb]
+    source: research
+    updated: 2026-12-24

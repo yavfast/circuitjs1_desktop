@@ -3,7 +3,7 @@ skill: build-pipeline
 domain: gwt
 topics: [maven, gwt-compile, npm, nw-builder, packaging, java17]
 source: onboard
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Build Pipeline
@@ -79,7 +79,8 @@ bugs only surface during `buildgwt`, not during IDE/javac.
    dialogs (they touch browser APIs that differ between Chromium
    versions). The binary's folder name contains the version: get the path
    from `findpath()` of the `nw` package (ESM, asynchronous). Choice of runtime, versions and sizes
-   (2026-12-23): `docs/desktop-runtime.spike.md`.
+   (2026-12-23): `docs/desktop-runtime.spike.md`. What the package holds and
+   what may be cut from it: [desktop-shell](desktop-shell.md).
 5. **Devmode verification requirement** (RULE_TEST_002, RULE_TEST_005):
    after simulator-core or editor changes, exercise an analog, a
    digital, and a subcircuit example in devmode — a GWT compile alone is
