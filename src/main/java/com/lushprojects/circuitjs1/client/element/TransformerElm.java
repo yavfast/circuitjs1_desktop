@@ -121,7 +121,7 @@ public class TransformerElm extends CircuitElm {
     }
 
     @Override
-    int getNumHandles() {
+    public int getNumHandles() {
         return 4;
     }
 

@@ -111,6 +111,7 @@
 
 - **Return trigger:** after the first wave of fixes, or the next change to `CircuitEditor`.
 - **Relevant docs:** [C_EDI](../../docs/canvas-editor.concept.md) · [C_UND](../../docs/commands-undo.concept.md)
+- **Status note:** done on 2026-12-24 in [task_20261224_151300_drag-and-selection](../tasks/task_20261224_151300_drag-and-selection.md) ([SP_EDI_02_05](../../docs/canvas-editor.sp.md#SP_EDI_02_05)). Leaving the canvas does not end a drag, unlike upstream: it ends with the release of the button, wherever that is.
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|
@@ -153,6 +154,7 @@
 | OK in the dialog of a decimal display resets it to 0 while stopped; many bits run over the chip edge | `DecimalDisplayElm.setChipEditValue`, `setupPins` | `e1a19103`, `75cc6d85` | S | high |
 | An empty or non-numeric file in Data Input stops the simulation with an exception | `DataInputElm` (112, 183–203) | `c8c04a84` | S | high |
 | An old text op-amp without a gain value gets gain 0 | `OpAmpElm` (82–84) | `a6d692e4` | S | high; rare |
+| A tapped transformer with a spacing below the editor's minimum jumps up at the first step of a column drag (y 352 to 288) | `TappedTransformerElm.movePoint` | — (found in review of task_20261224_151300_drag-and-selection) | S | reproduced |
 | Current dots of an analog switch may stand still after load | `AnalogSwitchElm` (152) | `9f122864` | S | **try first**; a two-line guard |
 
 ### TD_20261224_093025_meters-time — Meters measure by the clock of the computer

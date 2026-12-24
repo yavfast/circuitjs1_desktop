@@ -175,7 +175,7 @@ public class ScopeElm extends CircuitElm {
         return 0;
     }
 
-    int getNumHandles() {
+    public int getNumHandles() {
         return 2;
     }
 

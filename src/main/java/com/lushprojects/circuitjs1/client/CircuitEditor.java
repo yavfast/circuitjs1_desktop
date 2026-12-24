@@ -104,10 +104,14 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     int draggingPost;
     // the posts a drag of a whole joint moves, found at its first step; null outside such a drag
     private List<JointPost> draggedJoint;
+    // the ends in the row or column of the press, which a drag of a row or column moves
+    private List<LinePost> draggedLine;
 
     public double wheelSensitivity = 1;
 
     private boolean mouseDragging;
+    /** The button whose press started the gesture: only its release ends it. */
+    private int pressedButton;
     String lastCursorStyle;
     boolean mouseWasOverSplitter = false;
 
@@ -203,6 +207,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             dragSplitter(event.getX(), event.getY());
             return;
         }
+        if (scopeManager().scopeSelected != -1) {
+            return; // pressed in a docked scope: mouseElm is its plotted element, not one under the mouse
+        }
 
         int gridX = renderer().inverseTransformX(event.getX());
         int gridY = renderer().inverseTransformY(event.getY());
@@ -218,6 +225,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             } else {
                 dragElm.drag(gridX, gridY);
             }
+            setMouseElm(null); // the element under the press has no part in the drawing
         }
 
         boolean success = true;
@@ -228,10 +236,10 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                 }
                 break;
             case DRAG_ROW:
-                changed = dragRow(snapGrid(gridX), snapGrid(gridY));
+                changed = dragLine(snapGrid(gridY));
                 break;
             case DRAG_COLUMN:
-                changed = dragColumn(snapGrid(gridX), snapGrid(gridY));
+                changed = dragLine(snapGrid(gridX));
                 break;
             case DRAG_POST:
                 if (mouseElm != null) {
@@ -315,49 +323,76 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         return true;
     }
 
-    /** @return true when an element moved */
-    boolean dragRow(int x, int y) {
-        int deltaY = y - dragGridY;
-        if (deltaY == 0) {
-            return false;
+    /** A handle of an element that a drag of a row or a column moves. */
+    private static final class LinePost {
+        final CircuitElm element;
+        final int index;
+        /** How far the handle is from the line: not 0 when the element draws its end elsewhere. */
+        final int offset;
+
+        LinePost(CircuitElm element, int index, int offset) {
+            this.element = element;
+            this.index = index;
+            this.offset = offset;
         }
-        CircuitSimulator simulator = simulator();
-        boolean moved = false;
-        for (int i = 0; i != simulator.elmList.size(); i++) {
-            CircuitElm element = simulator.elmList.get(i);
-            if (element.getY() == dragGridY) {
-                element.movePoint(0, 0, deltaY);
-                moved = true;
-            }
-            if (element.getY2() == dragGridY) {
-                element.movePoint(1, 0, deltaY);
-                moved = true;
-            }
+
+        int position(boolean row) {
+            Point handle = element.getHandlePoint(index);
+            return row ? handle.y : handle.x;
         }
-        removeZeroLengthElements();
-        return moved;
     }
 
-    /** @return true when an element moved */
-    boolean dragColumn(int x, int y) {
-        int deltaX = x - dragGridX;
-        if (deltaX == 0) {
+    /**
+     * The handles in a row or a column. They are looked up once, at the press: the line passes other
+     * elements on its way and must not take them along.
+     */
+    private List<LinePost> findLine(int line) {
+        boolean row = tempMouseMode == MouseMode.DRAG_ROW;
+        List<LinePost> posts = new ArrayList<>();
+        for (CircuitElm element : simulator().elmList) {
+            // an element with one post or none still has two ends
+            int count = Math.max(2, element.getNumHandles());
+            for (int i = 0; i < count; i++) {
+                Point handle = element.getHandlePoint(i);
+                if ((row ? handle.y : handle.x) == line) {
+                    posts.add(new LinePost(element, i, 0));
+                }
+            }
+            // an end drawn in the line but stored off it, unless the start already carries it along
+            Point end = element.getDrawnEnd();
+            int stored = row ? element.getY2() : element.getX2();
+            if ((row ? end.y : end.x) == line && stored != line && (row ? element.getY() : element.getX()) != line) {
+                posts.add(new LinePost(element, 1, stored - line));
+            }
+        }
+        return posts;
+    }
+
+    /**
+     * Moves the handles of the grabbed row or column to its new place.
+     *
+     * @return true when an element moved
+     */
+    private boolean dragLine(int line) {
+        boolean row = tempMouseMode == MouseMode.DRAG_ROW;
+        if (draggedLine == null || line == (row ? dragGridY : dragGridX)) {
             return false;
         }
         CircuitSimulator simulator = simulator();
         boolean moved = false;
-        for (int i = 0; i != simulator.elmList.size(); i++) {
-            CircuitElm element = simulator.elmList.get(i);
-            if (element.getX() == dragGridX) {
-                element.movePoint(0, deltaX, 0);
-                moved = true;
-            }
-            if (element.getX2() == dragGridX) {
-                element.movePoint(1, deltaX, 0);
-                moved = true;
+        for (LinePost post : draggedLine) {
+            int before = post.position(row);
+            // an element may refuse a step (its ends would meet): the next one catches up
+            int delta = line + post.offset - before;
+            if (delta != 0 && simulator.elmList.contains(post.element)) {
+                post.element.movePoint(post.index, row ? 0 : delta, row ? delta : 0);
+                moved |= post.position(row) != before;
             }
         }
         removeZeroLengthElements();
+        if (moved) {
+            cirSim.needAnalyze();
+        }
         return moved;
     }
 
@@ -539,6 +574,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         event.preventDefault();
         mouseCursorX = event.getX();
         mouseCursorY = event.getY();
+        if (mouseDragging && CirSim.noButtonDown(event.getNativeEvent())) {
+            endGesture(); // no button is down: its release never came (another tab, a system window)
+        }
         if (mouseDragging) {
             mouseDragged(event);
             return;
@@ -556,6 +594,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         updateDragCoordinates(screenX, screenY);
         draggingPost = -1;
         draggedJoint = null;
+        draggedLine = null;
         mousePost = -1;
         plotXElm = plotYElm = null;
 
@@ -713,6 +752,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
         mouseSelect(event);
         mouseDragging = true;
+        pressedButton = event.getNativeButton();
         didSwitch = false;
 
         if (mouseWasOverSplitter) {
@@ -754,6 +794,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         initDragGridY = gridY;
         dragging = true;
 
+        if (tempMouseMode == MouseMode.DRAG_ROW || tempMouseMode == MouseMode.DRAG_COLUMN) {
+            draggedLine = findLine(snapGrid(tempMouseMode == MouseMode.DRAG_ROW ? gridY : gridX));
+        }
         if (tempMouseMode == MouseMode.ADD_ELM) {
             int x0 = snapGrid(gridX);
             int y0 = snapGrid(gridY);
@@ -805,6 +848,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             scope.properties();
             clearSelection();
             mouseDragging = false;
+            tempMouseMode = mouseMode;
             return true;
         }
         return false;
@@ -812,17 +856,40 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     public void onMouseUp(MouseUpEvent event) {
         event.preventDefault();
-        mouseDragging = false;
+        if (!isGestureRelease(event.getNativeButton())) {
+            return; // on Windows the right button is released before its context menu opens
+        }
         undoManager().resumeGesture();
 
         if (tempMouseMode == MouseMode.SELECT && selectedArea == null) {
             clearSelection();
         }
 
-        if (tempMouseMode == MouseMode.DRAG_POST && draggingPost == -1) {
+        if (tempMouseMode == MouseMode.DRAG_POST && draggingPost == -1 && scopeManager().scopeSelected == -1) {
             doSplit(mouseElm);
         }
 
+        endGesture();
+    }
+
+    /** A mouse button was released outside the canvas: the gesture ends with what it did so far. */
+    void onMouseUpOutside(int button) {
+        if (isGestureRelease(button)) {
+            endGesture();
+            clearMouseElm();
+        }
+    }
+
+    private boolean isGestureRelease(int button) {
+        return mouseDragging && button == pressedButton;
+    }
+
+    /** Ends the gesture of a mouse press: commits the new element, lets a held switch go. */
+    private void endGesture() {
+        mouseDragging = false;
+        undoManager().resumeGesture();
+        draggedJoint = null;
+        draggedLine = null;
         tempMouseMode = mouseMode;
         selectedArea = null;
         dragging = false;
@@ -901,7 +968,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     public void onMouseOut(MouseOutEvent event) {
         mouseCursorX = -1;
-        clearMouseElm();
+        if (!mouseDragging) { // the gesture goes on when the mouse comes back
+            clearMouseElm();
+        }
     }
 
     public void onClick(ClickEvent event) {
@@ -951,7 +1020,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     }
 
     boolean doSwitch(int x, int y) {
-        if (mouseElm == null || !(mouseElm instanceof SwitchElm)) {
+        if (!(mouseElm instanceof SwitchElm) || scopeManager().scopeSelected != -1) {
             return false;
         }
         SwitchElm switchElm = (SwitchElm) mouseElm;

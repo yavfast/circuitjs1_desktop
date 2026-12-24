@@ -41,6 +41,8 @@ import com.google.gwt.core.client.ScriptInjector;
 import com.google.gwt.dom.client.CanvasElement;
 import com.google.gwt.dom.client.Document;
 import com.google.gwt.dom.client.MetaElement;
+import com.google.gwt.dom.client.NativeEvent;
+import com.google.gwt.dom.client.Node;
 import com.google.gwt.dom.client.NodeList;
 import com.google.gwt.dom.client.Style.Unit;
 import com.google.gwt.event.dom.client.ClickEvent;
@@ -466,6 +468,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
   		var touch2 = e.touches[e.touches.length-1];
   		lastScale = Math.hypot(touch1.clientX-touch2.clientX, touch1.clientY-touch2.clientY);
   		var mouseEvent = new MouseEvent(etype, {
+    			buttons: 1,
     			clientX: .5*(touch1.clientX+touch2.clientX),
     			clientY: .5*(touch1.clientY+touch2.clientY)
   		});
@@ -490,6 +493,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 	            lastScale = newScale;
 	        }
   		var mouseEvent = new MouseEvent("mousemove", {
+    			buttons: 1,
     			clientX: .5*(touch1.clientX+touch2.clientX),
     			clientY: .5*(touch1.clientY+touch2.clientY)
   		});
@@ -526,6 +530,11 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
             return Color.white;
         return Color.black;
     }
+
+    /** The event was sent while no mouse button is down. NativeEvent.getButton() tells the left one then. */
+    static native boolean noButtonDown(NativeEvent event) /*-{
+        return event.buttons === 0;
+    }-*/;
 
     public static native void debugger() /*-{ debugger; }-*/;
 
@@ -877,6 +886,13 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     }
 
     public void onPreviewNativeEvent(NativePreviewEvent e) {
+        if (e.getTypeInt() == Event.ONMOUSEUP) {
+            // the canvas hears only of releases over itself; the page hears of all of them
+            Node target = Node.as(e.getNativeEvent().getEventTarget());
+            if (!renderer.getCanvas().getElement().isOrHasChild(target)) {
+                getActiveDocument().circuitEditor.onMouseUpOutside(e.getNativeEvent().getButton());
+            }
+        }
         actionManager.onPreviewNativeEvent(e);
     }
 

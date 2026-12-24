@@ -24,15 +24,15 @@ Enum discriminator used by `CircuitEditor` and `CircuitRenderer` for cursor styl
 |-------|---------|
 | `ADD_ELM` | Creating a new element (mouseModeStr names the class). |
 | `DRAG_ALL` | Pan the viewport. |
-| `DRAG_ROW` | Translate row-aligned elements. |
-| `DRAG_COLUMN` | Translate column-aligned elements. |
-| `DRAG_SELECTED` | Move selected elements. |
+| `DRAG_ROW` | Move the handles that are in the row of the press ([§02_05](#SP_EDI_02_05)). |
+| `DRAG_COLUMN` | The same for a column. |
+| `DRAG_SELECTED` | Move selected elements; refused onto the exact place of an element that is not selected (`allowMove`). |
 | `DRAG_POST` | Drag a single post of the hovered element; with Shift, the whole joint: every element whose start or drawn end (`getDrawnEnd()`, SP_ELB_01_05) is there. The joint is looked up once, at the first step of the gesture. |
 | `SELECT` | Default; hit-test + rubber-band. |
 | `DRAG_SPLITTER` | Drag the scope/circuit area splitter. |
 
 Invariants:
-- `tempMouseMode` is reset to `mouseMode` on mouseUp.
+- `tempMouseMode` is reset to `mouseMode` when the gesture ends.
 - In `ADD_ELM`, `mouseModeStr` is non-null and matches a registered element class name.
 
 ### 01_02. CircuitEditor state  {#SP_EDI_01_02}
@@ -43,7 +43,9 @@ Fields:
 | mouseMode | MouseMode | SELECT | non-null | Sticky mode. |
 | tempMouseMode | MouseMode | SELECT | non-null | Per-gesture mode. |
 | mouseModeStr | String | "Select" | non-null | Label for renderer/toolbar. |
-| dragging | boolean | false | — | True between mouseDown and mouseUp. |
+| dragging | boolean | false | — | True between mouseDown and the end of the gesture. |
+| pressedButton | int | 0 | — | The button that started the gesture; only its release ends it. |
+| draggedLine | List | null | — | The handles a row or column drag moves, looked up at the press. |
 | mouseDownTime | long | 0 | ms | Used for 150 ms drag-upgrade timer. |
 | dragGridX/Y, initDragGridX/Y | int | — | grid-snapped | Snapped drag state. |
 | mouseElm | CircuitElm | null | — | Hovered element. |
@@ -139,6 +141,22 @@ Processing logic:
 
 **Info box.** An element's lines are at most as wide as the box (160 px) for a built-in transistor, MOSFET and JFET; the lines move closer (down to 11 px) when the window is too low for all of them.
 
+### 02_05. What a gesture takes and when it ends  {#SP_EDI_02_05}
+
+Purpose: a mouse gesture changes only what was under the press, and is over when its button is up.
+
+**What it takes**
+- A row or a column (`findLine`, `dragLine`): the handles in the line of the press, looked up once, so the line passes other elements without taking them along. Every handle counts (both ends of an element with one post, the four corners of a transformer), and an end drawn in the line but stored off it, unless the start of the element is in the line too. Each step moves a handle to the present place of the line, so an element that refuses a step (its ends would meet) catches up at the next one. An element placed only along its axis (`noDiagonal`: gates, relays, MOSFETs) does not move across it. The circuit is analysed again after each step.
+- A move (`allowMove`): no element is put exactly on another one, with the same ends in the same or the reversed order. Selected elements are not in each other's way: they move together.
+- A press in a docked scope takes nothing in the circuit: `mouseElm` is then the plotted element, not one under the mouse. Moves do nothing, no wire is split, no switch is toggled.
+- A new element (`dragElm`): the element under the press loses its highlight at the first move.
+
+**When it ends** (`endGesture`)
+- With the release of the button that started it, over the canvas or anywhere else: `CirSim` passes a release outside the canvas on (`onMouseUpOutside`). A release of another button is ignored; on Windows the right button is released before the context menu opens, and the selection must still be there.
+- At the first move with no button down (`buttons` of the browser event; the touch handler sets it in the events it makes), when no release came (a tab switch, a window of the system).
+- Leaving the canvas does not end it: it goes on when the mouse comes back with the button down. `mouseElm` is kept meanwhile.
+- What was done so far stays, as one history step: a new element is placed as last drawn, a push button is let go. A release outside the canvas is no click: it clears no selection and splits no wire.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -156,7 +174,7 @@ Processing logic:
 | dragging(SELECT) | dragging(DRAG_SELECTED) | elapsed ≥ 150 ms, hovering an element | none |
 | idle | dragging(ADD_ELM) | mouseDown in ADD_ELM | constructElement; `pushUndoForGesture` (as for every press on the canvas that is not a switch, a scope setting or the splitter) |
 | idle | dragging(DRAG_SPLITTER) | mouseDown over splitter | none |
-| dragging(*) | idle | mouseUp | if dragElm → commit or creationFailed→delete; if changed → needAnalyze + setUnsavedChanges; `endGesture` keeps the history step only if the gesture changed something ([SP_UND_02_01](./commands-undo.sp.md#SP_UND_02_01)); reset tempMouseMode = mouseMode |
+| dragging(*) | idle | release of the pressed button anywhere, or a move with no button down ([§02_05](#SP_EDI_02_05)) | if dragElm → commit or creationFailed→delete; if changed → needAnalyze + setUnsavedChanges; `endGesture` keeps the history step only if the gesture changed something ([SP_UND_02_01](./commands-undo.sp.md#SP_UND_02_01)); reset tempMouseMode = mouseMode |
 
 ## 05. Verification Criteria  {#SP_EDI_05}
 
@@ -171,13 +189,14 @@ Processing logic:
 | render | an element throws in `draw` | paused or running | later frames come; the other elements, scopes and the info box are drawn; one dialog, one log entry (live scenario `draw_failures`) |
 | click | SELECT mode, <150 ms hold | on element | hover only; no move |
 | click+drag | SELECT mode, ≥150 ms hold | on element | promotes to DRAG_SELECTED |
+| gestures | releases outside, other buttons, rows, columns, scopes | live scenario `mouse_gestures` | §02_05 |
 
 ### 05_02. Invariant Checks  {#SP_EDI_05_02}
 
 | Invariant | Verification |
 |-----------|--------------|
 | Single canvas handler registration | `CircuitEditorEventHandler` registered exactly once on the shared Canvas. |
-| No lost dragElm | after mouseUp, `dragElm == null`. |
+| No lost dragElm | after the end of a gesture, `dragElm == null`. |
 | No undo without dump | `undoStack.last()` is never null. |
 
 ### 05_03. Edge Cases  {#SP_EDI_05_03}
@@ -185,7 +204,7 @@ Processing logic:
 | Case | Input | Expected |
 |------|-------|----------|
 | Zero-length create | mouseDown + immediate mouseUp in ADD_ELM | creationFailed → dragElm deleted. |
-| Tab switch mid-drag | active-document change between mouseMove and mouseUp | events route to new editor (may orphan dragging flag). |
+| Tab switch mid-drag | active-document change between mouseMove and mouseUp | events route to the new editor, which ignores the release; the gesture of the old one ends at the first move over it with no button down. |
 | Export during background timer | timer fires while `printable` flipped | renders in wrong colour (known wart). |
 | Non-ASCII shortcut | shortcut code > 127 | silently unreachable (`shortcuts[]` is 127-wide). |
 
@@ -197,3 +216,4 @@ Processing logic:
 | 2026-12-24 | §02_02, §04_01: gesture pushes, modified mark of every edit path. |
 | 2026-12-24 | §01_01 `DRAG_POST`: a joint is found by the drawn ends, once in a gesture. |
 | 2026-12-24 | §02_04: failures while drawing, the stopped element last, the measured speed, info lines. |
+| 2026-12-24 | §02_05 added: what a gesture takes and when it ends; §01_01, §01_02, §04_01, §05_03 follow. |

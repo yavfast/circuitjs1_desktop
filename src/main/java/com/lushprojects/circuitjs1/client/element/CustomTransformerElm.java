@@ -262,7 +262,7 @@ public class CustomTransformerElm extends CircuitElm {
     }
 
     @Override
-    int getNumHandles() {
+    public int getNumHandles() {
         return HANDLE_CORNER_COUNT + (movableNodes == null ? 0 : movableNodes.length);
     }
 

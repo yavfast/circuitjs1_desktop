@@ -763,7 +763,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     // determine if moving this element by (dx,dy) will put it on top of another
-    // element
+    // element. Selected elements move along, so they are not in the way.
     public boolean allowMove(int dx, int dy) {
         ElmGeometry g = geom();
         int nx = g.getX1() + dx;
@@ -771,8 +771,11 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         int nx2 = g.getX2() + dx;
         int ny2 = g.getY2() + dy;
         for (CircuitElm ce : simulator().elmList) {
+            if (ce.isSelected()) {
+                continue;
+            }
             ElmGeometry cg = ce.geom();
-            if (cg.getX1() == nx && cg.getY1() == ny && cg.getX2() == nx2 && cg.getY2() == ny) {
+            if (cg.getX1() == nx && cg.getY1() == ny && cg.getX2() == nx2 && cg.getY2() == ny2) {
                 return false;
             }
             if (cg.getX1() == nx2 && cg.getY1() == ny2 && cg.getX2() == nx && cg.getY2() == ny) {
@@ -827,7 +830,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
      * default to 0/1 handles respectively. Elements can override this to expose
      * more handles (e.g., 4-corner resizing).
      */
-    int getNumHandles() {
+    public int getNumHandles() {
         int pc = getPostCount();
         if (pc <= 1) {
             return pc;

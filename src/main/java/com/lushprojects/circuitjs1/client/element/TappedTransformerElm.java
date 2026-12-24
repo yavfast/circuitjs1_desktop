@@ -138,7 +138,7 @@ public class TappedTransformerElm extends CircuitElm {
     }
 
     @Override
-    int getNumHandles() {
+    public int getNumHandles() {
         // 4 corners + tap handle
         return 5;
     }
