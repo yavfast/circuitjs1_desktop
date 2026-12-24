@@ -788,14 +788,23 @@ public class TransformerElm extends CircuitElm {
     }
 
     /**
-     * Sets transformer geometry from JSON pin positions.
-     * Width is fixed at 32 for consistent display.
+     * The winding spacing is not a JSON property: it is the distance of the two windings (p1-p2),
+     * or the depth of the box when the pins are not given. The sign of the width follows the
+     * orientation, as in the text constructor.
      */
     @Override
     public void applyJsonPinPositions(java.util.Map<String, java.util.Map<String, Integer>> pins) {
-        // x, y, x2, y2 вже встановлені через bounds
-        // Встановлюємо фіксований width для нормального зображення
-        width = 32;
+        super.applyJsonPinPositions(pins);
+        boolean vertical = hasFlag(FLAG_VERTICAL);
+        int spacing = vertical ? abs(getX2() - getX()) : abs(getY2() - getY());
+        String[] names = getJsonPinNames();
+        java.util.Map<String, Integer> a = jsonPinEntry(pins, 0, names[0]);
+        java.util.Map<String, Integer> b = jsonPinEntry(pins, 2, names[2]);
+        String axis = vertical ? "x" : "y";
+        if (a != null && b != null && a.get(axis) != null && b.get(axis) != null)
+            spacing = abs(b.get(axis) - a.get(axis));
+        spacing = max(32, spacing);
+        width = vertical ? -spacing : spacing;
     }
 
     @Override
@@ -825,10 +834,11 @@ public class TransformerElm extends CircuitElm {
             flags |= FLAG_REVERSE;
         } else {
             polarity = 1;
+            flags &= ~FLAG_REVERSE;
         }
 
-        // Note: orientation flags (FLAG_VERTICAL, FLAG_FLIP) and width
-        // are set by applyJsonPinPositions() based on actual pin coordinates
+        // Note: the orientation (FLAG_VERTICAL, FLAG_FLIP) comes with _flags, the width with
+        // applyJsonPinPositions()
     }
 
     @Override

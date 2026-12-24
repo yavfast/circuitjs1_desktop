@@ -3,7 +3,7 @@
 > **Code:** SP_EDS
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_EDS](./elements-diodes-semis.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_SHM](./shared-models.sp.md), [SP_GEO](./geometry.sp.md)
@@ -122,6 +122,8 @@ Optocoupler netlist (nodes `{6,2,4,5} → {LED-A, LED-K, C, E}`):
   geq/i.
 - `DiodeElm.setup` — `getModelWithNameOrCopy` never throws on missing
   model; copies current as stand-in.
+- `SCRElm.setPoints` / `TriacElm.setPoints` — the endpoint beside the axis gives the
+  side of the gate and stays stored; only the drawn line is on the axis (SP_ELB_01_05).
 - `SCRElm.setPoints` / `TriacElm.setPoints` — collapse to zero length
   if lead too short to fit gate stub; `creationFailed()` deletes element.
 - `LEDArrayElm.setChipEditValue` — reject grid dims outside [2, 16].
@@ -151,3 +153,4 @@ Triac state machine (see 02_02). Diac similar with voltage trigger.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-24 | §03: the stored endpoint of an SCR or a triac keeps the side of the gate |

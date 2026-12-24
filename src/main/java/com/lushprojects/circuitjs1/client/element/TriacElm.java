@@ -109,19 +109,22 @@ public class TriacElm extends CircuitElm {
     Point plate1[], plate2[];
     private Point ptemp1, ptemp2, ptemp3;
 
+    // side of the gate, set by setPoints()
+    int dir;
+
     public void setPoints() {
         super.setPoints();
-        int dir = 0;
+        dir = 0;
         int dx = getDx();
         int dy = getDy();
         if (abs(dx) > abs(dy)) {
             dir = -sign(dx) * sign(dy);
-            // align point2.y to point1.y via ElmGeometry (updates dn/derived)
-            geom().setEndpoints(getX(), getY(), getX2(), getY());
+            // point2 on the row of point1; the stored end keeps the side of the gate
+            geom().setDrawnEnd(getX2(), getY());
         } else {
             dir = sign(dy) * sign(dx);
-            // align point2.x to point1.x via ElmGeometry
-            geom().setEndpoints(getX(), getY(), getX(), getY2());
+            // point2 on the column of point1
+            geom().setDrawnEnd(getX(), getY2());
         }
         if (dir == 0)
             dir = 1;
@@ -334,6 +337,28 @@ public class TriacElm extends CircuitElm {
         diode30.setSimulator(circuitDocument.simulator);
     }
 
+    // with the end on the axis the side of the gate is not in the end, and a flip would keep it
+    void fixEnds() {
+        Point pt = new Point();
+        interpPoint(geom().getPoint1(), geom().getPoint2(), pt, 1, circuitEditor().gridSize * dir);
+        setEndpoints(getX(), getY(), pt.x, pt.y);
+    }
+
+    public void flipX(int c2, int count) {
+        fixEnds();
+        super.flipX(c2, count);
+    }
+
+    public void flipY(int c2, int count) {
+        fixEnds();
+        super.flipY(c2, count);
+    }
+
+    public void flipXY(int c2, int count) {
+        fixEnds();
+        super.flipXY(c2, count);
+    }
+
     @Override
     public String getJsonTypeName() {
         return "Triac";
@@ -366,6 +391,12 @@ public class TriacElm extends CircuitElm {
     @Override
     public String[] getJsonPinNames() {
         return new String[] { "mt2", "mt1", "gate" };
+    }
+
+    @Override
+    public void applyJsonPinPositions(java.util.Map<String, java.util.Map<String, Integer>> pins) {
+        super.applyJsonPinPositions(pins);
+        restoreGateSide(pins);
     }
 
     @Override

@@ -45,6 +45,7 @@ public class RelayElm extends CircuitElm {
     final int FLAG_SHOW_BOX = 2;
     final int FLAG_BOTH_SIDES_COIL = 4;
     final int FLAG_FLIP = 8;
+    private static final int MAX_JSON_POLES = 64;
 
     double inductance;
     Inductor ind;
@@ -629,10 +630,8 @@ public class RelayElm extends CircuitElm {
 
         // Parse pole count
         poleCount = getJsonInt(props, "poles", 1);
-        if (poleCount < 1)
-            poleCount = 1;
-        if (poleCount > 4)
-            poleCount = 4;
+        // the dialog sets no upper limit; this one only keeps a wrong file from filling the memory
+        poleCount = Math.max(1, Math.min(MAX_JSON_POLES, poleCount));
 
         // Parse switching time. The exporter omits it when it is 0 (instant switching), so an
         // absent key means 0 (RULE_ARCH_010), as for ProbeElm's series_resistance.

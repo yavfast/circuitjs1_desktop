@@ -3,7 +3,7 @@
 > **Code:** SP_AGA
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-10-05
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_AGA](./agent-api.concept.md)
 > **Depends on:** [SP_DOC](./document-model.sp.md), [SP_UND](./commands-undo.sp.md), [SP_SIM](./simulator-engine.sp.md), [SP_IOF](./io-framework.sp.md), [SP_EIC](./edit-info-contract.sp.md), [SP_FBR](./browser-file-bridge.sp.md) (existing mechanisms this spec changes or consumes)
@@ -792,7 +792,7 @@ Errors: only the common ones of [§02](#SP_AGA_02): `unknown_document` (Document
 - **Zero length.** `end = start` gives `zero_length` (error).
 - **Axis-bound elements.** For an element the editor places only horizontally or vertically (`noDiagonal`; Transformer and CustomTransformer excepted, their `end` being a box corner), an `add`, a `move` with `start` and `end`, or an AgentCircuit import whose `end` is neither on the row nor on the column of `start` gives `not_axis_aligned` (error). Elements the editor lets the user place diagonally (for example the wattmeter and three-phase motor) stay accepted; their posts then lie off the lattice.
 - **Collapsed posts.** An `add`, a `move` with `start` and `end`, or an AgentCircuit import that puts an element's posts on fewer distinct points than its default placement gives `zero_length` (error).
-- **Replaced end.** When the element replaces a supplied `end` with its own (CustomTransformer, potentiometer, SCR, triac), the edit applies and reports `value_adjusted` (warning) with the effective end.
+- **Replaced end.** When the element replaces a supplied `end` with its own (CustomTransformer) or draws its second pin at another length (a potentiometer spans whole pairs of cells), the edit applies and reports `value_adjusted` (warning) with the effective end. An `end` beside the axis of a potentiometer, SCR or triac is kept: it says on which side, and for a potentiometer how far, the third pin stands; ElementRecord `end` returns it.
 - **No adjustment.** Input geometry is never snapped or rounded.
 - **Pinned grid size.** Geometry computation inside Agent API operations runs with the editor grid size pinned to the target document's own grid option — 16, or 8 when that document's options select the small grid — (with its mask and rounding values) and restored afterwards; the catalogue is always measured at 16. An import pins the option the loaded content selects: after its options line for legacy text, `display.small_grid` for JSON v2, and 16 for AgentCircuit or JSON without that setting. TypeInfo `defaultSize` and `derivedPostsAtDefault` describe 16-grid documents only; ElementRecord `posts` is authoritative. The user's current display preference of another tab never applies, and the document's own option is the one a later reload applies, so posts do not move on undo or reload. The element classes that size themselves from the editor grid size are the potentiometer, SCR, triac, tapped transformer, transmission line, wattmeter and real op-amp (its rail posts) elements; the pin applies to every element class, so a class that starts reading the grid size later is covered too. User paths (user undo, reload) keep today's behaviour and size those elements by the user's grid preference.
 
@@ -1621,3 +1621,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-23 | §04_02: a user run (SP_APC §02_07) also makes a document busy; neutral `busy` message. No contract change |
 | 2026-12-24 | §03_11 Scope: session models and documents' own models (SP_SHM_01_05); ModelRecord `doc`, `listModels` lists both; a `source` subcircuit brings its document's models; loads never overwrite session entries (§02_14, §03_04, §03_12, DEC_07) |
 | 2026-12-24 | §04_02: the canvas press named in the cancel requests is independent of the undo push; the presses that do not cancel are named. No contract change |
+| 2026-12-24 | §03_01 Replaced end: the end of a potentiometer, SCR or triac beside the axis is kept and places the third pin (SP_ELB_01_05) |

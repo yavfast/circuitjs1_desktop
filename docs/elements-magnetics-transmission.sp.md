@@ -3,7 +3,7 @@
 > **Code:** SP_EMG
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_EMG](./elements-magnetics-transmission.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_MDS](./math-dsp.sp.md) (`CircuitMath.invertMatrix`), [SP_EPS](./elements-passives.sp.md) (`Inductor.FLAG_BACK_EULER`)
@@ -172,6 +172,8 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 | `ratio` | > 0; stored value is N2/N1 (secondary turns per primary turn: L2 = L1·ratio²); the dialog row shows N1/N2 and stores `1/ei.value` (TappedTransformer: `ratio` is the whole secondary, each half has L1·ratio²/4) | edit setter reject (TappedTransformer rejected 0 only from 2026-10-03; before, it tested the old `ratio` instead of the entry) |
 | `couplingCoef` | strictly `0 < k < 1`; import clamps out-of-range to `0.99` | `TransformerElm:602`, `TappedTransformerElm:678`, `CustomTransformerElm:151-153, 1151-1153` |
 | winding `resistance` | >= 0; if 0 → stamp `1e8` conductance stub | `:487-489` |
+| winding distance (Transformer) | >= 32 px; text: from the box of the endpoints, JSON: from the pins `p1`-`p2`, else from that box | `applyJsonPinPositions` |
+| height of the winding stacks (Custom) | text: from the stored endpoints, JSON: from the pins | `applyJsonPinPositions` |
 | `description` (Custom) | non-empty, no `n==0` token, ≤1 `:` separator; fallback on import reject | `:484-523, 1169-1173` |
 | `delay` (TransLine) | > 0; triggers `reset()` | `TransLineElm.java:309-315` |
 | `imped` (TransLine) | > 0; triggers `reset()` | `:309-315` |
@@ -261,3 +263,4 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | §03_01: the winding distance of a transformer and the height of a custom transformer survive JSON; they were always the default ones |

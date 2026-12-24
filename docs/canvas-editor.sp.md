@@ -27,7 +27,7 @@ Enum discriminator used by `CircuitEditor` and `CircuitRenderer` for cursor styl
 | `DRAG_ROW` | Translate row-aligned elements. |
 | `DRAG_COLUMN` | Translate column-aligned elements. |
 | `DRAG_SELECTED` | Move selected elements. |
-| `DRAG_POST` | Drag a single post of the hovered element. |
+| `DRAG_POST` | Drag a single post of the hovered element; with Shift, the whole joint: every element whose start or drawn end (`getDrawnEnd()`, SP_ELB_01_05) is there. The joint is looked up once, at the first step of the gesture. |
 | `SELECT` | Default; hit-test + rubber-band. |
 | `DRAG_SPLITTER` | Drag the scope/circuit area splitter. |
 
@@ -181,3 +181,4 @@ Processing logic:
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | §02_02, §04_01: gesture pushes, modified mark of every edit path. |
+| 2026-12-24 | §01_01 `DRAG_POST`: a joint is found by the drawn ends, once in a gesture. |

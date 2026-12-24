@@ -508,8 +508,10 @@ public class CircuitElementFactory {
         }
 
         // Apply pin positions (skip for single-terminal to preserve x2/y2)
-        if (pinsValue != null && pinsValue.isObject() != null && elm.getPostCount() > 1) {
-            Map<String, Map<String, Integer>> pinsMap = parsePinsMap(pinsValue.isObject());
+        boolean hasPins = pinsValue != null && pinsValue.isObject() != null;
+        Map<String, Map<String, Integer>> pinsMap = hasPins ? parsePinsMap(pinsValue.isObject()) : null;
+        String firstPins = firstPinNames(elm);
+        if (hasPins && elm.getPostCount() > 1) {
             try {
                 elm.applyJsonPinPositions(pinsMap);
             } catch (Exception e) {
@@ -524,6 +526,14 @@ public class CircuitElementFactory {
         if (propsValue != null && propsValue.isObject() != null) {
             Map<String, Object> propsMap = jsonObjectToMap(propsValue.isObject());
             elm.applyJsonProperties(propsMap);
+        }
+
+        // The pins may follow the properties (the model of a custom logic chip or a subcircuit,
+        // the bit count of a chip): with other names the start and the end were looked up under
+        // names of the default pins, so look them up again.
+        if (pinsMap != null && elm.getPostCount() > 1 && !firstPins.equals(firstPinNames(elm))) {
+            elm.setEndpoints(x1, y1, x2, y2);
+            elm.applyJsonPinPositions(pinsMap);
         }
 
         // Apply simulation state (voltages, currents, internal state)
@@ -618,6 +628,16 @@ public class CircuitElementFactory {
     }
 
     // Helper methods
+
+    /** Names of the two pins that place an element without _startpoint / _endpoint. */
+    private static String firstPinNames(CircuitElm elm) {
+        CircuitElm.Pin[] pins = elm.getPins();
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < pins.length && i < 2; i++) {
+            names.append(pins[i].getName()).append('\n');
+        }
+        return names.toString();
+    }
 
     private static String[] getObjectKeys(JSONObject obj) {
         java.util.Set<String> keySet = obj.keySet();

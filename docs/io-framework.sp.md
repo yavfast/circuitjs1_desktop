@@ -3,7 +3,7 @@
 > **Code:** SP_IOF
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_IOF](./io-framework.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_MDS](./math-dsp.sp.md)
@@ -335,6 +335,8 @@ Processing logic:
         applyJsonFlags(elm, elementJson._flags)
         applyJsonPinPositions(elm, elementJson.pins)       // multi-terminal only
         applyJsonProperties(elm, elementJson.properties)
+        IF names of the first two pins changed:              // SP_ELB_02_05
+            elm.setEndpoints(x1, y1, x2, y2); applyJsonPinPositions(elm, elementJson.pins)
         IF elementJson.state: applyJsonState(elm, elementJson.state)
         elm.setDescription(elementJson.description)
         elm.finalizeJsonImport()
@@ -447,3 +449,4 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | 2026-04-19 | Initial version derived from .dev_flow/onboard/analysis/io-framework.md |
 | 2026-10-02 | PL_AGA Phase 10 propagate: JSON element keys = registry IDs (per-prefix, duplicates suffixed) and `getIdPrefix` table; `auto_time_step` always written, `exportSimulation`; `importCircuit` report overload with report-code column; JSON keys as IDs only without `RC_RETAIN`; 5 µs max-step fallback, time-step bar without its command, single-line-break split; `XNORGate` unregistered, `createDefault`; shared `resetCircuitState` steps (seal, ID reset, open marks) and `settleElementIds` in finalize; model-catalogue restore. |
 | 2026-10-04 | PL_AGA Phase 14: JSON 2.2 — `models` section (export through `ModelDependencies` + `ModelSpecCodec.encode`; import `defineModels` create-only on agent content, editor overwrite otherwise; `RC_SUBCIRCUITS` imports subcircuit entries and their dependencies), the `Scope` element's `scope` property (`JsonScopeCodec`, shared with `scopes`). |
+| 2026-12-24 | createFromJson: the pin positions are applied again when the properties changed the names of the first two pins (SP_ELB_02_05) |

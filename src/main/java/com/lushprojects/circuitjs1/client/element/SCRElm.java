@@ -123,17 +123,17 @@ public class SCRElm extends CircuitElm {
         if (abs(dx) > abs(dy)) {
             dir = -sign(dx) * sign(dy);
 
-            // If gate-fix is enabled, align endpoints via ElmGeometry (updates dn/derived).
-            // Otherwise, keep light-touch behavior
+            // If gate-fix is enabled, dn follows the drawn line; the stored end keeps the side of
+            // the gate. Otherwise, keep light-touch behavior
             if (applyGateFix()) {
-                geom().setEndpoints(getX(), getY(), getX2(), getY());
+                geom().setDrawnEnd(getX2(), getY());
             } else {
                 geom().getPoint2().y = geom().getPoint1().y;
             }
         } else {
             dir = sign(dy) * sign(dx);
             if (applyGateFix()) {
-                geom().setEndpoints(getX(), getY(), getX(), getY2());
+                geom().setDrawnEnd(getX(), getY2());
             } else {
                 geom().getPoint2().x = geom().getPoint1().x;
             }
@@ -400,6 +400,12 @@ public class SCRElm extends CircuitElm {
     @Override
     public String[] getJsonPinNames() {
         return new String[] { "anode", "cathode", "gate" };
+    }
+
+    @Override
+    public void applyJsonPinPositions(java.util.Map<String, java.util.Map<String, Integer>> pins) {
+        super.applyJsonPinPositions(pins);
+        restoreGateSide(pins);
     }
 
     @Override

@@ -24,6 +24,7 @@ headers if they drift.
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
 | [light-shell-research](task_20261224_125508_light-shell-research.md) | research | done | main | 2026-12-24 |
+| [json-small-parts](task_20261224_133457_json-small-parts.md) | review | done | main | 2026-12-24 |
 | [source-frequency](task_20261224_132307_source-frequency.md) | review | done | main | 2026-12-24 |
 | [state-after-load](task_20261224_121000_state-after-load.md) | review | done | main | 2026-12-24 |
 | [newton-convergence](task_20261224_111329_newton-convergence.md) | review | done | main | 2026-12-24 |

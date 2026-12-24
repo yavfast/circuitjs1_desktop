@@ -150,7 +150,8 @@ final class CellGeometry {
      *     derived posts off the lattice.</li>
      * <li>A supplied end that the element replaced by one of its own (it derives its size from
      *     its properties or snaps it to its axis) gives {@code value_adjusted} (warning) with the
-     *     effective end, since input geometry is never adjusted silently.</li>
+     *     effective end, since input geometry is never adjusted silently. An end beside the axis
+     *     of a potentiometer, SCR or triac is kept: it says where the third pin stands.</li>
      * </ul>
      *
      * @param end the end the call supplied, in cells, or null (default size, or a move by start)
@@ -175,8 +176,9 @@ final class CellGeometry {
         }
         int distinct = Catalogue.distinctPoints(posts);
         // the replaced end is reported also when the call is rejected for collapsed posts
-        if (end != null && (toCells(elm.getX2()) != end[0] || toCells(elm.getY2()) != end[1])) {
-            warnings.add(Issue.of(IssueCode.VALUE_ADJUSTED, subject + ".end is " + pointText(elm.getX2(), elm.getY2())
+        Point drawn = effectiveEnd(elm);
+        if (end != null && (toCells(drawn.x) != end[0] || toCells(drawn.y) != end[1])) {
+            warnings.add(Issue.of(IssueCode.VALUE_ADJUSTED, subject + ".end is " + pointText(drawn.x, drawn.y)
                     + " instead of the requested (" + num(end[0]) + ", " + num(end[1]) + ").",
                     "The element derives its end from its own size rules; use the effective end and read the posts from the record.")
                     .elements(subject));
@@ -190,6 +192,18 @@ final class CellGeometry {
                     .elements(subject).at(toCells(elm.getX()), toCells(elm.getY()));
         }
         return null;
+    }
+
+    /**
+     * The end to compare with the supplied one: the stored end, or the second post when the
+     * element drew it at another length (a potentiometer spans whole pairs of cells).
+     */
+    private static Point effectiveEnd(CircuitElm elm) {
+        Point stored = new Point(elm.getX2(), elm.getY2());
+        Point drawn = elm.getDrawnEnd();
+        boolean onAxis = stored.x == elm.getX() || stored.y == elm.getY();
+        boolean sameLength = drawn.x == stored.x || drawn.y == stored.y;
+        return onAxis || !sameLength ? drawn : stored;
     }
 
     /** @return the issues of a placement rejection: the error first, then the warnings so far */

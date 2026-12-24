@@ -32,6 +32,9 @@ import com.lushprojects.circuitjs1.client.element.ScopeElm;
 import com.lushprojects.circuitjs1.client.element.SwitchElm;
 import com.lushprojects.circuitjs1.client.element.WireElm;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandler, MouseMoveHandler, MouseUpHandler,
         ClickHandler, DoubleClickHandler, ContextMenuHandler, MouseOutHandler, MouseWheelHandler {
 
@@ -99,6 +102,8 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     int mousePost = -1;
     public CircuitElm plotXElm, plotYElm;
     int draggingPost;
+    // the posts a drag of a whole joint moves, found at its first step; null outside such a drag
+    private List<JointPost> draggedJoint;
 
     public double wheelSensitivity = 1;
 
@@ -405,6 +410,35 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         return allowed;
     }
 
+    /** An end (0 or 1) of an element that a drag of a whole joint moves. */
+    private static final class JointPost {
+        final CircuitElm element;
+        final int index;
+
+        JointPost(CircuitElm element, int index) {
+            this.element = element;
+            this.index = index;
+        }
+    }
+
+    /**
+     * The ends at a joint. They are looked up once in a gesture: an element may draw its end at a
+     * rounded length, off the point the mouse is at, and the mouse may pass other joints.
+     */
+    private List<JointPost> findJoint(int x, int y) {
+        List<JointPost> joint = new ArrayList<>();
+        for (CircuitElm element : simulator().elmList) {
+            // the joint is at the drawn end; the handle of the grabbed element at the stored one
+            Point end = element.getDrawnEnd();
+            if (element.getX() == x && element.getY() == y) {
+                joint.add(new JointPost(element, 0));
+            } else if (end.x == x && end.y == y || element == mouseElm && element.getX2() == x && element.getY2() == y) {
+                joint.add(new JointPost(element, 1));
+            }
+        }
+        return joint;
+    }
+
     /** @return true when a post moved */
     boolean dragPost(int x, int y, boolean all) {
         if (draggingPost == -1) {
@@ -423,20 +457,17 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
 
         if (all) {
+            if (draggedJoint == null) {
+                draggedJoint = findJoint(dragGridX, dragGridY);
+            }
             CircuitSimulator simulator = simulator();
-            for (int i = 0; i != simulator.elmList.size(); i++) {
-                CircuitElm element = simulator.elmList.get(i);
-                int postIndex = -1;
-                if (element.getX() == dragGridX && element.getY() == dragGridY) {
-                    postIndex = 0;
-                } else if (element.getX2() == dragGridX && element.getY2() == dragGridY) {
-                    postIndex = 1;
-                }
-                if (postIndex != -1) {
-                    element.movePoint(postIndex, deltaX, deltaY);
+            for (JointPost post : draggedJoint) {
+                if (simulator.elmList.contains(post.element)) {
+                    post.element.movePoint(post.index, deltaX, deltaY);
                 }
             }
         } else {
+            draggedJoint = null; // the other ends stay behind
             mouseElm.movePoint(draggingPost, deltaX, deltaY);
         }
         cirSim.needAnalyze();
@@ -524,6 +555,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         int screenY = event.getY();
         updateDragCoordinates(screenX, screenY);
         draggingPost = -1;
+        draggedJoint = null;
         mousePost = -1;
         plotXElm = plotYElm = null;
 
@@ -666,6 +698,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         event.preventDefault();
         renderer().getCanvas().setFocus(true);
         simulator().stopElm = null;
+        draggedJoint = null;
         menuClientX = event.getClientX();
         menuClientY = event.getClientY();
         menuX = event.getX();

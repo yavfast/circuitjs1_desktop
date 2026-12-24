@@ -93,6 +93,8 @@ public class CustomTransformerElm extends CircuitElm {
 
     Point dots[];
     int width;
+    // height of the winding stacks in the pins of a JSON file, 0 when not given
+    private int jsonThickness;
 
     private int minCoilWidth() {
         return 16;
@@ -1169,6 +1171,24 @@ public class CustomTransformerElm extends CircuitElm {
         return props;
     }
 
+    /** The height of the stacks is read from the pins; the description, applied later, divides it. */
+    @Override
+    public void applyJsonPinPositions(java.util.Map<String, java.util.Map<String, Integer>> pins) {
+        super.applyJsonPinPositions(pins);
+        jsonThickness = 0;
+        for (java.util.Map.Entry<String, java.util.Map<String, Integer>> pin : pins.entrySet()) {
+            Integer py = pin.getValue().get("y");
+            if (!pin.getKey().startsWith("_") && py != null)
+                jsonThickness = max(jsonThickness, abs(py - getY()));
+        }
+    }
+
+    @Override
+    public void finalizeJsonImport() {
+        super.finalizeJsonImport();
+        jsonThickness = 0;
+    }
+
     @Override
     public void applyJsonProperties(java.util.Map<String, Object> props) {
         super.applyJsonProperties(props);
@@ -1199,6 +1219,9 @@ public class CustomTransformerElm extends CircuitElm {
             parseDescription(oldDescription);
             description = oldDescription;
         }
+        // as the saved height in the text constructor
+        if (jsonThickness > 0)
+            width = max(minCoilWidth(), requiredCoilWidthForThickness(jsonThickness));
 
         // Restore tap offsets
         Object tapObj = (props == null) ? null : props.get("tap_offsets");

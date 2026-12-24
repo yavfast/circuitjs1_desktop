@@ -3,7 +3,7 @@
 > **Code:** SP_ELB
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_ELB](./element-base.concept.md)
 > **Depends on specs:** [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_MDS](./shared-models.sp.md), [SP_EIC](./edit-info-contract.sp.md)
@@ -79,10 +79,11 @@ Nested `public class Pin`: `Point post, stub, textloc`; `int pos, side, side0, v
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `x1, y1, x2, y2` | `int` | Grid-coordinate endpoints. |
+| `x1, y1, x2, y2` | `int` | Stored grid-coordinate endpoints: what the user or the file gave. `setPoints()` replaces them only in two cases: an SCR or triac too short for its gate collapses to zero length, and a CustomTransformer, whose end follows its description. |
 | `point1, point2` | `Point` | Canonical endpoint objects (stable refs). |
 | `lead1, lead2` | `Point` | Lead points: separate objects from point1/point2 (never aliased), set to the post positions by value on every geometry update until the element computes them. |
 | `boundingBox` | `Rectangle` | Selection hit-test rect. |
+| `drawnEndMoved` | `boolean` | True while `point2` is laid out off the stored endpoint by `setDrawnEnd(px, py)`. |
 | `dx, dy, dsign, dn, dpx1, dpy1` | `int/double` | Derived; recomputed by `updatePointsFromEndpoints()`. |
 
 ### 01_06. Inductor (fields)  {#SP_ELB_01_06}
@@ -102,6 +103,7 @@ Invariants:
 - `nodeStates.length == getPostCount() + getInternalNodeCount()` after `allocNodes()`.
 - All geometry writes go through `geom()`; `x1/y1/x2/y2` are no longer direct fields on `CircuitElm`.
 - `point1.{x,y} == (x1,y1)`, `point2.{x,y} == (x2,y2)` after `updatePointsFromEndpoints()`.
+- An element whose endpoint also says on which side and how far its third pin stands (PotElm, SCRElm, TriacElm) draws its line on the axis with `setDrawnEnd(px, py)`: `point2`, `dn`, `dpx1`, `dpy1`, `dsign` and `lead2` follow the drawn line; `x2, y2, dx, dy` keep the stored endpoint. `setPoints()` called any number of times gives the same pins. `CircuitElm.getDrawnEnd()` gives the end of the drawn line.
 - `dn == sqrt(dx² + dy²)` (possibly clamped to `minDn`).
 - `lead1`, `lead2` are never null.
 
@@ -188,6 +190,9 @@ JSON:
 - `getJsonState()` / `applyJsonState(Map)` — simulation state.
 - `getJsonPinNames()` / `getJsonPinPosition(int)` — **deprecated**; prefer `getPins()`/`Pin.getPosition()`.
 - `getJsonStartPoint()` / `getJsonEndPoint()` — emitted only when geometry != pin0/pin1.
+- **Same pins after a load.** An element loaded from text or JSON has its pins where they were. What the text constructor derives from the flags or the endpoints, the JSON path derives too: the size of gates, op-amps, comparators and chips in `applyJsonFlags` (`FLAG_SMALL`), the winding distance of a transformer from its pins `p1`-`p2` (else from the box of its endpoints) and the height of a CustomTransformer from its pins in `applyJsonPinPositions`.
+- **Pins that follow the properties.** When the names of the first two pins change with the properties (model of a custom logic chip or a subcircuit, bit count), the importer looks the start and the end up again under the new names.
+- **JSON without `_endpoint` of a potentiometer, SCR or triac** (written before 2026-12-24, when the stored end was lost): the end is derived from the position of the third pin. The second pin stays where the file has it: a potentiometer takes the `FLAG_FLIP` that keeps its body on that line, and an end that would move the second pin is not taken.
 - `getJsonBounds()`, `getJsonFlags()`, `applyJsonFlags(int)`, `applyJsonPinPositions(Map)`, `finalizeJsonImport()`.
 
 ## 03. Validation Rules  {#SP_ELB_03}
@@ -271,6 +276,7 @@ Ordering guarantees:
 | All geometry reads/writes via `geom()` | static analysis — no direct x1/y1 writes outside `ElmGeometry` |
 | `voltSource` single-assignment | check `voltageSourceCount ≤ 1` for elements that don't override `setVoltageSource` |
 | `point1/point2` stable refs | identity unchanged across `setEndpoints` |
+| Pins survive text, JSON, undo and repeated `setPoints()` | live scenario `saved_pins` |
 
 ### 05_03. Integration Scenarios  {#SP_ELB_05_03}
 
@@ -313,3 +319,4 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | §01_05 `setDrawnEnd`: the stored endpoint is no longer replaced by the drawn one; §02_05 same pins after a load, pins that follow the properties, JSON without `_endpoint` (task_20261224_133457_json-small-parts) |

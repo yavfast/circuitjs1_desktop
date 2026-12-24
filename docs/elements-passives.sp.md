@@ -3,7 +3,7 @@
 > **Code:** SP_EPS
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_EPS](./elements-passives.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_UTL](./util-locale-log.sp.md)
@@ -40,6 +40,8 @@ Invariants:
   `getDumpType()`.
 - Reactive / non-linear additionally override `startIteration()`,
   `doStep()`, `nonLinear()`, `reset()`, `stepFinished()`.
+- The endpoint of a PotElm stands beside its axis when the wiper is not at the default place: it gives
+  the side and the distance of the wiper and is never replaced by the drawn end (SP_ELB_01_05).
 - V-src count is 0 except when Capacitor's `seriesResistance>0` introduces
   an internal node (still 0 voltage sources in MNA sense; the internal
   node is stamped via resistors).
@@ -138,3 +140,4 @@ Applies to MemristorElm, SparkGapElm, FuseElm, LampElm.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-24 | §01 invariant: the endpoint of a potentiometer keeps the place of the wiper |

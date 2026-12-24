@@ -754,6 +754,14 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         geom().setEndpoints(x1, y1, x2, y2);
     }
 
+    /**
+     * The end of the drawn line: the stored end, or the second post of an element that draws it
+     * elsewhere (see {@link ElmGeometry#setDrawnEnd}).
+     */
+    public final Point getDrawnEnd() {
+        return geom().isDrawnEndMoved() ? new Point(geom().getPoint2()) : new Point(getX2(), getY2());
+    }
+
     // determine if moving this element by (dx,dy) will put it on top of another
     // element
     public boolean allowMove(int dx, int dy) {
@@ -2162,6 +2170,60 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
                     setEndpoints(px, py, px, py);
                 }
             }
+        }
+    }
+
+    /**
+     * For an element whose endpoint also places its third pin (potentiometer, SCR, triac): older
+     * versions lost the endpoint and wrote no {@code _endpoint}, but the position of the third pin
+     * is in the file.
+     *
+     * @return the position of the third pin in the file when the element, laid out with the end
+     *         as given, has that pin elsewhere; null when there is nothing to restore
+     */
+    protected Point misplacedThirdPin(java.util.Map<String, java.util.Map<String, Integer>> pins) {
+        if (pins == null || pins.containsKey("_endpoint") || (getX2() == getX()) == (getY2() == getY())) {
+            return null;
+        }
+        java.util.Map<String, Integer> pin = jsonPinEntry(pins, 2, getJsonPinNames()[2]);
+        if (pin == null || pin.get("x") == null || pin.get("y") == null) {
+            return null;
+        }
+        Point given = new Point(pin.get("x"), pin.get("y"));
+        setPoints();
+        Point placed = getPost(2);
+        return placed != null && placed.x == given.x && placed.y == given.y ? null : given;
+    }
+
+    /**
+     * Takes the end when it leaves the second post at the present end or where that end had laid it
+     * out; else keeps the present end.
+     */
+    protected boolean takeEndKeepingSecondPost(int ex, int ey) {
+        Point post = new Point(getPost(1));
+        int oldX = getX2();
+        int oldY = getY2();
+        setEndpoints(getX(), getY(), ex, ey);
+        setPoints();
+        Point now = getPost(1);
+        if (now.x == post.x && now.y == post.y || now.x == oldX && now.y == oldY) {
+            return true;
+        }
+        setEndpoints(getX(), getY(), oldX, oldY);
+        return false;
+    }
+
+    /** Restores the side of the gate of an SCR or a triac (see {@link #misplacedThirdPin}). */
+    protected void restoreGateSide(java.util.Map<String, java.util.Map<String, Integer>> pins) {
+        Point gate = misplacedThirdPin(pins);
+        if (gate == null) {
+            return;
+        }
+        int step = circuitEditor().gridSize;
+        if (getY2() == getY()) {
+            takeEndKeepingSecondPost(getX2(), getY() + step * sign(gate.y - getY()));
+        } else {
+            takeEndKeepingSecondPost(getX() + step * sign(gate.x - getX()), getY2());
         }
     }
 

@@ -343,6 +343,13 @@ public abstract class GateElm extends CircuitElm {
         return 0;
     }
 
+    /** The size follows the imported flags, as in the text constructor. */
+    @Override
+    public void applyJsonFlags(int jsonFlags) {
+        super.applyJsonFlags(jsonFlags);
+        setSize(hasFlag(FLAG_SMALL) ? 1 : 2);
+    }
+
     @Override
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();

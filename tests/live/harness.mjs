@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -6331,7 +6331,8 @@ async function scenarioVerifyDefects(s) {
   ck('ctImportCollapsedRejected', !impZero.ok && codes(impZero.issues).includes('zero_length'));
   const pot = await A('applyEdits', { doc, edits: [{ op: 'add', element: { id: 'P9', type: 'Potentiometer', start: { x: 30, y: 0 }, end: { x: 36, y: 1 } } }] });
   out.notes.pot = { ok: pot.ok, issues: (pot.issues || []).map((i) => i.code + ': ' + i.message) };
-  ck('potEndAdjustedWarned', pot.ok && codes(pot.issues).includes('value_adjusted'));
+  // an end beside the axis is kept: it places the wiper (saved_pins checks a rounded length)
+  ck('potEndKept', pot.ok && !codes(pot.issues).includes('value_adjusted') && pot.data.elements[0].end.y === 1);
 
   // sweep: every type added at start + defaultSize (end given) is never rejected for geometry;
   // which types replace that end; (6) TypeInfo.quantities agrees with an element `read`
@@ -10142,6 +10143,121 @@ async function scenarioNewtonConvergence(s) {
   report('SIM.newton_convergence', failed.length === 0, { ...out, failed });
 }
 
+// ---------------------------------------------------------------- saved_pins
+// SP_ELB_01_05, SP_ELB_02_05: the pins of a saved circuit come back where they were, whatever the
+// format: the end of a potentiometer, an SCR or a triac also places its third pin, a small gate or
+// op-amp keeps its pin spacing, a transformer the distance of its windings, a chip its place when
+// its pins come from its model.
+const SAVED_PINS_CASES = {
+  potUp: '174 208 320 432 224 1 1000 0.5 0 Resistance', potDown: '174 208 320 432 384 1 1000 0.5 0 Resistance', potLeft: '174 432 320 208 256 1 1000 0.5 0 Resistance',
+  potVertical: '174 208 320 304 96 1 1000 0.5 0 Resistance', potFlip: '174 208 320 432 224 3 1000 0.5 0 Resistance', potFlipRounded: '174 208 320 256 272 3 1000 0.5 0 Resistance', potDiagonal: '174 208 320 272 256 1 1000 0.5 0 Resistance', potAxis: '174 208 320 432 320 1 1000 0.5 0 Resistance', potAxisOther: '174 208 320 432 320 5 1000 0.5 0 Resistance',
+  scrLeft: '177 384 160 352 288 1 0 0 0.01 0.0082 50', scrRight: '177 384 160 416 288 1 0 0 0.01 0.0082 50', scrRow: '177 160 160 288 192 1 0 0 0.01 0.0082 50', scrOld: '177 384 160 352 288 0 0 0 0.01 0.0082 50',
+  triac: '206 384 272 352 528 0 0 0 0.01 0.0082 50 false', triacAxis: '206 384 272 384 528 0 0 0 0.01 0.0082 50 false', triacRow: '206 160 160 288 128 0 0 0 0.01 0.0082 50 false',
+  gate: '150 280 72 320 72 1 2 0 5', gate3: '153 280 72 360 72 1 3 0 5', gateLarge: '151 280 72 360 72 0 2 0 5', opamp: 'a 408 312 456 312 3 5 0 1000000',
+  transformer: 'T 240 256 320 304 0 4 1 0 0 0.99', transformerVertical: 'T 240 256 320 352 8 4 1 0 0 0.99', transformerFlip: 'T 240 304 320 224 16 4 1 0 0 0.99',
+  customTransformer: '406 240 256 320 384 0 4 0.99 1,1:1 3 0 0 0 0 0.1', customTransformerTap: '406 160 256 224 128 0 1 0.99 1\\p1:2\\p2\\p2 0',
+  relay6: '178 240 176 384 176 0 6 0.2 0 0.05 1000000 0.02 20 0',
+  logic: '! sp-model 0 S1,S0 A,B,C sp 00\\q001\\n\n208 624 336 672 336 0 sp-model 0 0 0 0',
+};
+const SAVED_PINS_EXAMPLES = ['pot.txt', 'potdivide.txt', 'trianglevco.txt', 'delta-pwm.txt', 'updownctr.txt', 'traffic.txt', 'dram.txt', 'tesla.txt', 'ledarray.txt', 'triacdimmer.txt', 'scractrig.txt', '7segdecoder.txt'];
+
+async function scenarioSavedPins(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${(() => {
+    const C = CircuitJS1, stop = () => C.setSimRunning(false);
+    const pins = () => Object.values(JSON.parse(C.exportAsJson()).elements).map((e) => e.type + ' ' + Object.entries(e.pins || {}).filter(([k]) => k[0] !== '_').map(([k, q]) => k + ':' + q.position.x + ',' + q.position.y).join(' ')).sort().join('\n');
+    const load = (t) => { stop(); C.importCircuit(t, false); stop(); return pins(); };
+    const line = (l) => load('$ 1 0.000005 10 50 5 50\n' + l + '\n');
+    // JSON as the versions before this contract wrote it: no _endpoint, the drawn pins only
+    const oldJson = () => { const j = JSON.parse(C.exportAsJson()); for (const e of Object.values(j.elements)) delete e.pins._endpoint; return JSON.stringify(j); };
+    window.__SP = { pins, load, line, stop, oldJson, H: window.__H };
+  }).toString()})()`);
+  const E = (body) => s.eval(`(async () => { const P = window.__SP, H = P.H, C = CircuitJS1; ${body} })()`);
+  const out = { cases: {}, old: {}, moved: {}, examples: {} };
+  // a comparator is a composite: its line comes from the app
+  const comparator = await E(`P.load('$ 1 0.000005 10 50 5 50\\n'); H.agentCall('applyEdits', { edits: [{ op: 'add', element: { type: 'Comparator', start: { x: 5, y: 5 }, end: { x: 10, y: 5 }, properties: { small_size: true } } }] }); return C.exportCircuit().split('\\n').find((x) => x.startsWith('401 '));`);
+  for (const [name, l] of Object.entries({ ...SAVED_PINS_CASES, comparator: comparator || 'none' })) {
+    out.cases[name] = await E(`const a = P.line(${JSON.stringify(l)}), bad = []; const same = (w) => { const b = P.pins(); if (b !== a) bad.push(w + ': ' + a + ' -> ' + b); };
+      const t1 = C.exportCircuit(); P.load(t1); same('text'); if (C.exportCircuit() !== t1) bad.push('text changed');
+      P.load(t1); C.importFromJson(C.exportAsJson()); same('json'); C.importFromJson(C.exportAsJson()); same('json twice'); if (C.exportCircuit().split('\\n')[1].split(' ').slice(0, 5).join() !== t1.split('\\n')[1].split(' ').slice(0, 5).join()) bad.push('end changed');
+      P.load(t1); C.importFromJson(C.exportAsJsonWithState()); same('json with state');
+      return a ? bad : ['not loaded'];`);
+  }
+  for (const name of ['potUp', 'potLeft', 'potVertical', 'potFlip', 'potFlipRounded', 'potDiagonal', 'potAxis', 'potAxisOther', 'scrLeft', 'scrRow', 'triac', 'triacRow']) {
+    out.old[name] = await E(`const a = P.line(${JSON.stringify(SAVED_PINS_CASES[name])}); C.importFromJson(P.oldJson()); const b = P.pins(); return a === b ? 'ok' : a + ' -> ' + b;`);
+  }
+  // written by hand: the wiper or the gate far from a short body never moves the second pin; pins in
+  // any order place a transformer and a subcircuit
+  out.hand = await E(`const doc = (type, pins, props) => JSON.stringify({ schema: { format: 'circuitjs', version: '2.0' }, elements: { E1: { type, properties: props || {}, pins: Object.fromEntries(Object.entries(pins).map(([k, [x, y]]) => [k, { position: { x, y } }])) } } });
+    const read = (j) => { P.load('$ 1 0.000005 10 50 5 50\\n'); C.importFromJson(j); return P.pins(); }; const old = {};
+    old.pot = read(doc('Potentiometer', { a: [0, 0], b: [64, 0], wiper: [32, 64] })); old.potFar = read(doc('Potentiometer', { a: [0, 0], b: [96, 0], wiper: [48, 100] }));
+    old.scr = read(doc('SCR', { anode: [0, 0], cathode: [64, 0], gate: [48, 96] })); old.triac = read(doc('Triac', { mt2: [0, 0], mt1: [64, 0], gate: [48, 96] }));
+    const reversed = (l, model) => { const a = P.line(l), j = JSON.parse(C.exportAsJson()); for (const e of Object.values(j.elements)) e.pins = Object.fromEntries(Object.entries(e.pins).reverse()); C.importFromJson(JSON.stringify(j)); return P.pins().split(/ /).sort().join() === a.split(/ /).sort().join(); };
+    old.transformerReversed = reversed(${JSON.stringify(SAVED_PINS_CASES.transformer)}); old.logicReversed = reversed(${JSON.stringify(SAVED_PINS_CASES.logic)}); return old;`);
+  // edits lay the element out again; undo loads a snapshot
+  for (const name of ['potUp', 'potVertical', 'scrLeft', 'triac', 'gate', 'opamp', 'transformer']) {
+    out.moved[name] = await E(`const a = P.line(${JSON.stringify(SAVED_PINS_CASES[name])}); const shift = (t, d) => t.replace(/:(-?\\d+),/g, (m, x) => ':' + (+x + d) + ',');
+      const id = C.getElementIds()[0], call = (op, args) => H.agentCall(op, args).ok, r = [];
+      r.push(call('applyEdits', { edits: [{ op: 'move', id, by: { dx: 2, dy: 0 } }] }), P.pins() === shift(a, 32)); r.push(call('checkpoint', { comment: 'moved' }));
+      r.push(call('applyEdits', { edits: [{ op: 'move', id, by: { dx: 1, dy: 0 } }] }), P.pins() === shift(a, 48));
+      r.push(call('undo', {}), P.pins() === shift(a, 32), call('redo', {}), P.pins() === shift(a, 48)); return r;`);
+  }
+  // flips: the third pin is mirrored with the element, and stays there after a save
+  out.flip = {};
+  for (const name of ['potUp', 'scrLeft', 'triac', 'triacAxis', 'potAxis']) {
+    out.flip[name] = await E(`P.line(${JSON.stringify(SAVED_PINS_CASES[name])}); const side = () => { const p = Object.values(Object.values(JSON.parse(C.exportAsJson()).elements)[0].pins).slice(0, 3).map((q) => q.position); const u = p[1].x === p[0].x ? 'x' : 'y'; return [u, p[2][u] - p[0][u]]; };
+      const r = [side()]; H.select(C.getElementIds()[0]); window.__SPside = side; return r;`);
+    const menu = /^triac|^scr/.test(name) ? 'Flip X' : 'Flip Y';
+    out.flip[name].push(await s.call('clickMenuPath', [menuTexts('Edit'), menuTexts(menu)]));
+    await sleep(100);
+    out.flip[name].push(...(await E(`const r = [window.__SPside()]; P.load(C.exportCircuit()); r.push(window.__SPside()); return r;`)));
+  }
+  // the end dragged with the mouse off the axis places the wiper there, and a save keeps it
+  await E(`P.line(${JSON.stringify(SAVED_PINS_CASES.potUp)});`);
+  await sleep(300);
+  // a load centres the circuit again: the transform is read after each one
+  const screen = async () => { const rect = await s.call('canvasRect'), view = (await s.call('visibleTab')).view, k = rect.w / view.canvas.width, t = view.transform; return (x, y) => [rect.x + (t[0] * x + t[4]) * k, rect.y + (t[3] * y + t[5]) * k]; };
+  let at = await screen();
+  await s.call('focus'); await s.key('Escape');
+  await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at(240, 316)[0], y: at(240, 316)[1], button: 'none' }); // the handles belong to the hovered element
+  await sleep(100);
+  await s.mouseDrag(...at(432, 224), ...at(432, 256)); await sleep(200);
+  out.drag = await E('const a = P.pins(); P.load(C.exportCircuit()); return [a, P.pins()];');
+  // a joint dragged with all its posts (Ctrl at the press, then Ctrl and Shift): the second pin follows,
+  // also where the potentiometer rounds its length on the way
+  out.joint = {};
+  for (const [name, l] of [['pot', '174 208 320 432 224 1 1000 0.5 0 Resistance\nw 432 320 432 480 0'], ['scr', '177 208 320 432 352 1 0 0 0.01 0.0082 50\nw 432 320 432 480 0']]) {
+    await E(`P.line(${JSON.stringify(l)});`); await sleep(300); at = await screen();
+    const m = (type, x, y, extra) => s.cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', ...extra });
+    const [x, y] = at(432, 320), [x2] = at(528, 320);
+    await m('mouseMoved', x, y, { button: 'none' }); await sleep(80); await m('mousePressed', x, y, { clickCount: 1, buttons: 1, modifiers: 2 });
+    for (let i = 1; i <= 12; i++) await m('mouseMoved', x + ((x2 - x) * i) / 12, y, { buttons: 1, modifiers: 10 });
+    await m('mouseReleased', x2, y, { clickCount: 1, modifiers: 10 }); await sleep(150);
+    out.joint[name] = await E('return P.pins();');
+  }
+  for (const f of SAVED_PINS_EXAMPLES) {
+    out.examples[f] = await E(`const t = await H.fetchText('/circuitjs1/circuits/${f}'); const a = P.load(t); C.importFromJson(C.exportAsJson()); const j = P.pins() === a; P.load(t); P.load(C.exportCircuit()); return [j, P.pins() === a];`);
+  }
+  // the agent: an end beside the axis is kept and places the wiper; a length the element rounds is told
+  out.agent = await E(`P.load('$ 1 0.000005 10 50 5 50\\n'); const add = (id, y, end) => { const r = H.agentCall('applyEdits', { edits: [{ op: 'add', element: { id, type: 'Potentiometer', start: { x: 0, y }, end } }] }); const e = r.ok && r.data.elements[0]; return [r.ok, (r.issues || []).filter((i) => i.code === 'value_adjusted').length, e && [e.end.x, e.end.y], e && e.posts.map((p) => [p.at.x, p.at.y])]; };
+    return [add('P1', 0, { x: 6, y: 3 }), add('P2', 10, { x: 5, y: 10 }), add('P3', 20, { x: 6, y: 20 })];`);
+  const all = (o, f) => Object.values(o).every(f);
+  const checks = {
+    cases: all(out.cases, (b) => b.length === 0), oldJson: all(out.old, (v) => v === 'ok'), moved: all(out.moved, (r) => r.every((x) => x === true)),
+    flip: all(out.flip, ([a, n, b, c]) => n === 2 && a[0] === b[0] && a[1] === -b[1] && b[1] !== 0 && JSON.stringify(b) === JSON.stringify(c)),
+    hand: /a:0,0 b:64,0 /.test(out.hand.pot) && /a:0,0 b:96,0 wiper:48,100/.test(out.hand.potFar) && /cathode:64,0 gate:64,32/.test(out.hand.scr) && /mt1:64,0 gate:64,32/.test(out.hand.triac) && out.hand.transformerReversed && out.hand.logicReversed,
+    joint: / b:528,320 /.test(out.joint.pot) && / cathode:528,320 /.test(out.joint.scr) && Object.values(out.joint).every((p) => /\nWire a:528,320 b:432,480/.test(p)),
+    drag: /wiper:320,256/.test(out.drag[0]) && out.drag[0] === out.drag[1],
+    examples: all(out.examples, ([j, x]) => j && x),
+    agent: JSON.stringify(out.agent) === JSON.stringify([[true, 0, [6, 3], [[0, 0], [6, 0], [3, 3]]], [true, 1, [5, 10], [[0, 10], [6, 10], [3, 9]]], [true, 0, [6, 20], [[0, 20], [6, 20], [3, 19]]]]),
+    noExceptions: s.exceptions.length === exMark,
+  };
+  const failed = Object.keys(checks).filter((c) => !checks[c]);
+  fs.writeFileSync(path.join(OUT_DIR, 'saved_pins.json'), JSON.stringify({ checks, notes: out }, null, 2));
+  report('ELB.saved_pins', failed.length === 0, { failed, details: path.join(OUT_DIR, 'saved_pins.json') });
+}
+
 // ---------------------------------------------------------------- source_frequency
 // [SP_WFM_03_04]: a source goes on from its phase when its frequency changes in the dialog, on a
 // slider or through the agent API; a frequency above an eighth of the sampling rate asks for a
@@ -10531,7 +10647,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -10575,7 +10691,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

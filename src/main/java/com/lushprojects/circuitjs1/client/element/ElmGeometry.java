@@ -27,6 +27,9 @@ public final class ElmGeometry {
 
     private final Rectangle boundingBox = new Rectangle();
 
+    // True while point2 is laid out off the stored endpoint (see setDrawnEnd)
+    private boolean drawnEndMoved;
+
     // Derived geometry
     private int dx, dy, dsign;
     private double dn;
@@ -155,6 +158,7 @@ public final class ElmGeometry {
         point1.y = y1;
         point2.x = x2;
         point2.y = y2;
+        drawnEndMoved = false;
 
         // Leads default to the post positions (by value) until the element's setPoints()
         // computes them; elements that never set leads read the posts.
@@ -213,6 +217,32 @@ public final class ElmGeometry {
         this.x2 = x2;
         this.y2 = y2;
         updatePointsFromEndpoints();
+    }
+
+    /**
+     * Lays point2 (the second post) out at another place than the stored endpoint (x2, y2), for
+     * an element whose endpoint also says on which side and how far a third pin stands
+     * (potentiometer, SCR, triac). The stored endpoint, dx and dy stay as given: dump(), JSON and
+     * the next setPoints() need them. dn, dpx1, dpy1 and dsign follow the drawn line.
+     * To be called from setPoints(); updatePointsFromEndpoints() puts point2 back.
+     */
+    public void setDrawnEnd(int px, int py) {
+        point2.x = px;
+        point2.y = py;
+        drawnEndMoved = px != x2 || py != y2;
+        int ddx = px - x1;
+        int ddy = py - y1;
+        dn = Math.sqrt((double) ddx * (double) ddx + (double) ddy * (double) ddy);
+        dpx1 = (dn == 0) ? 0 : ddy / dn;
+        dpy1 = (dn == 0) ? 0 : -ddx / dn;
+        dsign = (ddy == 0) ? BaseCircuitElm.sign(ddx) : BaseCircuitElm.sign(ddy);
+        ensureLeadsDetached();
+        lead2.setLocation(point2);
+    }
+
+    /** @return true when the second post is drawn off the stored endpoint (see setDrawnEnd) */
+    public boolean isDrawnEndMoved() {
+        return drawnEndMoved;
     }
 
     /**
@@ -405,7 +435,10 @@ public final class ElmGeometry {
         if (owner.getPostCount() == 0) {
             return com.lushprojects.circuitjs1.client.Graphics.distanceSq(gx, gy, (x2 + x1) / 2, (y2 + y1) / 2);
         }
-        return BaseCircuitElm.lineDistanceSq(x1, y1, x2, y2, gx, gy);
+        // the drawn line, which the mouse sees (setDrawnEnd)
+        int ex = drawnEndMoved ? point2.x : x2;
+        int ey = drawnEndMoved ? point2.y : y2;
+        return BaseCircuitElm.lineDistanceSq(x1, y1, ex, ey, gx, gy);
     }
 
     public void setBbox(int x1, int y1, int x2, int y2) {

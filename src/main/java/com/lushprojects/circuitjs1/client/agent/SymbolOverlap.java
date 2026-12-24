@@ -231,7 +231,8 @@ final class SymbolOverlap {
                 return null;
             }
         }
-        int x1 = elm.getX(), y1 = elm.getY(), x2 = elm.getX2(), y2 = elm.getY2();
+        Point end = elm.getDrawnEnd();
+        int x1 = elm.getX(), y1 = elm.getY(), x2 = end.x, y2 = end.y;
         String geometry = Catalogue.geometryOf(posts, x1, y1, x2, y2);
         if ("two_point".equals(geometry)) {
             Body b = new Body(elm, TWO_POINT, posts);

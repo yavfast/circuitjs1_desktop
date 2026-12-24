@@ -393,7 +393,8 @@ public class CircuitRenderer extends BaseCirSimDelegate {
                 if (ce != circuitEditor.mouseElm || circuitEditor.tempMouseMode != MouseMode.DRAG_POST) {
                     graphics.setColor(Color.gray);
                     graphics.fillOval(ce.getX() - 3, ce.getY() - 3, 7, 7);
-                    graphics.fillOval(ce.getX2() - 3, ce.getY2() - 3, 7, 7);
+                    Point end = ce.getDrawnEnd();
+                    graphics.fillOval(end.x - 3, end.y - 3, 7, 7);
                 } else {
                     ce.drawHandles(graphics, ColorSettings.get().getSelectColor());
                 }

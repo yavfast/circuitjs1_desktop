@@ -3,7 +3,7 @@
 > **Code:** SP_EEM
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-05
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_EEM](./elements-electromechanical.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_EPS](./elements-passives.sp.md)
@@ -115,7 +115,8 @@ contacts.
   Kb, resistance); `inductance`/`J` change re-creates companion Inductor
   with current continuity.
 - `ThreePhaseMotorElm.setEditValue`: coupling coefficient clamped `(0,1)`.
-- `RelayElm`: `poleCount ∈ [1, 4]`; JSON import clamps. `reset()` preserves
+- `RelayElm`: `poleCount >= 1`, no upper limit in the dialog and the text format; JSON import clamps to
+  `[1, 64]`. `reset()` preserves
   `onState` deliberately (comment: "Flip-Flop would be left in a weird
   state otherwise"). Similar preservation in `RelayCoilElm.reset` and
   `RelayContactElm.reset`.
@@ -166,7 +167,7 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 |---|---|
 | Coil broadcast idempotent | repeat setSwitchPositions → same contact states |
 | 3-phase inv. matrix stable | couplingCoef ∈ (0,1) property test |
-| RelayElm poleCount ≤ 4 | assertion |
+| A relay keeps all its poles through JSON | live scenario `saved_pins` |
 
 ### 05_03. Integration Scenarios  {#SP_EEM_05_03}
 
@@ -191,3 +192,4 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 |------|--------|
 | 2026-04-19 | Initial version |
 | 2026-10-05 | RelayCoilElm `setParentList` overrides the base again (SP_AGA §06_01 item 31). |
+| 2026-12-24 | §03_01: JSON import keeps up to 64 poles of a relay; it cut them to four. |

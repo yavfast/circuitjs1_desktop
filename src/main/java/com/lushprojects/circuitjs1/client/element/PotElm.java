@@ -128,9 +128,8 @@ public class PotElm extends CircuitElm implements HasBuiltInSlider, MouseWheelHa
         }
         if (offset == 0)
             offset = (hasFlag(FLAG_FLIP_OFFSET)) ? -gridSize : gridSize;
-        // Consolidate endpoint mutation through ElmGeometry so derived fields (dn,
-        // leads) are consistent
-        geom().setEndpoints(getX(), getY(), newX2, newY2);
+        // the stored end keeps the side and the distance of the wiper
+        geom().setDrawnEnd(newX2, newY2);
         double dn = getDn();
         int bodyLen = 32;
         calcLeads(bodyLen);
@@ -412,6 +411,25 @@ public class PotElm extends CircuitElm implements HasBuiltInSlider, MouseWheelHa
     @Override
     public String[] getJsonPinNames() {
         return new String[] { "a", "b", "wiper" };
+    }
+
+    @Override
+    public void applyJsonPinPositions(java.util.Map<String, java.util.Map<String, Integer>> pins) {
+        super.applyJsonPinPositions(pins);
+        Point wiper = misplacedThirdPin(pins);
+        if (wiper == null) {
+            return;
+        }
+        // The body stays on the line a-b: FLAG_FLIP selects the shorter span of the end.
+        boolean row = getY2() == getY();
+        int ex = row ? getX2() : wiper.x;
+        int ey = row ? wiper.y : getY2();
+        int oldFlags = flags;
+        boolean wide = abs(ex - getX()) > abs(ey - getY());
+        flags = (wide != row) ? (flags | FLAG_FLIP) : (flags & ~FLAG_FLIP);
+        if (!takeEndKeepingSecondPost(ex, ey)) {
+            flags = oldFlags;
+        }
     }
 
     @Override
