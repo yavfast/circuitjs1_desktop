@@ -159,6 +159,11 @@ public class RailElm extends VoltageElm {
             simulator().updateVoltageSource(0, getNode(0), voltSource, getVoltage());
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return true;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return true;
     }

@@ -3,7 +3,7 @@
 > **Code:** C_NET
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 > **Author:** onboard
 >
 > **Depends on:** [C_ELB](./element-base.concept.md), [C_GEO](./geometry.concept.md)
@@ -122,8 +122,9 @@ nodes append after externals with `internal=true`.
 readiness: a wire is "ready" when all its neighbor elements on one side
 are non-wire or already-ready wires. Iterate up to `2 * wireInfoList.size()`
 passes until every wire is resolved; `wire.hasWireInfo=true` tracks
-completion. Circular wire-only loops fail the scan — `warn` (recovery)
-or `stop`.
+completion. When the wires left only wait for each other, one wire of each
+ring is given no current ([SP_NET_02_03](./netlist-graph.sp.md#SP_NET_02_03)); a ring of ideal
+wires is no error.
 
 **Matrix simplification drives `RowInfo`**. `stampCircuit` L755 scans
 rows: a row with no `rsChanges`/`lsChanges`/`dropRow` and exactly one
@@ -137,9 +138,9 @@ recursive). Start from one post of the element under test; recurse
 over `CircuitNode.links` following edges that satisfy the type filter:
 - **INDUCT** — skip `CurrentElm`; match parallel-inductor current within
   1e-10 for grouping.
-- **VOLTAGE** — only `isWireEquivalent()` / `VoltageElm` / `GroundElm`.
+- **VOLTAGE** — only wires, contacts, `VoltageElm`, `GroundElm` and ideal outputs.
 - **SHORT** — only `isWireEquivalent()`.
-- **CAP_V** — `isWireEquivalent()` + `isIdealCapacitor()` + `VoltageElm`.
+- **CAP_V** — wires, contacts, `isIdealCapacitor()`, `VoltageElm` and ideal outputs.
 
 Implicit ground edges honored via `hasGroundConnection(j)`; when visiting
 node 0, iterate `simulator.nodesWithGroundConnection`.
@@ -148,11 +149,15 @@ Static entry `validateElement(sim, ce)`:
 - `InductorElm` with no current path → `ce.reset()` (clears current).
 - `CurrentElm` with no current path → `setBroken(true)`.
 - `VCCSElm` with no output path → `broken=true`.
-- 2-post `VoltageElm` / `RailElm` / `LogicInputElm` in zero-resistance
-  loop → `stop` (strict) or `warn + singularStabilizersActive=true`
-  (recovery).
-- `CapacitorElm`: shorted → `shorted()`; cap-voltage loop →
-  `setSeriesResistance(0.1)` + return false (triggers re-stamp).
+- 2-post `VoltageElm` in a zero-resistance loop, or an ideal output (rail,
+  logic input, output of a gate, chip or op-amp) on ground or on another
+  one → `stop` (strict) or `warn + singularStabilizersActive=true`
+  (recovery), with the element named.
+- Contacts (SPDT, DPDT, cross and MBB switches, ammeters, shared pins of a
+  subcircuit) in a loop of wires → 1 mΩ each, no message.
+- `CapacitorElm`: shorted, and discharged within a time step → `shorted()`;
+  an ideal one in a cap-voltage loop → `setSeriesResistance(0.1)` + return
+  false (triggers re-stamp).
 
 ### 3.2. Edge Cases  {#C_NET_03_02}
 
@@ -161,9 +166,8 @@ Static entry `validateElement(sim, ce)`:
 - **WireInfo.post** is only ever 0 or 1 — silently assumes 2-post wires.
 - **CircuitNode fields are public**; external code holds references by
   index into `nodeList` but must not mutate `links` (simulator-only).
-- **Circular wire dependency** — `calcWireInfo` fails after
-  `2*wireInfoList.size()` passes; in recovery mode, stabilizers
-  engage instead of stopping.
+- **Circular wire dependency** — a ring is cut; the solver is not affected,
+  because all its wires are one node.
 - **FindPathInfo mutates inputs**: `validateElement` both validates
   and repairs; callers must understand this dual role.
 
@@ -194,3 +198,4 @@ Static entry `validateElement(sim, ce)`:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | Validation names the outputs that are shorted; contacts in a loop and rings of wires are no errors (task_20261224_194100_validation-messages) |

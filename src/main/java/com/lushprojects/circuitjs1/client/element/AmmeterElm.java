@@ -166,7 +166,7 @@ public class AmmeterElm extends CircuitElm {
     }
 
     public void stamp() {
-        simulator().stampVoltageSource(getNode(0), getNode(1), voltSource, 0);
+        stampContact(getNode(0), getNode(1), voltSource);
     }
 
     boolean mustShowCurrent() {

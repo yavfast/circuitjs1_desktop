@@ -246,6 +246,11 @@ public class SRAMElm extends ChipElm {
         }
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return false;
+    }
+
     public int getVoltageSourceCount() {
         return dataBits;
     }

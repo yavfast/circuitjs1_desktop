@@ -160,7 +160,7 @@ public class Switch2Elm extends SwitchElm {
     public void stamp() {
         if (position == 2 && hasCenterOff()) // in center?
             return;
-        simulator().stampVoltageSource(getNode(0), getNode(position + 1), voltSource, 0);
+        stampContact(getNode(0), getNode(position + 1), voltSource);
     }
 
     public int getVoltageSourceCount() {

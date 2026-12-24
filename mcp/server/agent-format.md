@@ -123,8 +123,8 @@ Every successful mutation returns `connectivity: {added, cleared, errorCount, wa
 | `post_on_wire_body` | error | a post lies inside a wire segment without being connected to it |
 | `isolated_group` | error | nodes with no path to ground (the simulator would tie them through 100 MΩ) |
 | `source_or_wire_loop` | error | a voltage source or wire loop with no resistance |
-| `ground_path_no_resistance` | error | a rail or logic input connected to ground with no resistance |
-| `wire_loop` | warning | a loop made only of wires (only wire currents are approximated) |
+| `ground_path_no_resistance` | error | a rail, logic input or output (gate, chip, op-amp) connected with no resistance to ground or to another of them |
+| `wire_loop` | warning | a loop made only of wires (one of them is shown without current) |
 | `current_source_no_path` | warning | a current source with no current path (open, or in series with another current source): it drives no current |
 | `overlapping_elements` | warning | two equal elements on the same points, or overlapping collinear wires |
 | `no_ground` | warning | no `Ground` element, and either the simulator assumes ground at a voltage source (`implicitGround`) or no element references ground internally; a circuit referenced only through rails, logic inputs, gates or chips needs none |
@@ -232,7 +232,7 @@ Operation errors: `not_ready`, `unknown_document`, `unknown_type`, `unknown_elem
 
 Warnings and info: `value_adjusted`, `ids_regenerated`, `import_wire_skipped`, `import_setting_invalid`, `import_geometry_adjusted`, `scope_limit` (import), `reserved_label`, `scope_removed` (info); run ends `budget_exhausted`, `settle_timeout`, `stop_trigger`, `cancelled`; text layout (`circuit_layout` only) `text_overlap` (warning) and `text_not_covered` (info).
 
-Solver codes (in run issues, `circuit_diagnostics` events and stops): `singular_matrix`, `source_or_wire_loop`, `ground_path_no_resistance`, `matrix_error`, `analysis_failed` and `convergence_failed` are errors (results not physically meaningful); `wire_loop` is a warning (only wire currents are approximated); `solver_stop` (other stops, error) and `solver_warning` (other warnings). The simulator recovers from non-convergence and keeps going, so these arrive while a run continues; the culprit element is in `elements`.
+Solver codes (in run issues, `circuit_diagnostics` events and stops): `singular_matrix`, `source_or_wire_loop`, `ground_path_no_resistance`, `matrix_error`, `analysis_failed` and `convergence_failed` are errors (results not physically meaningful); `wire_loop` is a warning (one wire is shown without current); `solver_stop` (other stops, error) and `solver_warning` (other warnings). The simulator recovers from non-convergence and keeps going, so these arrive while a run continues; the culprit element is in `elements`.
 
 ## 14. Workflow
 

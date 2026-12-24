@@ -233,10 +233,10 @@ public class CrossSwitchElm extends SwitchElm {
         int i;
         if (position == 0) {
             for (i = 0; i != poleCount; i++)
-                simulator().stampVoltageSource(getNode(i * 2), getNode(i * 2 + 1), voltageSources[i], 0);
+                stampContact(getNode(i * 2), getNode(i * 2 + 1), voltageSources[i]);
         } else {
             for (i = 0; i != poleCount; i++)
-                simulator().stampVoltageSource(getNode(i * 2), getNode(3 - i * 2), voltageSources[i], 0);
+                stampContact(getNode(i * 2), getNode(3 - i * 2), voltageSources[i]);
         }
     }
 

@@ -898,6 +898,8 @@
 "voltmeter"="вольтметр"
 "wire"="провод"
 "wire loop detected"="wire loop detected"
+"Path to ground with no resistance!"="Выход или источник замкнут на землю без сопротивления!"
+"Outputs or voltage sources joined with no resistance!"="Выходы или источники напряжения соединены без сопротивления!"
 "write"="запись"
 "zener"="диод Зендера"
 "Zener diode"="стабилитрон"

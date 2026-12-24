@@ -530,6 +530,11 @@ public abstract class ChipElm extends CircuitElm {
         return false;
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return pins[n].output && getVoltageSourceCount() > 0;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return pins[n1].output;
     }

@@ -198,6 +198,11 @@ public class SweepElm extends CircuitElm {
         return 1;
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return true;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return true;
     }

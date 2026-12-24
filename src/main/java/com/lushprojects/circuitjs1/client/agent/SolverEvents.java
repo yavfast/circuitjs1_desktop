@@ -23,6 +23,7 @@ final class SolverEvents {
         "Singular matrix!",
         "Voltage source/wire loop with no resistance!",
         "Path to ground with no resistance!",
+        "Outputs or voltage sources joined with no resistance!",
         "wire loop detected",
         "Convergence failed!",
         "Failed to analyze circuit",
@@ -31,6 +32,7 @@ final class SolverEvents {
     private static final IssueCode[] CODES = {
         IssueCode.SINGULAR_MATRIX,
         IssueCode.SOURCE_OR_WIRE_LOOP,
+        IssueCode.GROUND_PATH_NO_RESISTANCE,
         IssueCode.GROUND_PATH_NO_RESISTANCE,
         IssueCode.WIRE_LOOP,
         IssueCode.CONVERGENCE_FAILED,
@@ -140,9 +142,9 @@ final class SolverEvents {
             case SOURCE_OR_WIRE_LOOP:
                 return "Add resistance to the loop or remove the wire that shorts the source.";
             case GROUND_PATH_NO_RESISTANCE:
-                return "Add resistance between the rail or logic input and ground.";
+                return "Add resistance in the path, or disconnect the rail, logic input or output from ground or from the other source.";
             case WIRE_LOOP:
-                return "Remove the redundant wire; only wire currents are approximated.";
+                return "Remove the redundant wire if its current matters; it is shown without current.";
             case CONVERGENCE_FAILED:
                 return "Reduce the maximum time step, add series resistance or check the named element's parameters.";
             case ANALYSIS_FAILED:

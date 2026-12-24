@@ -335,6 +335,11 @@ public abstract class GateElm extends CircuitElm {
         return false;
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return n == inputCount;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return (n1 == inputCount);
     }

@@ -266,6 +266,7 @@
 - **Return trigger:** the next change to validation / `FindPathInfo`.
 - **Relevant docs:** [C_NET](../../docs/netlist-graph.concept.md) · [C_SIM](../../docs/simulator-engine.concept.md)
 - **Notes:** Keep the recovery mode (`warn` plus stabilizers). Together with TD_20261005_155200_cappar-retry-limit, which waits for the same trigger.
+- **Status note:** done on 2026-12-24 in [task_20261224_194100_validation-messages](../tasks/task_20261224_194100_validation-messages.md) ([SP_NET_02_04](../../docs/netlist-graph.sp.md#SP_NET_02_04), [SP_ELB_02_07](../../docs/element-base.sp.md#SP_ELB_02_07)).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

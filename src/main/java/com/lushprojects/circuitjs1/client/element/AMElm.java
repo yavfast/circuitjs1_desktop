@@ -140,6 +140,11 @@ public class AMElm extends CircuitElm {
         return getNodeVoltage(0);
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return true;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return true;
     }

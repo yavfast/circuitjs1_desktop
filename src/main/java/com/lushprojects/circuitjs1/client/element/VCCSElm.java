@@ -301,6 +301,11 @@ public class VCCSElm extends ChipElm {
         return comparePair(inputCount, inputCount + 1, n1, n2);
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return false;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return false;
     }

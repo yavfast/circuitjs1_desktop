@@ -3,7 +3,7 @@
 > **Code:** SP_NET
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-05
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_NET](./netlist-graph.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_GEO](./geometry.sp.md)
@@ -80,10 +80,13 @@ Type constants: `INDUCT=1`, `VOLTAGE=2`, `SHORT=3`, `CAP_V=4`.
 | Field | Type | Description |
 |-------|------|-------------|
 | simulator | CircuitSimulator | back-ref for node lookup |
-| visited | boolean[] | size = nodeList.size() |
+| visited | int[] (static) | node → number of the last search that visited it; one array for all searches |
 | dest | int | target node |
 | firstElm | CircuitElm | element under validation |
 | type | int | filter mode |
+| contactPost1, contactPost2 | int | SHORT: the contact under test; other contacts of firstElm may be in the loop |
+| outputPost | int | VOLTAGE: the output under test; another output of firstElm may be joined to it |
+| throughOutput | boolean | result: the path ended at the ideal output of an element |
 
 ## 02. Contracts  {#SP_NET_02}
 
@@ -125,37 +128,54 @@ Processing:
 ### 02_03. calcWireInfo readiness ordering  {#SP_NET_02_03}
 
 Processing:
-    maxPasses = 2 * wireInfoList.size()
-    FOR pass in 1..maxPasses:
-        progress = false
-        FOR each wi in wireInfoList not yet resolved:
-            partition wi.wire's node links by post 0 vs post 1
-            pick side whose neighbors are all non-wire OR already hasWireInfo
-            IF chosen: wi.post = side; wi.neighbors = list; wi.wire.hasWireInfo = true; progress=true
-        IF NOT progress: return false       // circular
-    return true
+    FOR each wi in wireInfoList, a wire that is not ready goes to the end of the list:
+        partition wi.wire's node links by post 0 vs post 1
+        pick side whose neighbors are all non-wire OR already hasWireInfo
+        IF chosen: wi.post = side; wi.neighbors = list; wi.wire.hasWireInfo = true
+        IF every wire left was tried since the last one resolved: cutWireRings()
+
+`cutWireRings`: the wires left form rings, or wait for one. The current around a ring of ideal
+wires is arbitrary and the ring is one node of the matrix, so one wire of each ring gets no
+current (no neighbors). The wires left are edges between their end points; all grounds share one
+point, and so do the labeled nodes with one text. An edge whose ends are joined already closes a
+ring and is cut (union-find, grounds and labels first, so that a wire is cut if possible). Only
+such a wire may be cut: the wire between two rings carries a real current. What stays has no
+ring and resolves.
+
+Each cut wire is the solver event "wire loop detected" (`wire_loop` of the Agent API). The user
+gets no message, because voltages and all other currents are right.
 
 ### 02_04. FindPathInfo.validateElement  {#SP_NET_02_04}
 
 Purpose: validate + repair one element.
 
-Processing:
-    SWITCH ce:
-      InductorElm:
+Processing (each case that applies to ce):
+    InductorElm:
         fp = new FindPathInfo(sim, INDUCT, ce, ce.nodes[1])
-        IF NOT fp.findPath(ce.nodes[0]): ce.reset(); return true
-      CurrentElm:
-        fp = INDUCT without elm-match; IF no path: ce.setBroken(true); return true
-      VCCSElm:
+        IF NOT fp.findPath(ce.nodes[0]): ce.reset()
+    CurrentElm:
+        fp = INDUCT without elm-match; IF no path: ce.setBroken(true)
+    VCCSElm:
         fp over output-current path; IF none: ce.broken = true
-      2-post VoltageElm:
-        fp = VOLTAGE; IF loop found: sim.stop("Voltage source/wire loop", ce) OR warn + singularStabilizersActive=true
-      RailElm / LogicInputElm:
-        fp = SHORT to ground; same stop/warn behavior
-      CapacitorElm:
-        fp = SHORT: IF shorted: ce.shorted(); return true
-        fp = CAP_V: IF cap-V loop: ce.setSeriesResistance(0.1); return false
-      default: return true
+    2-post VoltageElm:
+        fp = VOLTAGE; IF loop found: fault "Voltage source/wire loop with no resistance!"
+    each post j with ce.isIdealOutput(j) (SP_ELB_02_07: rail, logic input, output of a gate, chip or op-amp):
+        fp = VOLTAGE from the post to ground
+        IF the path ends at a ground or a source to ground: fault "Path to ground with no resistance!"
+        IF it ends at another ideal output (not at another pin of a subcircuit on the same inner node): fault "Outputs or voltage sources joined with no resistance!"
+    an element with contacts (SP_ELB_02_07) that is not a removable wire:
+        fp = SHORT from one post of the contact to the other, other contacts of ce included
+        ce.setInWireLoop(loop found)       // no fault: the contact gets 1 mΩ and shares the current
+    CapacitorElm:
+        fp = SHORT: IF shorted AND series resistance * capacitance < maxTimeStep: ce.shorted()
+                    // the charge is gone within a step; a longer discharge is simulated
+        ELSE IF series resistance = 0:
+            fp = CAP_V: IF loop of ideal capacitors, sources and ideal outputs: ce.setSeriesResistance(0.1); return false
+    return true
+
+- **Fault.** Under recovery: `sim.warn(message, ce)`, stabilizers on, return true; else `sim.stop`, return false. The element is drawn in red, last ([SP_EDI_02_04](./canvas-editor.sp.md#SP_EDI_02_04)). A later message of the same analysis (singular matrix, no convergence) is recorded and does not replace the shown one, which names the cause.
+- **One pass.** `validateCircuit` goes on after a repaired capacitor and asks for one new analysis for all of them. A capacitor with resistance is never repaired, so the analyses end.
+- **Limit.** Contacts inside a subcircuit are not checked for loops; a loop there still gives an unnamed matrix message.
 
 ## 03. Validation Rules  {#SP_NET_03}
 
@@ -185,14 +205,17 @@ Per analyze pass:
 | makeNodeList | simple RC | 2 nodes (+ ground), links populated |
 | calcWireInfo | linear wire chain | neighbors resolved in ≤ n passes |
 | validateElement (inductor no path) | floating inductor | ce.reset() called; returns true |
-| validateElement (cap loop) | cap in voltage loop | seriesResistance=0.1; returns false (re-stamp) |
+| validateElement (cap loop) | ideal cap in voltage loop | seriesResistance=0.1; returns false (re-stamp) |
+| validateElement (cap with resistance) | cap across a battery | unchanged; the circuit runs |
+| validateElement (output) | gate output on ground | warning that names the gate |
+| validateElement (contacts) | two SPDT switches in parallel | no warning; each carries half of the current |
 
 ### 05_02. Invariant Checks  {#SP_NET_05_02}
 
 | Invariant | Verification |
 |-----------|-------------|
 | node 0 ground | nodeList.get(0) after setGroundNode |
-| circular wires detected | calcWireInfo returns false after 2n passes |
+| rings of wires cut | live scenario `wiring_faults`: the bridge between two rings carries its current in any order of the wires |
 | RowInfo ROW_CONST implies dropRow | for each i: type==ROW_CONST ⇒ dropRow |
 | WireInfo.post ∈ {0,1} | assert per entry |
 
@@ -218,3 +241,4 @@ Per analyze pass:
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-05 | §02_01: a merge re-points the smaller key group (was a scan of the whole node map per merge; PL_AGA backlog "importCircuit scales"). |
+| 2026-12-24 | §02_03 a ring of wires is cut at a wire that closes it, without a message; §02_04 ideal outputs, contacts in a loop, capacitors with resistance left alone, one pass (task_20261224_194100_validation-messages) |

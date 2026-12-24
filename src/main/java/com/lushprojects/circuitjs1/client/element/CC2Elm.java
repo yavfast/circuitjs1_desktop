@@ -97,6 +97,11 @@ public class CC2Elm extends ChipElm {
         return 3;
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return false;
+    }
+
     public int getVoltageSourceCount() {
         return 1;
     }

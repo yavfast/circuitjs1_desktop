@@ -3,7 +3,7 @@
 > **Code:** SP_SIM
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-05
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_SIM](./simulator-engine.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_MDS](./math-dsp.sp.md), [SP_SHM](./shared-models.sp.md)
@@ -136,7 +136,8 @@ document's mode ([SP_SLV_02_05]) → if linear: factor once.
 Errors:
 | Code | Condition | Guidance |
 |------|-----------|----------|
-| WIRE_LOOP | circular wire chain | warn (recovery) or stop |
+| WIRE_LOOP | ring of wires | one wire of it gets no current; event only, no message ([SP_NET_02_03](./netlist-graph.sp.md#SP_NET_02_03)) |
+| WIRING_FAULT | source loop, or an output on ground or on another source ([SP_NET_02_04](./netlist-graph.sp.md#SP_NET_02_04)) | warn with the element (recovery) or stop |
 | MATRIX_ERROR | reduction pivot-not-found ([SP_SLV_02_04]) | stop or enable stabilizers |
 | SINGULAR | factor returns a SingularityReport ([SP_SLV_01_09]; dense or sparse path) | enable stabilizers → restamp; escalate panic 3 on persistent fail |
 
@@ -295,3 +296,4 @@ decrements by 1 after 30 calm frames.
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-05 | §02_02: `analyseNodes` (node allocation without the stamp), linear `findUnconnectedNodes` (PL_AGA backlog "importCircuit scales"). |
 | 2026-10-05 | PL_SLV delivered: §01_01 Matrix fields replaced by `linearSystem` (SP_SLV), §02_02 stamp order and errors, §02_03 Newton pseudocode, §02_05 reset and §05_02 invariant name the solver operations. |
+| 2026-12-24 | §02_02 errors: a ring of wires is no warning; wiring faults name the element (task_20261224_194100_validation-messages) |

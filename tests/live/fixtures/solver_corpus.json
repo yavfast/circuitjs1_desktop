@@ -825,6 +825,23 @@
     "gnd": 0
    }
   },
+  "cappar.txt": {
+   "run": "span_reached",
+   "t": 0.0010000000000000022,
+   "maxStep": 5e-06,
+   "nets": {
+    "$1": 4.999999479756429,
+    "$2": 4.835515725380109,
+    "$3": 5,
+    "$4": 4.833438538885097,
+    "$5": 4.833438538885097,
+    "$6": -5.202435708895337e-07,
+    "$7": 4.835515725380108,
+    "$8": 5,
+    "$9": 4.999999479756429,
+    "gnd": 0
+   }
+  },
   "capseries.txt": {
    "run": "span_reached",
    "t": 0.0010000000000000022,
@@ -5295,7 +5312,6 @@
   "bandnoise.txt": "noise source",
   "butter10hiaud.txt": "noise source",
   "butter10loaud.txt": "noise source",
-  "cappar.txt": "budget_exhausted",
   "cc2imp.txt": "nondeterministic",
   "cc2impn.txt": "nondeterministic",
   "comb.txt": "noise source",

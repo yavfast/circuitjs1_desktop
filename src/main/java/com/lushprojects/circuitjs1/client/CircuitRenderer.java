@@ -444,8 +444,9 @@ public class CircuitRenderer extends BaseCirSimDelegate {
 
     private void drawElements(Graphics graphics, CircuitSimulator simulator) {
         perfmon.startContext("elm.draw()");
-        // the element that stopped the simulation comes last, so that nothing hides it
-        drawElementList(graphics, simulator.elmList, simulator.stopMessage != null ? simulator.stopElm : null);
+        // the element that stopped the simulation, or that a wiring warning names, comes last, so
+        // that nothing hides it
+        drawElementList(graphics, simulator.elmList, simulator.getFaultElm());
         perfmon.stopContext();
 
         drawPart(graphics, "posts", () -> drawPosts(graphics, simulator));

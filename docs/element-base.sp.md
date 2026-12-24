@@ -206,6 +206,14 @@ JSON:
 - **An external pin on a node that no inner element uses** is accepted only when another pin is on that node; ground (node 0) is never a pin.
 - **Contains itself.** An inner subcircuit is built from its saved state, which is finite, so a definition that names itself ends in a load error of that element, not in endless building. Create Subcircuit cannot make one: an inner model of the new name moves to a free name ([SP_SHM_02_07](./shared-models.sp.md#SP_SHM_02_07)).
 
+### 02_07. Ideal outputs and contacts  {#SP_ELB_02_07}
+
+What the validation of a circuit ([SP_NET_02_04](./netlist-graph.sp.md#SP_NET_02_04)) asks an element:
+
+- **`isIdealOutput(n)`** — true when the element stamps an ideal voltage source from ground to post n: rails, logic inputs, AM, FM and sweep sources, gates, inverters, Schmitt triggers, delay buffers, op-amps, and the output pins of chips (of a VCO also R2, which holds 5 V). False for outputs with a resistance or a high-impedance state (tri-state buffer and custom logic with tri-state outputs, SRAM, phase comparator, timer) and for controlled sources, whose output lies between two posts. A subcircuit has the ideal outputs of its parts.
+- **`isContact(n1, n2)`**, n1 < n2 — the posts are joined by a 0 V source of the element, not by way of a third post. An element stamps it by `stampContact(node1, node2, source)`, which adds 1 mΩ while `setInWireLoop(true)` holds: contacts in parallel then share the current, where ideal ones have no single solution.
+- A new element with a source to ground at a post, or with a 0 V source between posts, follows these rules.
+
 ## 03. Validation Rules  {#SP_ELB_03}
 
 ### 03_01. Input Validation  {#SP_ELB_03_01}
@@ -333,3 +341,4 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | §01_05 `setDrawnEnd`: the stored endpoint is no longer replaced by the drawn one; §02_05 same pins after a load, pins that follow the properties, JSON without `_endpoint` (task_20261224_133457_json-small-parts) |
 | 2026-12-24 | §02_06 elements inside a composite: no geometry, pins on one inner node, inner wires; §02_02 `hasWires`, `isWireBetween` (task_20261224_144800_subcircuit-inner) |
+| 2026-12-24 | §02_07 (new) ideal outputs and contacts (task_20261224_194100_validation-messages) |

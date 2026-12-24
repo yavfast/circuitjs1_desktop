@@ -7,8 +7,6 @@ import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.CurrentElm;
 import com.lushprojects.circuitjs1.client.element.GroundElm;
 import com.lushprojects.circuitjs1.client.element.InductorElm;
-import com.lushprojects.circuitjs1.client.element.LogicInputElm;
-import com.lushprojects.circuitjs1.client.element.RailElm;
 import com.lushprojects.circuitjs1.client.element.VCCSElm;
 import com.lushprojects.circuitjs1.client.element.VoltageElm;
 
@@ -18,11 +16,29 @@ public class FindPathInfo {
     static final int SHORT = 3;
     static final int CAP_V = 4;
 
+    private static final String SOURCE_LOOP = "Voltage source/wire loop with no resistance!";
+    private static final String GROUND_PATH = "Path to ground with no resistance!";
+    private static final String OUTPUTS_JOINED = "Outputs or voltage sources joined with no resistance!";
+
+    /** @return true for a message of the validation that names the element to mend */
+    static boolean isWiringFault(String messageKey) {
+        return SOURCE_LOOP.equals(messageKey) || GROUND_PATH.equals(messageKey) || OUTPUTS_JOINED.equals(messageKey);
+    }
+
     CircuitSimulator simulator;
-    boolean[] visited;
+    // node -> the last search that visited it: every output of a circuit makes a search
+    private static int[] visited = new int[0];
+    private static int searches;
+    private final int search = ++searches;
     int dest;
     CircuitElm firstElm;
     int type;
+    // the contact of firstElm under test (SHORT): its other contacts may be part of the loop
+    int contactPost1 = -1, contactPost2 = -1;
+    // the output of firstElm under test (VOLTAGE): another one may be joined to it
+    int outputPost = -1;
+    // the path to ground went through the output of another element, not through a ground
+    boolean throughOutput;
 
     // State object to help find loops in circuit subject to various conditions (depending on type_)
     // elm_ = source and destination element.  dest_ = destination node.
@@ -31,7 +47,9 @@ public class FindPathInfo {
         dest = dest_;
         type = type_;
         firstElm = elm_;
-        visited = new boolean[simulator.nodeList.size()];
+        if (visited.length < simulator.nodeList.size()) {
+            visited = new int[simulator.nodeList.size() * 2];
+        }
     }
 
     // look through circuit for loop starting at node n1 of firstElm, for a path back to
@@ -42,11 +60,11 @@ public class FindPathInfo {
         }
 
         // depth first search, don't need to revisit already visited nodes!
-        if (visited[n1]) {
+        if (visited[n1] == search) {
             return false;
         }
 
-        visited[n1] = true;
+        visited[n1] = search;
         CircuitNode cn = simulator.getCircuitNode(n1);
         if (cn == null) {
             return false;
@@ -69,7 +87,10 @@ public class FindPathInfo {
 
     boolean checkElm(int n1, CircuitElm ce) {
         if (ce == firstElm) {
-            return false;
+            return (contactPost1 >= 0 && checkOtherContacts(n1, ce)) || (outputPost >= 0 && checkIdealOutputs(n1, ce));
+        }
+        if ((type == VOLTAGE || type == CAP_V) && checkIdealOutputs(n1, ce)) {
+            return true;
         }
         if (type == INDUCT) {
             // inductors need a path free of current sources
@@ -144,6 +165,81 @@ public class FindPathInfo {
         return false;
     }
 
+    // rails, logic inputs and the outputs of gates, chips and op-amps are voltage sources to ground
+    private boolean checkIdealOutputs(int n1, CircuitElm ce) {
+        for (int j = 0; j < ce.getPostCount(); j++) {
+            // several pins of a subcircuit may lead out of the one output under test
+            if (!ce.isIdealOutput(j) || (ce == firstElm && (j == outputPost || ce.isWireBetween(j, outputPost)))) {
+                continue;
+            }
+            if (n1 == 0 && findPath(ce.getNode(j))) {
+                return true;
+            }
+            if (ce.getNode(j) == n1 && findPath(0)) {
+                throughOutput = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // the poles of a switch may be wired in parallel
+    private boolean checkOtherContacts(int n1, CircuitElm ce) {
+        for (int j = 0; j < ce.getPostCount(); j++) {
+            for (int k = j + 1; k < ce.getPostCount(); k++) {
+                if ((j == contactPost1 && k == contactPost2) || !ce.isContact(j, k)) {
+                    continue;
+                }
+                if ((ce.getNode(j) == n1 && findPath(ce.getNode(k)))
+                        || (ce.getNode(k) == n1 && findPath(ce.getNode(j)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // does a contact of ce close a loop made of wires and contacts only?
+    private static boolean isInWireLoop(CircuitSimulator simulator, CircuitElm ce) {
+        for (int j = 0; j < ce.getPostCount(); j++) {
+            for (int k = j + 1; k < ce.getPostCount(); k++) {
+                if (!ce.isContact(j, k)) {
+                    continue;
+                }
+                FindPathInfo fpi = new FindPathInfo(simulator, FindPathInfo.SHORT, ce, ce.getNode(k));
+                fpi.contactPost1 = j;
+                fpi.contactPost2 = k;
+                if (fpi.findPath(ce.getNode(j))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // is there a way from one post of ce to the other? A search that starts at ground looks at every
+    // rail and output of the circuit, so it starts at the other end.
+    private static boolean hasLoop(CircuitSimulator simulator, int type, CircuitElm ce) {
+        int start = ce.getNode(0) == 0 ? 1 : 0;
+        return new FindPathInfo(simulator, type, ce, ce.getNode(1 - start)).findPath(ce.getNode(start));
+    }
+
+    // Under recovery the simulation goes on with stabilizers, and the culprit is named.
+    private static boolean reportFault(CircuitSimulator simulator, String message, CircuitElm ce) {
+        if (simulator.nonConvergenceRecoveryEnabled) {
+            simulator.warn(message, ce);
+            simulator.singularStabilizersActive = true;
+            return true;
+        }
+        simulator.stop(message, ce);
+        return false;
+    }
+
+    /**
+     * [SP_NET_02_04] Validates and repairs one element.
+     *
+     * @return false when the circuit has to be analysed again, or the simulation was stopped
+     */
     public static boolean validateElement(CircuitSimulator simulator, CircuitElm ce) {
         // look for inductors with no current path
         if (ce instanceof InductorElm) {
@@ -169,49 +265,45 @@ public class FindPathInfo {
         // look for voltage source or wire loops.  we do this for voltage sources
         if (ce.getPostCount() == 2) {
             if (ce instanceof VoltageElm) {
-                FindPathInfo fpi = new FindPathInfo(simulator, FindPathInfo.VOLTAGE, ce, ce.getNode(1));
-                if (fpi.findPath(ce.getNode(0))) {
-                    if (simulator.nonConvergenceRecoveryEnabled) {
-                        simulator.warn("Voltage source/wire loop with no resistance!", ce);
-                        simulator.singularStabilizersActive = true;
-                        return true;
-                    }
-                    simulator.stop("Voltage source/wire loop with no resistance!", ce);
-                    return false;
+                if (hasLoop(simulator, FindPathInfo.VOLTAGE, ce)) {
+                    return reportFault(simulator, SOURCE_LOOP, ce);
                 }
             }
         }
 
-        // look for path from rail to ground
-        if (ce instanceof RailElm || ce instanceof LogicInputElm) {
-            FindPathInfo fpi = new FindPathInfo(simulator, FindPathInfo.VOLTAGE, ce, ce.getNode(0));
-            if (fpi.findPath(0)) {
-                if (simulator.nonConvergenceRecoveryEnabled) {
-                    simulator.warn("Path to ground with no resistance!", ce);
-                    simulator.singularStabilizersActive = true;
-                    return true;
-                }
-                simulator.stop("Path to ground with no resistance!", ce);
-                return false;
+        // look for a path from a rail, a logic input or an output to ground or to another of them
+        for (int j = 0; j < ce.getPostCount(); j++) {
+            if (!ce.isIdealOutput(j)) {
+                continue;
+            }
+            FindPathInfo fpi = new FindPathInfo(simulator, FindPathInfo.VOLTAGE, ce, 0);
+            fpi.outputPost = j;
+            if (fpi.findPath(ce.getNode(j))) {
+                return reportFault(simulator, fpi.throughOutput ? OUTPUTS_JOINED : GROUND_PATH, ce);
             }
         }
+
+        // contacts in a loop share the current by a small resistance: without it the matrix is
+        // singular, though nothing is wrong with the circuit
+        ce.setInWireLoop(ce.hasWires() && !ce.isRemovableWire() && isInWireLoop(simulator, ce));
 
         // look for shorted caps, or caps w/ voltage but no R
         if (ce instanceof CapacitorElm) {
-            FindPathInfo fpi = new FindPathInfo(simulator, FindPathInfo.SHORT, ce, ce.getNode(1));
-            if (fpi.findPath(ce.getNode(0))) {
-                console(ce + " shorted");
-                ((CapacitorElm) ce).shorted();
-            } else {
-                fpi = new FindPathInfo(simulator, FindPathInfo.CAP_V, ce, ce.getNode(1));
-                if (fpi.findPath(ce.getNode(0))) {
-                    // loop of ideal capacitors; set a small series resistance to avoid
-                    // oscillation in case one of them has voltage on it
-                    ((CapacitorElm) ce).setSeriesResistance(.1);
-
-                    // return false to re-stamp the circuit
-                    return false;
+            CapacitorElm cap = (CapacitorElm) ce;
+            if (hasLoop(simulator, FindPathInfo.SHORT, ce)) {
+                // the charge is gone within a step; a longer discharge is simulated
+                if (cap.getSeriesResistance() * cap.getCapacitance() < simulator.maxTimeStep) {
+                    console(ce + " shorted");
+                    cap.shorted();
                 }
+            } else if (cap.isIdealCapacitor() && hasLoop(simulator, FindPathInfo.CAP_V, ce)) {
+                // loop of ideal capacitors; set a small series resistance to avoid
+                // oscillation in case one of them has voltage on it
+                cap.setSeriesResistance(.1);
+
+                // return false to re-stamp the circuit. A capacitor with resistance must not come
+                // here: asking for another analysis on its behalf would never end.
+                return false;
             }
         }
 

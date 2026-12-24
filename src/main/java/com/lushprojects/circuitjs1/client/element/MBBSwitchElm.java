@@ -166,12 +166,11 @@ public class MBBSwitchElm extends SwitchElm {
     }
 
     public void stamp() {
-        CircuitSimulator simulator = simulator();
         int vs = 0;
         if (both || position == 0)
-            simulator.stampVoltageSource(getNode(0), getNode(1), voltSources[vs++], 0);
+            stampContact(getNode(0), getNode(1), voltSources[vs++]);
         if (both || position == 2)
-            simulator.stampVoltageSource(getNode(0), getNode(2), voltSources[vs++], 0);
+            stampContact(getNode(0), getNode(2), voltSources[vs++]);
     }
 
     // connection is implemented by voltage source with voltage = 0.
@@ -200,6 +199,11 @@ public class MBBSwitchElm extends SwitchElm {
         if (both)
             return true;
         return comparePair(n1, n2, 0, 1 + position / 2);
+    }
+
+    @Override
+    public boolean isContact(int n1, int n2) {
+        return n1 == 0 && getConnection(n1, n2);
     }
 
     // do not optimize out, even though isWireEquivalent() is true (because it may

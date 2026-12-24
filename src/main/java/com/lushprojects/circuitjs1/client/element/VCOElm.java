@@ -125,6 +125,11 @@ public class VCOElm extends ChipElm {
         return 6;
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return n == 1 || n == 5; // the output, and the 5 V source at R2
+    }
+
     public int getVoltageSourceCount() {
         return 3;
     }

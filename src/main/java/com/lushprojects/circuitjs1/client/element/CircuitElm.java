@@ -1408,6 +1408,33 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return false;
     }
 
+    /**
+     * [SP_ELB_02_07] An ideal voltage source holds post n against ground, as in a rail, a logic
+     * input or the output of a gate: joined to ground or to another such post, it has no solution.
+     */
+    public boolean isIdealOutput(int n) {
+        return false;
+    }
+
+    /** Posts n1 &lt; n2 are joined by a wire that is a 0 V source of this element, not by way of a third post. */
+    public boolean isContact(int n1, int n2) {
+        return isWireBetween(n1, n2);
+    }
+
+    /** Resistance of a contact that closes a loop of wires, where an ideal one has no definite current. */
+    private static final double LOOP_CONTACT_RESISTANCE = 1e-3;
+    private boolean inWireLoop;
+
+    /** Set by the validation of each analysis, before the stamp. */
+    public void setInWireLoop(boolean inLoop) {
+        inWireLoop = inLoop;
+    }
+
+    /** Stamps the contact between two nodes of this element ({@link #isContact}). */
+    void stampContact(int n1, int n2, int vs) {
+        simulator().stampWire(n1, n2, vs, inWireLoop ? LOOP_CONTACT_RESISTANCE : 0);
+    }
+
     public boolean isIdealCapacitor() {
         return false;
     }

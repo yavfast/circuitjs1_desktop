@@ -111,6 +111,11 @@ public class CustomLogicElm extends ChipElm {
     }
 
     @Override
+    public boolean isIdealOutput(int n) {
+        return pins[n].output && !hasTriState();
+    }
+
+    @Override
     public int getVoltageSourceCount() {
         return outputCount;
     }

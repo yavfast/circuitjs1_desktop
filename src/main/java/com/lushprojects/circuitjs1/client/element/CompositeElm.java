@@ -274,6 +274,19 @@ public abstract class CompositeElm extends CircuitElm {
         return innerNode(n1) == innerNode(n2);
     }
 
+    @Override
+    public boolean isContact(int n1, int n2) {
+        return n1 != n2 && sharedPost[n2] == n1;
+    }
+
+    @Override
+    public boolean isIdealOutput(int n) {
+        for (CircuitNodeLink link : compNodeList.get(innerNode(n)).links)
+            if (link.num < link.elm.getPostCount() && link.elm.isIdealOutput(link.num))
+                return true;
+        return false;
+    }
+
     public boolean nonLinear() {
         for (int i = 0; i < compElmList.size(); i++)
             if (compElmList.get(i).nonLinear())
@@ -458,7 +471,7 @@ public abstract class CompositeElm extends CircuitElm {
                 boolean closed = vsr.elm.isRemovableWire();
                 simulator().stampWire(closed ? vsr.elm.getNode(0) : 0, closed ? vsr.elm.getNode(1) : 0, vsr.vsNode);
             } else
-                simulator().stampWire(nodes[sharedPost[vsr.post]], nodes[vsr.post], vsr.vsNode);
+                stampContact(nodes[sharedPost[vsr.post]], nodes[vsr.post], vsr.vsNode);
         }
     }
 

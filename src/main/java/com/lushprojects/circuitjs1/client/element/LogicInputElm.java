@@ -154,6 +154,11 @@ public class LogicInputElm extends SwitchElm {
         arr[2] = "I = " + getCurrentText(getCurrent());
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return true;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return true;
     }

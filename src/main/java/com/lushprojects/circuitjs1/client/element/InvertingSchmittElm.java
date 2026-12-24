@@ -214,6 +214,11 @@ public class InvertingSchmittElm extends CircuitElm {
         return false;
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return n == 1;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return (n1 == 1);
     }

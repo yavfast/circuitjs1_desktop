@@ -612,9 +612,10 @@ final class Connectivity {
             }
             String message = code == IssueCode.WIRE_LOOP
                     ? "The last analysis found a loop made only of wires" + (culprit != null ? " at " + culprit : "")
-                            + "; wire currents are approximated."
-                    : "The last analysis found a path with no resistance from " + (culprit != null ? culprit : "a rail or logic input")
-                            + " to ground.";
+                            + "; that wire is shown without current."
+                    : "The last analysis found a path with no resistance from "
+                            + (culprit != null ? culprit : "a rail, logic input or output")
+                            + (e.key.startsWith("Path to ground") ? " to ground." : " to another voltage source or output.");
             Issue issue = Issue.of(code, SolverEvents.severityOf(code, e.stop), message, SolverEvents.hintFor(code));
             if (culprit != null) {
                 issue.elements(culprit);

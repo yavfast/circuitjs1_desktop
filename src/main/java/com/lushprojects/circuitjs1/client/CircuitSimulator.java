@@ -21,6 +21,7 @@ import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Vector;
 
@@ -186,6 +187,14 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         return stopElm;
     }
 
+    /** @return the element to point at: the one that stopped the simulation, or that a wiring warning names; null for none */
+    CircuitElm getFaultElm() {
+        if (stopMessage != null) {
+            return stopElm;
+        }
+        return FindPathInfo.isWiringFault(warningKey) ? warningElm : null;
+    }
+
     /**
      * @return true while the non-convergence recovery is engaged for this document: a panic level
      *         above 0 (convergence stabilisers) or the singular-matrix stabilisers active
@@ -216,6 +225,9 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     public void warn(String message, CircuitElm ce) {
         String ls = Locale.LS(message);
         recordEvent(message, ls, false, ce);
+        if (FindPathInfo.isWiringFault(warningKey) && !FindPathInfo.isWiringFault(message)) {
+            return; // what follows from the wiring fault must not hide the message that names its cause
+        }
         if (warningMessage == null || !warningMessage.equals(ls) || warningElm != ce) {
             warningMessage = ls;
             warningKey = message;
@@ -468,7 +480,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
 
     private static final ArrayList<CircuitNodeLink> EMPTY_LINKS = new ArrayList<>();
 
-    boolean calcWireInfo() {
+    void calcWireInfo() {
         int moved = 0;
         // the neighbour lookups of each node, built on first use (same neighbours, same order)
         HashMap<CircuitNode, NodeLinks> linkIndex = new HashMap<>();
@@ -553,24 +565,83 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                 // no, so move to the end of the list and try again later
                 wireInfoList.add(wireInfoList.remove(i--));
                 moved++;
-                if (moved > wireInfoList.size() * 2) {
-                    // Circular dependency in wire current calculation. Don't stop the sim;
-                    // pick an arbitrary post to break the loop and approximate currents.
-                    if (nonConvergenceRecoveryEnabled) {
-                        warn("wire loop detected (approximating wire currents)", wire);
-                        wi.neighbors = neighbors0;
-                        wi.post = 0;
-                        wire.hasWireInfo = true;
-                        moved = 0;
-                        continue;
-                    }
-                    stop("wire loop detected", wire);
-                    return false;
+                if (moved >= wireInfoList.size() - (i + 1)) {
+                    // every wire left waits for another one: some of them form rings
+                    i += cutWireRings(i + 1);
+                    moved = 0;
                 }
             }
         }
+    }
 
-        return true;
+    /**
+     * [SP_NET_02_03] Cuts the rings among the wires without current info (from index
+     * {@code start} on). The current around a ring of ideal wires is arbitrary, and the ring is
+     * one node for the solver, so one wire of each ring gets no current. Only a wire that closes
+     * a ring may be cut: the wire between two rings carries a real current. The cut wires are
+     * moved to {@code start}; the ones left form no ring.
+     *
+     * @return the number of wires cut, at least 1
+     */
+    private int cutWireRings(int start) {
+        List<WireInfo> waiting = new ArrayList<>(wireInfoList.subList(start, wireInfoList.size()));
+        List<WireInfo> cut = new ArrayList<>();
+        HashMap<Object, Object> parents = new HashMap<>();
+        // grounds and labels first, so that the one that closes a ring is a wire if possible
+        for (int pass = 0; pass < 2; pass++) {
+            for (WireInfo wi : waiting) {
+                Object far = getSharedWireEnd(wi.wire);
+                if ((far != null) != (pass == 0)) {
+                    continue;
+                }
+                Object root1 = findRoot(parents, wi.wire.getPost(0));
+                Object root2 = findRoot(parents, far != null ? far : wi.wire.getConnectedPost());
+                if (root1.equals(root2)) {
+                    cut.add(wi);
+                } else {
+                    parents.put(root1, root2);
+                }
+            }
+        }
+        if (cut.isEmpty()) {
+            cut.add(waiting.get(0)); // cannot happen: wires without a ring do not wait for each other
+        }
+        for (WireInfo wi : cut) {
+            wi.neighbors = new Vector<>();
+            wi.post = 0;
+            wi.wire.hasWireInfo = true;
+            // no message to the user: voltages and all other currents are right
+            String key = "wire loop detected";
+            recordEvent(key, Locale.LS(key), false, wi.wire);
+        }
+        waiting.removeAll(cut);
+        for (int i = 0; i < cut.size(); i++) {
+            wireInfoList.set(start + i, cut.get(i));
+        }
+        for (int i = 0; i < waiting.size(); i++) {
+            wireInfoList.set(start + cut.size() + i, waiting.get(i));
+        }
+        return cut.size();
+    }
+
+    /** @return the end that all grounds, or all labeled nodes with one text, have in common; null for a wire */
+    private static Object getSharedWireEnd(CircuitElm wire) {
+        if (wire instanceof GroundElm) {
+            return "ground";
+        }
+        return wire instanceof LabeledNodeElm ? "label " + ((LabeledNodeElm) wire).text : null;
+    }
+
+    private static Object findRoot(HashMap<Object, Object> parents, Object end) {
+        Object root = end;
+        for (Object p = parents.get(root); p != null; p = parents.get(root)) {
+            root = p;
+        }
+        while (!end.equals(root)) { // shorten the way for the next search
+            Object next = parents.put(end, root);
+            end = next;
+        }
+        return root;
     }
 
     // find or allocate ground node
@@ -861,9 +932,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         // allocate nodes and voltage sources
         makeNodeList();
 
-        if (!calcWireInfo()) {
-            return false;
-        }
+        calcWireInfo();
         nodeMap.clear(); // done with this
 
         int vscount = 0;
@@ -1225,13 +1294,17 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     CircuitElm stopElm;
 
     boolean validateCircuit() {
+        boolean valid = true;
         for (CircuitElm ce : elmList) {
             if (!FindPathInfo.validateElement(this, ce)) {
-                stopElm = ce;
-                return false;
+                if (stopMessage != null) {
+                    return false;
+                }
+                // go on: one new analysis is enough for all repaired capacitors
+                valid = false;
             }
         }
-        return true;
+        return valid;
     }
 
     boolean needsStamp;
@@ -1397,12 +1470,20 @@ public class CircuitSimulator extends BaseCirSimDelegate {
      * itself would make the matrix singular).
      */
     public void stampWire(int n1, int n2, int vs) {
+        stampWire(n1, n2, vs, 0);
+    }
+
+    /** {@link #stampWire(int, int, int)} with a resistance in series. */
+    public void stampWire(int n1, int n2, int vs, double resistance) {
+        int vn = nodeList.size() + vs;
         if (n1 == n2) {
-            int vn = nodeList.size() + vs;
             stampMatrix(vn, vn, 1);
             stampRightSide(vn, 0);
-        } else {
-            stampVoltageSource(n1, n2, vs, 0);
+            return;
+        }
+        stampVoltageSource(n1, n2, vs, 0);
+        if (resistance > 0) {
+            stampMatrix(vn, vn, resistance);
         }
     }
 

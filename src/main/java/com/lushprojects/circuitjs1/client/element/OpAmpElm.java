@@ -281,6 +281,11 @@ public class OpAmpElm extends CircuitElm {
         return false;
     }
 
+    @Override
+    public boolean isIdealOutput(int n) {
+        return n == 2;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return (n1 == 2);
     }
