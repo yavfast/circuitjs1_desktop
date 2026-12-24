@@ -63,7 +63,8 @@ public class PhaseCompElm extends ChipElm {
 
     boolean ff1, ff2;
 
-    public void doStep() {
+    @Override
+    public void startIteration() {
         boolean v1 = getNodeVoltage(0) > getThreshold();
         boolean v2 = getNodeVoltage(1) > getThreshold();
         if (v1 && !pins[0].value)
@@ -72,8 +73,12 @@ public class PhaseCompElm extends ChipElm {
             ff2 = true;
         if (ff1 && ff2)
             ff1 = ff2 = false;
+        pins[0].value = v1;
+        pins[1].value = v2;
+    }
+
+    public void doStep() {
         double out = (ff1) ? highVoltage : (ff2) ? 0 : -1;
-        //System.out.println(out + " " + v1 + " " + v2);
         CircuitSimulator simulator = simulator();
         if (out != -1)
             simulator.stampVoltageSource(0, getNode(2), pins[2].voltSource, out);
@@ -82,8 +87,6 @@ public class PhaseCompElm extends ChipElm {
             int vn = simulator.nodeList.size() + pins[2].voltSource;
             simulator.stampMatrix(vn, vn, 1);
         }
-        pins[0].value = v1;
-        pins[1].value = v2;
     }
 
     public int getPostCount() {

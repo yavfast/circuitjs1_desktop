@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | chip_sampling | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -9799,6 +9799,87 @@ async function scenarioUserRun(s) {
   report('APC.user_run', failed.length === 0, { checks: Object.keys(out.checks).length, failed, details: path.join(OUT_DIR, 'user_run.json') });
 }
 
+// ---------------------------------------------------------------- chip_sampling
+// SP_ECH_02_03: a chip reads its inputs once per time step, on the voltages of the finished
+// previous step. A Schottky diode holds Clk at 4.6 V when its switch opens at 2 ms (sharpie7#864):
+// Clk never leaves the high level, but while the diode converges it passes through 0 V. Rising
+// edges of Clk: 0 and 4 ms (D low at both); of D: 1 ms.
+const CHIP_SAMPLING = ['$ 1 0.000005 10 50 5 50 5e-11', '! csEdge 0 Ck,D Q x \\p1\\q1\\n',
+  'R 352 368 272 368 0 0 40 5 0 0 0.5', 'w 352 368 352 320 0', 'w 352 368 352 416 0',
+  '159 352 416 432 416 0 20 1e10 2.5', 'R 384 432 384 470 0 2 250 2.5 2.5 0 0.5',
+  '159 352 320 432 320 0 20 1e10 2.5', 'R 384 336 384 350 0 2 250 2.5 2.5 4.71238898038469 0.5',
+  'r 432 320 432 256 0 10000', 'g 432 256 432 224 0', 'r 432 416 432 496 0 10000', 'g 432 496 432 512 0',
+  'w 432 320 496 320 0', 'w 432 416 496 416 0', 'z 496 320 496 416 2 1N5711',
+  '207 496 320 540 320 4 d', '207 496 416 540 416 4 ck',
+  '155 752 384 848 384 0 0', '207 752 384 700 384 4 d', '207 752 416 700 416 4 ck',
+  '164 1000 100 1080 100 0 4 0 0 0 0 false 0', '207 1000 100 960 100 4 ck', 'g 1000 196 1000 220 0',
+  '208 1000 300 1080 300 0 csEdge 0', '207 1000 300 960 300 4 ck', '207 1000 332 960 332 4 d',
+  '161 1000 400 1080 400 0', '207 1000 400 960 400 4 ck', '207 1000 432 960 432 4 d',
+  'r 1096 400 1096 464 0 100000', 'g 1096 464 1096 480 0'].join('\n') + '\n';
+// an op-amp comparator clocks a counter: 10 periods in 10 ms
+const CHIP_COMPARATOR = ['$ 1 0.000005 10 50 5 50 5e-11', 'R 200 216 160 216 0 1 1000 5 0 0 0.5',
+  'a 200 200 300 200 8 5 0 1000000 0 0 100000', 'g 200 184 200 160 0', 'w 300 200 400 200 0',
+  '164 400 200 480 200 0 4 0 0 0 0 false 0', 'g 400 296 400 320 0'].join('\n') + '\n';
+// the clock is high from t = 0
+const CHIP_RESET = ['$ 1 0.000005 10 50 5 50 5e-11', 'R 400 200 340 200 0 2 1000 2.5 2.5 0 0.5',
+  '164 400 200 480 200 0 4 0 0 0 0 false 0', 'g 400 296 400 320 0'].join('\n') + '\n';
+
+// one-step pulse on every rising edge of a 1 kHz clock; the feedback loop of the controlled source
+// does not converge between 1.0049 and 1.0051 ms, so the step after the second edge is retried
+const CHIP_RETRY = ['$ 65 0.000005 10 50 5 50 5e-11', '! csPulse 0 Ck Q x \\p\\q1\\n?\\q0\\n',
+  'R 700 300 640 300 0 2 1000 2.5 2.5 0 0.5', '208 700 300 780 300 0 csPulse 0', 'r 796 300 796 364 0 1000', 'g 796 364 796 380 0',
+  '212 100 400 200 400 0 2 5*step(2.5-a)*step(t-0.0010049)*step(0.0010051-t)', 'r 196 400 196 340 0 1000', 'w 196 340 100 340 0',
+  'w 100 340 100 400 0', 'r 100 400 100 500 0 100000', 'g 100 500 100 520 0', 'g 100 432 100 440 0', 'g 196 432 196 440 0'].join('\n') + '\n';
+
+function chipSamplingProbe(sampling, comparator, reset, retry) {
+  const C = window.CircuitJS1, out = {};
+  const load = (t) => { C.setSimRunning(false); C.importCircuit(t, false); C.setSimRunning(false); };
+  const elm = (type) => C.getElements().find((x) => x.getType() === type);
+  const high = (type, posts) => { const e = elm(type); return posts.reduce((a, p) => a * 2 + (e.getVoltage(p) > 2.5 ? 1 : 0), 0); };
+  const until = (t, f) => { for (let i = 0; i < 20000 && C.getTime() < t; i++) { C.stepSimulation(); if (f) f(); } };
+  const state = () => ({ ck: +C.getNodeVoltage('ck').toFixed(2), dff: high('DFlipFlopElm', [1]), counter: high('CounterElm', [2, 3, 4, 5]), logic: high('CustomLogicElm', [2]), phase: high('PhaseCompElm', [2]) });
+  load(sampling);
+  until(0.0015); out.before = state();
+  let ckMin = 99;
+  until(0.0025, () => { ckMin = Math.min(ckMin, C.getNodeVoltage('ck')); }); out.after = state(); out.ckMin = +ckMin.toFixed(2);
+  until(0.0045); out.nextEdge = state();
+  load(comparator); until(0.01); out.comparator = high('CounterElm', [2, 3, 4, 5]);
+  const cnt = [];
+  load(reset); C.resetSimulation(); C.setSimRunning(false); until(0.0032, () => cnt.push(high('CounterElm', [2, 3, 4, 5])));
+  const cnt2 = [];
+  C.resetSimulation(); C.setSimRunning(false); until(0.0032, () => cnt2.push(high('CounterElm', [2, 3, 4, 5])));
+  const pulses = [];
+  let last = 0, minStep = 1, t0 = 0;
+  load(retry); until(0.0022, () => {
+    const v = high('CustomLogicElm', [1]), t = C.getTime();
+    if (v && !last) pulses.push(+(t * 1e3).toFixed(2));
+    last = v; minStep = Math.min(minStep, t - t0); t0 = t;
+  });
+  out.pulses = pulses; out.retried = minStep < 4e-6;
+  out.resetAfterLoad = cnt[cnt.length - 1]; out.resetAfterRun = cnt2[cnt2.length - 1]; out.resetSame = cnt.join() === cnt2.join();
+  return out;
+}
+
+async function scenarioChipSampling(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  const out = await s.eval(`(${chipSamplingProbe.toString()})(${JSON.stringify(CHIP_SAMPLING)}, ${JSON.stringify(CHIP_COMPARATOR)}, ${JSON.stringify(CHIP_RESET)}, ${JSON.stringify(CHIP_RETRY)})`);
+  const same = (st, dff, counter, logic, phase) => st.dff === dff && st.counter === counter && st.logic === logic && st.phase === phase;
+  const checks = {
+    clockStaysHigh: out.ckMin > 2.5,
+    beforeSwitch: same(out.before, 0, 1, 0, 0),
+    noFalseEdge: same(out.after, 0, 1, 0, 0),
+    realEdgeCounted: same(out.nextEdge, 0, 2, 0, 1),
+    comparatorCount: out.comparator === 10,
+    retryKeepsPulse: out.retried && JSON.stringify(out.pulses) === '[0.01,1.01,2.01]',
+    resetAfterLoad: out.resetSame && out.resetAfterRun === 4,
+    noExceptions: s.exceptions.length === exMark,
+  };
+  const failed = Object.keys(checks).filter((k) => !checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'chip_sampling.json'), JSON.stringify({ checks, notes: out }, null, 2));
+  report('ECH.chip_sampling', failed.length === 0, { ...out, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -10080,7 +10161,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'chip_sampling', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -10124,7 +10205,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

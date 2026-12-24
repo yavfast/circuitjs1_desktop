@@ -1782,6 +1782,8 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     }
 
     public boolean converged; // TODO: Add checkConverged()
+    /** Steps that ended with a solution; unchanged while a step is retried or forced through without one. */
+    public int finishedSteps;
     public int subIterations;
 
     boolean dumpMatrix;
@@ -2155,6 +2157,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                 timeStepAccum -= maxTimeStep;
                 timeStepCount++;
             }
+            finishedSteps++;
             for (CircuitElm circuitElm : elmArr) {
                 circuitElm.stepFinished();
             }

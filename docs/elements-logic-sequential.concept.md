@@ -3,7 +3,7 @@
 > **Code:** C_ELS
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 > **Author:** OnboardDocGen
 >
 > **Depends on:** [C_ELB](./element-base.concept.md) (especially ChipElm), [C_GEO](./geometry.concept.md), [C_RND](./rendering-primitives.concept.md)
@@ -22,7 +22,8 @@
 
 ### 1.1. Core Principle  {#C_ELS_01_01}
 
-Every element extends `ChipElm`. Inputs are sampled by `ChipElm.doStep()`
+Every element extends `ChipElm`. Inputs are sampled once per time step, by
+`ChipElm.startIteration()` ([SP_ECH_02_03](./elements-chips.sp.md#SP_ECH_02_03)),
 against the chip's logic threshold; outputs are written via
 `pins[i].value = …` inside `execute()`. Edge-triggered elements detect
 transitions by comparing `pins[clk].value` to either `ChipElm.lastClock`
@@ -37,8 +38,9 @@ transitions by comparing `pins[clk].value` to either `ChipElm.lastClock`
   read by `ChipElm.dump()`. JSON additionally serializes `last_clock`
   and other per-element state.
 - First timestep after load: flip-flops / ring counters set
-  `justLoaded = true` and skip `execute()` once, to avoid treating
-  all-zero initial voltages as an asynchronous reset.
+  `justLoaded = true` and skip `execute()` until that step is finished, to
+  avoid treating all-zero initial voltages as an asynchronous reset. Reset
+  ends this guard.
 - `HalfAdderElm` / `FullAdderElm` are purely combinational (no state,
   no clock); they sit in this folder for code proximity only and should
   move to combinational category (see plan backlog).
@@ -147,4 +149,5 @@ Counter2. Every class overrides `getJsonTypeName` and most override
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |

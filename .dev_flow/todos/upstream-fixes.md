@@ -33,7 +33,8 @@
 
 - **Return trigger:** next; before the next packaged release.
 - **Relevant docs:** [C_ECH](../../docs/elements-chips.concept.md) · [C_ELS](../../docs/elements-logic-sequential.concept.md) · [C_SIM](../../docs/simulator-engine.concept.md)
-- **Notes:** Touches every `ChipElm` subclass (30 classes): check the overrides of `doStep`. Related: TD_20261005_220500_run-rng-determinism (random settling of latches).
+- **Status note:** done on 2026-12-24 in [task_20261224_104626_chip-input-sampling](../tasks/task_20261224_104626_chip-input-sampling.md) ([SP_ECH_02_03](../../docs/elements-chips.sp.md#SP_ECH_02_03)).
+- **Notes:** Related: TD_20261005_220500_run-rng-determinism (random settling of latches).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|
@@ -63,6 +64,7 @@
 |---|---|---|---|---|
 | Latch, SIPO and PISO registers take new data right after a load or an undo when the clock input is high | `LatchElm` (80), `SipoShiftElm` (98), `PisoShiftElm` (123): no `skipExecuteAfterLoad` | `b725b567` | S | high |
 | A circuit that holds state in MOSFETs comes back in an arbitrary state; JSON keeps it, text and undo do not | `MosfetElm.dump` (181) writes only `vt, beta` | `d46fad03` | S–M | high |
+| A counter or flip-flop counts once more after a text load when its high clock arrives a step late (through a logic chip or an analog switch); JSON with state is right. Reproduced 2026-12-24: 4 → 5 | `ChipElm.skipExecuteAfterLoad`: the guard ends after one step and takes the still low clock as the previous level | — (found in review) | S | high |
 | Load while stopped, then save or undo before running: the state of gates and transistors is lost | constructors of `GateElm` (64–72) and `TransistorElm` (74–82) | `dd31de58` | S | high |
 
 ### TD_20261224_093025_source-frequency — Changing the frequency makes the waveform jump

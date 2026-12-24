@@ -3,7 +3,7 @@
 > **Code:** C_ECH
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 > **Author:** OnboardDocGen
 >
 > **Depends on:** [C_ELB](./element-base.concept.md) (ChipElm base), [C_UTL](./util-locale-log.concept.md), [C_GEO](./geometry.concept.md), [C_RND](./rendering-primitives.concept.md)
@@ -27,8 +27,8 @@
 The category packages mid-level digital/mixed-signal IC abstractions — ADC,
 DAC, multiplexer, demultiplexer, 7-segment decoder, 7-segment display and
 SRAM — as a **uniform family of ChipElm subclasses**. Each element inherits
-the chip-envelope rendering, pin-side layout, input-sampling `execute()` /
-`doStep()` hook, and JSON/text dump protocol; the only per-element work is
+the chip-envelope rendering, pin-side layout, the once-per-step `execute()`
+hook (inputs in, outputs and state out), and JSON/text dump protocol; the only per-element work is
 the physics-specific override (analog stamping, table lookup, address
 decode, segment geometry, memory map mutation).
 
@@ -78,7 +78,12 @@ and editor dialog framework from element-base.
 
 Per-step flow (typical digital chip — Mux/DeMux/SevenSegDecoder):
 
-    simulator.doStep → ChipElm.doStep → samplePins → execute() → writeOutputs
+    simulator.startIteration → ChipElm.startIteration → samplePins → execute()      # once per step
+    simulator.doStep         → ChipElm.doStep         → writeOutputs                 # every Newton iteration
+
+Inputs are the voltages of the finished previous step. While a nonlinear circuit converges, a
+node may pass through the logic threshold and back; a chip that looked at it then would take the
+passage for an edge. The price is one time step of delay per chip, in every circuit alike.
 
 Analog variants (ADCElm, DACElm, SRAMElm, SevenSegElm-with-diodes):
 
@@ -163,4 +168,5 @@ The concept exposes seven concrete element classes dispatched by
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |

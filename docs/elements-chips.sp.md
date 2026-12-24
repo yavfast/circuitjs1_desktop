@@ -3,7 +3,7 @@
 > **Code:** SP_ECH
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_ECH](./elements-chips.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md)
@@ -111,6 +111,22 @@ Errors:
 | PARSE_FAIL_SWALLOW | empty catch on tokens | defaults applied silently |
 | SRAM_DUMP_CORRUPT | parseNumber fails mid-run | remainder of map discarded |
 
+### 02_03. Step Contract  {#SP_ECH_02_03}
+
+Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom logic included.
+
+| Hook | When | What a chip does |
+|---|---|---|
+| `startIteration()` | at the start of every attempt of a time step | on the first attempt: reads the input pins from the finished previous step, runs `execute()`; until a step finishes, further attempts do nothing |
+| `doStep()` | every Newton iteration | writes the output voltage sources from `pins[i].value`; never reads a logic input into state |
+| `stepFinished()` | once per finished step | ends the load guard of clocked chips ([SP_ELS §03](./elements-logic-sequential.sp.md#SP_ELS_03)) |
+
+- A value that appears only while the step converges never changes a chip's state.
+- A step retried with a smaller time step, or forced through without a solution, keeps the outputs and state of its first attempt until a step finishes (`CircuitSimulator.finishedSteps`): an edge is neither taken twice nor lost.
+- An output answers its input one time step later, in linear and nonlinear circuits alike.
+- `PhaseCompElm` keeps its edge memory in `startIteration()` too. Conversions without state (DACElm, SRAM read, VCO, controlled sources) stay in `doStep()`.
+- `reset()` ends the load guard: the first Reset after a load gives the same run as every later one, and a clock that is high at t = 0 is an edge then.
+
 ## 03. Validation Rules  {#SP_ECH_03}
 
 ### 03_01. Input Validation  {#SP_ECH_03_01}
@@ -133,7 +149,7 @@ Errors:
 
     [fresh]   --ctor-->   [configured]
     [configured] --stamp--> [stamped]
-    [stamped] --doStep/execute--> [stamped']
+    [stamped] --startIteration/execute, doStep--> [stamped']
     [stamped'] --stepFinished--> [stamped] | [SRAM: map updated]
     [any]     --setChipEditValue--> [configured]  (triggers re-analyze)
     [any]     --reset()--> [configured]  (clears pins/diodes/SRAM state reset as applicable)
@@ -148,6 +164,7 @@ Errors:
 | DACElm | input=0b10101010, bits=8, V(V+)=5 | digital | O ≈ 3.33 V |
 | MultiplexerElm | sel=0b10, in[2]=high | digital | Q=high |
 | MultiplexerElm | strobe asserted | — | Q forced low |
+| Step contract | a diode holds Clk above the threshold when its driver opens (sharpie7#864) | Clk 5 V → 4.6 V | no edge for the flip-flop, counter, custom logic and phase comparator on it; live scenario `chip_sampling` |
 | DeMultiplexerElm | sel=3, Q=high | digital | out[3]=high, others low |
 | SevenSegDecoderElm | inputs=0b0001 | digital | segment map matches `1` |
 | SevenSegDecoderElm | BI asserted | — | all segments low |
@@ -184,4 +201,5 @@ Errors:
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |

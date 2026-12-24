@@ -210,10 +210,13 @@ public abstract class ChipElm extends CircuitElm {
     /** Set by clocked subclasses when restored from a file or undo state; see {@link #skipExecuteAfterLoad}. */
     boolean justLoaded;
     private boolean primeClockAfterLoad;
+    /** {@link CircuitSimulator#finishedSteps} at the last execute(); -1: not run yet. */
+    private int executedAtStep = -1;
 
     /**
-     * Load-time guard for clocked chips, called first in execute(). The first call after a load sees
-     * all-zero node voltages, so it is skipped (true = return now). The next call takes the present
+     * Load-time guard for clocked chips, called first in execute(). Until the first step after a load
+     * is finished the chip sees all-zero node voltages, so its calls are skipped (true = return now);
+     * a step retried with a smaller time step is still that first step. The next call takes the present
      * clock level as the previous one: the saved state already reflects any edge before the save
      * (text dumps carry no clock history), so a clock that was high then must not read as a new edge.
      * This also overrides a JSON-restored {@code last_clock}; the result differs only if the clock
@@ -221,8 +224,6 @@ public abstract class ChipElm extends CircuitElm {
      */
     boolean skipExecuteAfterLoad(int clockPin) {
         if (justLoaded) {
-            justLoaded = false;
-            primeClockAfterLoad = true;
             return true;
         }
         if (primeClockAfterLoad) {
@@ -373,23 +374,48 @@ public abstract class ChipElm extends CircuitElm {
             CirSim.console("voltage source count does not match number of outputs");
     }
 
+    /** The chip's logic: new outputs and state from the input pins. Runs once per time step. */
     void execute() {
     }
 
-    public void doStep() {
-        int i;
-        for (i = 0; i != getPostCount(); i++) {
+    /**
+     * Reads the inputs and runs the logic once, on the voltages of the finished previous step. Not
+     * in doStep(): while a nonlinear circuit converges, a node may pass through the threshold and
+     * back, which a clocked chip would take for an edge. Until a step is finished its further
+     * attempts keep the outputs of the first one: a second run would find the edge already taken and
+     * could undo its effect.
+     */
+    @Override
+    public void startIteration() {
+        int finishedSteps = simulator().finishedSteps;
+        if (finishedSteps == executedAtStep) {
+            return;
+        }
+        executedAtStep = finishedSteps;
+        for (int i = 0; i != getPostCount(); i++) {
             Pin p = pins[i];
             if (!p.output)
                 p.value = getNodeVoltage(i) > getThreshold();
         }
         execute();
+    }
+
+    public void doStep() {
+        int i;
         CircuitSimulator simulator = simulator();
         for (i = 0; i != getPostCount(); i++) {
             Pin p = pins[i];
             if (p.output)
                 simulator.updateVoltageSource(0, getNode(i), p.voltSource,
                         p.value ? highVoltage : 0);
+        }
+    }
+
+    @Override
+    public void stepFinished() {
+        if (justLoaded) {
+            justLoaded = false;
+            primeClockAfterLoad = true;
         }
     }
 
@@ -401,7 +427,9 @@ public abstract class ChipElm extends CircuitElm {
             setNodeVoltageDirect(i, 0);
         }
         lastClock = false;
+        justLoaded = false;
         primeClockAfterLoad = false;
+        executedAtStep = -1;
     }
 
     @Override

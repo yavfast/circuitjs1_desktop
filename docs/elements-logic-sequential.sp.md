@@ -3,7 +3,7 @@
 > **Code:** SP_ELS
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_ELS](./elements-logic-sequential.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md)
@@ -116,8 +116,9 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
   bitCount=0, constant zero output.
 - `MonostableElm` / `TimerElm` do not validate `delay > 0`.
 - DFlipFlopElm / JKFlipFlopElm / RingCounterElm set `justLoaded=true`
-  in load-from-dump ctor and skip `execute()` on first timestep to
-  avoid misinterpreting initial zeros as async reset.
+  in load-from-dump ctor and skip `execute()` until the first timestep is
+  finished (retries with a smaller time step included) to avoid
+  misinterpreting initial zeros as async reset. `reset()` clears the flag.
 - `Counter2Elm` orders `setupPins(); setPoints(); allocNodes();` to
   keep pin indices fresh.
 
@@ -176,4 +177,5 @@ Async R sets Q=0; async S sets Q=1. Q̄ = !Q maintained.
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |

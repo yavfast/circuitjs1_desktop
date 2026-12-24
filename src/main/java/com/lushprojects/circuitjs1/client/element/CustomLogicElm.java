@@ -148,12 +148,6 @@ public class CustomLogicElm extends ChipElm {
     public void doStep() {
         CircuitSimulator simulator = simulator();
         int i;
-        for (i = 0; i != getPostCount(); i++) {
-            Pin p = pins[i];
-            if (!p.output)
-                p.value = getNodeVoltage(i) > getThreshold();
-        }
-        execute();
         int add = (hasTriState()) ? outputCount : 0;
         for (i = 0; i != getPostCount(); i++) {
             Pin p = pins[i];
