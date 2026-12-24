@@ -118,6 +118,25 @@ The input of the FFT is `meanValues` of the first visible plot. The average over
 - `getCurrent()` of an SCR is the current of its anode, of a relay and a relay coil that of the coil, of a relay contact that of the contact; the power is that current times its voltage. The agent's readings use the same values.
 - The channel and its AC/DC coupling can be chosen in the properties with an automatic scale too.
 
+### 02_07. X/Y picture and its scale  {#SP_SCP_02_07}
+
+- **Scale.** Without a manual scale each axis has its own one, the value at the edge of the picture (`XYScale`). It doubles until a new point is inside. It is halved, at once as often as needed, when the points of two windows in a row (the time the scope would show as a trace) need less than 45 % of it. An axis that had to grow again after that waits twice as many windows the next time, up to 256: a figure slower than the window soon keeps its scale. Windows with nothing above 1e-6 of the largest value seen, zero among them, change no scale.
+- **Picture.** After a change of the scale the picture is drawn larger or smaller around the origin; it starts empty when a factor is below 1/16 or above 4. It has the size of the scope: another width resets the scope, another height empties the picture only.
+- **Start.** A scope that becomes an X/Y one starts with the scales its traces had. Reset forgets the points seen, not the scales.
+- **Files.** The text line of an X/Y scope has the scales of X and Y in the two fields that hold those of voltage and current otherwise, whatever the units are. JSON has them as `scales.x` and `scales.y`; files without these keys use `voltage` for X and `current` for Y.
+
+### 02_08. Where things are drawn  {#SP_SCP_02_08}
+
+- Traces, history, grid lines, the zero mark and the dot of the cursor are at the pixel nearest to the value. The dot is not drawn when the value is outside the scope.
+- "Show Scale" always shows the time per division. With an automatic scale the vertical one is shown when all visible traces have one unit; traces of different units have no common grid.
+- No trace is selected while the splitter above the scopes is dragged.
+
+### 02_09. Default settings  {#SP_SCP_02_09}
+
+- "Save as Default" stores under `scopeDefaults`: `2 flags speed divisions`, the seven trigger and the four history fields of the text line, then for the first trace of each unit `unit plotFlags scalePerDivision position`. An automatic scale itself is not a setting. `1 flags speed`, written by older versions, is read too; a text with a field that cannot be read or is out of range counts as none.
+- A new scope takes them, also one added with a chosen value; the scale and position of a trace only with a manual scale, and never the X/Y mode.
+- A scope read from a file (text or JSON) does **not** depend on them: what the file leaves out has the value of the program. The scopes made by "Separate" have the settings of the one they come from.
+
 ## 03. Validation Rules  {#SP_SCP_03}
 
 - `scopePointCount` is always a power of two.
@@ -166,6 +185,8 @@ Trigger lifecycle:
 | two traces, 5 V sine and 1 V sine at 10 V | none selected | Max 5 V, RMS 3.54 V |
 | just loaded or reset | 5 V with a small sine | Min is not 0; readings appear with the first whole period after the signal has been low |
 | viewing WireElm | any scope | canDelayWireProcessing() = false |
+| X/Y scope, 100 V in the first period, 2 V after | automatic scale | the figure fills the scope again after some windows |
+| manual scale switched on in the first scope of a session | — | 8 divisions, a finite scale |
 
 ## Changelog
 
@@ -173,3 +194,4 @@ Trigger lifecycle:
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | §02_04–02_06 new: readings of one trace over whole periods, the spectrum from column averages, currents of SCRs and relays. §02_01: column averages, `filled`, AC coupling that starts settled. |
+| 2026-12-24 | §02_07–02_09 new: the scale and the picture of X/Y scopes, positions to the nearest pixel, "Show Scale" with several units, all settings in "Save as Default". |

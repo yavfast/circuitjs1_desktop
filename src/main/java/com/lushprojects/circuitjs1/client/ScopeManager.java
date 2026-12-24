@@ -278,6 +278,7 @@ public class ScopeManager extends BaseCirSimDelegate {
         scopes[i].setElm(ce);
         if (value >= 0) {
             scopes[i].setValue(value, ce);
+            scopes[i].applyTraceDefaults(); // the traces are new ones
         }
         if (i > 0) {
             scopes[i].speed = scopes[i - 1].speed;

@@ -220,6 +220,7 @@
 
 - **Return trigger:** the next change to `Scope`, or a user report.
 - **Relevant docs:** [C_SCP](../../docs/scope-visualization.concept.md)
+- **Status note:** done on 2026-12-24 in [task_20261224_183200_scope-display](../tasks/task_20261224_183200_scope-display.md) ([SP_SCP_02_07](../../docs/scope-visualization.sp.md#SP_SCP_02_07)).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

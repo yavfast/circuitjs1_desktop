@@ -598,6 +598,8 @@ public class CircuitRenderer extends BaseCirSimDelegate {
 
         Scope.clearCursorInfo();
         drawPart(g, "scope cursor", () -> {
+            if (circuitEditor.tempMouseMode == MouseMode.DRAG_SPLITTER)
+                return; // the mouse is on the top edge of the scopes, not on a trace
             for (int i = 0; i < currentScopeCount; i++)
                 scopeManager.scopes[i].selectScope(circuitEditor.mouseCursorX, circuitEditor.mouseCursorY);
             if (simulator.scopeElmArr != null)

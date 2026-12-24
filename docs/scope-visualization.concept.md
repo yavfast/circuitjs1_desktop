@@ -106,7 +106,7 @@ Render (per frame)
 
 **Stats.** `ScopeReadings` reads one trace (the selected one, else the first) from the columns shown, over whole periods ([SP_SCP_02_04](./scope-visualization.sp.md#SP_SCP_02_04)). `calcMaxAndMin` over all plots of one unit serves the grid only.
 
-**2D/XY.** `imageCanvas` persists across frames with 1% alpha fade every 3 frames; current (v, yval) is rasterised via `drawTo` during `timeStep`.
+**2D/XY.** `imageCanvas` persists across frames with 1% alpha fade every 3 frames; current (v, yval) is rasterised via `drawTo` during `timeStep`. Without a manual scale `XYScale` fits each axis to the points of the last windows ([SP_SCP_02_07](./scope-visualization.sp.md#SP_SCP_02_07)).
 
 **Layout.** `setupScopes()` computes `column_count = max(position)+1`, width = `(canvasWidth − INFO_WIDTH*[3/2 if ≤2 cols]) / colct`, assigns rects row-by-row, unifies `speed` within a column, and calls `renderer.setCircuitArea()` when scopeCount changes.
 

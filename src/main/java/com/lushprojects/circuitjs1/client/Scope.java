@@ -98,20 +98,24 @@ public class Scope extends BaseCirSimDelegate {
     public Vector<ScopePlot> plots, visiblePlots;
     private int draw_ox, draw_oy;
     private Canvas imageCanvas;
+    private Canvas scratchCanvas; // see rescale2dView
     private Graphics graphics;
     private int alphaCounter = 0;
     // scopeTimeStep to check if sim timestep has changed from previous value when redrawing
     private double scopeTimeStep;
     private final double[] scale; // Max value to scale the display to show - indexed for each value of UNITS - e.g. UNITS_V, UNITS_A etc.
     private final boolean[] reduceRange;
-    private double scaleX, scaleY;  // for X-Y plots
+    private final XYScale axes = new XYScale(); // for X-Y plots with an automatic scale
     private double wheelDeltaY;
     int selectedPlot;
     private ScopePropertiesDialog properties;
     private double gridStepX, gridStepY;
     private double maxValue, minValue;
     public int manDivisions; // Number of vertical divisions when in manual mode
-    private static int lastManDivisions;
+    private static final int DEFAULT_DIVISIONS = 8;
+    private static final int MAX_DIVISIONS = 1000; // in the stored defaults
+    private static int lastManDivisions = DEFAULT_DIVISIONS;
+    private static final int DEFAULTS_TRACES = 15; // where the traces begin in the stored defaults
     private boolean drawGridLines;
     private boolean somethingSelected;
 
@@ -133,7 +137,7 @@ public class Scope extends BaseCirSimDelegate {
         final int alphaCounter, selectedPlot, textY, drawOx, drawOy;
         final double[] scale;
         final boolean[] reduceRange;
-        final double gridStepX, gridStepY, maxValue, minValue, scaleX, scaleY;
+        final double gridStepX, gridStepY, maxValue, minValue;
         final boolean drawGridLines, somethingSelected, showNegative;
         /** {@code plotOffset} and {@code gridMult} of every plot (drawPlot writes them). */
         final double[] plotOffset, gridMult;
@@ -158,8 +162,6 @@ public class Scope extends BaseCirSimDelegate {
             gridStepY = s.gridStepY;
             maxValue = s.maxValue;
             minValue = s.minValue;
-            scaleX = s.scaleX;
-            scaleY = s.scaleY;
             drawGridLines = s.drawGridLines;
             somethingSelected = s.somethingSelected;
             showNegative = s.showNegative;
@@ -178,8 +180,6 @@ public class Scope extends BaseCirSimDelegate {
             s.gridStepY = gridStepY;
             s.maxValue = maxValue;
             s.minValue = minValue;
-            s.scaleX = scaleX;
-            s.scaleY = scaleY;
             s.drawGridLines = drawGridLines;
             s.somethingSelected = somethingSelected;
             s.showNegative = showNegative;
@@ -401,6 +401,7 @@ public class Scope extends BaseCirSimDelegate {
             plots = new Vector<>();
         }
         showNegative = false;
+        axes.restart();
         for (ScopePlot plot : plots) {
             plot.reset(scopePointCount, speed, full);
         }
@@ -812,18 +813,34 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     void initialize() {
+        initialize(true);
+    }
+
+    /** @param userDefaults false for a scope that is read from a file: it must not depend on what the user saved as default */
+    private void initialize(boolean userDefaults) {
         resetGraph();
         scale[UNITS_W] = scale[UNITS_OHMS] = scale[UNITS_V] = 5;
         scale[UNITS_A] = .1;
-        scaleX = 5;
-        scaleY = .1;
+        axes.set(XYScale.DEFAULT_X, XYScale.DEFAULT_Y);
         speed = 64;
         showMax = true;
         showV = showI = false;
         showScale = showFreq = manualScale = showMin = showElmInfo = false;
         showFFT = false;
-        plot2d = false;
-        if (!loadDefaults()) {
+        plot2d = plotXY = false;
+        showRMS = showAverage = showDutyCycle = maxScale = logSpectrum = false;
+        manDivisions = userDefaults ? lastManDivisions : DEFAULT_DIVISIONS;
+        triggerEnabled = false;
+        triggerMode = TRIG_MODE_AUTO;
+        triggerSlope = TRIG_SLOPE_RISING;
+        triggerLevel = triggerHoldoff = 0;
+        triggerPosition = .25;
+        triggerSource = 0;
+        historyEnabled = false;
+        historyDepth = 8;
+        historyCaptureMode = HISTORY_CAPTURE_ON_TRIGGER;
+        historySource = 0;
+        if (!userDefaults || !loadDefaults()) {
             // set showV and showI appropriately depending on what plots are present
             for (ScopePlot plot : plots) {
                 if (plot.units == UNITS_V) {
@@ -834,6 +851,7 @@ public class Scope extends BaseCirSimDelegate {
                 }
             }
         }
+        resetGraph(); // with the speed set above
     }
 
     void calcVisiblePlots() {
@@ -869,10 +887,12 @@ public class Scope extends BaseCirSimDelegate {
             this.rect = r;
             return;
         }
-        int w = this.rect.width;
+        int w = this.rect.width, h = this.rect.height;
         this.rect = r;
         if (this.rect.width != w) {
             resetGraph();
+        } else if (this.rect.height != h) {
+            allocImage();
         }
     }
 
@@ -885,13 +905,18 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     public void setElm(CircuitElm ce) {
+        setElm(ce, true);
+    }
+
+    /** @param userDefaults see {@link #initialize(boolean)} */
+    public void setElm(CircuitElm ce, boolean userDefaults) {
         plots = new Vector<>();
         if (ce instanceof TransistorElm) {
             setValue(VAL_VCE, ce);
         } else {
             setValue(0, ce);
         }
-        initialize();
+        initialize(userDefaults);
     }
 
     void addElm(CircuitElm ce) {
@@ -1002,6 +1027,31 @@ public class Scope extends BaseCirSimDelegate {
         calcVisiblePlots();
     }
 
+    /** Settings the flags do not hold, for a scope that shows some traces of {@code from}. */
+    private void takeSettings(Scope from) {
+        manDivisions = from.manDivisions;
+        triggerEnabled = from.triggerEnabled;
+        triggerMode = from.triggerMode;
+        triggerSlope = from.triggerSlope;
+        triggerLevel = from.triggerLevel;
+        triggerHoldoff = from.triggerHoldoff;
+        triggerPosition = from.triggerPosition;
+        triggerSource = historySource = 0; // the traces have other numbers here
+        historyEnabled = from.historyEnabled;
+        historyDepth = from.historyDepth;
+        historyCaptureMode = from.historyCaptureMode;
+        for (ScopePlot p : plots) {
+            for (ScopePlot q : from.plots) {
+                if (p.elm == q.elm && p.value == q.value) {
+                    p.manScaleSet = q.manScaleSet;
+                    p.manScale = q.manScale;
+                    p.manVPosition = q.manVPosition;
+                    p.setAcCoupled(q.isAcCoupled());
+                }
+            }
+        }
+    }
+
     // separate this scope's plots into separate scopes and return them in arr[pos], arr[pos+1], etc.  return new length of array.
     int separate(Scope[] arr, int pos) {
         ScopePlot lastPlot = null;
@@ -1014,6 +1064,7 @@ public class Scope extends BaseCirSimDelegate {
                 continue;
             }
             s.setValue(sp.value, sp.elm);
+            s.takeSettings(this);
             s.position = pos;
             arr[pos++] = s;
             lastPlot = sp;
@@ -1055,20 +1106,12 @@ public class Scope extends BaseCirSimDelegate {
             double yval = plots.get(1).lastValue;
             int x, y;
             if (!isManualScale()) {
-                boolean newscale = false;
-                while (v > scaleX || v < -scaleX) {
-                    scaleX *= 2;
-                    newscale = true;
+                double oldX = axes.getX(), oldY = axes.getY();
+                if (axes.add(simulator().t, simulator().maxTimeStep * speed * rect.width, v, yval)) {
+                    rescale2dView(oldX / axes.getX(), oldY / axes.getY());
                 }
-                while (yval > scaleY || yval < -scaleY) {
-                    scaleY *= 2;
-                    newscale = true;
-                }
-                if (newscale) {
-                    clear2dView();
-                }
-                double xa = v / scaleX;
-                double ya = yval / scaleY;
+                double xa = v / axes.getX();
+                double ya = yval / axes.getY();
                 x = (int) (rect.width * (1 + xa) * .499);
                 y = (int) (rect.height * (1 - ya) * .499);
             } else {
@@ -1105,6 +1148,33 @@ public class Scope extends BaseCirSimDelegate {
         draw_ox = draw_oy = -1;
     }
 
+    /** Draws the picture anew larger or smaller by these factors around the origin, after a change of the scale. */
+    private void rescale2dView(double fx, double fy) {
+        Context2d context = graphics.getContext();
+        if (Math.min(fx, fy) < 1. / 16 || Math.max(fx, fy) > 4 || context == null || rect.width <= 0 || rect.height <= 0) {
+            clear2dView(); // nothing of it could be recognised, or a flat scope has no picture
+            return;
+        }
+        if (scratchCanvas == null) {
+            scratchCanvas = Canvas.createIfSupported();
+        }
+        scratchCanvas.setCoordinateSpaceWidth(rect.width); // clears it
+        scratchCanvas.setCoordinateSpaceHeight(rect.height);
+        scratchCanvas.getContext2d().drawImage(context.getCanvas(), 0, 0);
+        int ox = draw_ox, oy = draw_oy;
+        clear2dView();
+        double cx = rect.width * .499, cy = rect.height * .499;
+        context.save();
+        context.translate(cx - fx * cx, cy - fy * cy);
+        context.scale(fx, fy);
+        context.drawImage(scratchCanvas.getCanvasElement(), 0, 0);
+        context.restore();
+        if (ox != -1) {
+            draw_ox = (int) (cx + fx * (ox - cx));
+            draw_oy = (int) (cy + fy * (oy - cy));
+        }
+    }
+
     public void setMaxScale(boolean s) {
         // This procedure is added to set maxscale to an explicit value instead of just having a toggle
         // We call the toggle procedure first because it has useful side-effects and then set the value explicitly.
@@ -1119,8 +1189,7 @@ public class Scope extends BaseCirSimDelegate {
             scale[UNITS_A] *= x;
             scale[UNITS_OHMS] *= x;
             scale[UNITS_W] *= x;
-            scaleX *= x; // For XY plots
-            scaleY *= x;
+            axes.set(axes.getX() * x, axes.getY() * x);
             return;
         }
         // toggle max scale.  This isn't on by default because, for the examples, we sometimes want two plots
@@ -1310,8 +1379,8 @@ public class Scope extends BaseCirSimDelegate {
                 xValue = px.manScale * ((double) (circuitEditor().mouseCursorX - rect.x - rect.width / 2) / gridPx - manDivisions * px.manVPosition / (double) (V_POSITION_STEPS));
                 yValue = py.manScale * ((double) (-circuitEditor.mouseCursorY + rect.y + rect.height / 2) / gridPx - manDivisions * py.manVPosition / (double) (V_POSITION_STEPS));
             } else {
-                xValue = ((double) (circuitEditor().mouseCursorX - rect.x) / (0.499 * (double) (rect.width)) - 1.0) * scaleX;
-                yValue = -((double) (circuitEditor().mouseCursorY - rect.y) / (0.499 * (double) (rect.height)) - 1.0) * scaleY;
+                xValue = ((double) (circuitEditor().mouseCursorX - rect.x) / (0.499 * (double) (rect.width)) - 1.0) * axes.getX();
+                yValue = -((double) (circuitEditor().mouseCursorY - rect.y) / (0.499 * (double) (rect.height)) - 1.0) * axes.getY();
             }
             info[0] = px.getUnitText(xValue);
             info[1] = py.getUnitText(yValue);
@@ -1584,6 +1653,11 @@ public class Scope extends BaseCirSimDelegate {
         return ((double) (manDivisions) / 2 + 0.05) * manScale;
     }
 
+    /** The nearest pixel; Math.round is slow in GWT. */
+    private static int toPixels(double y) {
+        return (int) Math.floor(y + .5);
+    }
+
     void drawPlot(Graphics g, ScopePlot plot, boolean allPlotsSameUnits, boolean selected, boolean allSelected) {
         if (plot.elm == null) {
             return;
@@ -1688,7 +1762,7 @@ public class Scope extends BaseCirSimDelegate {
                 if (ll != 0 && !showHGridLines) {
                     continue;
                 }
-                int yl = maxy - (int) ((ll * gridStepY - gridMid) * plot.gridMult);
+                int yl = maxy - toPixels((ll * gridStepY - gridMid) * plot.gridMult);
                 if (yl < 0 || yl >= rect.height - 1) {
                     continue;
                 }
@@ -1750,8 +1824,8 @@ public class Scope extends BaseCirSimDelegate {
                 g.setAlpha(alpha);
                 g.setColor(f.color);
                 for (int i = 0; i != rect.width; i++) {
-                    int minvy = (int) (plot.gridMult * (f.minValues[i] + plot.plotOffset));
-                    int maxvy = (int) (plot.gridMult * (f.maxValues[i] + plot.plotOffset));
+                    int minvy = toPixels(plot.gridMult * (f.minValues[i] + plot.plotOffset));
+                    int maxvy = toPixels(plot.gridMult * (f.maxValues[i] + plot.plotOffset));
                     if (minvy <= maxy && minvy != maxvy) {
                         g.drawLine(x + i, maxy - minvy, x + i, maxy - maxvy);
                     }
@@ -1765,7 +1839,7 @@ public class Scope extends BaseCirSimDelegate {
 
         if (isManualScale()) {
             // draw zero point
-            int y0 = maxy - (int) (plot.gridMult * plot.plotOffset);
+            int y0 = maxy - toPixels(plot.gridMult * plot.plotOffset);
             g.drawLine(0, y0, 8, y0);
             g.drawString("0", 0, y0 - 2);
         }
@@ -1782,8 +1856,8 @@ public class Scope extends BaseCirSimDelegate {
                 vmin = minV[ip];
                 vmax = maxV[ip];
             }
-            int minvy = (int) (plot.gridMult * (vmin + plot.plotOffset));
-            int maxvy = (int) (plot.gridMult * (vmax + plot.plotOffset));
+            int minvy = toPixels(plot.gridMult * (vmin + plot.plotOffset));
+            int maxvy = toPixels(plot.gridMult * (vmax + plot.plotOffset));
             if (minvy <= maxy) {
                 if (minvy < minRangeLo || maxvy > minRangeHi) {
                     // we got a value outside min range, so we don't need to rescale later
@@ -1851,7 +1925,7 @@ public class Scope extends BaseCirSimDelegate {
         int best = -1;
         for (int i = 0; i != visiblePlots.size(); i++) {
             ScopePlot plot = visiblePlots.get(i);
-            int maxvy = (int) (plot.gridMult * (plot.maxValues[ip] + plot.plotOffset));
+            int maxvy = toPixels(plot.gridMult * (plot.maxValues[ip] + plot.plotOffset));
             int dist = Math.abs(mouseY - (rect.y + y - maxvy));
             if (dist < bestdist) {
                 bestdist = dist;
@@ -1884,9 +1958,12 @@ public class Scope extends BaseCirSimDelegate {
                 if (!visiblePlots.isEmpty()) {
                     ScopePlot plot = visiblePlots.get(Math.max(selectedPlot, 0));
                     info[ct++] = plot.getUnitText(plot.maxValues[ip]);
-                    int maxvy = (int) (plot.gridMult * (plot.maxValues[ip] + plot.plotOffset));
-                    g.setColor(plot.color);
-                    g.fillOval(cursorX - 2, rect.y + y - maxvy - 2, 5, 5);
+                    int maxvy = toPixels(plot.gridMult * (plot.maxValues[ip] + plot.plotOffset));
+                    int dotY = rect.y + y - maxvy;
+                    if (dotY >= rect.y && dotY < rect.y + rect.height) { // a manual scale may not show the value
+                        g.setColor(plot.color);
+                        g.fillOval(cursorX - 2, dotY - 2, 5, 5);
+                    }
                 }
             }
         }
@@ -1962,8 +2039,13 @@ public class Scope extends BaseCirSimDelegate {
 
     void drawScale(ScopePlot plot, Graphics g) {
         if (!isManualScale()) {
-            if (gridStepY != 0 && (!(showV && showI))) {
-                String vScaleText = " V=" + plot.getUnitText(gridStepY) + "/div";
+            if (gridStepY != 0) {
+                // traces of different units have no common grid
+                boolean sameUnits = true;
+                for (ScopePlot p : visiblePlots) {
+                    sameUnits &= p.units == plot.units;
+                }
+                String vScaleText = sameUnits ? " V=" + plot.getUnitText(gridStepY) + "/div" : "";
                 String h = "H=" + CircuitElm.getUnitText(gridStepX, "s") + "/div";
                 if (triggerEnabled && isTriggerAvailable() && timeBaseStartIndexOverride != null) {
                     double dt = simulator().maxTimeStep * speed;
@@ -2184,12 +2266,28 @@ public class Scope extends BaseCirSimDelegate {
     public void setScale(int units, double value) {
         if (units >= 0 && units < scale.length && value > 0) {
             scale[units] = value;
-            // Keep scaleX/scaleY in sync for XY plots
+            // the X/Y scales of files without their own
             if (units == UNITS_V) {
-                scaleX = value;
+                axes.set(value, axes.getY());
             } else if (units == UNITS_A) {
-                scaleY = value;
+                axes.set(axes.getX(), value);
             }
+        }
+    }
+
+    /** The automatic scale of X or Y of an X/Y scope. */
+    public double getAxisScale(boolean y) {
+        return y ? axes.getY() : axes.getX();
+    }
+
+    public void setAxisScales(double x, double y) {
+        axes.set(x, y);
+    }
+
+    /** The scope becomes an X/Y one: it starts with the scales its traces had. */
+    private void startAxes() {
+        if (plots.size() >= 2) {
+            axes.set(scale[plots.get(0).units], scale[plots.get(1).units]);
         }
     }
 
@@ -2326,7 +2424,7 @@ public class Scope extends BaseCirSimDelegate {
         String x = CircuitElm.dumpValues("o", eno,
                 vPlot.scopePlotSpeed, vPlot.value,
                 exportAsDecOrHex(flags, FLAG_PERPLOTFLAGS),
-                scale[UNITS_V], scale[UNITS_A], position,
+                plot2d ? axes.getX() : scale[UNITS_V], plot2d ? axes.getY() : scale[UNITS_A], position,
                 dumpPlots.size());
         if ((flags & FLAG_DIVISIONS) != 0) {
             x += " " + CircuitElm.dumpValue(manDivisions);
@@ -2371,13 +2469,13 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     public void undump(StringTokenizer st) {
-        initialize();
+        initialize(false);
         int e = CircuitElm.parseInt(st.nextToken());
         if (e == -1) {
             return;
         }
         CircuitElm ce = simulator().getElm(e);
-        setElm(ce);
+        setElm(ce, false);
         speed = CircuitElm.parseInt(st.nextToken());
         int value = CircuitElm.parseInt(st.nextToken());
 
@@ -2395,8 +2493,7 @@ public class Scope extends BaseCirSimDelegate {
         if (scale[UNITS_A] == 0) {
             scale[UNITS_A] = 1;
         }
-        scaleX = scale[UNITS_V];
-        scaleY = scale[UNITS_A];
+        axes.set(scale[UNITS_V], scale[UNITS_A]);
         scale[UNITS_OHMS] = scale[UNITS_W] = scale[UNITS_V];
         text = null;
         boolean plot2dFlag = (flags & 64) != 0;
@@ -2560,24 +2657,110 @@ public class Scope extends BaseCirSimDelegate {
         if (!OptionsManager.hasLocalStorage()) {
             return;
         }
-        ScopePlot vPlot = plots.get(0);
-        int flags = getFlags();
+        if (plots.isEmpty()) {
+            return;
+        }
+        // store current scope settings as default.  2 is a version code; version 1 ends after the speed
+        StringBuilder sb = new StringBuilder("2 " + getFlags() + " " + clamp(plots.get(0).scopePlotSpeed, 1, 1024));
+        // a file may have values out of the range readDefaults() takes
+        sb.append(' ').append(clamp(manDivisions, 1, MAX_DIVISIONS));
+        sb.append(' ').append(triggerEnabled ? 1 : 0).append(' ').append(triggerMode).append(' ').append(triggerSlope);
+        sb.append(' ').append(triggerLevel).append(' ').append(Math.max(0, triggerHoldoff));
+        sb.append(' ').append(clamp(triggerPosition, 0, 1));
+        sb.append(' ').append(triggerSource);
+        sb.append(' ').append(historyEnabled ? 1 : 0).append(' ').append(clamp(historyDepth, 1, 64));
+        sb.append(' ').append(historyCaptureMode).append(' ').append(historySource);
+        // the first trace of each unit stands for all of them
+        for (int u = 0; u != UNITS_COUNT; u++) {
+            for (ScopePlot p : plots) {
+                if (p.units == u && p.manScale > 0 && p.manScale < Double.MAX_VALUE) {
+                    sb.append(' ').append(u).append(' ').append(p.getPlotFlags());
+                    sb.append(' ').append(p.manScale).append(' ').append(clamp(p.manVPosition, -V_POSITION_STEPS, V_POSITION_STEPS));
+                    break;
+                }
+            }
+        }
+        OptionsManager.setOptionInStorage("scopeDefaults", sb.toString());
+    }
 
-        // store current scope settings as default.  1 is a version code
-        OptionsManager.setOptionInStorage("scopeDefaults", "1 " + flags + " " + vPlot.scopePlotSpeed);
-        CirSim.console("saved defaults " + flags);
+    private static double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    /** The stored defaults as numbers (SP_SCP_02_09), or null when there are none or one of them makes no sense. */
+    private static double[] readDefaults() {
+        String str = OptionsManager.getOptionFromStorage("scopeDefaults", null);
+        if (str == null) {
+            return null;
+        }
+        String[] arr = str.split(" ");
+        double[] d = new double[arr.length];
+        try {
+            for (int i = 0; i != d.length; i++) {
+                d[i] = Double.parseDouble(arr[i]);
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        boolean ok = d.length >= 3 && d[1] >= 0 && d[2] >= 1 && d[2] <= 1024;
+        if (ok && d.length > 3) {
+            ok = d.length >= DEFAULTS_TRACES && d[3] >= 1 && d[3] <= MAX_DIVISIONS
+                    && d[5] >= TRIG_MODE_AUTO && d[5] <= TRIG_MODE_SINGLE && d[6] >= TRIG_SLOPE_RISING && d[6] <= TRIG_SLOPE_FALLING
+                    && Math.abs(d[7]) < Double.MAX_VALUE && d[8] >= 0 && d[9] >= 0 && d[9] <= 1 && d[10] >= 0
+                    && d[12] >= 1 && d[12] <= 64 && d[13] >= HISTORY_CAPTURE_MANUAL && d[13] <= HISTORY_CAPTURE_ON_TRIGGER && d[14] >= 0;
+            for (int i = DEFAULTS_TRACES; ok && i < d.length; i += 4) {
+                ok = i + 3 < d.length && d[i + 2] > 0 && d[i + 2] < Double.MAX_VALUE && Math.abs(d[i + 3]) <= V_POSITION_STEPS;
+            }
+        }
+        return ok ? d : null;
     }
 
     boolean loadDefaults() {
-        String str = OptionsManager.getOptionFromStorage("scopeDefaults", null);
-        if (str == null) {
+        double[] d = readDefaults();
+        if (d == null) {
             return false;
         }
-        String arr[] = str.split(" ");
-        int flags = Integer.parseInt(arr[1]);
-        setFlags(flags);
-        speed = Integer.parseInt(arr[2]);
+        setFlags((int) d[1]);
+        plotXY = false; // a new scope shows traces, also when the default was an X/Y one
+        speed = (int) d[2];
+        if (d.length < DEFAULTS_TRACES) {
+            return true; // version 1
+        }
+        manDivisions = (int) d[3];
+        triggerEnabled = d[4] == 1;
+        triggerMode = (int) d[5];
+        triggerSlope = (int) d[6];
+        triggerLevel = d[7];
+        triggerHoldoff = d[8];
+        triggerPosition = d[9];
+        triggerSource = (int) d[10];
+        historyEnabled = d[11] == 1;
+        historyDepth = (int) d[12];
+        historyCaptureMode = (int) d[13];
+        historySource = (int) d[14];
+        applyTraceDefaults();
         return true;
+    }
+
+    /** Gives the traces of a new scope the coupling, and with a manual scale the scale and position, stored as default. */
+    void applyTraceDefaults() {
+        double[] d = readDefaults();
+        if (d == null || d.length < DEFAULTS_TRACES) {
+            return;
+        }
+        for (ScopePlot p : plots) {
+            if (manualScale) {
+                p.manScale = getManScaleFromMaxScale(p.units, false); // the divisions may be others now
+            }
+            for (int i = DEFAULTS_TRACES; i < d.length; i += 4) {
+                if (p.units == (int) d[i]) {
+                    p.setAcCoupled(((int) d[i + 1] & ScopePlot.FLAG_AC) != 0);
+                    if (manualScale) {
+                        p.applyManualScale(d[i + 2], (int) d[i + 3]);
+                    }
+                }
+            }
+        }
     }
 
     void allocImage() {
@@ -2655,12 +2838,14 @@ public class Scope extends BaseCirSimDelegate {
             plot2d = true;
             plotXY = false;
             setValues(VAL_VCE, VAL_IC, getElm(), null);
+            startAxes();
             resetGraph();
         }
 
         if (mi == "showvvsi") {
             plot2d = state;
             plotXY = false;
+            startAxes();
             resetGraph();
         }
         if (mi == "manualscale") {
@@ -2674,6 +2859,7 @@ public class Scope extends BaseCirSimDelegate {
             if (plot2d && plots.size() == 1) {
                 selectY();
             }
+            startAxes();
             resetGraph();
         }
         if (mi == "showresistance") {

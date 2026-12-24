@@ -118,6 +118,10 @@ public final class JsonScopeCodec {
         scales.put("current", scope.getScale(Scope.UNITS_A));
         scales.put("ohms", scope.getScale(Scope.UNITS_OHMS));
         scales.put("watts", scope.getScale(Scope.UNITS_W));
+        if (scope.plot2d) {
+            scales.put("x", scope.getAxisScale(false));
+            scales.put("y", scope.getAxisScale(true));
+        }
         scopeObj.put("scales", scales);
 
         // Manual scale settings
@@ -188,7 +192,7 @@ public final class JsonScopeCodec {
     public static void apply(Scope scope, CircuitElm elm, Map<String, Object> json, Function<String, CircuitElm> resolve,
             CircuitDocument document) {
         CirSim cirSim = document.getCirSim();
-        scope.setElm(elm);
+        scope.setElm(elm, false);
 
         // Position
         Object posValue = json.get("position");
@@ -251,10 +255,12 @@ public final class JsonScopeCodec {
             scope.setScale(Scope.UNITS_A, getDouble(scales, "current", 1));
             scope.setScale(Scope.UNITS_OHMS, getDouble(scales, "ohms", 5));
             scope.setScale(Scope.UNITS_W, getDouble(scales, "watts", 5));
+            // the axes of an X/Y scope; files without them have those of voltage and current
+            scope.setAxisScales(getDouble(scales, "x", scope.getAxisScale(false)), getDouble(scales, "y", scope.getAxisScale(true)));
         }
 
         // Manual scale: written only when on, so an absent object means off — never the user's
-        // saved scope defaults (scopeDefaults), which setElm() applied above
+        // saved scope defaults (scopeDefaults)
         Map<String, Object> manualScale = map(json, "manual_scale");
         boolean manual = manualScale != null && getBoolean(manualScale, "enabled", false);
         scope.setManualScale(manual, false);

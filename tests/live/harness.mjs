@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -11336,6 +11336,131 @@ async function scenarioMirroredParts(s) {
   report('EDI.mirrored_parts', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- scope_display
+// scope_display: the picture of an X/Y scope follows its size and its trace, its scales are saved; "Show Scale", the
+// cursor dot and the traces are where the values are; "Save as Default" keeps all settings (SP_SCP_02_07 to 02_09).
+async function scenarioScopeDisplay(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})()`);
+  await s.eval(`(() => { const C = window.CircuitJS1, I = window.__I, P = CanvasRenderingContext2D.prototype, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    I.steps = (n) => { for (let i = 0; i < n; i++) C.stepSimulation(); };
+    const field = I.field = (o, name) => { for (const k in o) if (k.endsWith('_' + name)) return o[k]; };
+    I.doc = () => I.call(C.getElements()[0], 'getCircuitDocument');
+    I.manager = () => field(I.doc(), 'scopeManager');
+    I.scope = (i = 0) => field(I.manager(), 'scopes')[i];
+    I.num = (o, k) => (o[k] !== undefined ? o[k] : field(o, k));
+    I.rect = (sc) => { const r = field(sc, 'rect'), o = {}; for (const k of ['x', 'y', 'width', 'height']) o[k] = I.num(r, k); return o; };
+    I.o = () => (C.exportCircuit().split('\\n').find((l) => l.startsWith('o ')) || '').split(' ');
+    I.image = (sc) => field(field(sc, 'graphics'), 'context').canvas;
+    // rows of the X/Y picture with trace pixels, as parts of its height
+    I.rows = (sc) => { const c = I.image(sc), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lo = 1, hi = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 100) { const y = Math.floor(i / 4 / c.width) / c.height; lo = Math.min(lo, y); hi = Math.max(hi, y); } return [lo, hi]; };
+    // the texts, the lines and the dots of one frame, in pixels of the canvas
+    I.frame = async () => { const r = { texts: [], lines: [], dots: [] }, t = P.fillText, l = P.lineTo, a = P.arc, at = (c, x, y) => { const p = c.getTransform().transformPoint({ x, y }); return [p.x, p.y]; };
+      P.fillText = function (x) { r.texts.push(String(x)); return t.apply(this, arguments); };
+      P.lineTo = function (x, y) { r.lines.push([this.strokeStyle, ...at(this, x, y)]); return l.apply(this, arguments); };
+      P.arc = function (x, y, q) { r.dots.push([...at(this, x, y), q, this.fillStyle]); return a.apply(this, arguments); };
+      window.dispatchEvent(new Event('resize')); await sleep(150); P.fillText = t; P.lineTo = l; P.arc = a; return r; };
+  })()`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); try { ${body} } catch (x) { return { exc: 'EXC ' + x }; } })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const near = (a, b) => Math.abs(a - b) <= .01 * Math.abs(b);
+  const V = 2, A = 1, SCALE = 512, XY = 64 | 128, PLOTS = 4096, MANUAL = 16 | (1 << 19) | (1 << 21), NOMAX = 4;
+  const source = (x, wave, hz, amp, bias = 0) => [`R ${x} 200 ${x - 32} 200 0 ${wave} ${hz} ${amp} ${bias} 0 0.5`, `r ${x} 200 ${x} 296 0 1000`, `g ${x} 296 ${x} 312 0 0`];
+  const load = (lines) => `I.load(${JSON.stringify(lines)}); await I.frame();`;
+  const mouse = (type, x, y, buttons = 0) => s.cdp.send('Input.dispatchMouseEvent', { type, x, y, button: buttons || type === 'mouseReleased' ? 'left' : 'none', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+  const place = () => E(`const c = Array.from(document.querySelectorAll('canvas')).sort((a, b) => b.width * b.height - a.width * a.height)[0].getBoundingClientRect(), r = I.rect(I.scope()); return [c.left + r.x, c.top + r.y, r.width, r.height, r.x, r.y];`);
+
+  // a manual scale in a new scope is a number
+  const manual = await E(`${load(source(200, 1, 160, 5))} I.call(I.manager(), 'addScope', C.getElements()[0]); const sc = I.scope(); await I.frame(); I.call(sc, 'setManualScale', true, true); return I.o();`);
+  ck('manualInNewScope', Array.isArray(manual) && +manual[9] > 0 && +manual[10] > 0 && +manual[10] < 100, manual);
+
+  // two voltages, 20 V and 0.3 V: each axis has its own scale, also after a save
+  const xy = [...source(200, 1, 160, 20), ...source(300, 1, 320, .3), `o 0 16 0 ${V | XY | PLOTS} 5 0.1 0 2 3 0`];
+  const saved = await E(`${load(xy)} I.steps(4000); const a = I.o(); const j = C.exportAsJson(); C.importCircuit(C.exportCircuit(), false); C.setSimRunning(false); const b = I.o(); C.importFromJson(j); C.setSimRunning(false); return { run: a.slice(5, 7), text: b.slice(5, 7), json: I.o().slice(5, 7) };`);
+  ck('scalesSaved', saved.run && saved.run[0] === '20' && saved.run[1] === '0.4' && String(saved.text) === String(saved.run) && String(saved.json) === String(saved.run), saved);
+
+  // the scope made taller by a drag of the splitter
+  await E(`${load(xy)} I.steps(3000);`);
+  const p0 = await place(), sx = p0[0] + p0[2] / 2;
+  await mouse('mouseMoved', sx, p0[1] - 1); await sleep(80);
+  await mouse('mousePressed', sx, p0[1] - 1, 1); await mouse('mouseMoved', sx, p0[1] - 60, 1); await mouse('mouseMoved', sx, p0[1] - 100, 1); await sleep(120);
+  await mouse('mouseReleased', sx, p0[1] - 100); await sleep(120);
+  const taller = await E(`await I.frame(); I.steps(3000); const sc = I.scope(); return { height: I.rect(sc).height, image: I.image(sc).height, rows: I.rows(sc) };`);
+  ck('taller', taller.height > p0[3] + 50 && taller.image === taller.height && taller.rows[0] < .25 && taller.rows[1] > .75, [p0, taller]);
+
+  // a trace is not selected while the splitter is dragged over it
+  await E(`${load([...source(200, 1, 160, 5), `o 0 16 0 ${V | PLOTS} 5 0.1 0 1`])} I.steps(3000);`);
+  const p1 = await place();
+  await mouse('mouseMoved', sx, p1[1] - 1); await sleep(80);
+  await mouse('mousePressed', sx, p1[1] - 1, 1); await mouse('mouseMoved', sx, p1[1] + 50, 1); await sleep(100); await mouse('mouseMoved', sx, p1[1] + 100, 1); await sleep(120);
+  const drag = await E('return { selected: I.field(I.scope(), "selectedPlot"), y: I.rect(I.scope()).y };');
+  await mouse('mouseReleased', sx, p1[1] + 100); await mouse('mouseMoved', sx, p1[1] - 200); await sleep(100);
+  ck('splitterSelectsNothing', drag.selected === -1 && drag.y > p1[5] + 50, [p1, drag]);
+
+  // a transient of 100 V leaves no tiny figure
+  const shrunk = await E(`${load([...source(200, 1, 160, 100), ...source(300, 1, 320, 2), `o 0 1 0 ${V | XY | PLOTS} 5 2.5 0 2 3 0`])} I.steps(1500); const a = I.o()[5]; I.open(0); I.type({ 0: '2' }); I.press('OK'); I.steps(12000); return { before: a, after: I.o().slice(5, 7) };`);
+  ck('shrinks', +shrunk.before >= 100 && shrunk.after && +shrunk.after[0] >= 2 && +shrunk.after[0] < 4.5 && +shrunk.after[1] === 2.5, shrunk);
+
+  // an axis at exactly 0 V between pulses keeps its scale
+  const pulse = await E(`${load([...source(200, 5, 40, 5), ...source(300, 1, 640, 1), `o 0 1 0 ${V | XY | PLOTS} 5 1.6 0 2 3 0`])} const r = []; for (let i = 0; i < 24; i++) { I.steps(700); r.push(I.o()[5]); } return r;`);
+  ck('zeroKeepsScale', Array.isArray(pulse) && pulse.every((x) => x === '5'), pulse);
+  // a scope in the circuit without a height does not stop the simulation
+  const flat = await E(`${load([...source(200, 1, 160, 5), ...source(300, 1, 640, 3), `403 400 200 528 200 0 0_1_0_${V | XY | PLOTS}_5_0.1_0_2_3_0`])} const t = C.getTime(); I.steps(500); return C.getTime() - t;`);
+  ck('flatScope', near(flat, 500 * 5e-6), flat);
+
+  // "Show Scale" of voltage and current together, and of one unit
+  const both = await E(`${load([...source(200, 1, 160, 5), `o 1 16 0 ${V | A | SCALE | PLOTS} 5 0.1 0 2 1 3`])} I.steps(3000); return (await I.frame()).texts.filter((t) => t.startsWith('H='));`);
+  ck('scaleOfTwoUnits', Array.isArray(both) && both.length === 1 && /^H=[\d.]+ m?s\/div$/.test(both[0]), both);
+  const one = await E(`${load([...source(200, 1, 160, 5), `o 1 16 0 ${V | SCALE | PLOTS} 5 0.1 0 1`])} I.steps(3000); return (await I.frame()).texts.filter((t) => t.startsWith('H='));`);
+  ck('scaleOfOneUnit', Array.isArray(one) && one.length === 1 && / V=\d+ V\/div$/.test(one[0]), one);
+
+  // a manual scale of 0.5 V: 10 V is outside, the dot of the cursor too
+  await E(`${load([...source(200, 0, 40, 10), `o 0 16 0 ${V | NOMAX | MANUAL | PLOTS} 5 0.1 0 1 8 0.5 0`])} I.steps(9000);`);
+  const p2 = await place(); await mouse('mouseMoved', p2[0] + p2[2] * .8, p2[1] + p2[3] / 2); await sleep(120);
+  const dot = await E(`I.steps(1); const f = await I.frame(), r = I.rect(I.scope()); return { dots: f.dots.filter((d) => d[2] === 2.5 && Math.abs(d[0] - r.x - r.width * .8) < 4), texts: f.texts.filter((t) => t === "10 V") };`);
+  ck('noDotOutside', dot.dots && dot.dots.length === 0 && dot.texts.length === 1, dot);
+  // 1.5 V is inside: the dot and the trace are at the nearest pixel, above and below zero
+  const exact = {};
+  for (const v of [1.5, -1.3]) {
+    await E(`${load([...source(200, 0, 40, v), `o 0 16 0 ${V | NOMAX | MANUAL | PLOTS} 5 0.1 0 1 8 0.5 0`])} I.steps(9000);`);
+    const p = await place(); await mouse('mouseMoved', p[0] + p[2] * .8, p[1] + p[3] / 2); await sleep(120);
+    exact[v] = await E(`I.steps(1); const f = await I.frame(), sc = I.scope(), r = I.rect(sc), pl = I.field(I.field(sc, 'visiblePlots'), 'elementData') || [], mult = Math.trunc((r.height - 1) / 2) / (4.05 * .5), y = r.y + Math.trunc((r.height - 1) / 2) - ${v} * mult; return { y, dot: f.dots.filter((d) => d[2] === 2.5 && Math.abs(d[0] - r.x - r.width * .8) < 4).map((d) => d[1] - .5), line: f.lines.filter((l) => l[2] > r.y && Math.abs(l[2] - y) < 3 && l[1] > r.x + r.width - 5).map((l) => l[2]) };`);
+  }
+  ck('nearestPixel', Object.values(exact).every((e) => e.dot && e.dot.length === 1 && Math.abs(e.dot[0] - e.y) <= .51 && e.line.some((y) => Math.abs(y - e.y) <= .51)), exact);
+  await mouse('mouseMoved', p2[0] + p2[2] / 2, p2[1] - 200);
+
+  // "Save as Default": scale, position, coupling and trigger come back in a new scope, never in a file
+  const trig = '1 2 1 0.5 0.001 0.5 0', def = `o 0 32 0 ${V | A | SCALE | MANUAL | PLOTS | (1 << 18) | (1 << 22)} 5 0.1 0 1 6 1 2 -40 ${trig}`;
+  const dflt = await E(`const old = localStorage.getItem('scopeDefaults'); try {
+    ${load([...source(200, 1, 160, 5), def])} const o0 = I.o(); I.call(I.scope(), 'saveAsDefault');
+    ${load(source(200, 1, 160, 5))} const add = (i) => { I.call(I.manager(), 'addScope', C.getElements()[i]); return I.o(); }; const fresh = add(0);
+    ${load([...source(200, 1, 160, 5), `o 0 16 0 ${V | PLOTS} 5 0.1 0 1`])} const file = I.o(), j = JSON.parse(C.exportAsJson()); for (const x of j.scopes) for (const k of Object.keys(x)) if (k !== 'element' && k !== 'position') delete x[k]; C.importFromJson(JSON.stringify(j)); C.setSimRunning(false); const bare = I.o();
+    // every option on: none of them in a scope of a file that does not name it
+    const flags = 2 | 1024 | 8192 | 16384 | 32768 | 65536 | (1 << 17) | ${MANUAL | PLOTS | (1 << 18)}, all = '2 ' + flags + ' 32 6 0 0 0 0 0 0.25 0 0 8 1 0 0 1 2 -40 1 0 0.001 10';
+    localStorage.setItem('scopeDefaults', all); j.scopes[0].manual_scale = { enabled: true }; C.importFromJson(JSON.stringify(j)); C.setSimRunning(false); const bareAll = I.o();
+    const view = (v) => { ${load(source(200, 1, 160, 5)).replace('await I.frame();', '')} I.call(I.manager(), 'addScopeView', C.getElements()[0], v); return I.o().join(' '); }, views = [view(-1), view(0), view(3)];
+    localStorage.setItem('scopeDefaults', all.replace(' 0.25 ', ' x ')); const half = view(-1); localStorage.setItem('scopeDefaults', all.replace(' 6 0 ', ' 0 0 ')); const zero = view(-1); localStorage.removeItem('scopeDefaults'); const none = view(-1);
+    ${load([...source(200, 1, 160, 5), `o 0 2048 0 ${V | PLOTS} 5 0.1 0 1`])} I.call(I.scope(), 'saveAsDefault'); const fast = view(-1).split(' ')[2];
+    localStorage.setItem('scopeDefaults', '1 6 128'); ${load(source(200, 1, 160, 5))} const v1 = add(0);
+    localStorage.setItem('scopeDefaults', 'nonsense'); ${load(source(200, 1, 160, 5))} const bad = add(0);
+    return { o0, fresh, file, bare, v1, bad, bareAll, views, half, zero, none, fast }; } finally { if (old === null) localStorage.removeItem('scopeDefaults'); else localStorage.setItem('scopeDefaults', old); }`);
+  // o el speed value flags scaleV scaleA position plots divisions flags scale position ...
+  ck('defaultKeepsSettings', dflt.fresh && dflt.fresh[2] === '32' && dflt.fresh.slice(9, 13).join(' ') === '6 1 2 -40' && dflt.fresh.join(' ').endsWith(' ' + dflt.o0.slice(13).join(' ')) && dflt.o0.slice(13).join(' ') === trig, dflt);
+  ck('defaultNotInFiles', dflt.file && dflt.file.length === 9 && +dflt.file[4] === (V | PLOTS) && dflt.bare && dflt.bare[2] === '64' && !(+dflt.bare[4] & (16 | (1 << 22))), dflt);
+  ck('defaultNoneInJson', dflt.bareAll && dflt.bareAll[2] === '64' && dflt.bareAll[9] === '8' && !(parseInt(dflt.bareAll[4].replace('x', ''), dflt.bareAll[4][0] === 'x' ? 16 : 10) & (1024 | 8192 | 16384 | 32768 | 65536 | (1 << 17))), dflt.bareAll);
+  ck('defaultWithValue', dflt.views && dflt.views[0] === dflt.views[1] && dflt.views[0].includes(' 6 1 2 -40 ') && dflt.views[0].endsWith(' 0.001 10') && dflt.views[2].endsWith(' 0.001 10'), dflt.views);
+  ck('defaultAllOrNone', dflt.none && dflt.half === dflt.none && dflt.zero === dflt.none && dflt.fast === '1024', [dflt.half, dflt.zero, dflt.none, dflt.fast]);
+  ck('defaultOldAndBad', dflt.v1 && dflt.v1[2] === '128' && dflt.bad && dflt.bad[2] === '64', dflt);
+
+  ck('noExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark, exMark + 3));
+  await E('delete window.__I;');
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'scope_display.json'), JSON.stringify(out, null, 2));
+  report('SCP.scope_display', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -11617,7 +11742,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -11661,7 +11786,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

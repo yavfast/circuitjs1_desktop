@@ -1009,7 +1009,7 @@ Besides circuit elements, the export format includes lines for defining models, 
 o [parameters...]
 ```
 - `o`: Defines settings for a scope plot. The position of the scope is determined by its order in the file.
-- `parameters...`: Parameters defining the scope's state and appearance, parsed by the `Scope.undump()` method.
+- `parameters...`: Parameters defining the scope's state and appearance, parsed by the `Scope.undump()` method: `element speed value flags scaleV scaleA position ...`. For an X/Y scope (flag 64) `scaleV` and `scaleA` are the scales of the X and the Y axis, whatever their units are.
 
 ### Hint
 ```
