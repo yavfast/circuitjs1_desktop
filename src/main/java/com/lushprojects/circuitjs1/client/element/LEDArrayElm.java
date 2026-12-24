@@ -66,11 +66,20 @@ public class LEDArrayElm extends ChipElm {
         for (i = 0; i != sizeY; i++)
             pins[i + sizeX] = new Pin(i, SIDE_W, "");
         brightness = new double[sizeX * sizeY];
+        // of another grid until the next stamp()
+        diodes = null;
+        currents = peakCurrents = null;
     }
 
     Diode diodes[];
     double currents[];
+    /** The largest current of each LED since the last frame: a scanned array lights its rows in turn. */
+    private double peakCurrents[];
+    /** What each LED shows, 0 to 255; fades with the simulated time. */
     double brightness[];
+    private double lastDrawTime;
+    /** Persistence of vision, seconds of simulated time. */
+    private static final double FADE_TIME = .03;
 
     public void stamp() {
         super.stamp();
@@ -85,6 +94,18 @@ public class LEDArrayElm extends ChipElm {
             diodes[i].stamp(getNode(sizeX + (i / sizeX)), getNode(i % sizeX));
         }
         currents = new double[diodes.length];
+        if (peakCurrents == null || peakCurrents.length != diodes.length)
+            peakCurrents = new double[diodes.length];
+    }
+
+    public void reset() {
+        super.reset();
+        brightness = new double[sizeX * sizeY];
+        if (currents != null)
+            currents = new double[currents.length];
+        if (peakCurrents != null)
+            peakCurrents = new double[peakCurrents.length];
+        lastDrawTime = 0;
     }
 
     public void doStep() {
@@ -107,11 +128,14 @@ public class LEDArrayElm extends ChipElm {
 
     public void draw(Graphics g) {
         drawChip(g);
+        double elapsed = simulator().t - lastDrawTime;
+        lastDrawTime = simulator().t;
+        double fade = elapsed > 0 ? Math.exp(-elapsed / FADE_TIME) : 1;
         int ix, iy;
         for (ix = 0; ix != sizeX; ix++)
             for (iy = 0; iy != sizeY; iy++) {
                 int i = ix + iy * sizeX;
-                setColor(g, i);
+                setColor(g, i, fade);
                 if (isFlippedXY())
                     g.fillOval(pins[iy + sizeX].post.x - cspc / 2, pins[ix].post.y - cspc / 2, cspc, cspc);
                 else
@@ -141,6 +165,8 @@ public class LEDArrayElm extends ChipElm {
     }
 
     public void stepFinished() {
+        if (currents == null)
+            return;
         // stop for huge currents that make simulator act weird
         for (int i = 0; i != currents.length; i++) {
             double c = currents[i];
@@ -151,16 +177,18 @@ public class LEDArrayElm extends ChipElm {
                 else
                     currents[i] = (c < 0) ? -1e12 : 1e12;
             }
+            peakCurrents[i] = Math.max(peakCurrents[i], currents[i]);
         }
     }
 
-    void setColor(Graphics g, int p) {
+    private void setColor(Graphics g, int p, double fade) {
         // 10mA current = max brightness
-        if (currents == null) {
+        if (currents == null || peakCurrents == null) {
             g.setColor(new Color(20, 0, 0));
             return;
         }
-        double w = currents[p] / .01;
+        double w = peakCurrents[p] / .01;
+        peakCurrents[p] = Math.max(0, currents[p]);
         if (w > 0)
             w = 255 * (1 + .2 * Math.log(w));
         if (w > 255)
@@ -169,8 +197,8 @@ public class LEDArrayElm extends ChipElm {
             w = 20;
 
         // when diode turns off, made it fade gradually to simulate persistence of vision
-        w = Math.max(w, brightness[p]);
-        brightness[p] = w * .99;
+        w = Math.max(w, brightness[p] * fade);
+        brightness[p] = w;
 
         Color cc = new Color((int) w, 0, 0);
         g.setColor(cc);

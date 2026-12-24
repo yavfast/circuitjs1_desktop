@@ -64,6 +64,8 @@ public class DecimalDisplayElm extends ChipElm {
         if (isFlippedXY())
             yl += ((flags & FLAG_FLIP_Y) != 0) ? -cspc / 2 : cspc / 2;
         g.save();
+        g.setFont(new Font("SansSerif", 0, 10 * csize));
+        int labelWidth = (int) g.measureWidth("I" + (bitCount - 1)) + 3 * csize;
         g.setFont(new Font("SansSerif", 0, 15 * csize));
         g.setColor(foregroundColor());
         g.setTextBaseline(Context2d.TextBaseline.MIDDLE);
@@ -76,7 +78,22 @@ public class DecimalDisplayElm extends ChipElm {
         }
         String str = String.valueOf(value);
         int w = (int) g.measureWidth(str);
-        g.drawString(str, xl + 5 * csize - w / 2, yl);
+        int center = xl + 5 * csize;
+        // the room beside the pin labels: a number too wide for it is moved to its middle and made smaller
+        int left = rectPointsX[0] + 2 * csize;
+        int right = rectPointsX[2] - 2 * csize;
+        if (pins[0].post.x < rectPointsX[0])
+            left += labelWidth;
+        else if (pins[0].post.x > rectPointsX[2])
+            right -= labelWidth;
+        if (center - w / 2 < left || center + w / 2 > right) {
+            center = (left + right) / 2;
+            if (w > right - left) {
+                g.setFont(new Font("SansSerif", 0, 15 * csize * (right - left) / w));
+                w = (int) g.measureWidth(str);
+            }
+        }
+        g.drawString(str, center - w / 2, yl);
         g.restore();
     }
 

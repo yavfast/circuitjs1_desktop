@@ -745,6 +745,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     // inside the parent
     void setPosition(int x_, int y_, int x2_, int y2_) {
         geom().setEndpoints(x_, y_, x2_, y2_);
+        setPoints();
     }
 
     /**
@@ -1255,6 +1256,10 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
             return cc;
         }
         double cadd = cur * currentMult();
+        // no current yet: a NaN in the count would never leave it
+        if (Double.isNaN(cadd)) {
+            return cc;
+        }
         if (cadd > 6 || cadd < -6) {
             return CURRENT_TOO_FAST;
         }

@@ -60,10 +60,12 @@ Invariants:
 - Storage: sparse `HashMap<Integer,Integer> map`; unwritten cells = 0.
 - Internal nodes: one per `dataBits`; bridged to external D-pin via
   OE-gated resistor (1 Ω driven, 1e8 Ω Hi-Z).
-- Read: push 5 V per '1' bit to internal source (**hardcoded 5 V**, not
-  `highVoltage`).
+- Read: push `highVoltage` per '1' bit to internal source.
 - Write: on `stepFinished`, if WE asserted, sample D-pins by threshold and
   `map.put(addr, data)`.
+- Contents as text, in the dialog and in the JSON property `contents` (left out when no cell is written): lines `address: value value …`, decimal, `0x…` or `0b…`, not negative; blank lines and further spaces are allowed. When a part is no number, the contents stay as they are: the dialog stays open and names that part ([SP_EIC_02_02](./edit-info-contract.sp.md#SP_EIC_02_02)), a JSON load writes it to the log.
+- A text nobody changed is not handed over: what the circuit wrote while the dialog was open stays.
+- Contents from a file: one byte per value, or two (the high one first) when the memory has more than 8 data bits; a lone last byte is a high one.
 
 ### 01_05. SevenSeg Rendering  {#SP_ECH_01_05}
 
@@ -138,9 +140,8 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 - MultiplexerElm: UI declares 1..8 but setter enforces ≤ 6 — **known
   inconsistency** (Issue #3).
 - SevenSegElm: bad tokens fall through to `setDefaults()`.
-- SRAMElm: `addressBits`/`dataBits` clamped `[2, 16]`; textarea parse
-  swallows malformed lines per-line; negative map values would corrupt dump
-  (no guard).
+- SRAMElm: `addressBits`/`dataBits` clamped `[2, 16]`; contents by §01_04.
+- `ChipElm.setEditValue`: a number or a checkbox that brings the present value is not handed over. Taking it over would build the pins anew, and OK without a change would clear the state of the chip.
 - SevenSegElm diode update: `stepFinished` clamps common-pin current to
   ±1e12 A; marks `simulator.converged = false` on NaN.
 - All seven ctors swallow dump parse failures silently.
@@ -194,7 +195,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 
 | Case | Input | Expected behavior |
 |------|-------|-------------------|
-| SRAM negative map value | user types `-5` in textarea | dump corruption (no guard) — DO NOT write |
+| SRAM negative map value | user types `-5` in textarea | refused, contents unchanged |
 | SevenSegElm LED shorted to rail | diode direct short | current clamped ±1e12, non-converged flagged |
 | Mux with sbc=7 via UI | setEditValue(7) | silently clamped to 6 |
 | SRAM contentsOverride | two SRAMs + one upload | **static leak** — other SRAM picks up text |
@@ -203,6 +204,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | SRAM: logic voltage of the chip, contents in JSON, unreadable contents are refused, 16-bit files; OK without a change keeps the state of a chip |
 | 2026-12-24 | The load guard lasts until the circuit has settled and covers latches, shift registers, monostables and custom logic with state |
 | 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |

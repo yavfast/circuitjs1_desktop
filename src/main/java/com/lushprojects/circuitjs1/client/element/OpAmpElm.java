@@ -60,6 +60,7 @@ public class OpAmpElm extends CircuitElm {
         // GBW has no effect in this version of the simulator, but we
         // retain it to keep the file format the same
         gbw = 1e6;
+        gain = 100000; // of an old line that has FLAG_GAIN but no gain
         try {
             maxOut = parseDouble(st.nextToken());
             minOut = parseDouble(st.nextToken());

@@ -31,7 +31,7 @@ Constants: 128000-byte size cap (hard-coded).
 
 Size cap: 128000 bytes.
 
-Produced payload grammar: `"0: <b0> <b1> … <bN-1>"` — single line, decimal bytes, space-delimited.
+Produced payload grammar: `"0: <b0> <b1> … <bN-1>"` — single line, decimal values: one byte each, or two (the high one first) for more than 8 data bits, space-delimited.
 
 ## 02. Contracts  {#SP_FBR_02}
 

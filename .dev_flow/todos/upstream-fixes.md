@@ -142,6 +142,7 @@
 - **Return trigger:** after the first wave of fixes, or the next change to one of the elements.
 - **Relevant docs:** [C_ECH](../../docs/elements-chips.concept.md) · [C_ESW](../../docs/elements-switches.concept.md) · [C_EEM](../../docs/elements-electromechanical.concept.md) · [C_EOA](../../docs/elements-opamps-analog.concept.md) · [C_EIO](../../docs/elements-io-probes-meters.concept.md)
 - **Notes:** The rows are independent: split at pickup if one grows. The DC motor (369866c7, cebc832d: one constant instead of K and Kb) is left out: it would remove the JSON parameter `back_emf_constant`, a product decision.
+- **Status note:** done on 2026-12-24 in [task_20261224_161000_element-defects](../tasks/task_20261224_161000_element-defects.md) ([SP_ECH_01_04](../../docs/elements-chips.sp.md#SP_ECH_01_04), [SP_EDS_02_04](../../docs/elements-diodes-semis.sp.md#SP_EDS_02_04)). Also fixed there: the optocoupler could not be placed or loaded at all, JSON lost the contents of an SRAM, and OK without a change cleared the state of a chip.
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

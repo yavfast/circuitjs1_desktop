@@ -24,8 +24,8 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.event.dom.client.ChangeEvent;
 import com.google.gwt.event.dom.client.ChangeHandler;
+import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.FileUpload;
-import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.element.waveform.Waveform;
@@ -109,9 +109,9 @@ public class DataInputElm extends RailElm {
     }
 
     public double getVoltage() {
-        if (data == null)
+        if (data == null || data.isEmpty())
             return 0;
-        int ptr = (int) (timeOffset / sampleLength);
+        int ptr = max(0, (int) (timeOffset / sampleLength));
         if (ptr >= data.size()) {
             if (doesRepeat()) {
                 ptr = 0;
@@ -160,7 +160,7 @@ public class DataInputElm extends RailElm {
     public void setEditValue(int n, EditInfo ei) {
         if (n == 1)
             scaleFactor = ei.value;
-        if (n == 2)
+        if (n == 2 && ei.value > 0)
             sampleLength = ei.value;
         if (n == 3)
             flags = ei.changeFlag(flags, FLAG_REPEAT);
@@ -183,23 +183,25 @@ public class DataInputElm extends RailElm {
     void doLoadCallback(String s, String t) {
         // parse data file.  each line contains a single voltage value
         String arr[] = s.split("\r*\n");
-        data = new ArrayList<Double>();
-        int i;
-        for (i = 0; i != arr.length; i++) {
-            // skip blank lines
-            if (arr[i].length() == 0)
-                continue;
-
-            // skip comments
-            if (arr[i].charAt(0) == '#')
+        ArrayList<Double> read = new ArrayList<Double>();
+        String unreadable = null;
+        for (String line : arr) {
+            line = line.trim();
+            // skip blank lines and comments
+            if (line.isEmpty() || line.charAt(0) == '#')
                 continue;
             try {
-                double d = Double.parseDouble(arr[i]);
-                data.add(d);
-            } catch (Exception e) {
-                CirSim.console("parse error on line " + i);
+                read.add(Double.parseDouble(line));
+            } catch (NumberFormatException e) {
+                if (unreadable == null)
+                    unreadable = line;
             }
         }
+        data = read;
+        if (unreadable != null || read.isEmpty())
+            Window.alert((unreadable == null ? Locale.LS("The file has no numbers.")
+                    : "\u201c" + unreadable.substring(0, min(unreadable.length(), 40)) + "\u201d " + Locale.LS("is not a number"))
+                    + "\n\n" + Locale.LS("A data file has one number per line, the voltage of a sample. Lines that start with # are comments."));
     }
 
     public void getInfo(String arr[]) {

@@ -188,8 +188,9 @@ public class TappedTransformerElm extends CircuitElm {
         // Handles:
         // 0 = inner start (point1), 1 = inner end (point2),
         // 2 = outer end, 3 = outer start, 4 = tap slider
-        int minLen = minLen();
-        int minSpacing = minSpacing();
+        // a loaded transformer may be smaller than the editor makes one: it does not jump to that size
+        int minLen = min(minLen(), max(abs(getX2() - getX()), abs(getY2() - getY())));
+        int minSpacing = min(minSpacing(), spacing);
 
         if (n == 4) {
             // Slide tap along the secondary winding direction.

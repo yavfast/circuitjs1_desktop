@@ -309,7 +309,10 @@ public class EditDialog extends Dialog {
                 continue;
             if (typed[i] != null)
                 ei.value = typed[i];
+            ei.unreadable = null;
             elm.setEditValue(i, ei);
+            if (ei.unreadable != null)
+                problems.add(unreadable(ei, ei.unreadable));
         }
 
         // the values in force: only now, a row can depend on a later one

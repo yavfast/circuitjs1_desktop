@@ -97,7 +97,7 @@ SRAM "Load Contents From File"
 
 **DOM rebuild.** `createNewLoadFile()` replaces the `<input>` element in the DOM but keeps `sLoadFile` pointed at the latest instance; this is the documented workaround for the same-file ChangeEvent quirk.
 
-**SRAM encoding.** JS loop emits one line `"0: <b0> <b1> … <bN-1>"` with unsigned decimal bytes (0–255) space-separated. `SRAMElm.setChipEditValue` later re-parses via `parseNumber` (decimal/0x/0b). No chunking; leaves the chunked form to the live-dump branch.
+**SRAM encoding.** JS loop emits one line `"0: <b0> <b1> … <bN-1>"` with unsigned decimal values (one byte each, or two for more than 8 data bits) space-separated. `SRAMElm.setChipEditValue` later re-parses via `parseNumber` (decimal/0x/0b). No chunking; leaves the chunked form to the live-dump branch.
 
 **Electron bridge.** `CirSim.electronOpenFileCallback` also routes into `LoadFile.doLoadCallback`, bypassing the FileReader JSNI entirely while reusing the same Java orchestrator.
 

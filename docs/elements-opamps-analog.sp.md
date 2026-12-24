@@ -190,3 +190,4 @@ Schmitt state machine — see 02_04. VCO direction flip — see 02_06.
 |------|--------|
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §02_01: output overload past 1000 A. §02_02: the output check, finer current difference; §05_01 rows |
+| 2026-12-24 | A text line with `FLAG_GAIN` but no gain value has the gain 100000 |

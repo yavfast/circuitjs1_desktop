@@ -67,6 +67,7 @@ public interface Editable {
 | `fromSlider` | `boolean` | Set by `Adjustable`: `setEditValue` must not open a question. |
 | `minVal` / `maxVal` | `double` | Numeric range; seeds slider min/max. |
 | `isColor` | `boolean` | HTML5 color picker. |
+| `unreadable` | `String` | Set by the element in `setEditValue()`: the part of a text area it could not read, its value unchanged; the dialog tells it and stays open. |
 | `rmsFactor` | `double` | RMS value of the wave by its amplitude; not 0 on the rows that take and show "rms" values ([SP_WFM_02_02](./waveforms.sp.md#SP_WFM_02_02)). |
 | `shownText`, `shownChoice` | `String`, `int` | Kept by the dialog: what it put into the box or list, to tell what the user changed. |
 | `unit` | `String` | Suffix (`"Ω"`, `"V"`, `"Hz"`, …). |
@@ -369,3 +370,4 @@ The scope properties dialog applies on closing and still ignores what it cannot 
 | 2026-12-23 | §02_06, §03, §05: a dialog position is stored only after a drag; a stored `0,0` is ignored; an unplaced dialog is centred. |
 | 2026-12-24 | `fromSlider`; an element may write the value it keeps back into `EditInfo.value`, and the dialog shows it after Apply; a value in Hz is not shown as "rms". |
 | 2026-12-24 | §02_02–02_04, new §02_07: numbers in every usual form (small `e`, decimal comma, unit); unreadable, refused and changed values are told and keep the dialog open; rows nobody touched give no message and an untouched list is not handed over; after a checkbox or list that changes the rows nothing goes to a row that was another one; "rms" by the waveform (`rmsFactor`). |
+| 2026-12-24 | §01: `unreadable`, how an element refuses a part of a text area. |

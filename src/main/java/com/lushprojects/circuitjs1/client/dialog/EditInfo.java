@@ -48,6 +48,8 @@ public class EditInfo {
     public double minVal, maxVal;
     public boolean isColor = false;
     public String unit;
+    /** Set by the element in setEditValue(): the part of a longer text it could not read; the dialog stays open and tells it. */
+    public String unreadable;
     /** The RMS value of the wave by its amplitude; not 0 on a row that takes and shows "rms" values. */
     public double rmsFactor;
     boolean canBeInfinite;
@@ -107,7 +109,7 @@ public class EditInfo {
     }
 
     /** Whether the row is a text box with a number. */
-    boolean isNumber() {
+    public boolean isNumber() {
         return text == null && choice == null && checkbox == null && button == null && textArea == null && widget == null;
     }
 

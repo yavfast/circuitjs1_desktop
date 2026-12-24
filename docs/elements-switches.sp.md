@@ -3,7 +3,7 @@
 > **Code:** SP_ESW
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_ESW](./elements-switches.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md)
@@ -93,6 +93,8 @@ Processing logic (startIteration):
         stampResistor(in, gnd, r_off)
         stampResistor(out, gnd, r_off)
 
+Before the first `doStep()` there is no resistance yet, and the current is 0.
+
 ## 03. Validation Rules  {#SP_ESW_03}
 
 ### 03_01. Input Validation  {#SP_ESW_03_01}
@@ -174,3 +176,4 @@ Processing logic (startIteration):
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-24 | §02_03: current before the first step |

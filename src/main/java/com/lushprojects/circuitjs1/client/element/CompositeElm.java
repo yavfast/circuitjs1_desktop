@@ -94,6 +94,16 @@ public abstract class CompositeElm extends CircuitElm {
         return (flags & FLAG_ESCAPE) != 0;
     }
 
+    /** A part as the program defines it, not with the model or option the user chose last for a new element. */
+    private CircuitElm constructPart(String type) {
+        LastUsedValues chosen = LastUsedValues.resetToInitial();
+        try {
+            return CircuitElmCreator.constructElement(circuitDocument, type, 0, 0);
+        } finally {
+            chosen.restore();
+        }
+    }
+
     public void loadComposite(StringTokenizer stIn, String model, int[] externalNodes) {
         HashMap<Integer, CircuitNode> compNodeHash = new HashMap<>();
         StringTokenizer modelLinet = new StringTokenizer(model, "\r");
@@ -111,7 +121,7 @@ public abstract class CompositeElm extends CircuitElm {
             String line = modelLinet.nextToken();
             StringTokenizer stModel = new StringTokenizer(line, " +\t\n\r\f");
             String ceType = stModel.nextToken();
-            CircuitElm newce = CircuitElmCreator.constructElement(circuitDocument, ceType, 0, 0);
+            CircuitElm newce = constructPart(ceType);
             if (stIn != null) {
                 int tint = newce.getDumpType();
                 String dumpedCe = stIn.nextToken();

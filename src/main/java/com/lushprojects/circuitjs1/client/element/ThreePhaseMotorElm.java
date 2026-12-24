@@ -204,8 +204,9 @@ public class ThreePhaseMotorElm extends CircuitElm {
         simulator().stampVoltageSource(n002, 0, voltSources[0]);
         simulator().stampVoltageSource(n006, 0, voltSources[1]);
 
-        coilCurSourceValues = new double[coilCount];
-        coilCurrents = new double[coilCount];
+        // the coil currents stay: the matrix is stamped again when the circuit or the time step changes
+        if (coilCurSourceValues == null)
+            coilCurSourceValues = new double[coilCount];
 
         int nodeCount = getPostCount() + getInternalNodeCount();
         nodeCurrents = new double[nodeCount];

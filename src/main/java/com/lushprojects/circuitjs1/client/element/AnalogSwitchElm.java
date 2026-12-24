@@ -150,7 +150,8 @@ public class AnalogSwitchElm extends CircuitElm {
     }
 
     void calculateCurrent() {
-        if (needsPulldown() && open)
+        // no resistance before the first step
+        if (resistance == 0 || needsPulldown() && open)
             current = 0;
         else
             current = (getNodeVoltage(0) - getNodeVoltage(1)) / resistance;

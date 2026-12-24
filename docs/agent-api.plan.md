@@ -195,7 +195,7 @@ Notes:
   - **Labels and sliders.** Labels are matched one-to-one, and bool keys are not matched. Slider seeds are dropped when `!canCreateAdjustable()` or min = max.
   - **Read-only keys.** They are declared through `getJsonReadOnlyProperties()`. The keys were found by comparing exported and applied keys for each class chain, with comments stripped. DataInput `repeat` and Switch2 `center_off` are applied from their keys, so they are not read-only.
   - **Defects fixed.** `RelayElm`: an absent `switching_time` now means 0 (RULE_ARCH_010). The factory key `XNORGate` is removed, because it imported an XNOR as a plain XOR.
-  - **Left out.** `Optocoupler` is left out because its `setPoints` throws. Building the catalogue writes one console line for it into the active document's log. `CustomTransformer.tap_offsets` is a list, so it is not declared as a property.
+  - **Left out.** `Optocoupler` was left out because its `setPoints` threw (fixed 2026-12-24, it is in the catalogue now). `CustomTransformer.tap_offsets` is a list, so it is not declared as a property.
 
 ### Phase 4 — Geometry, edits and import [DONE]  {#PL_AGA_P4}
 

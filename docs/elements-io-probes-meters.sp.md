@@ -3,7 +3,7 @@
 > **Code:** SP_EIO
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_EIO](./elements-io-probes-meters.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md)
@@ -105,6 +105,7 @@ Processing logic (stepFinished):
 - `LogicInputElm.hasGroundConnection(0)==true`.
 - `DecimalDisplayElm.setChipEditValue` clamps `[1,16]` (dialog caps 8 —
   silent widening).
+- `DataInputElm`: `sampleLength > 0`, another value is refused.
 - `TestPointElm.stepFinished` guards against double-sampling;
   `ProbeElm.stepFinished` does NOT guard (Issue #2).
 - `DataInputElm.fileNumCounter` / `dataFileMap` persist across delete —
@@ -158,7 +159,9 @@ Processing logic (stepFinished):
 
 | Case | Input | Expected |
 |---|---|---|
-| DataInputElm EOF | past last sample, no REPEAT | output 0 V |
+| DataInputElm EOF | past last sample, no REPEAT | output stays at the last sample |
+| DataInputElm file | a line is no number, or the file has none | a message; the numbers that can be read are played, 0 V without any |
+| DecimalDisplayElm, many bits | 16 bits, 65535 | the number is moved and made smaller to stay in the chip beside the pin labels |
 | DataRecorder reset mid-full | — | dataPtr=0, buffer NOT zeroed (stale past dataPtr) |
 | WattmeterElm V-pair | V+/V− shorted by design | works only when load is inside current loop |
 | ScopeElm dump null | embedded Scope.dump() returns null | dump corruption (Issue #12) |
@@ -168,3 +171,4 @@ Processing logic (stepFinished):
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-24 | DataInputElm: a file without numbers, sample length; DecimalDisplayElm: wide numbers |

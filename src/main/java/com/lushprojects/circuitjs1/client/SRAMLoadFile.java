@@ -25,9 +25,12 @@ import com.lushprojects.circuitjs1.client.element.SRAMElm;
 public class SRAMLoadFile extends EditDialogLoadFile {
 
     private final BaseCirSim cirSim;
+    /** Values of more than 8 bits take two bytes of the file, the high one first. */
+    private final int bytesPerValue;
 
-    public SRAMLoadFile(BaseCirSim cirSim) {
+    public SRAMLoadFile(BaseCirSim cirSim, int dataBits) {
         this.cirSim = cirSim;
+        bytesPerValue = dataBits > 8 ? 2 : 1;
     }
 
     public final native void handle()
@@ -45,8 +48,9 @@ public class SRAMLoadFile extends EditDialogLoadFile {
 			reader.onload = function(e) {
 				var arr = new Uint8Array(reader.result);
 				var str = "0:";
-				for (var i = 0; i < arr.length; i++)
-					str += " " + arr[i];
+				var size = that.@com.lushprojects.circuitjs1.client.SRAMLoadFile::bytesPerValue;
+				for (var i = 0; i < arr.length; i += size)
+					str += " " + (size == 1 ? arr[i] : arr[i] * 256 + (arr[i + 1] || 0));
 				that.@com.lushprojects.circuitjs1.client.SRAMLoadFile::handleLoad(Ljava/lang/String;)(str);
 			};
 	

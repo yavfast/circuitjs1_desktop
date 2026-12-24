@@ -1398,3 +1398,5 @@
 "This name belongs to a built-in model:"="Цю назву має вбудована модель:"
 "is not a number"="не є числом"
 "is not possible here, the value is"="тут неможливо, значення —"
+"The file has no numbers."="У файлі немає чисел."
+"A data file has one number per line, the voltage of a sample. Lines that start with # are comments."="Файл даних має по одному числу в рядку — це напруга відліку. Рядки, що починаються з #, є коментарями."

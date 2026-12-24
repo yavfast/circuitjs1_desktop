@@ -111,6 +111,14 @@ Optocoupler netlist (nodes `{6,2,4,5} → {LED-A, LED-K, C, E}`):
     CCCSElm 1 2 3 4       (5th-order polynomial per Clare CLA03)
     NTransistorElm 3 4 5  (β=700)
 
+The LED and the transistor have the models `default`, never the ones the user chose last for another part: the parts of a built-in subcircuit are constructed with the initial values of `LastUsedValues` (`CompositeElm.constructPart`).
+
+### 02_04. LEDArrayElm brightness  {#SP_EDS_02_04}
+
+- A frame shows the largest current of each LED since the previous frame, so the rows of a scanned array are lit together.
+- A dark LED fades with a time constant of 30 ms of simulated time, whatever the frame rate; a stopped circuit keeps its picture.
+- `reset()` clears the array.
+
 ## 03. Validation Rules  {#SP_EDS_03}
 
 - `DiodeElm.stepFinished` — clamp `|current| ≤ 1e12`, non-conv on NaN.
@@ -154,3 +162,4 @@ Triac state machine (see 02_02). Diac similar with voltage trigger.
 |------|--------|
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §03: the stored endpoint of an SCR or a triac keeps the side of the gate |
+| 2026-12-24 | §02_03: the optocoupler can be placed and loaded again, with models of its own; new §02_04: brightness of the LED array |

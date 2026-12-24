@@ -95,7 +95,7 @@ Persistence:
 
     dump: super.dump() [+ element-specific tokens]      # file save
     applyJsonProperties: restore typed props             # JSON load
-    applyJsonState: restore SRAM map / ADC bit state     # JSON load
+    applyJsonProperties: restore SRAM map; applyJsonState: ADC bit state     # JSON load
 
 ## 3. Mechanisms  {#C_ECH_03}
 
@@ -121,7 +121,7 @@ optional diodes stamped in `stamp()` and driven via
 0.2*log(|I|/10mA))`; non-converged guard on NaN.
 
 **SRAM** — every step, decode address MSB-first, read `map.get(addr)` (0 if
-null), push bits to internal voltage sources at hardcoded 5 V; re-stamp OE
+null), push bits to internal voltage sources at `highVoltage`; re-stamp OE
 variable resistor (1 Ω when OE asserted, 1e8 Ω otherwise); on
 `stepFinished`, sample D-pins by threshold and `map.put(addr, data)` if WE
 asserted.
@@ -131,7 +131,7 @@ asserted.
 - Mux/DeMux `selectBitCount==0` legacy dump → defensive upgrade to 2.
 - SevenSegElm shorted LED path → clamp common-pin current to ±1e12 A and
   flag simulator non-converged on NaN/overflow.
-- SRAM malformed textarea contents → per-line try/catch swallows; dump
+- SRAM malformed textarea contents → refused with a message, contents unchanged; dump
   corruption silently yields empty map on load.
 - All seven ctors swallow token parse failures with empty catch blocks —
   partial dump corruption silently yields default parameter values.

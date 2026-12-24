@@ -23,6 +23,7 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.google.gwt.user.client.ui.Button;
 import com.google.gwt.user.client.ui.TextArea;
+import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.SRAMLoadFile;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
@@ -141,37 +142,15 @@ public class SRAMElm extends ChipElm {
             EditInfo ei = new EditInfo("Contents", 0);
             ei.textArea = new TextArea();
             ei.textArea.setVisibleLines(5);
-            String s = "";
-            if (contentsOverride != null) {
-                s = contentsOverride;
-                contentsOverride = null;
-            } else {
-                int i;
-                int maxI = 1 << addressBits;
-                for (i = 0; i < maxI; i++) {
-                    Integer val = map.get(i);
-                    if (val == null)
-                        continue;
-                    s += i + ": " + val;
-                    int ct = 1;
-                    while (true) {
-                        val = map.get(++i);
-                        if (val == null)
-                            break;
-                        s += " " + val;
-                        if (++ct == 8)
-                            break;
-                    }
-                    s += "\n";
-//    	    	    sim.console("got " + i + " " + s);
-                }
-            }
-            ei.textArea.setText(s);
+            // the text of the present contents, to tell one the user or a file changed; null: from a file
+            ei.text = contentsOverride != null ? null : contentsToString();
+            ei.textArea.setText(contentsOverride != null ? contentsOverride : ei.text);
+            contentsOverride = null;
             return ei;
         }
         if (n == 3 && SRAMLoadFile.isSupported()) {
             EditInfo ei = new EditInfo("", 0, -1, -1);
-            ei.loadFile = new SRAMLoadFile(cirSim());
+            ei.loadFile = new SRAMLoadFile(cirSim(), dataBits);
             ei.button = new Button("Load Contents From File");
             ei.newDialog = true;
             return ei;
@@ -179,12 +158,70 @@ public class SRAMElm extends ChipElm {
         return super.getChipEditInfo(n);
     }
 
-    int parseNumber(String str) {
-        if (str.startsWith("0x"))
-            return Integer.parseInt(str.substring(2), 16);
-        if (str.startsWith("0b"))
-            return Integer.parseInt(str.substring(2), 2);
-        return Integer.parseInt(str);
+    /** The contents as lines "address: value value ...", at most 8 values each; unwritten cells are left out. */
+    private String contentsToString() {
+        StringBuilder s = new StringBuilder();
+        int maxI = 1 << addressBits;
+        for (int i = 0; i < maxI; i++) {
+            Integer val = map.get(i);
+            if (val == null)
+                continue;
+            s.append(i).append(": ").append(val);
+            int ct = 1;
+            while (true) {
+                val = map.get(++i);
+                if (val == null)
+                    break;
+                s.append(" ").append(val);
+                if (++ct == 8)
+                    break;
+            }
+            s.append("\n");
+        }
+        return s.toString();
+    }
+
+    /**
+     * [SP_ECH_01_04] Takes the contents over from lines "address: value value ...". When a part cannot
+     * be read, the contents stay as they are.
+     *
+     * @return the part that is no number, or null
+     */
+    private String readContents(String text) {
+        HashMap<Integer, Integer> read = new HashMap<>();
+        for (String line : text.split("\n")) {
+            line = line.trim();
+            if (line.isEmpty())
+                continue;
+            int colon = line.indexOf(':');
+            String address = colon < 0 ? line : line.substring(0, colon).trim();
+            int addr = colon < 0 ? -1 : parseNumber(address);
+            if (addr < 0)
+                return address.isEmpty() ? line : address;
+            for (String value : line.substring(colon + 1).trim().split("\\s+")) {
+                if (value.isEmpty())
+                    continue;
+                int val = parseNumber(value);
+                if (val < 0)
+                    return value;
+                read.put(addr++, val);
+            }
+        }
+        map = read;
+        return null;
+    }
+
+    /** @return the number, or -1: a negative one would end a run of values in the text format */
+    private static int parseNumber(String str) {
+        try {
+            if (str.startsWith("0x"))
+                return Integer.parseInt(str.substring(2), 16);
+            if (str.startsWith("0b"))
+                return Integer.parseInt(str.substring(2), 2);
+            return Integer.parseInt(str);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     public void setChipEditValue(int n, EditInfo ei) {
@@ -199,24 +236,13 @@ public class SRAMElm extends ChipElm {
             setPoints();
         }
         if (n == 2) {
-            String s = ei.textArea.getText();
-            String lines[] = s.split("\n");
-            int i;
-            map.clear();
-            for (i = 0; i != lines.length; i++) {
-                try {
-                    String line = lines[i];
-                    String args[] = line.split(": *");
-                    int addr = parseNumber(args[0]);
-                    String vals[] = args[1].split(" +");
-                    int j;
-                    for (j = 0; j != vals.length; j++) {
-                        int val = parseNumber(vals[j]);
-                        map.put(addr++, val);
-                    }
-                } catch (Exception e) {
-                }
-            }
+            // the circuit may have written to the memory while the dialog was open
+            String text = ei.textArea.getText();
+            if (text.equals(ei.text))
+                return;
+            ei.unreadable = readContents(text);
+            if (ei.unreadable == null)
+                ei.text = text;
         }
     }
 
@@ -256,7 +282,7 @@ public class SRAMElm extends ChipElm {
         CircuitSimulator simulator = simulator();
         for (i = 0; i != dataBits; i++) {
             Pin p = pins[i + dataNodes];
-            simulator.updateVoltageSource(0, getNode(internalNodes + i), p.voltSource, (data & (1 << (dataBits - 1 - i))) == 0 ? 0 : 5);
+            simulator.updateVoltageSource(0, getNode(internalNodes + i), p.voltSource, (data & (1 << (dataBits - 1 - i))) == 0 ? 0 : highVoltage);
 
             // stamp resistor from internal voltage source to data pin.
             // if output enabled, make it a small resistor.  otherwise large.
@@ -292,6 +318,25 @@ public class SRAMElm extends ChipElm {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("address_bits", addressBits);
         props.put("data_bits", dataBits);
+        String contents = contentsToString();
+        if (!contents.isEmpty())
+            props.put("contents", contents);
+        return props;
+    }
+
+    @Override
+    public String getJsonPropertyLabel(String key) {
+        if ("contents".equals(key)) {
+            return "Contents: lines \"address: value value ...\"; a cell that is not listed reads 0";
+        }
+        return super.getJsonPropertyLabel(key);
+    }
+
+    // [SP_AGA_03_03] keys getJsonProperties() writes only when they differ from these defaults
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("contents", "");
         return props;
     }
 
@@ -305,6 +350,12 @@ public class SRAMElm extends ChipElm {
         int db = getJsonInt(properties, "data_bits", dataBits);
         if (db >= 2 && db <= 16)
             dataBits = db;
+        Object contents = properties.get("contents");
+        if (contents instanceof String) {
+            String unreadable = readContents((String) contents);
+            if (unreadable != null)
+                CirSim.console("SRAM contents: \"" + unreadable + "\" is not a number, contents not changed");
+        }
         setupPins();
     }
 }

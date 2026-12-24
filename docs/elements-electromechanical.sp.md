@@ -99,6 +99,8 @@ contacts.
     stampResistor Rs on 3 stator + 1.5·Rr on 2 rotor bars
     stampVoltageSource for vs1, vs2 (rotor EMF placeholders)
 
+The coil currents stay: `stamp()` also runs when the circuit or the time step changes. Only `reset()` clears them.
+
 ### 02_04. TimeDelayRelay stepFinished  {#SP_EEM_02_04}
 
     new_powered = (V_Vin - V_gnd) > 2.5
@@ -193,3 +195,4 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 | 2026-04-19 | Initial version |
 | 2026-10-05 | RelayCoilElm `setParentList` overrides the base again (SP_AGA §06_01 item 31). |
 | 2026-12-24 | §03_01: JSON import keeps up to 64 poles of a relay; it cut them to four. |
+| 2026-12-24 | §02_03: a new stamp of the three-phase motor keeps its coil currents |

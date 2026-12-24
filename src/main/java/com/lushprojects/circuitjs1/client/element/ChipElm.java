@@ -542,6 +542,11 @@ public abstract class ChipElm extends CircuitElm {
     }
 
     public void setEditValue(int n, EditInfo ei) {
+        // [SP_ECH_03_01] an unchanged row would build the pins anew, and the chip would lose its state
+        if (ei.isNumber() && getEditInfo(n).value == ei.value
+                || ei.checkbox != null && getEditInfo(n).checkbox.getState() == ei.checkbox.getState())
+            return;
+
         if (!isDigitalChip()) {
             setChipEditValue(n, ei);
             return;
