@@ -23,6 +23,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [history-and-modified](task_20261224_083700_history-and-modified.md) | fix | done | main | 2026-12-24 |
 | [nwjs-update](task_20261223_225300_nwjs-update.md) | verify | done | main | 2026-12-23 |
 | [print-and-panels](task_20261223_195200_print-and-panels.md) | fix | done | main | 2026-12-23 |
 | [save-to-open-file](task_20261223_160427_save-to-open-file.md) | fix | done | main | 2026-12-23 |

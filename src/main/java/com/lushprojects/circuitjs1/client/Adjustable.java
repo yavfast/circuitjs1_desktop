@@ -193,9 +193,16 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
     void executeSlider() {
         renderer().needsAnalysis();
         EditInfo ei = elm.getEditInfo(editItem);
+        double before = ei.value;
         ei.value = getSliderValue();
         elm.setEditValue(editItem, ei);
         updateValueLabel();
+        // a click on the thumb runs the command without a change, and an element may keep a
+        // rounded or limited value
+        ei = elm.getEditInfo(editItem);
+        if (ei == null || ei.value != before) {
+            cirSim.setUnsavedChanges(true);
+        }
         cirSim.repaint();
     }
 

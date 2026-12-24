@@ -167,6 +167,7 @@ public class UndoManager extends BaseCirSimDelegate {
         // a user load replaces the content: the open transaction is sealed first ([SP_AGA_04_01])
         sealTransaction();
         tentative = null;
+        gestureChanged = false;
         clearStacks();
         pushUndo();
     }
@@ -248,6 +249,7 @@ public class UndoManager extends BaseCirSimDelegate {
         cancelAgentRun();
         // a gesture's tentative entry goes first (it holds the state before the gesture)
         resolveTentativePush();
+        gestureInterrupted = gestureActive;
         pushUserEntry(new UndoItem());
     }
 
@@ -285,10 +287,26 @@ public class UndoManager extends BaseCirSimDelegate {
     }
 
     /**
-     * The state before a mouse gesture, held back while an agent transaction is open
-     * ({@link #pushUndoForGesture}); null when none is pending.
+     * The state before a mouse gesture, held back until the gesture is known to have changed
+     * something ({@link #pushUndoForGesture}); null when none is pending.
      */
     private UndoItem tentative;
+
+    /**
+     * True when the gesture changed something since its tentative entry was captured
+     * ({@link #noteGestureChange}). The editor says so: comparing the circuit text does not tell,
+     * because a running simulation changes it too (capacitor voltages, scope scales).
+     */
+    private boolean gestureChanged;
+
+    /** True once an entry of the current gesture was pushed. */
+    private boolean gesturePushed;
+
+    /**
+     * An undo, a redo or another user push used up the tentative entry while the mouse button is
+     * held: the rest of the gesture needs a new one ({@link #resumeGesture}).
+     */
+    private boolean gestureInterrupted;
 
     /**
      * True from a mouse press ({@link #pushUndoForGesture}) to its mouse-up ({@link #endGesture}):
@@ -297,11 +315,10 @@ public class UndoManager extends BaseCirSimDelegate {
     private boolean gestureActive;
 
     /**
-     * The undo push of a mouse press ({@code CircuitEditor.onMouseDown}): every press pushes the
-     * state before the gesture, also for a select click, a pan or a rubber band that change
-     * nothing. While an agent transaction is open the push is held back as tentative, so a press
-     * that changes nothing does not seal the transaction; {@link #resolveTentativePush} decides
-     * at the end of the gesture. Without a transaction this is {@link #pushUndo}.
+     * The undo push of a mouse press ({@code CircuitEditor.onMouseDown}). The state before the
+     * gesture is held back as tentative, so a press that changes nothing (a select click, a rubber
+     * band) adds no history step, keeps the redo stack and does not seal an open agent
+     * transaction; {@link #resolveTentativePush} decides at the end of the gesture.
      */
     void pushUndoForGesture() {
         CircuitDocument document = getActiveDocument();
@@ -311,12 +328,43 @@ public class UndoManager extends BaseCirSimDelegate {
         // every press may start an edit (the press pushes the pre-gesture state): a run of the
         // document ends first ([SP_AGA_04_02])
         cancelAgentRun();
+        armGesture();
+    }
+
+    /**
+     * Holds back the state before a gesture without ending an agent run: a press on a switch. The
+     * toggle is no history step, but the press may go on as a drag of the switch.
+     */
+    void armGesture() {
         resolveTentativePush();
         gestureActive = true;
-        if (transactionOpen) {
+        gesturePushed = false;
+        gestureInterrupted = false;
+        tentative = new UndoItem();
+    }
+
+    /**
+     * Called before a mouse move or the mouse-up changes anything: after an undo, a redo or
+     * another push during the gesture, the present state becomes the one its rest starts from.
+     */
+    void resumeGesture() {
+        if (gestureActive && gestureInterrupted) {
+            gestureInterrupted = false;
             tentative = new UndoItem();
-        } else {
-            pushUndo();
+            gestureChanged = false;
+        }
+    }
+
+    /**
+     * The gesture in progress changed the circuit, or only the view (a pan). A pan is a history
+     * step of its own except while an agent transaction is open: it must not seal it.
+     */
+    void noteGestureChange(boolean viewOnly) {
+        if (!viewOnly) {
+            cancelAgentRun();
+        }
+        if (!viewOnly || !transactionOpen) {
+            gestureChanged = true;
         }
     }
 
@@ -324,6 +372,7 @@ public class UndoManager extends BaseCirSimDelegate {
     void endGesture() {
         resolveTentativePush();
         gestureActive = false;
+        gestureInterrupted = false;
     }
 
     /**
@@ -337,8 +386,8 @@ public class UndoManager extends BaseCirSimDelegate {
      * <p>
      * The re-arm is skipped when the operation left nothing for the rest of the gesture to merge
      * into: no transaction is open, the state equals the state before the operation (a rejected
-     * edit, a {@code noChanges} checkpoint) and the newest entry is a user entry (the gesture's
-     * own). The gesture then stays one undo step.
+     * edit, a {@code noChanges} checkpoint) and the newest entry is the gesture's own. The gesture
+     * then stays one undo step.
      */
     public <T> T splitGesture(Supplier<T> op) {
         if (!gestureActive) {
@@ -352,9 +401,12 @@ public class UndoManager extends BaseCirSimDelegate {
             // the operation may have closed the document's gesture (discardTransaction)
             if (gestureActive) {
                 UndoItem after = new UndoItem();
-                boolean userEntryOnTop = !undoStack.isEmpty() && undoStack.lastElement().checkpointId == null;
-                if (transactionOpen || !after.sameContent(before) || !userEntryOnTop) {
+                boolean ownEntryOnTop = gesturePushed && !undoStack.isEmpty()
+                        && undoStack.lastElement().checkpointId == null;
+                if (transactionOpen || !after.sameContent(before) || !ownEntryOnTop) {
                     tentative = after;
+                    gestureChanged = false;
+                    gestureInterrupted = false;
                 }
             }
         }
@@ -366,48 +418,56 @@ public class UndoManager extends BaseCirSimDelegate {
     }
 
     /**
-     * Ends a tentative gesture push: when the circuit (text, IDs or open marks) changed since the
-     * press, the open transaction is sealed and the pre-gesture state is pushed above the agent
-     * entry (order: agent entry, then the user's entry); when nothing changed the entry is
-     * dropped and the transaction stays open. Called at mouse-up, before any other push, and
-     * around agent operations of the document ({@link #splitGesture}).
+     * Ends a tentative gesture push: when the gesture changed something since the press, the open
+     * transaction is sealed and the pre-gesture state is pushed above the agent entry (order:
+     * agent entry, then the user's entry); when it changed nothing the entry is dropped and the
+     * transaction stays open. Called at mouse-up, before any other push, and around agent
+     * operations of the document ({@link #splitGesture}).
      */
     private void resolveTentativePush() {
         UndoItem t = tentative;
-        if (t == null) {
-            return;
-        }
+        boolean changed = gestureChanged;
         tentative = null;
-        if (new UndoItem().sameContent(t)) {
+        gestureChanged = false;
+        if (t == null || !changed) {
             return;
         }
         pushUserEntry(t);
+        gesturePushed = true;
     }
 
     /**
      * User undo (menu, Ctrl+Z): ends an agent run of the document ([SP_AGA_04_02]) and seals an
      * open agent transaction first ([SP_AGA_04_01]).
+     *
+     * @return false when there was nothing to undo
      */
-    void doUndo() {
+    boolean doUndo() {
         cancelAgentRun();
         resolveTentativePush();
+        gestureInterrupted = gestureActive;
         sealTransaction();
         if (undoStack.isEmpty())
-            return;
+            return false;
         undo(1);
+        return true;
     }
 
     /**
      * User redo (menu, Ctrl+Y): ends an agent run of the document ([SP_AGA_04_02]) and seals an
      * open agent transaction first ([SP_AGA_04_01]).
+     *
+     * @return false when there was nothing to redo
      */
-    void doRedo() {
+    boolean doRedo() {
         cancelAgentRun();
         resolveTentativePush();
+        gestureInterrupted = gestureActive;
         sealTransaction();
         if (redoStack.isEmpty())
-            return;
+            return false;
         redo(1);
+        return true;
     }
 
     /**
@@ -621,7 +681,9 @@ public class UndoManager extends BaseCirSimDelegate {
     /** Document closed: the open transaction is discarded with it ([SP_AGA_04_01]). */
     void discardTransaction() {
         tentative = null;
+        gestureChanged = false;
         gestureActive = false;
+        gestureInterrupted = false;
         closeTransaction();
     }
 

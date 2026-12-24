@@ -137,12 +137,12 @@ Closing a background document never changes the visible tab.
 
 `saveSession`:
     arr = []
-    for d in documents: arr.push({title, fileName?, filePath?, lastFileName?, displayTitle?, data: dumpDocument(d), active: d==activeDocument})
+    for d in documents: arr.push({title, fileName?, filePath?, modified?, lastFileName?, displayTitle?, data: dumpDocument(d), active: d==activeDocument})
     localStorage["circuitjs_tabs_session"] = JSON.stringify(arr)
 
 `dumpDocument(d)` dumps an inactive document inside `DocumentScope.call` (silent field swap, [PL_AGA_DEC_01](./agent-api.plan.md#PL_AGA_DEC_01)) with its own options, transform and hint applied to the session widgets; no listener fires and the visible tab's loop keeps running.
 
-`restoreSession`: parse JSON; reuse initial blank doc for first entry; `createDocument + setActiveDocument + circuitLoader.readCircuit(data)` for rest; then restore `fileName`, `filePath`, `lastFileName`, `displayTitle` and `notifyTitleChanged`; at the end the window title is set from the active document (its file name was restored after its activation). Parse failure → console line, returns false (start-up loads its default circuit).
+`restoreSession`: parse JSON; reuse initial blank doc for first entry; `createDocument + setActiveDocument + circuitLoader.readCircuit(data)` for rest; then restore `fileName`, `filePath`, the modified state (of every document, with or without a file; [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05)), `lastFileName`, `displayTitle` and `notifyTitleChanged`; at the end the window title is set from the active document (its file name was restored after its activation). Parse failure → console line, returns false (start-up loads its default circuit).
 
 ### 02_05. CircuitLoader.readCircuit  {#SP_DOC_02_05}
 
@@ -271,6 +271,7 @@ Tab selection: `[inactive] --setActiveDocument--> [active]`; `[inactive] --Docum
 | Scenario | Steps | Expected |
 |----------|-------|----------|
 | Session round-trip | open 3 tabs, reload page | 3 tabs restored, active preserved |
+| Unsaved circuit | change a circuit that has no file, restart | content restored, still modified |
 | Text load | paste dump | createCe factories fire, elements appear |
 | JSON load | load .json | JsonCircuitImporter path, no createCe |
 
@@ -292,3 +293,4 @@ Tab selection: `[inactive] --setActiveDocument--> [active]`; `[inactive] --Docum
 | 2026-09-30 | `unsavedChanges`/`savedFlag` merged into `CircuitInfo.modified`; undo depth cap 150; closed-tab history cap 20. |
 | 2026-10-02 | PL_AGA Phase 10 propagate: §01_01 new fields (document number, display title, agent state, voltage range, hint), corrected toggle defaults, busy invariant; §02_01 ctor time-step defaults; §02_02 restoreUIState via `syncTimeStepBar`/`applyViewState` + `enableUndoRedo`; §02_03 `cancelAgentRun` + `DocumentScope` dump replaces the temporary switch; §02_04 `displayTitle`; §02_05 report overload; new §02_07 `discardDocument`, §02_08 `DocumentScope`; §04 busy and stop-trigger transitions; §05 checks. |
 | 2026-12-23 | §02_04: `restoreSession` sets the window title. |
+| 2026-12-24 | §02_04, §05_03: the session keeps the modified state of every document. |

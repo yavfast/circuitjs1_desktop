@@ -49,10 +49,12 @@ Uniqueness key: `(elmIndex, editItem, sharedIndex)`.
 
     FUNCTION executeSlider():
         ei = elm.getEditInfo(editItem)
+        changed = ei.value != getSliderValue()
         ei.value = getSliderValue()
         renderer().needsAnalysis()
         elm.setEditValue(editItem, ei)
         updateValueLabel()
+        IF changed: setUnsavedChanges(true)    -- no history step of its own
         cirSim.repaint()
 
 ### 02_02. execute (fan-out)  {#SP_ADJ_02_02}
@@ -143,3 +145,4 @@ Stable-partition: all `sharedSlider == null` first (owners), then sharers. Prese
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-09-30 | `HasBuiltInSlider` / `HasControlWidget`; createSliders on paste; rounding slider position. |
+| 2026-12-24 | §02_01: a changed value sets the modified mark; so does Apply in the slider definition dialog. |

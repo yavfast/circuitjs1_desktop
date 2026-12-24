@@ -115,7 +115,7 @@ Rules:
 - `fileStamp` (length and hash of the file's text) is set on open and save and kept in the session. A missing stamp, a file over 10 MB or one that cannot be read counts as different.
 - `LoadFile.doLoad` links the document only when it holds all of the file: nothing was left out (an element, a wire, a scope, a setting, a model name), the text is UTF-8, and it is a circuit or blank. Otherwise it shows a message and leaves `filePath` null. An agent's `openFile` that left something out keeps the link without a stamp, so the user's Save asks. The path is taken before the asynchronous read.
 - Import from Text, Re-Import in the export dialogs and the scripted import and clear end the link. After Re-Import the document is modified.
-- The session keeps the modified state of a linked document. A restored document is also modified when its file differs from the stamp.
+- The session keeps the modified state of every document. A restored linked document is also modified when its file differs from the stamp.
 
 ## 03. Validation Rules  {#SP_FBR_03}
 
@@ -176,3 +176,4 @@ Rules:
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-23 | §02_05 Save and Save As write to the file; §05_01 rows. |
+| 2026-12-24 | §02_05: the session keeps the modified state of a document without a file too. |

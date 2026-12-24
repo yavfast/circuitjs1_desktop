@@ -45,10 +45,14 @@ public class ControlsDialog extends Dialog {
                     @Override
                     public void execute() {
                         double ts = positionToTimeStep(cirSim.timeStepBar.getValue());
+                        boolean changed = ts != cirSim.getActiveDocument().simulator.maxTimeStep;
                         cirSim.getActiveDocument().simulator.maxTimeStep = ts;
                         cirSim.getActiveDocument().simulator.timeStep = ts;
                         updateTimeStepLabel();
                         cirSim.needAnalyze();
+                        if (changed) {
+                            cirSim.setUnsavedChanges(true);
+                        }
                     }
                 });
         panel.add(cirSim.timeStepBar);

@@ -3672,11 +3672,10 @@ async function scenarioAgentHistory(s) {
   const placed = await state(V);
   await s.call('focus');
   await s.key('KeyZ', { ctrl: true });
-  await s.key('KeyZ', { ctrl: true });
   const afterDragUndo = await state(V);
   const autoAt = (h) => h.undo.findIndex((e) => e.comment === 'agent edits (auto)');
   out.notes.drag = { hDrag, placed: placed.ids, afterDragUndo: afterDragUndo.ids };
-  ck('realDragSeals', placed.ids.length === VC.ids.length + 1 && hDrag.openTransaction === false && autoAt(hDrag) >= 1
+  ck('realDragSeals', placed.ids.length === VC.ids.length + 1 && hDrag.openTransaction === false && autoAt(hDrag) === 1
     && hDrag.undo.slice(0, autoAt(hDrag)).every((e) => e.kind === 'user' && e.comment === undefined) && same(afterDragUndo, VC));
   // A transaction with no net change, then a user edit: the user edit gets its own entry and label
   const rx1 = recs(await A('getCircuit', { doc: V, ids: ['RX1'], detail: 'full' }))[0];
@@ -3690,11 +3689,10 @@ async function scenarioAgentHistory(s) {
   const labNil = await menuLabels();
   await s.call('focus');
   await s.key('KeyZ', { ctrl: true });
-  await s.key('KeyZ', { ctrl: true });
   const afterNil = await state(V);
   out.notes.nil = { labNil, autoBefore, autoAfter: autoCount(hNil), top: hNil.undo.slice(0, 3) };
   ck('nilTransactionUserEditOwnEntry', same(SN, VC) && hNil.openTransaction === false && autoCount(hNil) === autoBefore
-    && hNil.undo[0].kind === 'user' && hNil.undo[1].kind === 'user' && labNil.some((t) => /^Undo(?!:)/.test(t)) && same(afterNil, SN));
+    && hNil.undo[0].kind === 'user' && labNil.some((t) => /^Undo(?!:)/.test(t)) && same(afterNil, SN));
   // The same when the nil transaction was sealed earlier (idle timer, user save), not by the user's push
   const rx1r = rx1.properties.resistance;
   const nilSealedThen = async (seal, userEdit) => {
@@ -9409,6 +9407,158 @@ async function scenarioAgentEquiv(s) {
   report('AG.agent_equiv', s.exceptions.length === exMark && summary.errors.length === 0 && !(summary.diffs && Object.keys(summary.diffs).length), summary);
 }
 
+// ---------------------------------------------------------------- history_marks
+// history_marks: one Undo per edit and the modified mark (SP_UND_02_01, SP_EDI_04_01, SP_DOC_02_04).
+// The circuit runs and holds a capacitor, so its text changes all the time without an edit.
+async function scenarioHistoryMarks(s) {
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const exMark = s.exceptions.length;
+  const active = async () => (await s.call('agentCall', 'listDocuments', {})).data.documents.find((d) => d.active);
+  const modified = async () => (await active()).modified;
+  const depth = async () => { const st = JSON.parse(await s.eval(`CircuitJS1Agent.debugDocState(${JSON.stringify((await active()).doc)})`)); return [st.undo, st.redo]; };
+  const save = async () => { await s.call('focus'); await s.key('KeyS', { ctrl: true }); await sleep(200); };
+  const undo = async () => { await s.call('focus'); await s.key('KeyZ', { ctrl: true }); };
+  const redo = async () => { await s.call('focus'); await s.key('KeyY', { ctrl: true }); };
+  const points = () => s.eval(`JSON.stringify(CircuitJS1.exportCircuit().split('\\n').filter((l) => /^[a-zA-Z0-9]+ -?\\d+ -?\\d+ -?\\d+ -?\\d+ /.test(l) && !/^(o|38) /.test(l)).map((l) => l.split(' ').slice(0, 5).join(' ')))`);
+
+  await resetApp(s);
+  const n = (await s.call('loadExample', 'lrc.txt')).count;
+  await s.eval('CircuitJS1.setSimRunning(true); true');
+  await save();
+  const cr = await s.call('canvasRect');
+  const x = Math.round(cr.x + 60), y = Math.round(cr.y + 60); // free of the panels at the right
+  const draw = async (dy) => { await s.call('focus'); await s.key('Escape'); await s.typeChar('r'); await s.mouseDrag(x, y + dy, x + 96, y + dy); await s.typeChar(' '); };
+  const click = () => s.mouseDrag(x, y + 160, x, y + 160);
+
+  // a click changes nothing: no history step, not modified
+  const d0 = await depth();
+  await click();
+  ck('clickNoStep', JSON.stringify(await depth()) === JSON.stringify(d0) && !(await modified()), { d0, d: await depth() });
+  // draw, one Undo; a click keeps Redo
+  await draw(0);
+  const d1 = await depth();
+  ck('drawOneStep', (await s.call('count')) === n + 1 && d1[0] === d0[0] + 1 && (await modified()), { d0, d1 });
+  await undo();
+  ck('drawOneUndo', (await s.call('count')) === n, await s.call('count'));
+  await click();
+  await redo();
+  ck('redoAfterClick', (await s.call('count')) === n + 1, await s.call('count'));
+  // draw, click, one Undo
+  await click();
+  await undo();
+  ck('undoAfterClick', (await s.call('count')) === n, await s.call('count'));
+  // two drawings, two Undos
+  await draw(0); await draw(64);
+  const two = await s.call('count');
+  await undo(); const one = await s.call('count');
+  await undo();
+  ck('twoDrawings', two === n + 2 && one === n + 1 && (await s.call('count')) === n, { two, one });
+  // a move is one step
+  await draw(0);
+  const p0 = await points();
+  await s.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + 48, y, button: 'none' }); await sleep(100);
+  const m = (type, dy, extra = {}) => s.cdp.send('Input.dispatchMouseEvent', { type, x: x + 48, y: y + dy, button: 'left', ...extra });
+  await m('mousePressed', 0, { clickCount: 1, buttons: 1 }); await sleep(250);
+  for (const dy of [16, 32, 48, 64]) { await m('mouseMoved', dy, { buttons: 1 }); await sleep(60); }
+  await m('mouseReleased', 64, { clickCount: 1 }); await sleep(200);
+  const p1 = await points();
+  await undo();
+  ck('moveOneUndo', p1 !== p0 && (await points()) === p0, { p0, p1, p2: await points() });
+  // Undo while the moved element is still held: going on moves nothing, and Redo brings the move back
+  await m('mouseMoved', 0, { button: 'none' }); await sleep(100);
+  await m('mousePressed', 0, { clickCount: 1, buttons: 1 }); await sleep(250);
+  for (const dy of [16, 32]) { await m('mouseMoved', dy, { buttons: 1 }); await sleep(60); }
+  const mv = await points();
+  await undo();
+  for (const dy of [48, 64]) { await m('mouseMoved', dy, { buttons: 1 }); await sleep(60); }
+  await m('mouseReleased', 64, { clickCount: 1 }); await sleep(200);
+  const mu = await points();
+  await redo();
+  ck('undoWhileMoving', mv !== p0 && mu === p0 && (await points()) === mv, { p0, mv, mu, r: await points() });
+  await undo();
+  // a key while the button is held: the element placed afterwards has a step of its own
+  const placeWithKey = async (key) => {
+    await s.call('focus'); await s.key('Escape'); await s.typeChar('r');
+    const h = (type, dx, extra = {}) => s.cdp.send('Input.dispatchMouseEvent', { type, x: x + dx, y: y + 96, button: 'left', ...extra });
+    await h('mouseMoved', 0, { button: 'none' }); await h('mousePressed', 0, { clickCount: 1, buttons: 1 });
+    await h('mouseMoved', 48, { buttons: 1 }); await key(); await h('mouseMoved', 96, { buttons: 1 });
+    await h('mouseReleased', 96, { clickCount: 1 }); await sleep(200); await s.typeChar(' ');
+  };
+  const h0 = await s.call('count');
+  await placeWithKey(() => s.key('KeyZ', { ctrl: true })); // takes back the drawing before
+  const h1 = await s.call('count');
+  await undo();
+  ck('undoWhileHeld', h1 === h0 && (await s.call('count')) === h0 - 1, { h0, h1, h2: await s.call('count') });
+  await redo();
+  const g0 = await s.call('count');
+  await placeWithKey(async () => { await s.key('KeyA', { ctrl: true }); await s.key('Delete'); });
+  const g1 = await s.call('count');
+  await undo(); const g2 = await s.call('count');
+  await undo(); const g3 = await s.call('count');
+  ck('deleteWhileHeld', g1 === 1 && g2 === 0 && g3 === g0, { g0, g1, g2, g3 });
+  // Undo with nothing left does not mark the circuit modified
+  for (let i = 0; i < 20 && (await depth())[0] > 0; i++) await undo();
+  await save();
+  await undo();
+  ck('emptyUndoNotModified', (await depth())[0] === 0 && !(await modified()), await depth());
+  // flips mark the circuit modified
+  await s.call('clickMenuPath', [menuTexts('Edit'), menuTexts('Flip X')]);
+  ck('flipModified', await modified());
+
+  // a logic input: a click on its letter toggles it without a step, a drag by the letter is one step
+  await s.call('importText', '$ 1 0.000005 10.2 50 5 50 5e-11\nL 304 208 240 208 0 0 false 5 0\nr 304 208 304 304 0 1000\ng 304 304 304 336 0 0\n');
+  await s.call('closeDialogs'); await sleep(300);
+  const v = (await s.call('visibleTab')).view, k = cr.w / v.canvas.width, t = v.transform;
+  const letter = { x: cr.x + (t[0] * 240 + t[4]) * k, y: cr.y + (t[3] * 208 + t[5]) * k };
+  const lg0 = await s.call('exportText'), ld0 = await depth();
+  await s.mouseDrag(letter.x, letter.y, letter.x, letter.y);
+  const lg1 = await s.call('exportText');
+  ck('switchClickNoStep', lg1 !== lg0 && JSON.stringify(await depth()) === JSON.stringify(ld0), { lg0, lg1, d: await depth() });
+  const lp0 = await points();
+  const lm = (type, dy, extra = {}) => s.cdp.send('Input.dispatchMouseEvent', { type, x: letter.x, y: letter.y + dy, button: 'left', ...extra });
+  await lm('mouseMoved', 0, { button: 'none' }); await sleep(100);
+  await lm('mousePressed', 0, { clickCount: 1, buttons: 1 }); await sleep(250);
+  for (const dy of [16, 32, 48, 64]) { await lm('mouseMoved', dy, { buttons: 1 }); await sleep(60); }
+  await lm('mouseReleased', 64, { clickCount: 1 }); await sleep(200);
+  const lp1 = await points(), ld1 = await depth();
+  await undo();
+  ck('switchDragOneStep', lp1 !== lp0 && ld1[0] === ld0[0] + 1 && (await points()) === lp0, { lp0, lp1, ld0, ld1 });
+
+  // a slider: a changed value marks, a press that keeps the value does not
+  await s.call('importText', SLIDER_CIRCUIT); await sleep(300);
+  await save();
+  const bar = await s.eval(`(() => { const d = Array.from(document.querySelectorAll('.gwt-DialogBox')).find((x) => x.textContent.includes('Adjustable Sliders')); const r = d.querySelector('canvas').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`);
+  const at = (f) => [Math.round(bar.x + bar.w * f), Math.round(bar.y + bar.h / 2)];
+  ck('sliderSaved', !(await modified()));
+  await s.mouseDrag(...at(0.3), ...at(0.7));
+  ck('sliderModified', await modified());
+  await save();
+  await s.mouseDrag(...at(0.7), ...at(0.7));
+  ck('sliderSameValue', !(await modified()));
+
+  // a changed circuit without a file is still modified after a restart; a saved one is not
+  const reload = async () => {
+    await sleep(1300); // the session is stored one second after the last change
+    await s.cdp.send('Page.reload', { ignoreCache: true });
+    await sleep(500);
+    await waitFor(() => s.eval(`typeof CircuitJS1 !== 'undefined' && typeof CircuitJS1.getElementCount === 'function'`), LOAD_TIMEOUT_MS, 'window.CircuitJS1');
+    await s.eval(`(${pageHelpers.toString()})()`);
+    await waitFor(() => s.call('ready'), 20000, 'app ready after reload');
+    await sleep(500);
+  };
+  await reload();
+  ck('restoredUnmodified', (await s.call('count')) === 5 && !(await modified()), await active());
+  await s.mouseDrag(...at(0.7), ...at(0.4));
+  const changed = await modified();
+  await reload();
+  ck('restoredModified', changed && (await s.call('count')) === 5 && (await modified()), await active());
+  ck('noPageExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark).map((e) => e.slice(0, 400)));
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'history_marks.json'), JSON.stringify(out, null, 2));
+  report('history_marks', failed.length === 0, { checks: Object.keys(out.checks).length, failed, notes: out.notes });
+}
+
 // ---------------------------------------------------------------- window_ui
 // window_ui: the sliders panel's place (SP_EIC_02_06) after a restart with the 0,0 an earlier version
 // stored, after a click on its caption and after a drag; printing waits for the picture (SP_MEN_02_01).
@@ -9648,7 +9798,7 @@ async function scenarioUserRun(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -9692,7 +9842,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

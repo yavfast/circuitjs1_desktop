@@ -191,6 +191,7 @@ public class SliderDialog extends Dialog {
                 CirSim.console(e.toString());
             }
         }
+        sim.setUnsavedChanges(true);
     }
 
     public void itemStateChanged(GwtEvent<?> e) {

@@ -205,6 +205,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             return;
         }
 
+        undoManager().resumeGesture();
         boolean changed = false;
         if (dragElm != null) {
             if (tempMouseMode == MouseMode.ADD_ELM && dragElm.isFixedSizeOnCreate()) {
@@ -217,20 +218,19 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         boolean success = true;
         switch (tempMouseMode) {
             case DRAG_ALL:
-                dragAll(event.getX(), event.getY());
+                if (dragAll(event.getX(), event.getY())) {
+                    undoManager().noteGestureChange(true);
+                }
                 break;
             case DRAG_ROW:
-                dragRow(snapGrid(gridX), snapGrid(gridY));
-                changed = true;
+                changed = dragRow(snapGrid(gridX), snapGrid(gridY));
                 break;
             case DRAG_COLUMN:
-                dragColumn(snapGrid(gridX), snapGrid(gridY));
-                changed = true;
+                changed = dragColumn(snapGrid(gridX), snapGrid(gridY));
                 break;
             case DRAG_POST:
                 if (mouseElm != null) {
-                    dragPost(snapGrid(gridX), snapGrid(gridY), event.isShiftKeyDown());
-                    changed = true;
+                    changed = dragPost(snapGrid(gridX), snapGrid(gridY), event.isShiftKeyDown());
                 }
                 break;
             case SELECT:
@@ -256,6 +256,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             updateDragCoordinates(event.getX(), event.getY());
         }
         if (changed) {
+            undoManager().noteGestureChange(false);
             cirSim.setUnsavedChanges(true);
         }
 
@@ -295,54 +296,67 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.repaint();
     }
 
-    void dragAll(int x, int y) {
+    /** @return true when the view moved */
+    boolean dragAll(int x, int y) {
         int deltaX = x - dragScreenX;
         int deltaY = y - dragScreenY;
         if (deltaX == 0 && deltaY == 0) {
-            return;
+            return false;
         }
         renderer().transform[4] += deltaX;
         renderer().transform[5] += deltaY;
         dragScreenX = x;
         dragScreenY = y;
+        return true;
     }
 
-    void dragRow(int x, int y) {
+    /** @return true when an element moved */
+    boolean dragRow(int x, int y) {
         int deltaY = y - dragGridY;
         if (deltaY == 0) {
-            return;
+            return false;
         }
         CircuitSimulator simulator = simulator();
+        boolean moved = false;
         for (int i = 0; i != simulator.elmList.size(); i++) {
             CircuitElm element = simulator.elmList.get(i);
             if (element.getY() == dragGridY) {
                 element.movePoint(0, 0, deltaY);
+                moved = true;
             }
             if (element.getY2() == dragGridY) {
                 element.movePoint(1, 0, deltaY);
+                moved = true;
             }
         }
         removeZeroLengthElements();
+        return moved;
     }
 
-    void dragColumn(int x, int y) {
+    /** @return true when an element moved */
+    boolean dragColumn(int x, int y) {
         int deltaX = x - dragGridX;
         if (deltaX == 0) {
-            return;
+            return false;
         }
         CircuitSimulator simulator = simulator();
+        boolean moved = false;
         for (int i = 0; i != simulator.elmList.size(); i++) {
             CircuitElm element = simulator.elmList.get(i);
             if (element.getX() == dragGridX) {
                 element.movePoint(0, deltaX, 0);
+                moved = true;
             }
             if (element.getX2() == dragGridX) {
                 element.movePoint(1, deltaX, 0);
+                moved = true;
             }
         }
         removeZeroLengthElements();
+        return moved;
     }
 
+    /** @return true when elements moved */
     boolean dragSelected(int x, int y) {
         boolean isMouseElmSelected = false;
         if (mouseElm != null && !mouseElm.isSelected()) {
@@ -363,8 +377,11 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             return false;
         }
 
-        boolean allowed = true;
         CircuitSimulator simulator = simulator();
+        if (simulator.countSelected() == 0) {
+            return false; // an undo or a delete during the drag took the elements away
+        }
+        boolean allowed = true;
         for (int i = 0; allowed && i != simulator.elmList.size(); i++) {
             CircuitElm element = simulator.elmList.get(i);
             if (element.isSelected() && !element.allowMove(deltaX, deltaY)) {
@@ -388,7 +405,8 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         return allowed;
     }
 
-    void dragPost(int x, int y, boolean all) {
+    /** @return true when a post moved */
+    boolean dragPost(int x, int y, boolean all) {
         if (draggingPost == -1) {
             // Prefer the handle index we actually grabbed (supports >2 handles).
             draggingPost = mouseElm.getHandleGrabbedClose(dragGridX, dragGridY, POST_GRAB_SQ, MIN_POST_GRAB_SIZE);
@@ -401,7 +419,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         int deltaX = x - dragGridX;
         int deltaY = y - dragGridY;
         if (deltaX == 0 && deltaY == 0) {
-            return;
+            return false;
         }
 
         if (all) {
@@ -422,6 +440,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             mouseElm.movePoint(draggingPost, deltaX, deltaY);
         }
         cirSim.needAnalyze();
+        return true;
     }
 
     void selectArea(int x, int y, boolean add) {
@@ -695,7 +714,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             clearSelection();
         }
 
-        // [SP_AGA_04_01] a press that changes nothing must not seal an open agent transaction
+        // a press that changes nothing adds no history step and seals no agent transaction
         undoManager().pushUndoForGesture();
         cirSim.enableUndoRedo();
         initDragGridX = gridX;
@@ -761,6 +780,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     public void onMouseUp(MouseUpEvent event) {
         event.preventDefault();
         mouseDragging = false;
+        undoManager().resumeGesture();
 
         if (tempMouseMode == MouseMode.SELECT && selectedArea == null) {
             clearSelection();
@@ -776,6 +796,8 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         boolean circuitChanged = false;
 
         if (heldSwitchElm != null) {
+            // the switch is back in the state before the press: no history step
+            getActiveDocument().cancelAgentRun();
             heldSwitchElm.mouseUp();
             heldSwitchElm = null;
             circuitChanged = true;
@@ -796,6 +818,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                 if (dragElm instanceof HasBuiltInSlider || dragElm instanceof HasControlWidget) {
                     getActiveDocument().adjustableManager.updateSliders();
                 }
+                undoManager().noteGestureChange(false);
                 circuitChanged = true;
             }
             dragElm = null;
@@ -803,7 +826,6 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
         if (circuitChanged) {
             cirSim.needAnalyze();
-            pushUndo();
             cirSim.setUnsavedChanges(true);
         }
 
@@ -811,7 +833,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             dragElm.delete();
         }
         dragElm = null;
-        // the gesture is over: keep its tentative entry only if it changed the circuit
+        // the gesture is over: its tentative entry stays only if the gesture changed something
         undoManager().endGesture();
         cirSim.enableUndoRedo();
         renderer().repaint();
@@ -903,6 +925,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         if (!switchElm.getSwitchRect().contains(x, y)) {
             return false;
         }
+        undoManager().armGesture();
         switchElm.toggle();
         if (switchElm.momentary) {
             heldSwitchElm = switchElm;
@@ -929,8 +952,13 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     }
 
     void doFlip() {
-        circuitEditor().menuElm.flipPosts();
+        if (menuElm == null) {
+            return;
+        }
+        pushUndo();
+        menuElm.flipPosts();
         cirSim.needAnalyze();
+        cirSim.setUnsavedChanges(true);
     }
 
     void doSplit(CircuitElm element) {
@@ -949,12 +977,18 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             return;
         }
 
+        if (undoManager().isGestureActive()) {
+            undoManager().noteGestureChange(false); // the press holds the state before the split
+        } else {
+            pushUndo();
+        }
         WireElm newWire = new WireElm(getActiveDocument(), x, y);
         newWire.drag(element.getX2(), element.getY2());
         element.drag(x, y);
         simulator().elmList.add(newWire);
         newWire.getElementId(); // [SP_AGA_03_02] generated ID on entry
         cirSim.needAnalyze();
+        cirSim.setUnsavedChanges(true);
     }
 
     static class FlipInfo {
@@ -994,6 +1028,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             }
         }
         cirSim.needAnalyze();
+        cirSim.setUnsavedChanges(true);
     }
 
     void flipY() {
@@ -1006,6 +1041,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             }
         }
         cirSim.needAnalyze();
+        cirSim.setUnsavedChanges(true);
     }
 
     void flipXY() {
@@ -1019,6 +1055,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             }
         }
         cirSim.needAnalyze();
+        cirSim.setUnsavedChanges(true);
     }
 
     public void pushUndo() {
@@ -1027,15 +1064,19 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     }
 
     void doUndo() {
-        undoManager().doUndo();
+        boolean undone = undoManager().doUndo();
         cirSim.enableUndoRedo();
-        cirSim.setUnsavedChanges(true);
+        if (undone) {
+            cirSim.setUnsavedChanges(true);
+        }
     }
 
     void doRedo() {
-        undoManager().doRedo();
+        boolean redone = undoManager().doRedo();
         cirSim.enableUndoRedo();
-        cirSim.setUnsavedChanges(true);
+        if (redone) {
+            cirSim.setUnsavedChanges(true);
+        }
     }
 
     void doCut() {

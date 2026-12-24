@@ -1160,7 +1160,7 @@ Transition rules:
 **Agent calls while busy.** Served or rejected (`busy`) as the contract class table of [§02](#SP_AGA_02) states.
 
 **Cancel requests.** These raise a cancel request before they take effect:
-- a user edit (any canvas press counts, since the editor pushes undo on every press; a slider change counts), user undo/redo, or a user run/stop/reset of the busy document, also through the legacy `CircuitJS1` scripting calls (`stepSimulation`, `resetSimulation`, `setSimRunning`);
+- a user edit (any press on the circuit counts, also when it changes nothing, except a press that toggles a latching switch, on the scope splitter or on a scope's settings wheel; a slider change counts), user undo/redo, or a user run/stop/reset of the busy document, also through the legacy `CircuitJS1` scripting calls (`stepSimulation`, `resetSimulation`, `setSimRunning`);
 - `closeDocument(discardChanges: true)`;
 - closing the tab.
 
@@ -1616,3 +1616,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-10-05 | Spike solver-defects fix task: §02_10 `issues` of a run with `reset` start after the reset (the run no longer stamps before the reset, which factored a linear circuit twice) |
 | 2026-10-05 | PL_SLV Phase 5 (SP_SLV_02_11, 02_12): §02_09 action `solver` with `mode`, its output block and errors; §01_11 Diagnostics field `solver`; contract-class table row gains `solver` |
 | 2026-12-23 | §04_02: a user run (SP_APC §02_07) also makes a document busy; neutral `busy` message. No contract change |
+| 2026-12-24 | §04_02: the canvas press named in the cancel requests is independent of the undo push; the presses that do not cancel are named. No contract change |

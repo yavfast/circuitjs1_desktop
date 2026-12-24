@@ -88,7 +88,7 @@ Processing logic:
 
 ### 02_02. pushUndo  {#SP_EDI_02_02}
 
-Forwards to `undoManager.pushUndo()`. Every mutating edit path must call this *before* mutating `simulator().elmList`. See [SP_UND_02_01](./commands-undo.sp.md#SP_UND_02_01).
+Forwards to `undoManager.pushUndo()`. Every mutating edit path must call this *before* mutating `simulator().elmList`. See [SP_UND_02_01](./commands-undo.sp.md#SP_UND_02_01). A mouse gesture uses `pushUndoForGesture` and `noteGestureChange` instead. Every such path also sets the modified mark (`setUnsavedChanges(true)`), the flips, the wire split and the scope commands included.
 
 ### 02_03. doPaste(text)  {#SP_EDI_02_03}
 
@@ -141,9 +141,9 @@ Processing logic:
 |------|----|---------|--------------|
 | idle | dragging(SELECT) | mouseDown on empty area | record mouseDownTime |
 | dragging(SELECT) | dragging(DRAG_SELECTED) | elapsed ≥ 150 ms, hovering an element | none |
-| idle | dragging(ADD_ELM) | mouseDown in ADD_ELM | constructElement; pushUndo |
-| idle | dragging(DRAG_SPLITTER) | mouseDown over splitter | pushUndo |
-| dragging(*) | idle | mouseUp | if dragElm → commit or creationFailed→delete; if changed → needAnalyze + pushUndo; reset tempMouseMode = mouseMode |
+| idle | dragging(ADD_ELM) | mouseDown in ADD_ELM | constructElement; `pushUndoForGesture` (as for every press on the canvas that is not a switch, a scope setting or the splitter) |
+| idle | dragging(DRAG_SPLITTER) | mouseDown over splitter | none |
+| dragging(*) | idle | mouseUp | if dragElm → commit or creationFailed→delete; if changed → needAnalyze + setUnsavedChanges; `endGesture` keeps the history step only if the gesture changed something ([SP_UND_02_01](./commands-undo.sp.md#SP_UND_02_01)); reset tempMouseMode = mouseMode |
 
 ## 05. Verification Criteria  {#SP_EDI_05}
 
@@ -180,3 +180,4 @@ Processing logic:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | §02_02, §04_01: gesture pushes, modified mark of every edit path. |

@@ -24,8 +24,9 @@ A todo is *deferred*, not committed work. Execution happens later via `/dev-flow
 | [TD_20261223_153334_nwjs-update](#td_20261223_153334_nwjs-update--update-nwjs) | Update NW.js from 0.64.1-mod1 (Chromium 101, 2022) to the current official build | Standard | spec → implement | the developer's decision on the spike, or before the next packaged release | promoted — task_20261223_225300_nwjs-update (was candidate) |
 | [TD_20261223_153334_save-to-open-file](#td_20261223_153334_save-to-open-file--save-writes-to-the-open-file) | **Data loss:** Save of an opened file does not write to it: it starts a download and marks the document saved at once | Standard | fix | next; independent of the runtime update | promoted — task_20261223_160427_save-to-open-file (was candidate) |
 | [TD_20261223_160427_agent-json-old-led](#td_20261223_160427_agent-json-old-led--agent-import-rejects-exported-old-leds) | The agent's `importCircuit` rejects the app's own JSON export of circuits with the model `old-default-led` | Trivial–Standard | fix | the next change to agent import or model names | candidate |
-| [TD_20261223_225629_mcp-sdk-advisories](#td_20261223_225629_mcp-sdk-advisories--update-the-mcp-sdk) | `npm audit` reports advisories for `@modelcontextprotocol/sdk` 1.31.0 and `zod` 4.6.5, both bundled into the in-app MCP server | Trivial–Standard | fix | the next change to `mcp/`, or before the next packaged release | candidate |
-| [TD_20261223_231700_edit-history-and-modified](#td_20261223_231700_edit-history-and-modified--undo-and-the-modified-mark) | After drawing an element the first Undo changes nothing; a value changed by a slider does not mark the circuit as modified; an unsaved circuit without a file is restored as unmodified | Trivial–Standard | fix | next; before the next packaged release | candidate |
+| [TD_20261224_084500_history-gaps](#td_20261224_084500_history-gaps--edits-without-a-history-step) | A slider, a switch and scope properties change the circuit without a history step; a cancelled dialog leaves an empty one; scope properties do not set the modified mark | Trivial–Standard | improve | a user report, or the next change to the editor history | candidate |
+| [TD_20261223_225629_mcp-sdk-advisories](#td_20261223_225629_mcp-sdk-advisories--update-the-mcp-sdk) | `npm audit` reports advisories for `@modelcontextprotocol/sdk` 1.31.0 and `zod` 4.6.5, both bundled into the in-app MCP server | Trivial–Standard | fix | the next change to `mcp/`, or before the next packaged release | promoted — task_20261224_083700_history-and-modified (was candidate) |
+| [TD_20261223_231700_edit-history-and-modified](#td_20261223_231700_edit-history-and-modified--undo-and-the-modified-mark) | After drawing an element the first Undo changes nothing; a value changed by a slider does not mark the circuit as modified; an unsaved circuit without a file is restored as unmodified | Trivial–Standard | fix | next; before the next packaged release | promoted — task_20261224_083700_history-and-modified (was candidate) |
 | [TD_20261223_193746_panel-positions](#td_20261223_193746_panel-positions--panels-open-over-the-menu) | After a restart the "Adjustable Sliders" panel covers the menu, the toolbar and the tabs; "Run for..." opens there too; the window title loses the circuit name; the progress line can be cut off | Trivial–Standard | fix | next; before the next packaged release | promoted — task_20261223_195200_print-and-panels (was candidate) |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
@@ -122,9 +123,19 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Relevant docs:** [SP_APC §02_09](../../docs/app-controller.sp.md).
 - **Return trigger:** next; before the next packaged release.
 
+### TD_20261224_084500_history-gaps — Edits without a history step
+
+> **Status:** candidate — **Created:** 2026-12-24 08:45 — agent-initiated, from the code while fixing [task_20261224_083700_history-and-modified](../tasks/task_20261224_083700_history-and-modified.md); not tried in the app
+
+- **No step of its own:** a slider change and a switch toggle. The next Undo takes them back together with the edit before them; Redo brings both back.
+- **An empty step:** the properties, sliders and "Other Options" dialogs push the state when they open, so after Cancel one Undo changes nothing visible.
+- **Modified mark:** changes made in the scope properties dialog and view settings stored in the file (current dots, speed bars) do not set it.
+- **Relevant docs:** [SP_UND §02_01](../../docs/commands-undo.sp.md#SP_UND_02_01), [SP_EDI §02_02](../../docs/canvas-editor.sp.md#SP_EDI_02_02).
+- **Return trigger:** a user report, or the next change to the editor history.
+
 ### TD_20261223_225629_mcp-sdk-advisories — Update the MCP SDK
 
-> **Status:** candidate — **Created:** 2026-12-23 22:56 — agent-initiated, from `npm audit`
+> **Status:** promoted — [task_20261224_083700_history-and-modified](../tasks/task_20261224_083700_history-and-modified.md) (was candidate) — **Created:** 2026-12-23 22:56 — agent-initiated, from `npm audit`
 
 - **Observation:** advisories against `@modelcontextprotocol/sdk` ≤ 1.31.0 (memory exhaustion by one request, task sessions, bearer tokens, client redirects) and `zod` < 4.6.6 (memory exhaustion). Fixed versions: 1.32.3 and 4.6.7. Which of them reach this server was not checked; it uses the core `Server` with its own HTTP transport and has no OAuth.
 - **Scope:** raise both versions, rebuild the bundle, `npm run test:mcp-unit` and `npm run test:mcp`. The bridge in `mcp/bridge` has its own dependency list.
@@ -132,7 +143,7 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 
 ### TD_20261223_231700_edit-history-and-modified — Undo and the modified mark
 
-> **Status:** candidate — **Created:** 2026-12-23 23:17 — agent-initiated, observed on NW.js 0.123.0; the causes are in the application code
+> **Status:** promoted — [task_20261224_083700_history-and-modified](../tasks/task_20261224_083700_history-and-modified.md) (was candidate) — **Created:** 2026-12-23 23:17 — agent-initiated, observed on NW.js 0.123.0; the causes are in the application code
 
 - **Undo needs two presses after drawing.** `CircuitEditor.onMouseUp` calls `pushUndo()` after the element is added, so the newest entry equals the present state and the first Undo restores the same circuit. The state before the gesture was already pushed at the mouse press. A fix must keep the agent transaction rules (SP_AGA §04_01) and the held switch.
 - **Slider.** Moving an "Adjustable Sliders" slider changes the value but not the modified mark, so nothing warns before the change is lost.

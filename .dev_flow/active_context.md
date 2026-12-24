@@ -12,6 +12,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20261224_083700_history-and-modified](tasks/task_20261224_083700_history-and-modified.md) — Undo after a mouse edit, the modified mark, MCP libraries | fix | 2026-12-24 | main | one history step per mouse edit; sliders, flips and scope commands mark the circuit; an unsaved circuit stays modified after a restart; `npm audit` clean; the package in `out/` is not rebuilt |
 | [task_20261223_225300_nwjs-update](tasks/task_20261223_225300_nwjs-update.md) — NW.js 0.64.1 → 0.123.0 | verify | 2026-12-23 | main | official build for development, tests and the release; Linux x64 checked in the packaged app; GPU, a real printer, Windows and macOS unverified |
 | [task_20261223_195200_print-and-panels](tasks/task_20261223_195200_print-and-panels.md) — printing on current Chromium, panels over the menu | fix | 2026-12-23 | main | the circuit is printed on NW.js 0.64.1 and 0.123.0; panels keep off the menu; a real printer, Windows and macOS unverified |
 | [task_20261223_160427_save-to-open-file](tasks/task_20261223_160427_save-to-open-file.md) — Save writes to the opened file | fix | 2026-12-23 | main | Save and Save As write to disk; a changed or partly read file is not overwritten unasked; the native dialog, Windows and macOS unverified |
@@ -22,7 +23,7 @@ Older completed tasks: [tasks/_index.md](tasks/_index.md); retired task files an
 
 ## Deferred (todos)
 
-Register [todos/_index.md](todos/_index.md): 6 candidates · 0 queued · 0 contested — TD_20261223_160427_agent-json-old-led (agent import rejects its own JSON of old LEDs), TD_20261223_231700_edit-history-and-modified (undo after drawing, modified mark), TD_20261223_225629_mcp-sdk-advisories (`npm audit`), TD_20261223_140124_agent-manual-checks (owed manual checks; before a packaged release or a stepping-code change), TD_20261005_155200_cappar-retry-limit (verify first), TD_20261005_220500_run-rng-determinism (latches random from reset).
+Register [todos/_index.md](todos/_index.md): 5 candidates · 0 queued · 0 contested — TD_20261223_160427_agent-json-old-led (agent import rejects its own JSON of old LEDs), TD_20261224_084500_history-gaps (sliders and switches without a history step), TD_20261223_140124_agent-manual-checks (owed manual checks; before a packaged release or a stepping-code change), TD_20261005_155200_cappar-retry-limit (verify first), TD_20261005_220500_run-rng-determinism (latches random from reset).
 
 Other open work lives in the backlog of [audit/whole_20260930_173830.plan.md](audit/whole_20260930_173830.plan.md): ITEM-15 (CSP, active) · BL-A01…A16 · BL-B01…B06 · BL-C01…C11 · BL-D01…D03 (2026-10-02, circuit-language spike) · June BL-RD/BL-AR/BL-01…04 · proposed decisions PL_AUDIT_20260930_173830_DEC_01 (release build profile) and DEC_03 (element↔dialog cycle); PL_AGA backlog: Phase 16b (layout check for the remaining classes).
 

@@ -45,7 +45,7 @@ UndoManager extends BaseCirSimDelegate
   -- agent transaction (SP_AGA_01_10), at most one per document
   boolean transactionOpen; int pendingEdits; int checkpointCounter; idle Timer
   -- mouse gesture state
-  UndoItem tentative     -- pre-gesture state held back while a transaction is open
+  UndoItem tentative     -- pre-gesture state held back until the gesture changed something
   boolean gestureActive  -- mouse press .. mouse-up
 
 UndoItem (inner)
@@ -87,7 +87,7 @@ doRedo(): symmetric (redo(1)).
 
 ### 3.1. Core Algorithm  {#C_UND_03_01}
 
-**Push.** `pushUndo` is idempotent against trivial no-op moves (dedup). Every mouse press pushes the pre-gesture state (`pushUndoForGesture`); the mouse-up pushes again only when the gesture placed an element or released a held switch, so only those gestures produce two entries. While an agent transaction is open the press push is held back as *tentative* and resolved at mouse-up (`endGesture`): dropped when the circuit is unchanged (the transaction stays open), otherwise the transaction is sealed and the pre-gesture state is pushed above the agent entry.
+**Push.** `pushUndo` is idempotent against trivial no-op moves (dedup). A mouse press captures the pre-gesture state and holds it back as *tentative* (`pushUndoForGesture`); it is resolved at mouse-up (`endGesture`). When the editor reported no change (`noteGestureChange`) it is dropped: a click adds no history step, keeps redo and leaves an agent transaction open. Otherwise an open transaction is sealed and the state is pushed, so every edit by mouse is exactly one step. The editor reports the change because the text of a running circuit differs from moment to moment without any edit.
 
 **Load.** `loadUndoItem` brackets the text reload with `beginElementIdRestore`/`endElementIdRestore`: the import keeps the ID counters (no content-lifetime reset) and gives element i the snapshot's `elementIds[i]`; when the restored element count differs, the IDs are regenerated in order and an `ids_regenerated` warning is logged and returned. It then restores the open marks, re-applies every endpoint the text reload rewrote (an axis-aligned transformer's text constructor synthesizes the diagonal corner), and applies the stored transform unless its scale is 0. `RC_NO_CENTER` keeps the current pan/zoom during the reload. Any simulator-internal state (Newton iteration guesses, scope cursor) is *not* captured and is reset by the reload. When the load throws, `undo`/`redo` put both stacks and the document's state back and rethrow.
 
@@ -130,3 +130,4 @@ doRedo(): symmetric (redo(1)).
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-01 | Crash-recovery slot ("Recover Auto-Save") removed — developer decision, PL_AUDIT_20260930_173830 BL-C01. |
 | 2026-10-02 | PL_AGA Phase 10 propagate: snapshot captured from the manager's own document through the default exporter with element IDs, open marks, endpoints and own view transform; `sameContent` dedup, 150-entry cap; agent transaction (merge, seal, no-net drop), tentative gesture push and `splitGesture`; load with ID-restore bracket, open marks, endpoint re-apply and failure rollback; seed seals first; background restore; API surface and `Undo: <comment>` menu labels. |
+| 2026-12-24 | §3.1: one history step per mouse edit, none for a press that changes nothing. |

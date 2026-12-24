@@ -36,7 +36,10 @@ Invariants: the content fields (`dump` … `endpoints`) are final after construc
 | undoStack | Vector<UndoItem> | empty | LIFO of pre-edit snapshots; at most `MAX_UNDO_DEPTH` = 150, oldest dropped first. |
 | redoStack | Vector<UndoItem> | empty | LIFO of post-edit snapshots after an undo; same cap. |
 | transactionOpen, pendingEdits, lastAgentMutationAt, checkpointCounter, idleTimer | — | closed, 0 | The document's agent transaction ([SP_AGA_01_10](./agent-api.sp.md#SP_AGA_01_10)); its entry is always `undoStack.last()`. |
-| tentative | UndoItem | null | Pre-gesture state of a mouse press held back while a transaction is open. |
+| tentative | UndoItem | null | Pre-gesture state of a mouse press, held back until the gesture is known to have changed something. |
+| gestureChanged | boolean | false | The gesture changed something since `tentative` was captured (`noteGestureChange`). Set by the editor: the text of a running circuit changes without an edit (capacitor voltages, scope scales), so comparing texts does not tell. |
+| gesturePushed | boolean | false | An entry of the current gesture was pushed. |
+| gestureInterrupted | boolean | false | An undo, a redo or another push came while the button is held; `resumeGesture` starts a new `tentative`. |
 | gestureActive | boolean | false | True from the mouse press (`pushUndoForGesture`) to its mouse-up (`endGesture`). |
 
 ## 02. Contracts  {#SP_UND_02}
@@ -60,26 +63,37 @@ Purpose: Record current state before a mutation.
 
     FUNCTION pushUndoForGesture():             -- CircuitEditor.onMouseDown
         IF agent origin: RETURN
-        cancelAgentRun(); resolveTentativePush(); gestureActive = true
-        IF transactionOpen: tentative = new UndoItem() ELSE pushUndo()
+        cancelAgentRun(); armGesture()
+
+    FUNCTION armGesture():                     -- also a press on a switch, which cancels no agent run
+        resolveTentativePush(); gestureActive = true; gesturePushed = gestureInterrupted = false
+        tentative = new UndoItem()
+
+    FUNCTION resumeGesture():                  -- CircuitEditor, first thing in a drag step and in onMouseUp
+        IF gestureActive AND gestureInterrupted: tentative = new UndoItem(); gestureChanged = gestureInterrupted = false
+
+    FUNCTION noteGestureChange(viewOnly):      -- CircuitEditor: a drag moved something, an element was placed, a wire split
+        IF NOT viewOnly: cancelAgentRun()
+        IF NOT viewOnly OR NOT transactionOpen: gestureChanged = true    -- a pan never seals a transaction
 
     FUNCTION endGesture():                     -- CircuitEditor.onMouseUp
         resolveTentativePush(); gestureActive = false
 
     FUNCTION resolveTentativePush():
-        IF tentative == null: RETURN
-        t = tentative; tentative = null
-        IF new UndoItem().sameContent(t): RETURN    -- the gesture changed nothing; transaction stays open
-        push t as above (seal, no-net drop, clear redo, dedup, push, trim)
+        t = tentative; changed = gestureChanged; tentative = null; gestureChanged = false
+        IF t == null OR NOT changed: RETURN    -- no history step, redo kept, transaction stays open
+        push t as above (seal, no-net drop, clear redo, dedup, push, trim); gesturePushed = true
 
-`splitGesture(op)` runs an agent operation of the document: while `gestureActive` it resolves the tentative push before `op` and afterwards (also when `op` throws) re-arms `tentative` with the post-operation state, unless no transaction is open, the state is unchanged and a user entry is on top.
+`pushUndo`, `doUndo` and `doRedo` set `gestureInterrupted` while `gestureActive`, so what the gesture changes afterwards is a step of its own.
+
+`splitGesture(op)` runs an agent operation of the document: while `gestureActive` it resolves the tentative push before `op` and afterwards (also when `op` throws) re-arms `tentative` with the post-operation state, unless no transaction is open, the state is unchanged and the gesture's own entry is on top.
 
 ### 02_02. doUndo / doRedo  {#SP_UND_02_02}
 
     FUNCTION doUndo():                         -- doRedo symmetric with redo(1)
         document.cancelAgentRun(); resolveTentativePush(); sealTransaction()
-        IF undoStack.size < 1: RETURN
-        undo(1)
+        IF undoStack.size < 1: RETURN false    -- the editor then leaves the modified mark alone
+        undo(1); RETURN true
 
     FUNCTION undo(steps) / redo(steps):        -- move(from, to, steps)
         current = new UndoItem(); save copies of both stacks
@@ -129,7 +143,7 @@ Removed 2026-10-01 (PL_AUDIT_20260930_173830 BL-C01): no `recovery` field, no `w
 | open | closed | seal (user push, user undo/redo, save, user content replacement, idle 300 s, `checkpoint`) | newest entry gets comment, `cp<n>`, `auto` |
 | open | closed, (u_n−1, r_m) | `checkpoint` with no net change (`dropTransactionEntry`) | transaction entry removed |
 | sealed agent entry on top | (u_n, r_0) | user push whose state equals that entry | entry dropped, user entry pushed |
-| press, open | tentative held | `pushUndoForGesture` | resolved at `endGesture`: pushed (sealing) if changed, else dropped |
+| press | tentative held | `pushUndoForGesture` | resolved at `endGesture`: pushed (redo cleared, open transaction sealed) if the gesture changed something, else dropped |
 
 The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.md#SP_AGA_04_01); the rows above are its effect on the stacks. Closing the document discards an open transaction (`discardTransaction`).
 
@@ -153,8 +167,12 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 
 | Case | Input | Expected |
 |------|-------|----------|
-| Gesture that places an element | mouseDown + mouseUp with `circuitChanged` | 2 undoStack entries (press and mouse-up); a move, select click or pan pushes only on press (deduped when the newest entry already equals the state) |
-| Press while a transaction is open | click that changes nothing | no entry; the transaction stays open |
+| Gesture that places or moves an element | mouseDown … mouseUp, circuit running | one entry (the state before the press); one Undo reverts it |
+| Press that changes nothing | select click, rubber band | no entry; redo kept; an open transaction stays open |
+| Pan | drag of the view | one entry (deduped against an equal newest entry); none while a transaction is open |
+| Switch click | toggle, or press and release of a momentary switch | no entry; a drag that starts on the switch is one entry |
+| Key while the button is held | Ctrl+Z or Delete while drawing an element | the element placed at mouse-up has its own entry |
+| doUndo / doRedo with an empty stack | Ctrl+Z | nothing changes, the modified mark included |
 | Undo of a non-visible document | agent undo via `DocumentScope` | restores the manager's own document, never the visible tab |
 | Transformer endpoints | undo after editing an axis-aligned transformer | endpoints the text reload rewrote are re-applied |
 | ID count mismatch | restored element count ≠ `elementIds.length` | IDs regenerated in order; `ids_regenerated` warning |
@@ -168,3 +186,4 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-01 | SP_UND_02_03 recovery slot removed (BL-C01). |
 | 2026-10-02 | PL_AGA Phase 10 propagate: UndoItem fields (viewTransform, elementIds, openMarks, endpoints, labels) and invariants; manager state (transaction, tentative, gestureActive, 150 cap); pushUndo / gesture / doUndo / undo(n) / loadUndoItem pseudo-code; seed seals first; agent-transaction transitions (ref SP_AGA_04_01); edge cases (conditional two entries, own document, transformer endpoints, ids_regenerated, load rollback). |
+| 2026-12-24 | §01_02, §02_01, §04, §05_03: a gesture gives one entry, and only when it changed something (`noteGestureChange`); the push at mouse-up removed; `doUndo`/`doRedo` report whether they did anything. |

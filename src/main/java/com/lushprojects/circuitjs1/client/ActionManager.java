@@ -94,8 +94,10 @@ public class ActionManager extends BaseCirSimDelegate {
                 ScopeManager scopeManager = scopeManager();
                 if (scopeManager.scopeSelected != -1) {
                     // Treat DELETE key with scope selected as "remove scope", not delete
+                    circuitEditor().pushUndo();
                     scopeManager.scopes[scopeManager.scopeSelected].setElm(null);
                     scopeManager.scopeSelected = -1;
+                    cirSim.setUnsavedChanges(true);
                 } else {
                     circuitEditor().doDelete(true);
                     e.cancel();
@@ -372,11 +374,14 @@ public class ActionManager extends BaseCirSimDelegate {
         if (item == "sliders")
             circuitEditor().doSliders(circuitEditor().menuElm);
 
-        if (item == "viewInScope" && circuitEditor().menuElm != null) {
+        if (item == "viewInScope" && circuitEditor().menuElm != null && scopeManager().getFreeScopeSlots() > 0) {
+            circuitEditor().pushUndo();
             scopeManager().addScope(circuitEditor().menuElm);
+            cirSim.setUnsavedChanges(true);
         }
 
         if (item == "viewInFloatScope" && circuitEditor().menuElm != null) {
+            circuitEditor().pushUndo();
             ScopeElm newScope = new ScopeElm(getActiveDocument(),
                     circuitEditor().snapGrid(circuitEditor().menuElm.getX() + 50),
                     circuitEditor().snapGrid(circuitEditor().menuElm.getY() + 50));
@@ -386,11 +391,14 @@ public class ActionManager extends BaseCirSimDelegate {
 
             // need to rebuild scopeElmArr
             cirSim.needAnalyze();
+            cirSim.setUnsavedChanges(true);
         }
 
         if (item.startsWith("addToScope") && circuitEditor().menuElm != null) {
             int n = Integer.parseInt(item.substring(10));
+            circuitEditor().pushUndo();
             scopeManager().addToScope(n, circuitEditor().menuElm);
+            cirSim.setUnsavedChanges(true);
             scopeManager().scopeMenuSelected = -1;
         }
 
@@ -457,6 +465,8 @@ public class ActionManager extends BaseCirSimDelegate {
                 s.resetGraph(true);
             if (item == "properties")
                 s.properties();
+            else if (item != "reset")
+                cirSim.setUnsavedChanges(true); // every other item changes what a save writes
 
             simulator().deleteUnusedScopeElms();
         }
