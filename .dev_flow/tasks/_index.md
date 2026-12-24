@@ -23,6 +23,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [old-leftovers](task_20261224_190900_old-leftovers.md) | review | done | main | 2026-12-24 |
 | [build-settings](task_20261224_140547_build-settings.md) | verify | done | main | 2026-12-24 |
 | [light-shell-research](task_20261224_125508_light-shell-research.md) | research | done | main | 2026-12-24 |
 | [scope-display](task_20261224_183200_scope-display.md) | review | done | main | 2026-12-24 |

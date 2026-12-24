@@ -12,6 +12,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20261224_190900_old-leftovers](tasks/task_20261224_190900_old-leftovers.md) — old leftovers of the previous build and tooling | review | 2026-12-24 | main | output of the build before GWT 2.13.1 removed from `target/` and `~/.m2` (310 MB), the unused npm package and `.classpath` removed; `.dev_flow/roles/` of the closed epic E_AGT removed; no build run after the removals |
 | [task_20261224_183200_scope-display](tasks/task_20261224_183200_scope-display.md) — the scope picture is wrong or lost | fix → review | 2026-12-24 | main | X/Y scale and picture, Show Scale, Save as Default; not run in NW.js |
 | [task_20261224_175200_flip-geometry](tasks/task_20261224_175200_flip-geometry.md) — mirrored elements lose their connections | fix → review | 2026-12-24 | main | 14 kinds of elements; custom transformers of the original program; not run in NW.js |
 | [task_20261224_174300_stop-trigger](tasks/task_20261224_174300_stop-trigger.md) — the stop trigger fires at once | fix → review | 2026-12-24 | main | stops at a crossing, required duration and count; not run in NW.js |

@@ -86,7 +86,7 @@ Follows the research task [task_20261001_142742_mcp-research](task_20261001_1427
 
 **Goal:** implement PL_AGA, PL_MCP, PL_MCB, PL_AGS in plan order; one commit per plan phase (Autonomy `full`: commit after review without asking, never push).
 
-**Method (per phase):** a fresh implementer subagent with role overlay [`.dev_flow/roles/implementer.ai.md`](../roles/implementer.ai.md) + a phase prompt (phase anchor, spec sections, expectations, current baseline, notes from earlier phases) → clean-context reviewer with [`.dev_flow/roles/reviewer.ai.md`](../roles/reviewer.ai.md) → fixes back to the same implementer → delta re-review by the same reviewer for any `must` or invariant breach → spec amendments by main where a review exposes a spec gap → commit. Main reads only reports.
+**Method (per phase):** a fresh implementer subagent with role overlay `.dev_flow/roles/implementer.ai.md` + a phase prompt (phase anchor, spec sections, expectations, current baseline, notes from earlier phases) → clean-context reviewer with `.dev_flow/roles/reviewer.ai.md` (both overlays were removed on 2026-12-24 with the epic closed; their text is in commit 2bdc89d) → fixes back to the same implementer → delta re-review by the same reviewer for any `must` or invariant breach → spec amendments by main where a review exposes a spec gap → commit. Main reads only reports.
 
 **Progress:**
 - [x] PL_AGA Phase 0 prototype built (worktree on `proto/agent-bg-doc`, scratchpad) and measured headless over 5 configurations; result in the plan's Phase 0 block; skill `automation/background-documents` created
