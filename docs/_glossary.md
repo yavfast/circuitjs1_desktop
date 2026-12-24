@@ -76,6 +76,36 @@ _Avoid_: sparsity structure (in agent-facing text), topology (that is the circui
 A factorization that reuses the pattern, ordering and pivot sequence of the last full one and recomputes only the values; falls back to a full factorization when pivot growth is too large.
 _Avoid_: re-LU, fast factor
 
+### Elements as data
+
+**Element definition**
+The description of one element type as data: identity, pins, parameters, symbol, behaviour and check ([C_EDF](./element-definitions.concept.md)).
+_Avoid_: component file, element template, model (a model is a named parameter set or subcircuit of [C_SHM](./shared-models.concept.md))
+
+**Defined element**
+A placed element whose type is an element definition that is not built in.
+_Avoid_: custom element, user component
+
+**Behaviour**
+The part of a definition that says what the element does in the simulation: equations, a circuit, or a built-in behaviour named by the definition.
+_Avoid_: logic (that is digital behaviour only), physics
+
+**Contribution**
+A statement in the behaviour language that adds a current between two points or holds a voltage between them ([C_EBL](./behaviour-language.concept.md)).
+_Avoid_: stamp (the solver entries derived from it)
+
+**Limiter**
+A hint in the behaviour language that a voltage may move only so far in one iteration.
+_Avoid_: clamp (that changes the result, a limiter does not)
+
+**Reference comparison**
+Running the same circuits with the code version and the equations of a type, with a stated tolerance; it decides whether a built-in type moves to equations.
+_Avoid_: regression test, golden test
+
+**User library**
+The definitions a user keeps between sessions.
+_Avoid_: catalogue (that is the list of all types and models available now)
+
 ## Flagged ambiguities
 
 - **Node vs net** — the simulator's "node" is a solver row; agent-facing text says "net" for the electrical set of posts and "post" for a connection point. Existing simulator concepts keep "node".

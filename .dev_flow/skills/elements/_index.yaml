@@ -1,4 +1,4 @@
-updated: 2026-04-18
+updated: 2026-12-24
 domain: elements
 skills:
   - file: element-authoring.md
@@ -11,3 +11,8 @@ skills:
     topics: [flags, dump-type, flag-small, flip, back-euler, iec]
     source: onboard
     updated: 2026-04-18
+  - file: element-definition-format.md
+    skill: element-definition-format
+    topics: [element-definition, behaviour-language, verilog-a, limiting, autodiff, spice-import, catalogue-export, svg-symbol, native-comparison]
+    source: research
+    updated: 2026-12-24

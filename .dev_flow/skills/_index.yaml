@@ -1,4 +1,4 @@
-updated: 2026-10-05
+updated: 2026-12-24
 
 domains:
   - path: gwt/
@@ -8,8 +8,8 @@ domains:
     description: MNA numerical simulation, Newton-Raphson, time-step control, convergence recovery, solver performance (dense vs sparse LU, accelerators)
     topics: [mna, stamping, newton-raphson, convergence, time-step, panic, companion-model, solver-performance, sparse, lu]
   - path: elements/
-    description: Authoring new circuit elements - base contract, flag bits, dump types
-    topics: [element, circuit-elm, dump-type, flags, override, editable, edit-info]
+    description: Authoring new circuit elements - base contract, flag bits, dump types, describing elements as data
+    topics: [element, circuit-elm, dump-type, flags, override, editable, edit-info, element-definition, behaviour-language]
   - path: io/
     description: Circuit save/load formats (legacy text, modern JSON) and format registration
     topics: [import, export, text-format, json-format, format-registry, unit-parser]

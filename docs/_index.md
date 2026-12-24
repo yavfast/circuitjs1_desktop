@@ -112,6 +112,15 @@
 | C_MCB | MCP Bridge & CLI | draft | Stdio forwarder for stdio-only hosts, instance discovery/launch, command-line client | [concept](mcp-bridge.concept.md) · [spec](mcp-bridge.sp.md) · [plan](mcp-bridge.plan.md) |
 | C_AGS | Circuit Authoring Skill | draft | Agent skill: workflow checklist, references, evals | [concept](agent-skill.concept.md) · [spec](agent-skill.sp.md) · [plan](agent-skill.plan.md) |
 
+### Elements as data (E_EAD)
+
+| ID | Title | Status | Summary | Files |
+|---|---|---|---|---|
+| C_EDF | Element Definitions | approved | One definition per element type: pins, parameters, symbol, behaviour, check; built-in set, user library, circuit; rule for moving built-in types out of the code | [concept](element-definitions.concept.md) |
+| C_EBL | Element Behaviour Language | approved | Equations in the style of Verilog-A with derived solver entries, state, limiters; an isolated script with a limited set of actions; both translated into code of the page | [concept](behaviour-language.concept.md) |
+| C_DED | Definition Editor | approved | Visual editing of symbol, pins and parameters, text for the behaviour, trial circuit | [concept](definition-editor.concept.md) |
+| C_MXC | Model Exchange | approved | Import and export: SPICE first, then a subset of Verilog-A; a report of everything not translated | [concept](model-exchange.concept.md) |
+
 ## Epics
 
 | ID | Title | Span |
@@ -121,6 +130,7 @@
 | [E_SIMULATOR](simulator.epic.md) | Numerical simulation engine + document model | C_SIM + C_SLV + C_APC + C_DOC + C_NET |
 | [E_VISUALIZATION](visualization.epic.md) | Scope, sliders, display settings | C_SCP + C_ADJ + C_USR |
 | [E_AGT](agent-automation.epic.md) | AI agents drive the app over MCP | C_AGA + C_MCP + C_MCB + C_AGS |
+| [E_EAD](elements-as-data.epic.md) | Circuit elements as importable and exportable data | C_EDF + C_EBL + C_DED + C_MXC |
 
 ## Spikes
 
@@ -128,6 +138,7 @@
 - [circuit-script-language.spike.md](circuit-script-language.spike.md) — concluded 2026-10-02: a language for describing circuits, running simulations and measuring at circuit points; verdict feasible in layers — an experiment layer (SPICE-style measures, spec checks, sweeps/Monte Carlo) over the Agent API, hosted outside the app; target concept not yet created; relates to epic E_AGT
 - [sparse-solver.spike.md](sparse-solver.spike.md) — concluded 2026-10-05: sparse solver for large circuits; verdict: in-engine CPU sparse LU (Gilbert–Peierls + ordering + transversal + refactor, dense path below m ≈ 64) is the lever (100–1000× per factorization at m ≥ 500); WebGPU (absent in NW.js 0.64.1, no f64) and server offload rejected; WASM-KLU conditional; feeds a C_SIM update (PL_SIM backlog TD_20261005_145712_sparse-solver)
 - [desktop-runtime.spike.md](desktop-runtime.spike.md) — concluded 2026-12-23: should NW.js be replaced; verdict: no, update it from 0.64.1-mod1 (Chromium 101) to the current official build; Electron is the fallback with named triggers; Tauri does not fit (no Node for the MCP server, WebKitGTK on Linux)
+- [element-definition-format.spike.md](element-definition-format.spike.md) — concluded 2026-12-24: elements and their logic as importable data; verdict: feasible in steps — interface (pins, parameters, dialog, saving, symbol) first, then Verilog-A-like equations with derived matrix entries; twelve prototype definitions matched the native elements; SPICE and a Verilog-A subset for exchange; feeds epic E_EAD (scripts and a visual editor were added by the developer against the spike's recommendation)
 
 ## Pre-existing hand-written docs (cross-reference)
 

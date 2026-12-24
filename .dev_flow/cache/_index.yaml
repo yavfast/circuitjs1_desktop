@@ -1,4 +1,4 @@
-updated: 2026-10-05
+updated: 2026-12-24
 
 entries:
   - id: schematic-drawing-guidelines
@@ -28,3 +28,11 @@ entries:
     trust: project
     sources:
       - written by the Q1 researcher of docs/sparse-solver.spike.md (2026-10-05); q2q3_notes.md condenses public web sources listed in the spike
+  - id: element-def-spike
+    path: element-def-spike/README.md
+    description: Prototype kit of the element-definition spike — behaviour language with derived matrix entries (interpreter, JavaScript and WASM generators), twelve element definitions, nine netlists compared with the native elements of target/site, device benchmark, exported catalogue of all 140 types
+    topics: [element, definition-format, behaviour-language, verilog-a, autodiff, catalogue, svg-symbol, benchmark]
+    fetched: 2026-12-24
+    trust: project
+    sources:
+      - written by main for docs/element-definition-format.spike.md (2026-12-24)

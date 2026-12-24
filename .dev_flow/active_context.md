@@ -6,12 +6,13 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Started | Contributors | Next |
 |------|-------|---------|--------------|------|
-| — | | | | |
+| [task_E_EAD](tasks/task_E_EAD.md) — circuit elements as data | specification | 2026-12-24 | main | concepts approved; specification of C_EDF |
 
 ## Recently Completed
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20261224_093521_element-definition-format](tasks/task_20261224_093521_element-definition-format.md) — circuit elements and their logic as importable data | research | 2026-12-24 | main | spike [element-definition-format.spike.md](../docs/element-definition-format.spike.md): feasible in steps; continued as task_E_EAD |
 | [task_20261224_083700_history-and-modified](tasks/task_20261224_083700_history-and-modified.md) — Undo after a mouse edit, the modified mark, MCP libraries | fix | 2026-12-24 | main | one history step per mouse edit; sliders, flips and scope commands mark the circuit; an unsaved circuit stays modified after a restart; `npm audit` clean; the package in `out/` is not rebuilt |
 | [task_20261223_225300_nwjs-update](tasks/task_20261223_225300_nwjs-update.md) — NW.js 0.64.1 → 0.123.0 | verify | 2026-12-23 | main | official build for development, tests and the release; Linux x64 checked in the packaged app; GPU, a real printer, Windows and macOS unverified |
 | [task_20261223_195200_print-and-panels](tasks/task_20261223_195200_print-and-panels.md) — printing on current Chromium, panels over the menu | fix | 2026-12-23 | main | the circuit is printed on NW.js 0.64.1 and 0.123.0; panels keep off the menu; a real printer, Windows and macOS unverified |
