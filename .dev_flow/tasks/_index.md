@@ -25,6 +25,7 @@ headers if they drift.
 |---|---|---|---|---|
 | [build-settings](task_20261224_140547_build-settings.md) | verify | done | main | 2026-12-24 |
 | [light-shell-research](task_20261224_125508_light-shell-research.md) | research | done | main | 2026-12-24 |
+| [scope-measurements](task_20261224_165700_scope-measurements.md) | review | done | main | 2026-12-24 |
 | [meters-time](task_20261224_163000_meters-time.md) | review | done | main | 2026-12-24 |
 | [element-defects](task_20261224_161000_element-defects.md) | review | done | main | 2026-12-24 |
 | [edit-dialog-input](task_20261224_153357_edit-dialog-input.md) | review | done | main | 2026-12-24 |

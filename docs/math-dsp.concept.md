@@ -3,7 +3,7 @@
 > **Code:** C_MDS
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 > **Author:** onboard
 >
 > **Depends on:** none (Layer 0 leaf)
@@ -13,7 +13,7 @@
 > **Plan:** [math-dsp.plan.md](./math-dsp.plan.md)
 >
 > Numerical and string-tokenization helpers at the client root: `CircuitMath`
-> (LU solver + scope/waveform metrics), `FFT` (radix-2), `RandomUtils`
+> (LU solver), `FFT` (radix-2), `RandomUtils`
 > (shared `Random`), `StringTokenizer` (GNU Classpath port with positional
 > accessors), and `CircuitConst` (shared bitflags / hint codes).
 
@@ -43,10 +43,7 @@ auto-hint IDs) as interface constants.
 ### 2.1. Key Entities  {#C_MDS_02_01}
 
 - **CircuitMath** — static: `isConverged`, `lu_factor` (Crout with partial
-  pivoting), `lu_solve`, `invertMatrix`, and scope analytics
-  (`calculateAverage`, `calculateFrequency → FreqData`,
-  `calculateWaveformMetrics → WaveformMetrics`,
-  `calculateDutyCycle → DutyCycleInfo`). Diagnostics statics:
+  pivoting), `lu_solve`, `invertMatrix`. Diagnostics statics:
   `lastLuFailColumn/Row/PivotAbs`.
 - **FFT** — instance with precomputed `cosTable`, `sinTable`, `winTable`
   (sine window × 1.5707963 gain). Radix-2 DIT in-place.
@@ -61,8 +58,6 @@ auto-hint IDs) as interface constants.
 
 - Simulator step: build admittance matrix → `lu_factor` → `lu_solve` per
   time step; on failure, static diagnostics populated.
-- Scope: collects ring-buffer samples → `calculateFrequency` /
-  `calculateWaveformMetrics` / `calculateDutyCycle` → displays on overlay.
 - FFT: `Scope.java` spectrum view passes sample arrays to `FFT.fft`.
 - Noise / random elements: `RandomUtils.getRand` / `random.nextDouble`.
 - Text IO: importers tokenize legacy circuit lines via `StringTokenizer`.
@@ -78,10 +73,8 @@ auto-hint IDs) as interface constants.
   substitution with row swaps, then back substitution.
 - **FFT** — bit-reversal permutation then log2(N) butterfly stages using
   precomputed twiddle tables. Optional sine window pre-applied.
-- **Scope metrics** — rising-edge detection around `0.05 * avg` threshold,
-  rejecting periods < 12 samples; SD > 2 → zero frequency. Two-pass RMS
-  over full cycles for `WaveformMetrics`. Duty cycle from rising/falling
-  edge averaging.
+- **Scope metrics** — in `ScopeReadings` now, see
+  [SP_SCP_02_04](./scope-visualization.sp.md#SP_SCP_02_04).
 - **StringTokenizer** — mirrors Sun 1.4 semantics; extra positional fields
   enable parse-error messages quoting the offending token's position.
 
@@ -106,9 +99,7 @@ auto-hint IDs) as interface constants.
 
 ### 4.2. API Surface  {#C_MDS_04_02}
 
-- `CircuitMath.isConverged`, `lu_factor`, `lu_solve`, `invertMatrix`,
-  `calculateAverage`, `calculateFrequency`, `calculateWaveformMetrics`,
-  `calculateDutyCycle`.
+- `CircuitMath.isConverged`, `lu_factor`, `lu_solve`, `invertMatrix`.
 - `FFT(int n)`, `fft(double[] real, double[] imag, boolean windowed)`,
   `getSize()`, `magnitude(double, double)`.
 - `RandomUtils.random`, `getRand(int)`.

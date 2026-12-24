@@ -3,7 +3,7 @@
 > **Code:** C_SCP
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** [C_ELB](./element-base.concept.md), [C_RND](./rendering-primitives.concept.md), [C_MDS](./math-dsp.concept.md) (CircuitMath + FFT), [C_UTL](./util-locale-log.concept.md), [C_DOC](./document-model.concept.md)
@@ -28,7 +28,7 @@ Scopes decouple measurement from simulation: every element implements `getScopeV
 - **Pixel-column aggregation.** Many sim steps collapse into one (min, max) bar per pixel; samples are drawn as vertical segments.
 - **One cursor, one time-base** globally (`static cursorTime/cursorUnits/cursorScope`). Multi-document coexistence is compromised.
 - **Trigger freezes display** via a snapshot (`TriggerFrame`) captured at the trigger moment; live rolling resumes only in AUTO mode with no trigger.
-- **FFT avoids DC.** Real input is `0.5*(maxValues[i] + minValues[i])` averaged, eliminating the 0-Hz spike from DC bias.
+- **FFT avoids DC.** Its input is the average of each column (`meanValues`), which also damps frequencies above its range ([SP_SCP_02_05](./scope-visualization.sp.md#SP_SCP_02_05)).
 
 ## 2. Domain Model  {#C_SCP_02}
 
@@ -59,9 +59,9 @@ Scope extends BaseCirSimDelegate
   static cursorTime, cursorUnits, cursorScope
 
 ScopePlot
-  double[] minValues, maxValues, sampleValues   -- all length scopePointCount
+  double[] minValues, maxValues, sampleValues, meanValues, squareValues   -- all length scopePointCount
   int      ptr, scopePointCount, scopePlotSpeed
-  AC coupling: y[i] = alpha*(y[i-1] + x[i] - x[i-1]); alpha via speed
+  AC coupling: y[i] = x[i] - dc[i], dc a running average, then a low-pass; alpha via speed
   manScale / manVPosition / applyManualScale
 
 ScopeCheckBox            -- CheckBox subclass with menuCmd routing
@@ -102,9 +102,9 @@ Render (per frame)
 
 **Timebase state machine.** AUTO returns rolling window when no trigger; NORMAL captures `TriggerFrame` on trigger, freezes on loss; SINGLE locks after the first trigger until `rearmSingleTrigger()`.
 
-**FFT.** Source is first visible plot, averaged min+max to kill DC; walks ring backwards from `ptr`, zero imag, in-place complex FFT; linear magnitude or `log(m)` scaled to buffer height. X-axis labelled by `drawFFTVerticalGridLines`; `maxFrequency = 1/(maxTimeStep*speed*divs*2)`.
+**FFT.** Source is the column averages of the first visible plot; walks ring backwards from `ptr`, zero imag, in-place complex FFT; linear magnitude or `log(m)` scaled to buffer height. X-axis labelled by `drawFFTVerticalGridLines`; `maxFrequency = 1/(maxTimeStep*speed*divs*2)`.
 
-**Stats.** All delegate to `CircuitMath`: `calculateWaveformMetrics` (RMS, average), `calculateDutyCycle`, `calculateAverage` + `calculateFrequency` — accept `(viewWidth, startIndex, ringSize, maxV[], [minV[]], midpoint, …)`. `midpoint = (maxValue+minValue)/2` from `calcMaxAndMin`.
+**Stats.** `ScopeReadings` reads one trace (the selected one, else the first) from the columns shown, over whole periods ([SP_SCP_02_04](./scope-visualization.sp.md#SP_SCP_02_04)). `calcMaxAndMin` over all plots of one unit serves the grid only.
 
 **2D/XY.** `imageCanvas` persists across frames with 1% alpha fade every 3 frames; current (v, yval) is rasterised via `drawTo` during `timeStep`.
 

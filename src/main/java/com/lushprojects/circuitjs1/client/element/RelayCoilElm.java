@@ -190,6 +190,10 @@ public class RelayCoilElm extends CircuitElm {
         // setSwitchPositions();
     }
 
+    public double getCurrent() {
+        return coilCurrent;
+    }
+
     public double getCurrentIntoNode(int n) {
         if (n == 0)
             return -coilCurrent;

@@ -161,6 +161,10 @@ public class RelayContactElm extends CircuitElm {
         draw2Leads(g);
     }
 
+    public double getCurrent() {
+        return switchCurrent;
+    }
+
     public double getCurrentIntoNode(int n) {
         if (n == 0)
             return -switchCurrent;

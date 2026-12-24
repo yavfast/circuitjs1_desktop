@@ -1347,7 +1347,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     public double getPower() {
-        return getVoltageDiff() * current;
+        return getVoltageDiff() * getCurrent();
     }
 
     public double getScopeValue(int x) {

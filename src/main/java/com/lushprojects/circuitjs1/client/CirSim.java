@@ -1494,6 +1494,11 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
             ce.reset();
         }
 
+        // The time starts anew: the old samples and the time of the last one are of the past run.
+        for (int i = 0; i < doc.scopeManager.scopeCount; i++) {
+            doc.scopeManager.scopes[i].resetGraph(true);
+        }
+
         // Clear any transient solver state so the next run is a clean start.
         simulator.resetSolverState();
 

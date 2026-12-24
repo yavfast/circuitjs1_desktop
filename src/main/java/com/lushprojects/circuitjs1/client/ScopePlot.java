@@ -10,6 +10,13 @@ public class ScopePlot {
     double[] minValues;
     double[] maxValues;
     double[] sampleValues;
+    /** Average of the value and of its square over the time of each column. */
+    double[] meanValues, squareValues;
+    /** Integrals over the present column so far. */
+    private double sum, squareSum, sumTime;
+    private double lastStepTime;
+    /** Columns with samples, the present one included; the others were never written. */
+    private int filled;
     int scopePointCount;
     int ptr; // ptr is pointer to the current sample
     int value; // Value - the property being shown - e.g. VAL_CURRENT
@@ -40,7 +47,10 @@ public class ScopePlot {
     double plotOffset;
     boolean acCoupled = false;
     double acAlpha = 0.9999; // Filter coefficient for AC coupling
-    double acLastOut = 0; // Store y[i-1] term for AC coupling filter
+    /** The DC level the AC coupling filter removes. */
+    private double acDc = 0;
+    /** The ring is not full since its start: one level, found anew as it fills, is removed from all its columns. */
+    private boolean acStarting = true;
 
     final static int FLAG_AC = 1;
 
@@ -87,52 +97,159 @@ public class ScopePlot {
         // Adjust the time constant of the AC coupled filter in proportion to the number of samples
         // we are seeing on the scope (if my maths is right). The constant is empirically determined
         acAlpha = 1.0 - 1.0 / (1.15 * scopePlotSpeed * scopePointCount);
-        double[] oldMin = minValues;
-        double[] oldMax = maxValues;
-        double[] oldSample = sampleValues;
-        minValues = new double[scopePointCount];
-        maxValues = new double[scopePointCount];
-        sampleValues = new double[scopePointCount];
-        if (oldMin != null && !full) {
-            // preserve old data if possible
-            int i;
-            for (i = 0; i != scopePointCount && i != oldSpc; i++) {
-                int i1 = (-i) & (scopePointCount - 1);
-                int i2 = (ptr - i) & (oldSpc - 1);
-                minValues[i1] = oldMin[i2];
-                maxValues[i1] = oldMax[i2];
-                if (oldSample != null) {
-                    sampleValues[i1] = oldSample[i2];
-                }
-            }
-        } else
+        boolean keep = minValues != null && !full;
+        if (!keep) {
             lastUpdateTime = circuitDocument.simulator.t;
+            oldSpc = 0;
+        }
+        minValues = resized(minValues, oldSpc);
+        maxValues = resized(maxValues, oldSpc);
+        sampleValues = resized(sampleValues, oldSpc);
+        meanValues = resized(meanValues, oldSpc);
+        squareValues = resized(squareValues, oldSpc);
+        filled = Math.min(filled, Math.min(oldSpc, scopePointCount));
+        if (filled == 0) {
+            // no old data: the filter starts anew too, without the level of another run
+            sum = squareSum = sumTime = 0;
+            lastStepTime = circuitDocument.simulator.t;
+            acStarting = true;
+        }
         ptr = 0;
+    }
+
+    /** A new ring with the newest of the {@code oldSpc} old values, the present one at index 0. */
+    private double[] resized(double[] old, int oldSpc) {
+        double[] values = new double[scopePointCount];
+        for (int i = 0; i != scopePointCount && i != oldSpc; i++) {
+            values[(-i) & (scopePointCount - 1)] = old[(ptr - i) & (oldSpc - 1)];
+        }
+        return values;
+    }
+
+    /** What a scope shows of a plot: one entry per pixel column. */
+    static class Columns {
+        final double[] min, max, mean, square;
+        /** The last sample of each column. */
+        final double[] last;
+        /** The columns before this one were never written. */
+        int first;
+
+        Columns(int width) {
+            min = new double[width];
+            max = new double[width];
+            mean = new double[width];
+            square = new double[width];
+            last = new double[width];
+        }
+    }
+
+    /** A copy of {@code width} columns from the ring index {@code start} on. */
+    Columns getColumns(int start, int width) {
+        Columns c = new Columns(width);
+        int mask = scopePointCount - 1;
+        for (int i = 0; i < width; i++) {
+            int ip = (start + i) & mask;
+            c.min[i] = minValues[ip];
+            c.max[i] = maxValues[ip];
+            c.mean[i] = meanValues[ip];
+            c.square[i] = squareValues[ip];
+            c.last[i] = sampleValues[ip];
+        }
+        c.first = firstFilled(start, width);
+        return c;
+    }
+
+    /** The first of {@code width} columns from the ring index {@code start} on that holds samples; {@code width} without one. */
+    int firstFilled(int start, int width) {
+        int first = 0;
+        while (first < width && ((ptr - start - first) & (scopePointCount - 1)) >= filled) {
+            first++;
+        }
+        return first;
     }
 
     void timeStep() {
         if (elm == null)
             return;
         double v = elm.getScopeValue(value);
-        // AC coupling filter. 1st order IIR high pass
-        // y[i] = alpha x (y[i-1]+x[i]-x[i-1])
-        // We calculate for all iterations (even DC coupled) to prime the data in case they switch to AC later
-        double newAcOut = acAlpha * (acLastOut + v - lastValue);
         lastValue = v;
-        acLastOut = newAcOut;
+        // AC coupling filter. 1st order IIR high pass: the output is x[i] - dc[i], where
+        // dc[i] = dc[i-1] + (1 - alpha) (x[i] - dc[i-1]).
+        // We calculate for all iterations (even DC coupled) to prime the data in case they switch to AC later
+        if (!acStarting)
+            acDc += (v - acDc) * (1 - acAlpha);
+        else if (filled == 0)
+            acDc = v;
         if (isAcCoupled())
-            v = newAcOut;
+            v -= acDc;
+        double t = circuitDocument.simulator.t;
+        double dt = t > lastStepTime ? t - lastStepTime : circuitDocument.simulator.maxTimeStep;
+        lastStepTime = t;
+        sum += v * dt;
+        squareSum += v * v * dt;
+        sumTime += dt;
+        meanValues[ptr] = sum / sumTime;
+        squareValues[ptr] = squareSum / sumTime;
         sampleValues[ptr] = v;
+        if (filled == 0) {
+            filled = 1;
+            minValues[ptr] = maxValues[ptr] = v;
+        }
         if (v < minValues[ptr])
             minValues[ptr] = v;
         if (v > maxValues[ptr])
             maxValues[ptr] = v;
-        if (circuitDocument.simulator.t - lastUpdateTime >= circuitDocument.simulator.maxTimeStep * scopePlotSpeed) {
+        if (t - lastUpdateTime >= circuitDocument.simulator.maxTimeStep * scopePlotSpeed) {
             ptr = (ptr + 1) & (scopePointCount - 1);
-            minValues[ptr] = maxValues[ptr] = v;
+            filled = Math.min(filled + 1, scopePointCount);
+            minValues[ptr] = maxValues[ptr] = meanValues[ptr] = v;
+            squareValues[ptr] = v * v;
             sampleValues[ptr] = v;
+            sum = squareSum = sumTime = 0;
             lastUpdateTime += circuitDocument.simulator.maxTimeStep * scopePlotSpeed;
+            if (acStarting) {
+                boolean full = filled == scopePointCount;
+                if (full || isAcCoupled() && filled % Math.max(1, filled / 64) == 0)
+                    findStartLevel();
+                acStarting = !full;
+            }
         }
+    }
+
+    /**
+     * Takes the level of all complete columns for {@link #acDc}. Weights that fall to 0 at both ends keep a part of a
+     * period at the end from shifting it, so there is no transient after the first periods.
+     */
+    private void findStartLevel() {
+        int n = filled - 1;
+        double total = 0, weights = 0;
+        for (int i = 0; i < n; i++) {
+            double w = Math.sin(Math.PI * (i + .5) / n);
+            total += w * w * meanValues[(ptr - n + i) & (scopePointCount - 1)];
+            weights += w * w;
+        }
+        if (n < 1)
+            return;
+        double level = total / weights;
+        if (isAcCoupled()) {
+            shift(level);
+            level += acDc;
+        }
+        acDc = level;
+    }
+
+    /** Lowers all columns by {@code d}. */
+    private void shift(double d) {
+        for (int i = 0; i < filled; i++) {
+            int ip = (ptr - i) & (scopePointCount - 1);
+            minValues[ip] -= d;
+            maxValues[ip] -= d;
+            sampleValues[ip] -= d;
+            squareValues[ip] += d * (d - 2 * meanValues[ip]);
+            meanValues[ip] -= d;
+        }
+        squareSum += d * (d * sumTime - 2 * sum);
+        sum -= d * sumTime;
     }
 
     String getUnitText(double v) {
@@ -173,10 +290,16 @@ public class ScopePlot {
     }
 
     public void setAcCoupled(boolean b) {
-        if (canAcCouple()) {
-            acCoupled = b;
-        } else
-            acCoupled = false;
+        b = b && canAcCouple();
+        if (b == acCoupled)
+            return;
+        if (acStarting && filled > 0) {
+            // all columns have the same level, so they can follow
+            if (b)
+                findStartLevel();
+            shift(b ? acDc : -acDc);
+        }
+        acCoupled = b;
     }
 
     public boolean canAcCouple() {

@@ -3,7 +3,7 @@
 > **Code:** SP_SCP
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_SCP](./scope-visualization.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), SP_RND, SP_MDS, SP_UTL, SP_DOC
@@ -32,10 +32,12 @@ Key fields: `scopePointCount` (pow2, default 128; grown to `nextPow2(rect.width)
 | elm | CircuitElm | Source element. |
 | units | int | UNITS_V/A/W/OHMS. |
 | value | int | VAL_* selector (voltage, current, R, VCE, …). |
-| minValues[], maxValues[], sampleValues[] | double[scopePointCount] | Ring buffer. |
+| minValues[], maxValues[], sampleValues[] | double[scopePointCount] | Ring buffer: extremes and last sample of each column. |
+| meanValues[], squareValues[] | double[scopePointCount] | Average of the value and of its square over the time of each column. |
+| filled | int | Columns with samples, the present one included. |
 | ptr | int | Write head; masked on advance. |
 | scopePlotSpeed | int | Sim-steps per pixel column. |
-| acAlpha | double | IIR high-pass coefficient (`1 − 1/(1.15·speed·spc)`). |
+| acAlpha | double | High-pass coefficient (`1 − 1/(1.15·speed·spc)`). |
 | manScaleSet / manScale / manVPosition | — | Manual scale overrides. |
 
 ### 01_04. Flags & constants  {#SP_SCP_01_04}
@@ -50,14 +52,24 @@ Trigger modes: AUTO=0, NORMAL=1, SINGLE=2. Slopes: RISING=0, FALLING=1. History 
 
     FUNCTION timeStep():
         v  = elm.getScopeValue(value)
-        v' = acCoupled ? acFilter(v) : v
-        sampleValues[ptr] = v'
-        IF v' < minValues[ptr]: minValues[ptr] = v'
-        IF v' > maxValues[ptr]: maxValues[ptr] = v'
+        IF the ring is not in its start phase: dc = dc + (v - dc) * (1 - acAlpha)
+        ELSE IF this is its first sample: dc = v
+        v' = acCoupled ? v - dc : v
+        dt = the length of this time step
+        add v'*dt, v'^2*dt and dt to the sums of the column
+        sampleValues[ptr] = v'; meanValues[ptr], squareValues[ptr] = sums / time of the column
+        first sample of a new ring: minValues[ptr] = maxValues[ptr] = v', filled = 1
+        ELSE widen minValues[ptr], maxValues[ptr] by v'
         IF simulator.t - lastUpdateTime >= maxTimeStep * scopePlotSpeed:
-            ptr = (ptr + 1) & (scopePointCount - 1)
-            minValues[ptr] = maxValues[ptr] = sampleValues[ptr] = v'
+            ptr = (ptr + 1) & (scopePointCount - 1); filled = min(filled + 1, scopePointCount)
+            all values of [ptr] = v' (squareValues: v'^2); clear the sums
             lastUpdateTime += maxTimeStep * scopePlotSpeed
+            IF start phase: dc = level of all complete columns; end the phase when the ring is full
+
+- **AC coupling starts settled.** In the start phase, until the ring is full for the first time, one level is removed from all columns, and it is found anew as columns arrive (the older ones are shifted). It is the average weighted by `sin²` over the columns so far, so a part of a period at the end does not shift it: a signal with or without a DC level is centred after about two periods, and nothing bent stays on the screen. The normal filter goes on from that level. A new start phase begins when the ring is emptied: Reset, another speed.
+- Switching between AC and DC in the start phase shifts the columns already there; later they stay as they were recorded.
+- **`filled`** counts the columns that hold samples. A ring that is resized keeps its newest columns; a full reset or another speed empties it. Columns that were never written are not drawn and not read.
+- `CircuitJS1.resetSimulation()` empties the rings as the Reset button does.
 
 ### 02_02. Scope.findTriggerIndex  {#SP_SCP_02_02}
 
@@ -85,6 +97,26 @@ Trigger modes: AUTO=0, NORMAL=1, SINGLE=2. Slopes: RISING=0, FALLING=1. History 
             rect = (col*w, canvasHeight - h + row*colh, w - margin, colh)
             if rect changed: setRect(rect)
         IF scopeCount changed: renderer.setCircuitArea()
+
+### 02_04. Readings  {#SP_SCP_02_04}
+
+Max, Min, RMS, average, duty cycle and frequency (`ScopeReadings`) describe **one** trace: the selected one, else the first visible one. With more than one visible trace a square in its colour stands before each reading. They are taken from the columns the scope shows: the frame held by the trigger, else the ring; columns without samples do not count.
+
+- **Period.** The middle of a column is `(min + max) / 2`; `mid` is the middle of the range of these middles, the band is 10 % of that range to either side. A period starts where the middle of a column rises through `mid`, and counts after the signal has been below the band and then above it. A column that holds more than half of the range was low and high: its last sample tells which it ended as, its average where the edge lies, so pulses and gaps of a column or two count wherever they fall. Other edges are interpolated. Edges closer than 2.5 columns to the one before are no new period: ringing, noise, a burst of a fast signal. Known limit: a square wave with ringing of over about 60 % of its step that lasts several columns can show twice its frequency.
+- **After a transient.** When the columns shown give no period, or the last one ended over three periods and a third of the width ago, the newer half is looked at alone. It needs two periods and at least 5 % of the whole range. Max and Min stay those of all columns.
+- **RMS, average, duty cycle** are integrals over all whole periods shown, of the averages stored per column, so pulses narrower than a column count with their real width. RMS is shown for voltage and current only.
+- **Frequency** is the mean of the periods within 10 % or 1.5 columns of the median one. It is shown when they are at least three quarters of all: a transient or the valley of a modulated signal spoils only a few.
+- **No reading but the extremes** without one whole period, for periods below 4 columns, for a range within rounding (1e-7 of the value), and when over 55 % of the columns hold more than half of the range: such a signal is too fast for the columns and could look like a slower one.
+
+### 02_05. Spectrum  {#SP_SCP_02_05}
+
+The input of the FFT is `meanValues` of the first visible plot. The average over a column damps frequencies above the range of the spectrum; the middle of min and max, used before, is not linear and turned them into false low ones.
+
+### 02_06. What a scope plots  {#SP_SCP_02_06}
+
+- An element without a current of its own (output, logic output, audio output, voltmeter, test point) gets no current plot.
+- `getCurrent()` of an SCR is the current of its anode, of a relay and a relay coil that of the coil, of a relay contact that of the contact; the power is that current times its voltage. The agent's readings use the same values.
+- The channel and its AC/DC coupling can be chosen in the properties with an automatic scale too.
 
 ## 03. Validation Rules  {#SP_SCP_03}
 
@@ -131,6 +163,8 @@ Trigger lifecycle:
 | dock beyond 20 | addScope call | silently dropped |
 | scopeTimeStep mismatch | maxTimeStep changed | resetGraph() on next draw |
 | all plots removed | elm deletion | scope pruned in setupScopes |
+| two traces, 5 V sine and 1 V sine at 10 V | none selected | Max 5 V, RMS 3.54 V |
+| just loaded or reset | 5 V with a small sine | Min is not 0; readings appear with the first whole period after the signal has been low |
 | viewing WireElm | any scope | canDelayWireProcessing() = false |
 
 ## Changelog
@@ -138,3 +172,4 @@ Trigger lifecycle:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | §02_04–02_06 new: readings of one trace over whole periods, the spectrum from column averages, currents of SCRs and relays. §02_01: column averages, `filled`, AC coupling that starts settled. |

@@ -221,6 +221,11 @@ public class SCRElm extends CircuitElm {
         drawPosts(g);
     }
 
+    /** The current of the anode. */
+    public double getCurrent() {
+        return ia;
+    }
+
     public double getCurrentIntoNode(int n) {
         if (n == anode)
             return -ia;

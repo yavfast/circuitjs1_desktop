@@ -221,6 +221,15 @@ public class RelayElm extends CircuitElm {
         adjustBbox(swposts[0][0], swposts[0][1]);
     }
 
+    /** The current of the coil; those of the switches are in the info box. */
+    public double getCurrent() {
+        return coilCurrent;
+    }
+
+    public double getPower() {
+        return coilCurrent * (getNodeVoltage(nCoil1) - getNodeVoltage(nCoil2));
+    }
+
     public double getCurrentIntoNode(int n) {
         if (n < 3 * poleCount) {
             int p = n / 3;

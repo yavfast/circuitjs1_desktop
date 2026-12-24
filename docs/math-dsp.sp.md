@@ -3,7 +3,7 @@
 > **Code:** SP_MDS
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_MDS](./math-dsp.concept.md)
 > **Depends on specs:** — (Layer 0)
@@ -21,8 +21,7 @@
 
 ### 01_01. CircuitMath  {#SP_MDS_01_01}
 
-Static utility with nested result types: `FreqData`, `WaveformMetrics`,
-`DutyCycleInfo` (public static plain data classes). Diagnostics:
+Static utility. Diagnostics:
 `private static volatile int lastLuFailColumn, lastLuFailRow; double lastLuFailPivotAbs`.
 
 ### 01_02. FFT  {#SP_MDS_01_02}
@@ -80,13 +79,7 @@ the factor return value.
 
 ### 02_05. Scope metrics  {#SP_MDS_02_05}
 
-- `calculateAverage(minV[], maxV[], ptr, width, scopePointCount)` — ring
-  average; requires `scopePointCount` power of 2.
-- `calculateFrequency(...) → FreqData` — rising-edge around `0.05*avg`;
-  rejects periods < 12 samples; SD > 2 → zero.
-- `calculateWaveformMetrics(...) → WaveformMetrics` — two-pass RMS/avg
-  over full cycles; `valid=false` if < 1 cycle.
-- `calculateDutyCycle(...) → DutyCycleInfo` — duty as integer percent.
+Moved out of `CircuitMath` to `ScopeReadings`: [SP_SCP_02_04](./scope-visualization.sp.md#SP_SCP_02_04).
 
 ### 02_06. FFT API  {#SP_MDS_02_06}
 
@@ -110,7 +103,6 @@ Standard 1.4 methods (`hasMoreTokens`, `nextToken`, `nextToken(String)`,
 
 - `lu_factor`: `n<0` → false, `n==0` → true, `n==1` degenerate handled;
   pivot threshold `1e-14`.
-- `calculateFrequency`: periods < 12 samples filtered, SD > 2 zeroed.
 - Scope metrics require `scopePointCount` to be power of 2.
 - `FFT`: input arrays equal length, length = power of 2.
 - `RandomUtils.getRand(0)` not defensive → `ArithmeticException`.
@@ -135,7 +127,6 @@ Mostly N/A (static utilities). Exceptions:
 | lu_factor | 3×3 non-singular | random matrix | returns true; `lu_solve` reproduces `b` |
 | lu_factor | singular row | zero row | false; diagnostics set |
 | fft | length 8 sine | pure tone | spectral peak at the expected bin |
-| calculateFrequency | 1 kHz sine | samples | freq ≈ 1000 Hz |
 | tryNextToken | exhausted | — | null |
 
 ### 05_02. Invariant Checks  {#SP_MDS_05_02}
@@ -165,3 +156,4 @@ Mostly N/A (static utilities). Exceptions:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
+| 2026-12-24 | §02_05: the scope metrics moved to [SP_SCP_02_04](./scope-visualization.sp.md#SP_SCP_02_04) |

@@ -28,6 +28,7 @@ import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.LogicOutputElm;
 import com.lushprojects.circuitjs1.client.element.OutputElm;
 import com.lushprojects.circuitjs1.client.element.ProbeElm;
+import com.lushprojects.circuitjs1.client.element.TestPointElm;
 import com.lushprojects.circuitjs1.client.element.TransistorElm;
 import com.lushprojects.circuitjs1.client.element.WireElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
@@ -268,18 +269,16 @@ public class Scope extends BaseCirSimDelegate {
     static class TriggerFrame {
         final int width;
         final int plotCount;
-        final double[][] minValues;
-        final double[][] maxValues;
+        final ScopePlot.Columns[] columns;
         final int startIndex;
         final double rightEdgeTime;
         final double triggerTime;
 
-        TriggerFrame(int width, int plotCount, double[][] minValues, double[][] maxValues,
+        TriggerFrame(int width, int plotCount, ScopePlot.Columns[] columns,
                      int startIndex, double rightEdgeTime, double triggerTime) {
             this.width = width;
             this.plotCount = plotCount;
-            this.minValues = minValues;
-            this.maxValues = maxValues;
+            this.columns = columns;
             this.startIndex = startIndex;
             this.rightEdgeTime = rightEdgeTime;
             this.triggerTime = triggerTime;
@@ -315,29 +314,12 @@ public class Scope extends BaseCirSimDelegate {
         }
 
         int plotCount = plots.size();
-        double[][] min = new double[plotCount][];
-        double[][] max = new double[plotCount][];
-
-        int mask = scopePointCount - 1;
+        ScopePlot.Columns[] columns = new ScopePlot.Columns[plotCount];
         for (int pi = 0; pi < plotCount; pi++) {
-            ScopePlot p = plots.get(pi);
-            if (p == null || p.minValues == null || p.maxValues == null) {
-                min[pi] = null;
-                max[pi] = null;
-                continue;
-            }
-            double[] mn = new double[width];
-            double[] mx = new double[width];
-            for (int i = 0; i < width; i++) {
-                int ip = (startIndex + i) & mask;
-                mn[i] = p.minValues[ip];
-                mx[i] = p.maxValues[ip];
-            }
-            min[pi] = mn;
-            max[pi] = mx;
+            columns[pi] = plots.get(pi).getColumns(startIndex, width);
         }
 
-        triggerFrame = new TriggerFrame(width, plotCount, min, max, startIndex, rightEdgeTime, triggerTime);
+        triggerFrame = new TriggerFrame(width, plotCount, columns, startIndex, rightEdgeTime, triggerTime);
     }
 
     public Scope(BaseCirSim s, CircuitDocument circuitDocument) {
@@ -942,6 +924,7 @@ public class Scope extends BaseCirSimDelegate {
                     !(ce instanceof OutputElm ||
                             ce instanceof LogicOutputElm ||
                             ce instanceof AudioOutputElm ||
+                            ce instanceof TestPointElm ||
                             ce instanceof ProbeElm)) {
                 plots.add(new ScopePlot(cirSim, circuitDocument, ce, UNITS_A, VAL_CURRENT, getManScaleFromMaxScale(UNITS_A, false)));
             }
@@ -1178,14 +1161,12 @@ public class Scope extends BaseCirSimDelegate {
         double[] real = new double[scopePointCount];
         double[] imag = new double[scopePointCount];
         ScopePlot plot = (visiblePlots.size() == 0) ? plots.firstElement() : visiblePlots.firstElement();
-        double[] maxV = plot.maxValues;
-        double[] minV = plot.minValues;
         int ptr = plot.ptr;
         for (int i = 0; i < scopePointCount; i++) {
             int ii = (ptr - i + scopePointCount) & (scopePointCount - 1);
-            // need to average max and min or else it could cause average of function to be > 0, which
-            // produces spike at 0 Hz that hides rest of spectrum
-            real[i] = .5 * (maxV[ii] + minV[ii]);
+            // the average over the column: half of max and min would let a frequency above the range of the
+            // spectrum through at full strength, as a false low one
+            real[i] = plot.meanValues[ii];
             imag[i] = 0;
         }
         fft.fft(real, imag, true);
@@ -1447,7 +1428,7 @@ public class Scope extends BaseCirSimDelegate {
             }
         }
 
-        if ((allPlotsSameUnits || showMax || showMin) && !visiblePlots.isEmpty()) {
+        if (allPlotsSameUnits && !visiblePlots.isEmpty()) {
             calcMaxAndMin(visiblePlots.firstElement().units);
         }
 
@@ -1497,46 +1478,31 @@ public class Scope extends BaseCirSimDelegate {
     }
 
 
-    // calculate maximum and minimum values for all plots of given units
+    /** What the scope shows of a plot: the frame held by the trigger, or the ring. */
+    private ScopePlot.Columns getDisplayedColumns(ScopePlot plot) {
+        int pi = getPlotIndex(plot);
+        if (shouldUseTriggerFrameForDisplay() && pi >= 0) {
+            return triggerFrame.columns[pi];
+        }
+        return plot.getColumns(getPlotStartIndex(plot), rect.width);
+    }
+
+    // calculate maximum and minimum values for all plots of given units: the range of the grid
     void calcMaxAndMin(int units) {
         maxValue = -1e8;
         minValue = 1e8;
-        boolean useFrame = shouldUseTriggerFrameForDisplay();
         for (ScopePlot plot : visiblePlots) {
             if (plot.units != units) {
                 continue;
             }
-
-            if (useFrame) {
-                int pi = getPlotIndex(plot);
-                if (pi < 0 || triggerFrame.maxValues[pi] == null || triggerFrame.minValues[pi] == null) {
-                    continue;
-                }
-                double[] maxV = triggerFrame.maxValues[pi];
-                double[] minV = triggerFrame.minValues[pi];
-                for (int i = 0; i != rect.width; i++) {
-                    if (maxV[i] > maxValue) {
-                        maxValue = maxV[i];
-                    }
-                    if (minV[i] < minValue) {
-                        minValue = minV[i];
-                    }
-                }
-                continue;
+            ScopePlot.Columns c = getDisplayedColumns(plot);
+            for (int i = c.first; i < rect.width; i++) {
+                maxValue = Math.max(maxValue, c.max[i]);
+                minValue = Math.min(minValue, c.min[i]);
             }
-
-            int ipa = getPlotStartIndex(plot);
-            double[] maxV = plot.maxValues;
-            double[] minV = plot.minValues;
-            for (int i = 0; i != rect.width; i++) {
-                int ip = (i + ipa) & (scopePointCount - 1);
-                if (maxV[ip] > maxValue) {
-                    maxValue = maxV[ip];
-                }
-                if (minV[ip] < minValue) {
-                    minValue = minV[ip];
-                }
-            }
+        }
+        if (maxValue < minValue) {
+            maxValue = minValue = 0; // no samples yet
         }
     }
 
@@ -1551,11 +1517,11 @@ public class Scope extends BaseCirSimDelegate {
         double[] minV;
         if (useFrame) {
             int pi = getPlotIndex(plot);
-            if (pi < 0 || triggerFrame.maxValues[pi] == null || triggerFrame.minValues[pi] == null) {
+            if (pi < 0) {
                 return;
             }
-            maxV = triggerFrame.maxValues[pi];
-            minV = triggerFrame.minValues[pi];
+            maxV = triggerFrame.columns[pi].max;
+            minV = triggerFrame.columns[pi].min;
         } else {
             ipa = getPlotStartIndex(plot);
             maxV = plot.maxValues;
@@ -1638,16 +1604,18 @@ public class Scope extends BaseCirSimDelegate {
         double[] minV;
         if (useFrame) {
             int pi = getPlotIndex(plot);
-            if (pi < 0 || triggerFrame.maxValues[pi] == null || triggerFrame.minValues[pi] == null) {
+            if (pi < 0) {
                 return;
             }
-            maxV = triggerFrame.maxValues[pi];
-            minV = triggerFrame.minValues[pi];
+            maxV = triggerFrame.columns[pi].max;
+            minV = triggerFrame.columns[pi].min;
         } else {
             ipa = getPlotStartIndex(plot);
             maxV = plot.maxValues;
             minV = plot.minValues;
         }
+        // nothing is drawn where there were no samples yet
+        int first = useFrame ? triggerFrame.columns[getPlotIndex(plot)].first : plot.firstFilled(ipa, rect.width);
         double gridMax;
         double gridMid;
         double positionOffset;
@@ -1803,7 +1771,7 @@ public class Scope extends BaseCirSimDelegate {
         }
 
         int ox = -1, oy = -1;
-        for (int i = 0; i != rect.width; i++) {
+        for (int i = first; i < rect.width; i++) {
             double vmin;
             double vmax;
             if (useFrame) {
@@ -1992,25 +1960,6 @@ public class Scope extends BaseCirSimDelegate {
         return (plot.units == Scope.UNITS_V || plot.units == Scope.UNITS_A);
     }
 
-    // calc RMS and display it
-    void drawRMS(Graphics g) {
-        if (!canShowRMS()) {
-            // needed for backward compatibility
-            showRMS = false;
-            showAverage = true;
-            drawAverage(g);
-            return;
-        }
-        ScopePlot plot = visiblePlots.firstElement();
-        int startIndex = getPlotStartIndex(plot);
-        double midpoint = (maxValue + minValue) / 2;
-        CircuitMath.WaveformMetrics metrics = CircuitMath.calculateWaveformMetrics(rect.width, startIndex, scopePointCount, plot.maxValues, plot.minValues, midpoint);
-
-        if (metrics.valid) {
-            drawInfoText(g, plot.getUnitText(metrics.rms) + "rms");
-        }
-    }
-
     void drawScale(ScopePlot plot, Graphics g) {
         if (!isManualScale()) {
             if (gridStepY != 0 && (!(showV && showI))) {
@@ -2061,41 +2010,29 @@ public class Scope extends BaseCirSimDelegate {
 
     }
 
-    void drawAverage(Graphics g) {
-        ScopePlot plot = visiblePlots.firstElement();
-        int startIndex = getPlotStartIndex(plot);
-        double midpoint = (maxValue + minValue) / 2;
-        CircuitMath.WaveformMetrics metrics = CircuitMath.calculateWaveformMetrics(rect.width, startIndex, scopePointCount, plot.maxValues, plot.minValues, midpoint);
-
-        if (metrics.valid) {
-            drawInfoText(g, plot.getUnitText(metrics.average) + Locale.LS(" average"));
-        }
+    /** The plot the readings are of: the selected one, else the first. */
+    private ScopePlot getReadingsPlot() {
+        return visiblePlots.get(selectedPlot >= 0 && selectedPlot < visiblePlots.size() ? selectedPlot : 0);
     }
 
-    void drawDutyCycle(Graphics g) {
-        ScopePlot plot = visiblePlots.firstElement();
-        int startIndex = getPlotStartIndex(plot);
-        double midpoint = (maxValue + minValue) / 2;
-        CircuitMath.DutyCycleInfo info = CircuitMath.calculateDutyCycle(rect.width, startIndex, scopePointCount, plot.maxValues, plot.minValues, midpoint);
-
-        if (info.valid) {
-            drawInfoText(g, Locale.LS("Duty cycle ") + info.dutyCycle + "%");
+    /** Draws a reading of {@code plot}, with a square in its colour when the scope has other plots too. */
+    private void drawReading(Graphics g, ScopePlot plot, String text, int y) {
+        int x = 0;
+        if (visiblePlots.size() > 1) {
+            g.setColor(plot.color);
+            g.fillRect(0, y - 9, 9, 9);
+            g.setColor(ColorSettings.get().getForegroundColor());
+            x = 13;
         }
+        g.drawString(text, x, y);
     }
 
-    // calc frequency if possible and display it
-    void drawFrequency(Graphics g) {
-        ScopePlot plot = visiblePlots.firstElement();
-        int ipa = getPlotStartIndex(plot);
-        double[] minV = plot.minValues;
-        double[] maxV = plot.maxValues;
-
-        double avg = CircuitMath.calculateAverage(rect.width, ipa, scopePointCount, minV, maxV);
-        CircuitMath.FreqData freqData = CircuitMath.calculateFrequency(rect.width, ipa, scopePointCount, maxV, avg, simulator().maxTimeStep, speed);
-
-        if (freqData.frequency != 0) {
-            drawInfoText(g, CircuitElm.getUnitText(freqData.frequency, "Hz"));
+    private void drawReading(Graphics g, ScopePlot plot, String text) {
+        if (rect.y + rect.height <= textY + 5) {
+            return;
         }
+        drawReading(g, plot, text, textY);
+        textY += 15;
     }
 
     void drawElmInfo(Graphics g) {
@@ -2126,32 +2063,41 @@ public class Scope extends BaseCirSimDelegate {
             }
             return;
         }
-        ScopePlot plot = visiblePlots.firstElement();
         if (showScale) {
-            drawScale(plot, g);
+            drawScale(visiblePlots.firstElement(), g);
         }
-        if (showMax) {
-            drawInfoText(g, "Max=" + plot.getUnitText(maxValue));
+        if (showRMS && !canShowRMS()) {
+            // needed for backward compatibility
+            showRMS = false;
+            showAverage = true;
         }
-        if (showMin) {
-            int ym = rect.height - 5;
-            g.drawString("Min=" + plot.getUnitText(minValue), 0, ym);
+        ScopePlot plot = getReadingsPlot();
+        ScopeReadings readings = new ScopeReadings(getDisplayedColumns(plot), simulator().maxTimeStep * speed);
+        if (showMax && readings.hasData) {
+            drawReading(g, plot, "Max=" + plot.getUnitText(readings.max));
         }
-        if (showRMS) {
-            drawRMS(g);
+        if (showMin && readings.hasData) {
+            drawReading(g, plot, "Min=" + plot.getUnitText(readings.min), rect.height - 5);
         }
-        if (showAverage) {
-            drawAverage(g);
-        }
-        if (showDutyCycle) {
-            drawDutyCycle(g);
+        if (readings.hasPeriods) {
+            if (showRMS && (plot.units == UNITS_V || plot.units == UNITS_A)) {
+                drawReading(g, plot, plot.getUnitText(readings.rms) + "rms");
+            }
+            if (showAverage) {
+                drawReading(g, plot, plot.getUnitText(readings.average) + Locale.LS(" average"));
+            }
+            if (showDutyCycle) {
+                drawReading(g, plot, Locale.LS("Duty cycle ") + Math.round(100 * readings.dutyCycle) + "%");
+            }
         }
         String t = getScopeLabelOrText(true);
         if (t != null && t != "") {
             drawInfoText(g, t);
         }
         if (showFreq) {
-            drawFrequency(g);
+            if (readings.frequency != 0) {
+                drawReading(g, plot, CircuitElm.getUnitText(readings.frequency, "Hz"));
+            }
         }
         if (showElmInfo) {
             drawElmInfo(g);

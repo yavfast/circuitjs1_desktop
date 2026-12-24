@@ -834,10 +834,11 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
 
     void updateManualScaleUi() {
         updateChannelButtons();
-        channelSettingsp.setVisible(scope.isManualScale() && vScaleLabel.expanded);
+        // the channel and its coupling can be chosen with an automatic scale too
+        channelSettingsp.setVisible(vScaleLabel.expanded);
         vScaleGrid.setVisible(vScaleLabel.expanded);
         if (vScaleLabel.expanded) {
-            vScaleGrid.getRowFormatter().setVisible(0, scope.isManualScale() && plotSelection < scope.visiblePlots.size());
+            vScaleGrid.getRowFormatter().setVisible(0, plotSelection < scope.visiblePlots.size());
             vScaleGrid.getRowFormatter().setVisible(1, scope.isManualScale() && plotSelection < scope.visiblePlots.size());
             vScaleGrid.getRowFormatter().setVisible(2, (!scope.isManualScale()) || plotSelection < scope.visiblePlots.size());
             vScaleGrid.getRowFormatter().setVisible(3, scope.isManualScale());
@@ -855,22 +856,14 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
                 divisionsTextBox.setEnabled(true);
                 positionLabel.setText("CH " + String.valueOf(plotSelection + 1) + " " + Locale.LS("Position"));
                 positionBar.setValue(p.manVPosition);
-                dcButton.setEnabled(true);
                 positionBar.enable();
-                dcButton.setValue(!p.isAcCoupled());
-                acButton.setEnabled(p.canAcCouple());
-                acButton.setValue(p.isAcCoupled());
-
             } else {
                 manualScaleId.setText("");
                 manualScaleLabel.setText("");
                 manualScaleTextBox.setText("");
                 manualScaleTextBox.setEnabled(false);
                 positionLabel.setText("");
-                dcButton.setEnabled(false);
-                acButton.setEnabled(false);
                 positionBar.disable();
-
             }
         } else {
             manualScaleId.setText("");
@@ -878,6 +871,12 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
             manualScaleTextBox.setText(EditDialog.unitString(null, scope.getScaleValue()));
             manualScaleTextBox.setEnabled(false);
             positionLabel.setText("");
+        }
+        if (plotSelection < scope.visiblePlots.size()) {
+            ScopePlot p = scope.visiblePlots.get(plotSelection);
+            dcButton.setValue(!p.isAcCoupled());
+            acButton.setEnabled(p.canAcCouple());
+            acButton.setValue(p.isAcCoupled());
         }
         setScopeSpeedLabel();
     }

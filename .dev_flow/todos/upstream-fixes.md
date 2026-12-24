@@ -176,6 +176,7 @@
 - **Return trigger:** after the first wave of fixes, or the next change to `Scope`.
 - **Relevant docs:** [C_SCP](../../docs/scope-visualization.concept.md) · [C_MDS](../../docs/math-dsp.concept.md)
 - **Notes:** The current row also affects the readings of the Agent API.
+- **Status note:** done on 2026-12-24 in [task_20261224_165700_scope-measurements](../tasks/task_20261224_165700_scope-measurements.md) ([SP_SCP_02_04](../../docs/scope-visualization.sp.md#SP_SCP_02_04)).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|
