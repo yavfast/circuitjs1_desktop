@@ -59,6 +59,8 @@ public class TransistorElm extends CircuitElm {
     int badIters;
     // iterations of the current attempt at a time step in which this transistor had not converged
     int unconvergedIters;
+    /** [SP_ETR_02_04] Vbc and Vbe of a loaded circuit until its first step is finished, else null. */
+    private double[] loadedVoltages;
 
     TransistorElm(CircuitDocument circuitDocument, int xx, int yy, boolean pnpflag) {
         super(circuitDocument, xx, yy);
@@ -74,15 +76,21 @@ public class TransistorElm extends CircuitElm {
         pnp = parseInt(st.nextToken());
         beta = 100;
 
-        // Text-format circuits may contain saved operating-point hints (Vbc, Vbe) and optional model name.
-        // These values are not required for correctness and can be stale across versions.
-        // Parse them defensively and avoid forcing node voltages from them.
+        // Text-format circuits may contain the saved operating point (Vbc, Vbe) and optional model name.
+        double vbc = 0;
+        double vbe = 0;
         if (st.hasMoreTokens()) {
             // dump() writes (Vbase - Vcollector) then (Vbase - Vemitter)
-            lastvbc = parseDouble(st.nextToken());
+            vbc = parseDouble(st.nextToken());
         }
         if (st.hasMoreTokens()) {
-            lastvbe = parseDouble(st.nextToken());
+            vbe = parseDouble(st.nextToken());
+        }
+        setLoadedVoltages(vbc, vbe);
+        if (loadedVoltages != null) {
+            // relative to the base, for the JSON state of a circuit that has not run yet
+            setNodeVoltageDirect(1, -vbc);
+            setNodeVoltageDirect(2, -vbe);
         }
         if (st.hasMoreTokens()) {
             try {
@@ -122,6 +130,7 @@ public class TransistorElm extends CircuitElm {
         setNodeVoltageDirect(1, 0);
         setNodeVoltageDirect(2, 0);
         lastvbc = lastvbe = curcount_c = curcount_e = curcount_b = 0;
+        loadedVoltages = null;
         badIters = 0;
         unconvergedIters = 0;
     }
@@ -131,7 +140,15 @@ public class TransistorElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), pnp, (getNodeVoltage(0) - getNodeVoltage(1)), (getNodeVoltage(0) - getNodeVoltage(2)), beta, escape(modelName));
+        boolean loaded = loadedVoltages != null;
+        double vbc = loaded ? loadedVoltages[0] : getNodeVoltage(0) - getNodeVoltage(1);
+        double vbe = loaded ? loadedVoltages[1] : getNodeVoltage(0) - getNodeVoltage(2);
+        return dumpValues(super.dump(), pnp, vbc, vbe, beta, escape(modelName));
+    }
+
+    private void setLoadedVoltages(double vbc, double vbe) {
+        boolean usable = Double.isFinite(vbc) && Double.isFinite(vbe) && (vbc != 0 || vbe != 0);
+        loadedVoltages = usable ? new double[] { vbc, vbe } : null;
     }
 
     public void updateModels() {
@@ -338,6 +355,15 @@ public class TransistorElm extends CircuitElm {
             unconvergedIters = 0;
         double vbc = pnp * (getNodeVoltage(0) - getNodeVoltage(1)); // typically negative
         double vbe = pnp * (getNodeVoltage(0) - getNodeVoltage(2)); // typically positive
+        if (loadedVoltages != null && simulator().subIterations == 0 && simulator().getConvergencePanicLevel() == 0) {
+            // [SP_ETR_02_04] start where the saved circuit was: it may hold its state in transistors
+            double highest = vcrit + 10 * vt;
+            vbc = lastvbc = Math.min(pnp * loadedVoltages[0], highest);
+            vbe = lastvbe = Math.min(pnp * loadedVoltages[1], highest);
+        }
+        if (loadedVoltages != null && simulator().subIterations < MIN_ITERATIONS_AFTER_LOAD) {
+            simulator().converged = false;
+        }
         if (!CircuitMath.isConverged(vbc, lastvbc) || !CircuitMath.isConverged(vbe, lastvbe)) {
             simulator().converged = false;
             unconvergedIters++;
@@ -712,6 +738,7 @@ public class TransistorElm extends CircuitElm {
     }
 
     public void stepFinished() {
+        loadedVoltages = null;
         // Huge currents can happen in idealized circuits; don't hard-stop.
         // Clamp and let the simulator's recovery mode add damping.
         if (Math.abs(ic) > 1e12 || Math.abs(ib) > 1e12 || Math.abs(ie) > 1e12) {
@@ -879,6 +906,7 @@ public class TransistorElm extends CircuitElm {
             ib = getJsonDouble(state, "ib", 0);
             ic = getJsonDouble(state, "ic", 0);
             ie = getJsonDouble(state, "ie", 0);
+            setLoadedVoltages(getNodeVoltage(0) - getNodeVoltage(1), getNodeVoltage(0) - getNodeVoltage(2));
         }
     }
 }

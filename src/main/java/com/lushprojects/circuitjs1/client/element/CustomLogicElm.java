@@ -162,7 +162,38 @@ public class CustomLogicElm extends ChipElm {
         }
     }
 
+    /**
+     * Whether a rule looks at a transition or at an output, so that the outputs are more than a function
+     * of the inputs. Not with tri-state outputs: which of them were off is not saved, and an output
+     * wrongly on while the chip waits would short its bus.
+     */
+    private boolean keepsState() {
+        if (hasTriState()) {
+            return false;
+        }
+        for (String left : model.rulesLeft) {
+            if (left.indexOf('+') >= 0 || left.indexOf('-') >= 0 || left.length() > inputCount) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    void primeEdgeInputs() {
+        if (!keepsState()) {
+            return; // it has been running, its last values are true
+        }
+        for (int i = 0; i != postCount; i++) {
+            lastValues[i] = pins[i].value;
+        }
+    }
+
     void execute() {
+        // the others run at once, so that what they drive can settle
+        if (inputCount > 0 && skipExecuteAfterLoad(0) && keepsState()) {
+            return;
+        }
         int i;
         for (i = 0; i != model.rulesLeft.size(); i++) {
             // check for a match

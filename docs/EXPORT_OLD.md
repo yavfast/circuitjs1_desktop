@@ -302,10 +302,11 @@ M <x> <y> <x2> <y2> <flags> <threshold>
 
 ### PISO Shift Register (PisoShiftElm)
 ```
-186 <x> <y> <x2> <y2> <flags> [bits] [pin voltages...]
+186 <x> <y> <x2> <y2> <flags> <bits> <register...> [-1]
 ```
-- `bits`: Number of bits (if needsBits() returns true)
-- `pin voltages...`: Voltage for each pin that has state=true
+- `bits`: Number of bits
+- `register...`: The register, 32 bits per integer, the bit at the output first (lowest)
+- `-1`: Only without flag 2 (old behavior): loaded and not clocked yet, no bit is at the output
 
 ### Seven Segment Display (SevenSegElm)
 ```
@@ -538,10 +539,11 @@ T <x> <y> <x2> <y2> <flags> <inductance> <ratio> <current0> <current1> <coupling
 
 ### MOSFET (MosfetElm)
 ```
-f <x> <y> <x2> <y2> <flags> <vt> <beta>
+f <x> <y> <x2> <y2> <flags> <vt> <beta> [<vg> <v1> <v2>]
 ```
 - `vt`: Threshold voltage
 - `beta`: Transconductance parameter
+- `vg`, `v1`, `v2`: Saved voltages of the gate and of posts 1 and 2 (source and drain of an n-channel device); written when one of them is not zero. A JFET line (`j`) has them too
 
 ### Memristor (MemristorElm)
 ```

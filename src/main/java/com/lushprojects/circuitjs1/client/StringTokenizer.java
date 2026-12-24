@@ -196,6 +196,21 @@ public class StringTokenizer implements Enumeration<Object> {
         throw new NoSuchElementException();
     }
 
+    /**
+     * @return the next token without consuming it, or null when there are no more
+     */
+    public String peekToken() {
+        if (!hasMoreTokens()) {
+            return null;
+        }
+        int oldPos = pos;
+        int oldStart = start;
+        String token = nextToken();
+        pos = oldPos;
+        start = oldStart;
+        return token;
+    }
+
     public String tryNextToken() {
         if (hasMoreTokens()) {
             return nextToken();

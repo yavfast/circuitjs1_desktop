@@ -46,15 +46,6 @@ public class CounterElm extends ChipElm {
         } catch (Exception e) {
         }
         pins[1].bubble = invertreset;
-        justLoaded = true;
-    }
-
-    @Override
-    public void applyJsonState(java.util.Map<String, Object> state) {
-        super.applyJsonState(state);
-        // As after a text load: defer the first execute() so all-zero node voltages at load
-        // time do not clear the restored count or read the clock as a new edge.
-        justLoaded = true;
     }
 
     public String dump() {

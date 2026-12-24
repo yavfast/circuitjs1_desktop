@@ -76,6 +76,13 @@ public class MosfetElm extends CircuitElm {
     double diodeCurrent1, diodeCurrent2, bodyCurrent;
     double curcount_body1, curcount_body2;
     static double lastBeta;
+    /** [SP_ETR_02_04] Voltages of posts 0..2 of a loaded circuit until its first step is finished, else null. */
+    private double[] loadedVoltages;
+    /** Attempts at the first step after a load that start from the loaded voltages; then they are given up. */
+    private static final int MAX_LOADED_ATTEMPTS = 4;
+    private int loadedAttempts;
+    /** A first solution farther from the loaded voltages than this shows that they are of another circuit, in volts. */
+    private static final double MAX_LOADED_DISTANCE = 20;
 
     MosfetElm(CircuitDocument circuitDocument, int xx, int yy, boolean pnpflag) {
         super(circuitDocument, xx, yy);
@@ -104,6 +111,29 @@ public class MosfetElm extends CircuitElm {
         globalFlags = flags & (FLAGS_GLOBAL);
         allocNodes(); // make sure nodeStates has the right number of elements when hasBodyTerminal()
                       // is true
+        loadedVoltages = readVoltages(st);
+        if (loadedVoltages != null) {
+            for (int i = 0; i != 3; i++)
+                setNodeVoltageDirect(i, loadedVoltages[i]);
+        }
+    }
+
+    /** @return the saved voltages at the end of a text line, null when it has none; a '#' description stays unread */
+    private static double[] readVoltages(StringTokenizer st) {
+        double[] v = new double[3];
+        for (int i = 0; i != 3; i++) {
+            String token = st.peekToken();
+            if (token == null || token.startsWith("#"))
+                return null;
+            v[i] = parseDouble(st.nextToken(), Double.NaN);
+            if (!Double.isFinite(v[i]))
+                return null;
+        }
+        return isZero(v) ? null : v;
+    }
+
+    private static boolean isZero(double[] v) {
+        return v[0] == 0 && v[1] == 0 && v[2] == 0;
     }
 
     @Override
@@ -166,6 +196,7 @@ public class MosfetElm extends CircuitElm {
     }
 
     public void reset() {
+        loadedVoltages = null;
         lastv1 = lastv2 = 0;
         setNodeVoltageDirect(0, 0);
         setNodeVoltageDirect(1, 0);
@@ -179,7 +210,11 @@ public class MosfetElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), vt, beta);
+        double[] v = loadedVoltages != null ? loadedVoltages
+                : new double[] { getNodeVoltage(0), getNodeVoltage(1), getNodeVoltage(2) };
+        String line = dumpValues(super.dump(), vt, beta);
+        boolean finite = Double.isFinite(v[0]) && Double.isFinite(v[1]) && Double.isFinite(v[2]);
+        return isZero(v) || !finite ? line : dumpValues(line, v[0], v[1], v[2]);
     }
 
     int getDumpType() {
@@ -458,6 +493,7 @@ public class MosfetElm extends CircuitElm {
     }
 
     public void stepFinished() {
+        loadedVoltages = null;
         calculate(true);
 
         // fix current if body is connected to source or drain
@@ -469,18 +505,46 @@ public class MosfetElm extends CircuitElm {
 
     public void doStep() {
         calculate(false);
+        if (loadedVoltages != null && simulator().subIterations < MIN_ITERATIONS_AFTER_LOAD)
+            simulator().converged = false;
     }
 
     double lastv0;
 
+    /**
+     * Whether the first step after a load may go on from the loaded voltages. From voltages of
+     * another circuit (a pasted copy) the limit per iteration would need hundreds of iterations.
+     */
+    private boolean loadedVoltagesFit() {
+        int iteration = simulator().subIterations;
+        if (iteration == 0) {
+            return ++loadedAttempts <= MAX_LOADED_ATTEMPTS && simulator().getConvergencePanicLevel() == 0;
+        }
+        return iteration > 1 || Math.abs(getNodeVoltage(1) - loadedVoltages[1]) <= MAX_LOADED_DISTANCE
+                && Math.abs(getNodeVoltage(2) - loadedVoltages[2]) <= MAX_LOADED_DISTANCE;
+    }
+
     // this is called in doStep to stamp the matrix, and also called in
     // stepFinished() to calculate the current
     void calculate(boolean finished) {
+        if (!finished && loadedVoltages != null && !loadedVoltagesFit()) {
+            // go on as a circuit that starts from zero
+            loadedVoltages = null;
+            lastv0 = lastv1 = lastv2 = 0;
+            for (int i = 0; i != 3; i++)
+                setNodeVoltageDirect(i, 0);
+            // the present solution still comes from the loaded voltages
+            simulator().converged = false;
+        }
         double vs[] = new double[3];
         vs[0] = getNodeVoltage(0);
         vs[1] = getNodeVoltage(1);
         vs[2] = getNodeVoltage(2);
-        if (!finished) {
+        if (!finished && loadedVoltages != null && simulator().subIterations == 0) {
+            // [SP_ETR_02_04] start where the saved circuit was: it may hold its state in transistors
+            for (int i = 0; i != 3; i++)
+                vs[i] = loadedVoltages[i];
+        } else if (!finished) {
             double maxDelta = (simulator().getConvergencePanicLevel() > 0) ? 5.0 : 0.5;
             // limit voltage changes per iteration
             if (vs[1] > lastv1 + maxDelta)
@@ -802,6 +866,8 @@ public class MosfetElm extends CircuitElm {
         super.applyJsonState(state);
         if (state != null) {
             ids = getJsonDouble(state, "ids", 0);
+            double[] v = { getNodeVoltage(0), getNodeVoltage(1), getNodeVoltage(2) };
+            loadedVoltages = isZero(v) ? null : v;
         }
     }
 }

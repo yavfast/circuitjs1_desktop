@@ -1991,6 +1991,13 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     /**
+     * [SP_ETR_02_04] Iterations of the first step after a load that a transistor asks for: gates,
+     * inverters and switches do not save their outputs, and answer the zeros of the load until they
+     * have seen the inputs. A step accepted before that would put a false pulse on a memory cell.
+     */
+    static final int MIN_ITERATIONS_AFTER_LOAD = 6;
+
+    /**
      * Applies simulation state from JSON import.
      * Subclasses should override to handle their specific state variables.
      * 

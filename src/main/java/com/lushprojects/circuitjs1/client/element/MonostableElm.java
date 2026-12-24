@@ -29,7 +29,6 @@ import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 public class MonostableElm extends ChipElm {
 
     //Used to detect rising edge
-    private boolean prevInputValue = false;
     private boolean retriggerable = false;
     private boolean triggered = false;
     private double lastRisingEdge = 0;
@@ -46,6 +45,7 @@ public class MonostableElm extends ChipElm {
         retriggerable = parseBool(st.nextToken());
         delay = parseDouble(st.nextToken());
         reset();
+        justLoaded = true;
     }
 
     String getChipName() {
@@ -68,7 +68,7 @@ public class MonostableElm extends ChipElm {
     public void reset() {
         super.reset();
         pins[2].value = true;
-        triggered = prevInputValue = false;
+        triggered = false;
     }
 
     public int getPostCount() {
@@ -80,8 +80,11 @@ public class MonostableElm extends ChipElm {
     }
 
     void execute() {
+        if (skipExecuteAfterLoad(0)) {
+            return;
+        }
         CircuitSimulator simulator = simulator();
-        if (pins[0].value && prevInputValue != pins[0].value && (retriggerable || !triggered)) {
+        if (pins[0].value && !lastClock && (retriggerable || !triggered)) {
             lastRisingEdge = simulator.t;
             pins[1].value = true;
             pins[2].value = false;
@@ -93,7 +96,7 @@ public class MonostableElm extends ChipElm {
             pins[2].value = true;
             triggered = false;
         }
-        prevInputValue = pins[0].value;
+        lastClock = pins[0].value;
     }
 
     public String dump() {
@@ -151,7 +154,7 @@ public class MonostableElm extends ChipElm {
     @Override
     public java.util.Map<String, Object> getJsonState() {
         java.util.Map<String, Object> state = super.getJsonState();
-        state.put("prevInputValue", prevInputValue);
+        state.put("prevInputValue", lastClock);
         state.put("triggered", triggered);
         state.put("lastRisingEdge", lastRisingEdge);
         return state;
@@ -160,8 +163,6 @@ public class MonostableElm extends ChipElm {
     @Override
     public void applyJsonState(java.util.Map<String, Object> state) {
         super.applyJsonState(state);
-        if (state.containsKey("prevInputValue"))
-            prevInputValue = (Boolean) state.get("prevInputValue");
         if (state.containsKey("triggered"))
             triggered = (Boolean) state.get("triggered");
         if (state.containsKey("lastRisingEdge"))

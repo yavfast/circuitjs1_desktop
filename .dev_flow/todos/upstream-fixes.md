@@ -59,7 +59,7 @@
 
 - **Return trigger:** next; before the next packaged release.
 - **Relevant docs:** [C_ELS](../../docs/elements-logic-sequential.concept.md) · [C_ETR](../../docs/elements-transistors.concept.md) · [C_IOF](../../docs/io-framework.concept.md) · [C_UND](../../docs/commands-undo.concept.md)
-- **Notes:** The MOSFET row adds trailing tokens to the text format: older versions must still read the file (skill `.dev_flow/skills/io/text-format.md`).
+- **Status note:** done on 2026-12-24 in [task_20261224_121000_state-after-load](../tasks/task_20261224_121000_state-after-load.md) ([SP_ECH_02_03](../../docs/elements-chips.sp.md#SP_ECH_02_03), [SP_ETR_02_04](../../docs/elements-transistors.sp.md#SP_ETR_02_04)).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

@@ -46,7 +46,6 @@ public class TFlipFlopElm extends ChipElm {
                         StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
         pins[2].value = !pins[1].value;
-        justLoaded = true;
     }
 
     String getChipName() {
@@ -183,13 +182,5 @@ public class TFlipFlopElm extends ChipElm {
         }
         setupPins();
         allocNodes();
-    }
-
-    @Override
-    public void applyJsonState(java.util.Map<String, Object> state) {
-        super.applyJsonState(state);
-        // As after a text load: defer the first execute() so all-zero node voltages at load
-        // time do not disturb the restored outputs and clock state.
-        justLoaded = true;
     }
 }

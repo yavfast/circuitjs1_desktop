@@ -107,6 +107,33 @@ subclass is a "new blank element" convenience.
   and post 2 minus post 1.
 - Defaults: `vt = -4 V`, `β = 0.00125` (Hayes/Horowitz p.155).
 
+### 02_04. Saved operating point  {#SP_ETR_02_04}
+
+A circuit may hold its state in transistors (a memory cell, a bistable
+multivibrator), so they save where they were and start from there.
+
+- **Text.** A BJT line has `Vbc Vbe` (base minus collector, base minus
+  emitter); a MOSFET or JFET line ends with `Vg V1 V2`, the voltages of posts
+  0, 1 and 2, after `vt beta`. The three are written together, and only when
+  one of them is not zero; a line without them, or with a `#` description in
+  their place, loads as before, and older versions ignore them.
+- **JSON.** The pin voltages of the state give the same values.
+- **First step.** The first Newton iteration of every attempt at the first
+  step after a load uses the saved voltages, without the per-iteration limits
+  of §03; the next iterations go on from there, with the limits. A point that
+  does not lead to a solution is given up: in panic mode; by a MOSFET or JFET
+  also after four attempts at the step, and at once when the first solution
+  is more than 20 V away from it at post 1 or 2 (voltages of another circuit,
+  as in a pasted copy). Then it starts from zero, and the step goes on. A junction voltage starts no
+  higher than `vcrit + 10·vt`. That step takes at least 7 iterations
+  (`MIN_ITERATIONS_AFTER_LOAD`), so that gates, inverters and switches, which
+  do not save their outputs, answer their real inputs before it is accepted.
+  A chip without state answers a step later, and a switch in the way takes
+  more iterations: a memory cell whose select line comes through them may
+  still be overwritten after a text load. After a JSON load it is kept.
+- **Before the first step** a dump writes the loaded values again.
+- `reset()` drops them.
+
 ## 03. Validation Rules  {#SP_ETR_03}
 
 - **`TransistorElm.limitStep`** — SPICE-style Newton voltage limit on
@@ -149,6 +176,7 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 | NMosfetElm | saturation | ids ≈ ½β·(Vgs-Vt)² |
 | NJfetElm | reverse-biased gate | gate diodes off, square-law channel |
 | DarlingtonElm | gain = β₁ · β₂ | current amplification |
+| two cross-coupled MOSFETs, JFETs or BJTs of either polarity | text or JSON save and load, undo | the side that conducted conducts again |
 | two PNP current source | shares a supply with an oscillating transformer stage | its current stays steady, no spikes |
 | TriodeElm | plate load line | ids = ival^1.5/kg1; grid conducts via 6kΩ when Vgk>0 |
 
@@ -162,5 +190,6 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | §02_04: MOSFETs and JFETs save their voltages in the text format; all transistors start from the saved ones |
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §01_04: triode slopes named. §03: gmin escalation follows the transistor's own convergence; §05_01 row |

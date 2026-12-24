@@ -69,6 +69,8 @@ public abstract class GateElm extends CircuitElm {
         setSize((f & FLAG_SMALL) != 0 ? 1 : 2);
         allocNodes();
         setupVolts();
+        // so that a dump before the first step writes the loaded output again
+        setNodeVoltageDirect(inputCount, lastOutputVoltage);
     }
 
     boolean isInverting() {

@@ -20,7 +20,7 @@
 
 | Element | Extends | Inputs (pins) | Outputs (pins) | Internal state | Dump type | File:lines |
 |---|---|---|---|---|---|---|
-| LatchElm | ChipElm | bits × I + Ld | bits × O | lastLoad bool; per-output pins[i].state | 168 | LatchElm.java:27-129 |
+| LatchElm | ChipElm | bits × I + Ld | bits × O | lastClock (level of Ld); per-output pins[i].state | 168 | LatchElm.java:27-129 |
 | DFlipFlopElm | ChipElm | D, CLK, optional R/S | Q, /Q | lastClock, justLoaded | 155 | DFlipFlopElm.java:28-202 |
 | JKFlipFlopElm | ChipElm | J, CLK, K, optional R | Q, /Q | lastClock, justLoaded | 156 | JKFlipFlopElm.java:28-189 |
 | TFlipFlopElm | ChipElm | T, CLK, optional R/S | Q, /Q | lastClock | 193 | TFlipFlopElm.java:28-160 |
@@ -28,9 +28,9 @@
 | Counter2Elm | ChipElm | CLK, CLR, EnP, EnT, LOAD, bits × I | bits × Q, RCO | lastClock, carry | 421 | Counter2Elm.java:28-190 |
 | RingCounterElm | ChipElm | CLK, R, optional CE | bits × Q (one-hot) | lastClock; one-hot in pins[i].value; justLoaded | 163 | RingCounterElm.java:28-177 |
 | SeqGenElm | ChipElm | CLK, optional R | Q | int[] data, bitCount, bitPosition, clockstate | 188 | SeqGenElm.java:33-257 |
-| PisoShiftElm | ChipElm | LD, CLK, SER (new-bhvr), bits × D | Q | boolean[] data, dataIndex (circular), clockState, loadState | 186 | PisoShiftElm.java:29-186 |
-| SipoShiftElm | ChipElm | D, CLK | bits × Q | clockstate; shift reg in pins[i].value | 189 | SipoShiftElm.java:29-138 |
-| MonostableElm | ChipElm | CLK (trigger) | Q, /Q | prevInputValue, triggered, lastRisingEdge (double), delay (double), retriggerable | 194 | MonostableElm.java:29-162 |
+| PisoShiftElm | ChipElm | LD, CLK, SER (new-bhvr), bits × D | Q | boolean[] data, dataIndex (circular), lastClock, loadState | 186 | PisoShiftElm.java:29-186 |
+| SipoShiftElm | ChipElm | D, CLK | bits × Q | lastClock; shift reg in pins[i].value | 189 | SipoShiftElm.java:29-138 |
+| MonostableElm | ChipElm | CLK (trigger) | Q, /Q | lastClock (level of the input), triggered, lastRisingEdge (double), delay (double), retriggerable | 194 | MonostableElm.java:29-162 |
 | TimerElm (555) | ChipElm | DIS, TRIG, THRES, VCC, CTL, RST, optional GND | OUT | out, triggerSuppressed; no lastClock (analog comparator) | 165 | TimerElm.java:28-270 |
 | HalfAdderElm | ChipElm | A, B | S, C | none (combinational) | 195 | HalfAdderElm.java:26-78 |
 | FullAdderElm | ChipElm | bits × A, bits × B, Cin | bits × S, Cout | none (combinational ripple-carry in single timestep) | 196 | FullAdderElm.java:27-125 |
@@ -51,7 +51,7 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
 ### 02_02. LatchElm edge vs level  {#SP_ELS_02_02}
 
 - Default: edge-triggered. Copy inputs to outputs only when
-  `pins[loadPin].value && !lastLoad`.
+  `pins[loadPin].value && !lastClock`.
 - `FLAG_NO_EDGE`: transparent latch. Copy as long as Ld is high.
 
 ### 02_03. Counter variants  {#SP_ELS_02_03}
@@ -115,10 +115,15 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
 - `SeqGenElm` swallows `NoSuchElementException` on corrupted dumps →
   bitCount=0, constant zero output.
 - `MonostableElm` / `TimerElm` do not validate `delay > 0`.
-- DFlipFlopElm / JKFlipFlopElm / RingCounterElm set `justLoaded=true`
-  in load-from-dump ctor and skip `execute()` until the first timestep is
-  finished (retries with a smaller time step included) to avoid
-  misinterpreting initial zeros as async reset. `reset()` clears the flag.
+- Every chip here except `SeqGenElm`, `TimerElm` and the adders keeps its
+  saved state through the load guard ([SP_ECH §02_03](./elements-chips.sp.md#SP_ECH_02_03)):
+  neither the zeros of the first step nor a clock, load or reset level that
+  arrives late changes it. `reset()` ends the guard.
+- `PisoShiftElm` saves its register in the text line and, as the string
+  `register` (`"0101"`, the bit at the output first), in the JSON state. With
+  the old behavior, between LOAD and the first clock no bit is at the output
+  yet: the text line ends with `-1`, the JSON state has `not_clocked`. An
+  export does not change the register.
 - `Counter2Elm` orders `setupPins(); setPoints(); allocNodes();` to
   keep pin indices fresh.
 
@@ -177,5 +182,6 @@ Async R sets Q=0; async S sets Q=1. Q̄ = !Q maintained.
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | Latches, shift registers and monostables take no false edge after a load; the guard lasts until the circuit has settled; the PISO register is in the JSON state |
 | 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |

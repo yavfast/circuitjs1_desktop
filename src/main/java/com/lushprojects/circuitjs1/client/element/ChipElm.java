@@ -74,6 +74,7 @@ public abstract class ChipElm extends CircuitElm {
                 pins[i].value = v > getThreshold();
             }
         }
+        justLoaded = true;
     }
 
     boolean needsBits() {
@@ -207,20 +208,23 @@ public abstract class ChipElm extends CircuitElm {
     public Pin pins[];
     public int sizeX, sizeY, flippedSizeX, flippedSizeY;
     boolean lastClock;
-    /** Set by clocked subclasses when restored from a file or undo state; see {@link #skipExecuteAfterLoad}. */
+    /** Steps after which the load guard ends in a circuit that does not settle. */
+    private static final int MAX_SETTLING_STEPS = 20;
+    /** Restored from a file or undo state, and the circuit has not settled yet; see {@link #skipExecuteAfterLoad}. */
     boolean justLoaded;
+    private int stepsSinceLoad;
     private boolean primeClockAfterLoad;
     /** {@link CircuitSimulator#finishedSteps} at the last execute(); -1: not run yet. */
     private int executedAtStep = -1;
 
     /**
-     * Load-time guard for clocked chips, called first in execute(). Until the first step after a load
-     * is finished the chip sees all-zero node voltages, so its calls are skipped (true = return now);
-     * a step retried with a smaller time step is still that first step. The next call takes the present
-     * clock level as the previous one: the saved state already reflects any edge before the save
-     * (text dumps carry no clock history), so a clock that was high then must not read as a new edge.
-     * This also overrides a JSON-restored {@code last_clock}; the result differs only if the clock
-     * level changed between save and reload, where "no edge at load" is the intended reading.
+     * [SP_ECH_02_03] Load guard for chips that keep state, called first in execute(). In the first
+     * step after a load the chip sees all-zero node voltages, and a clock or reset that comes through
+     * other parts arrives some steps later, so its calls are skipped (true = return now) until the
+     * circuit has settled. The next call takes the present clock level as the previous one: the saved
+     * state already reflects any edge before the save (text dumps carry no clock history), so a clock
+     * that was high then must not read as a new edge. This also overrides a JSON-restored
+     * {@code last_clock}: "no edge at load" is the intended reading.
      */
     boolean skipExecuteAfterLoad(int clockPin) {
         if (justLoaded) {
@@ -229,8 +233,13 @@ public abstract class ChipElm extends CircuitElm {
         if (primeClockAfterLoad) {
             primeClockAfterLoad = false;
             lastClock = pins[clockPin].value;
+            primeEdgeInputs();
         }
         return false;
+    }
+
+    /** Takes the present levels of further edge-sensitive inputs as the previous ones, at the end of the load guard. */
+    void primeEdgeInputs() {
     }
 
     public void drag(int xx, int yy) {
@@ -413,7 +422,13 @@ public abstract class ChipElm extends CircuitElm {
 
     @Override
     public void stepFinished() {
-        if (justLoaded) {
+        if (!justLoaded) {
+            return;
+        }
+        stepsSinceLoad++;
+        // the first step still answers the zeros of the load, so it tells nothing
+        boolean settled = stepsSinceLoad > 1 && simulator().getLargestNodeChange() < highVoltage * .1;
+        if (settled || stepsSinceLoad == MAX_SETTLING_STEPS) {
             justLoaded = false;
             primeClockAfterLoad = true;
         }
@@ -913,6 +928,7 @@ public abstract class ChipElm extends CircuitElm {
         super.applyJsonState(stateMap);
         if (stateMap != null && pins != null) {
             lastClock = getJsonBoolean(stateMap, "last_clock", false);
+            justLoaded = true;
             Object outputsObj = stateMap.get("outputs");
             if (outputsObj instanceof java.util.Map) {
                 java.util.Map<String, Object> outputs = (java.util.Map<String, Object>) outputsObj;

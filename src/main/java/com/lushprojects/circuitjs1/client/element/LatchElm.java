@@ -75,14 +75,15 @@ public class LatchElm extends ChipElm {
         allocNodes();
     }
 
-    boolean lastLoad = false;
-
     void execute() {
+        if (skipExecuteAfterLoad(loadPin)) {
+            return;
+        }
         int i;
-        if (pins[loadPin].value && (!isEdgeTriggered() || !lastLoad))
+        if (pins[loadPin].value && (!isEdgeTriggered() || !lastClock))
             for (i = 0; i != bits; i++)
                 pins[i + bits].value = pins[i].value;
-        lastLoad = pins[loadPin].value;
+        lastClock = pins[loadPin].value;
     }
 
     public int getVoltageSourceCount() {

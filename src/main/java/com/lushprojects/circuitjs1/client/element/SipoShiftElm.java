@@ -29,8 +29,6 @@ import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 public class SipoShiftElm extends ChipElm {
     final int DATA_PIN_INDEX = 2; // the initial index of the register pins in the "pins" array
 
-    boolean clockstate = false;
-
     public SipoShiftElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
     }
@@ -96,9 +94,12 @@ public class SipoShiftElm extends ChipElm {
     }
 
     void execute() {
-        if (pins[1].value != clockstate) {
-            clockstate = pins[1].value;
-            if (clockstate && bits > 0) {
+        if (skipExecuteAfterLoad(1)) {
+            return;
+        }
+        if (pins[1].value != lastClock) {
+            lastClock = pins[1].value;
+            if (lastClock && bits > 0) {
                 for (int i = bits - 2; i >= 0; i--)
                     pins[DATA_PIN_INDEX + i + 1].value = pins[DATA_PIN_INDEX + i].value; //Shift
 

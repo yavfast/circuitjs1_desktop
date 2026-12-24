@@ -38,7 +38,6 @@ public class RingCounterElm extends ChipElm {
     public RingCounterElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                           StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
-        justLoaded = true;
     }
 
     String getChipName() {
@@ -188,13 +187,5 @@ public class RingCounterElm extends ChipElm {
         if (inhibit != hasClockInhibit())
             flags = inhibit ? (flags | FLAG_CLOCK_INHIBIT) : (flags & ~FLAG_CLOCK_INHIBIT);
         setupPins();
-    }
-
-    @Override
-    public void applyJsonState(java.util.Map<String, Object> state) {
-        super.applyJsonState(state);
-        // As after a text load: defer the first execute() so all-zero node voltages at load
-        // time do not reset the restored outputs.
-        justLoaded = true;
     }
 }

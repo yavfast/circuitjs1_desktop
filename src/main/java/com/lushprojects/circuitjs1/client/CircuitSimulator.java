@@ -1923,6 +1923,19 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     }
 
     /**
+     * For {@link CircuitElm#stepFinished()}, before the step's voltages replace the previous ones.
+     *
+     * @return the largest change of a node voltage from the previous finished step to this one, in volts
+     */
+    public double getLargestNodeChange() {
+        double largest = 0;
+        for (int i = 0; i != nodeVoltages.length; i++) {
+            largest = Math.max(largest, Math.abs(nodeVoltages[i] - lastNodeVoltages[i]));
+        }
+        return largest;
+    }
+
+    /**
      * The timestep loop shared by free-running frames ({@link #runCircuit}) and agent runs
      * ({@link #runSteps}): Newton iteration, time-step halving/doubling, non-convergence recovery
      * and the per-step updates, until {@code observer} declines another step.

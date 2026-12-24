@@ -31,7 +31,6 @@ public class PisoShiftElm extends ChipElm {
 
     boolean[] data = new boolean[0];
     int dataIndex = 0;
-    boolean clockState = false;
     boolean loadState = false;
     int dataPinIndex; // the register pins' starting index
 
@@ -46,18 +45,26 @@ public class PisoShiftElm extends ChipElm {
         super(circuitDocument, xa, ya, xb, yb, f, st);
         data = new boolean[bits];
         readBits(st, data);
+        if ("-1".equals(st.peekToken())) {
+            st.nextToken();
+            dataIndex = -1;
+        }
         setupPins();
+        if (dataIndex == 0 && data.length > 0)
+            pins[2].value = data[0];
     }
 
     public String dump() {
-        //Normalize the circular array before exporting
+        // -1: loaded with the old behavior and not clocked yet, so that no bit is at the output
+        return super.dump() + writeBits(normalizedData()) + (dataIndex < 0 ? " -1" : "");
+    }
+
+    /** @return the circular array from the bit at the output on; from the first bit when none is there yet */
+    private boolean[] normalizedData() {
         boolean[] newData = new boolean[data.length];
         for (int i = 0; i < data.length; i++)
-            newData[i] = data[(i + dataIndex) % data.length];
-        dataIndex = 0;
-        data = newData;
-
-        return super.dump() + writeBits(data);
+            newData[i] = data[(i + Math.max(dataIndex, 0)) % data.length];
+        return newData;
     }
 
     int getDumpType() {
@@ -83,6 +90,13 @@ public class PisoShiftElm extends ChipElm {
     public void reset() {
         super.reset();
         data = new boolean[bits];
+        dataIndex = 0;
+        loadState = false;
+    }
+
+    @Override
+    void primeEdgeInputs() {
+        loadState = pins[0].value;
     }
 
     void setupPins() {
@@ -121,6 +135,9 @@ public class PisoShiftElm extends ChipElm {
     }
 
     void execute() {
+        if (skipExecuteAfterLoad(1)) {
+            return;
+        }
         //LOAD raised
         if (pins[0].value != loadState) {
             loadState = pins[0].value;
@@ -137,9 +154,9 @@ public class PisoShiftElm extends ChipElm {
         }
 
         //CLK raised: Rotate the circular array
-        if (pins[1].value != clockState) {
-            clockState = pins[1].value;
-            if (clockState) {
+        if (pins[1].value != lastClock) {
+            lastClock = pins[1].value;
+            if (lastClock) {
                 //Shift
                 if (dataIndex >= 0)
                     data[dataIndex] = hasNewBhvr() && pins[3].value;
@@ -194,5 +211,27 @@ public class PisoShiftElm extends ChipElm {
         data = new boolean[bits];
         dataIndex = 0;
         setupPins();
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> state = super.getJsonState();
+        StringBuilder register = new StringBuilder();
+        for (boolean bit : normalizedData()) {
+            register.append(bit ? '1' : '0');
+        }
+        state.put("register", register.toString());
+        state.put("not_clocked", dataIndex < 0);
+        return state;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> state) {
+        super.applyJsonState(state);
+        String register = getJsonString(state, "register", "");
+        for (int i = 0; i < data.length && i < register.length(); i++) {
+            data[i] = register.charAt(i) == '1';
+        }
+        dataIndex = getJsonBoolean(state, "not_clocked", false) ? -1 : 0;
     }
 }
