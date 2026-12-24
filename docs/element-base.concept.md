@@ -103,7 +103,7 @@ The editor and renderer run on the same collection, using `getPost`, `getMouseDi
 
 - `getDumpType()` intentionally non-abstract (GWT compiler workaround for `OTAElm`); throws at runtime if not overridden.
 - Default `setVoltageSource` writes into a single `voltSource` field — valid only for 0- or 1-source elements. Multi-source elements (ChipElm, CompositeElm, OpAmpElm, TransformerElm) must override.
-- Default `getCurrentIntoNode(n)` handles two-terminal elements only; multi-port elements must override (ChipElm returns `pins[n].current`, CompositeElm sums child currents).
+- Default `getCurrentIntoNode(n)` handles two-terminal elements only; multi-port elements must override (ChipElm returns `pins[n].current`, CompositeElm sums child currents and those of the wires between pins that share an inner node, [SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)).
 - `allocNodes()` is self-healing: `getNodeState(i)` reallocates on index out-of-bounds rather than throwing.
 - `creationFailed()` = true when drag ends with zero size → caller deletes the element.
 - `allowMove` scans `simulator().elmList` for overlap (O(N) per move).

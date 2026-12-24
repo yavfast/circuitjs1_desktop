@@ -99,6 +99,7 @@
 
 - **Return trigger:** after the first wave of fixes, or the next change to `CompositeElm`.
 - **Relevant docs:** [C_ELB](../../docs/element-base.concept.md) · [C_ESW](../../docs/elements-switches.concept.md) · [C_ELC](../../docs/elements-logic-combinational.concept.md)
+- **Status note:** done on 2026-12-24 in [task_20261224_144800_subcircuit-inner](../tasks/task_20261224_144800_subcircuit-inner.md) ([SP_ELB_02_06](../../docs/element-base.sp.md#SP_ELB_02_06)). Row 3: the editor cannot make such a subcircuit since task_20261224_093730; a file with one loads without that element, as with a missing definition.
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|
@@ -145,7 +146,7 @@
 | SRAM always outputs 5 V, whatever the logic voltage | `SRAMElm` (259) | `30efaefe` | S | high |
 | SRAM contents: one bad number silently drops the rest of its line after the old contents were cleared | `SRAMElm.setChipEditValue` | `0c385f52` | S | high |
 | A binary file loads one byte per address into an SRAM with more than 8 data bits | `SRAMLoadFile` | `ef7ecf86` | S | high |
-| A DPDT switch with more than two poles checks the connections of the first two only | `DPDTSwitchElm.getConnection` (216) | `475cf19a` | S | high |
+| (done in task_20261224_144800_subcircuit-inner) A DPDT switch with more than two poles checks the connections of the first two only | `DPDTSwitchElm.getConnection` (216) | `475cf19a` | S | high |
 | A three-phase motor resets its coil currents at every stamp | `ThreePhaseMotorElm.stamp` (207–211) | `bf141c9b` | S | high |
 | An optocoupler takes the diode model last used elsewhere, so a circuit can behave differently between sessions | `OptocouplerElm` (17), `DiodeElm` (55); the inner transistor has the same pattern | `82887584` | S | high |
 | LED array pixels stay lit for seconds, and Reset does not clear them | `LEDArrayElm` (173) | `20a5a62f`, `cafdfecb`, `8e23b606`, `fdcd6602` | S | high |

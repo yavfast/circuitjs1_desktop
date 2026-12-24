@@ -1385,6 +1385,16 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return false;
     }
 
+    /** @return true when an ideal wire inside the element joins some of its posts, see {@link #isWireBetween} */
+    public boolean hasWires() {
+        return isWireEquivalent();
+    }
+
+    /** @return true when an ideal wire inside the element joins these two posts (no resistance at all) */
+    public boolean isWireBetween(int n1, int n2) {
+        return isWireEquivalent() && getConnection(n1, n2);
+    }
+
     // is this a wire we can remove?
     public boolean isRemovableWire() {
         return false;

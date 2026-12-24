@@ -147,6 +147,8 @@ Invariants:
 | `hasGroundConnection(int n1)` | false | Ground-ref analysis. |
 | `isWireEquivalent()` | false | Optimization. |
 | `isRemovableWire()` | false | Optimization. |
+| `hasWires()` | `isWireEquivalent()` | Search for voltage loops and shorts. |
+| `isWireBetween(int n1, int n2)` | wire-equivalent and connected | The same: two posts joined with no resistance inside. |
 | `isIdealCapacitor()` | false | Matrix optimization. |
 | `canViewInScope()` | `postCount ≤ 2` | Scope binding. |
 | `canFlipX/Y/XY()` | true/true/true | Editor flip support. |
@@ -195,6 +197,15 @@ JSON:
 - **JSON without `_endpoint` of a potentiometer, SCR or triac** (written before 2026-12-24, when the stored end was lost): the end is derived from the position of the third pin. The second pin stays where the file has it: a potentiometer takes the `FLAG_FLIP` that keeps its body on that line, and an end that would move the second pin is not taken.
 - `getJsonBounds()`, `getJsonFlags()`, `applyJsonFlags(int)`, `applyJsonPinPositions(Map)`, `finalizeJsonImport()`.
 
+### 02_06. Elements inside a composite  {#SP_ELB_02_06}
+
+- **No geometry.** `CompositeElm.loadComposite` creates the inner elements from their dumps and never calls `setPoints()` on them. What an element needs to simulate (arrays per pole, input states) is created with the element or on first use, never in `setPoints()` alone. Every element type works inside a subcircuit as it does alone.
+- **Pins on one inner node.** Several external pins may name the same node of the model. The first of them carries the node; every other one gets a node of its own outside and an ideal wire to the first one: a voltage source of 0 V that the composite counts in `getVoltageSourceCount()`. So each pin has its own current, and wires outside may join the pins too. (A closed ring of such wires through several subcircuits is a loop without resistance, as a ring of ammeters is.) `getConnection` and `hasGroundConnection` treat the pins as one node.
+- **Wires and closed switches.** The solver takes them out of a circuit; inside a composite one that joins two different nodes is such an ideal wire too. A switch follows its present position, which the saved state of an instance may change against the definition.
+- **Wire with both ends on one node** (`CircuitSimulator.stampWire`): it carries no current instead of making the matrix singular.
+- **An external pin on a node that no inner element uses** is accepted only when another pin is on that node; ground (node 0) is never a pin.
+- **Contains itself.** An inner subcircuit is built from its saved state, which is finite, so a definition that names itself ends in a load error of that element, not in endless building. Create Subcircuit cannot make one: an inner model of the new name moves to a free name ([SP_SHM_02_07](./shared-models.sp.md#SP_SHM_02_07)).
+
 ## 03. Validation Rules  {#SP_ELB_03}
 
 ### 03_01. Input Validation  {#SP_ELB_03_01}
@@ -203,7 +214,7 @@ JSON:
 - `ChipElm.stamp()` logs `"voltage source count does not match number of outputs"` on mismatch (`ChipElm.java:329`).
 - `ChipElm.writeOutput(n, v)` logs `"pin n is not an output!"` on non-output write.
 - `ChipElm.setVoltageSource(j, vs)` logs `"setVoltageSource failed for <elm>"` when `j` exceeds output count.
-- `CompositeElm.loadComposite()` throws `IllegalArgumentException` when external node not in `compNodeHash`.
+- `CompositeElm.loadComposite()` throws `IllegalArgumentException` when no inner element uses the node of an external pin and no other pin shares it, or the pin is on ground.
 - `Inductor.calculateCurrent()` guards `compResistance == 0` (pre-stamp).
 - `ElmGeometry.movePoint()` rejects zero-length collapse.
 - `CircuitElm.allowMove()` rejects exact-overlap with existing element.
@@ -277,6 +288,7 @@ Ordering guarantees:
 | `voltSource` single-assignment | check `voltageSourceCount ≤ 1` for elements that don't override `setVoltageSource` |
 | `point1/point2` stable refs | identity unchanged across `setEndpoints` |
 | Pins survive text, JSON, undo and repeated `setPoints()` | live scenario `saved_pins` |
+| An element inside a subcircuit gives the node voltages it gives alone; shared pins | live scenario `subcircuit_inner` |
 
 ### 05_03. Integration Scenarios  {#SP_ELB_05_03}
 
@@ -320,3 +332,4 @@ Inductor: `FLAG_BACK_EULER = 2`.
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | §01_05 `setDrawnEnd`: the stored endpoint is no longer replaced by the drawn one; §02_05 same pins after a load, pins that follow the properties, JSON without `_endpoint` (task_20261224_133457_json-small-parts) |
+| 2026-12-24 | §02_06 elements inside a composite: no geometry, pins on one inner node, inner wires; §02_02 `hasWires`, `isWireBetween` (task_20261224_144800_subcircuit-inner) |

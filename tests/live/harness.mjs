@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -5280,7 +5280,10 @@ async function scenarioAgentModelsSub(s) {
     const N2 = await sourceDoc('Two labels', [label('LA', 'a', 0, 0, -2, 0), label('LB', 'b', 0, 0, 0, -2),
       { id: 'R1', type: 'Resistor', start: { x: 0, y: 0 }, end: { x: 4, y: 0 } },
       { id: 'G1', type: 'Ground', start: { x: 4, y: 0 }, end: { x: 4, y: 1 } }]);
-    await rejects('err_twoLabelsOneNode', T, N2, srcErr(N2), 'invalid_value', /model\.source'.*labels (a and b|b and a) are on one node/);
+    // [SP_ELB_02_06] two labels on one node are two pins
+    const two = await srcErr(N2, 'sub-two')();
+    out.notes.twoLabels = { ok: two.ok, issues: codes(two), pins: two.ok && two.data.models[0].pins };
+    ck('twoLabelsTwoPins', two.ok && same(two.data.models[0].pins.map((p) => p.label), ['a', 'b']));
     // a source busy with an agent run: busy (the source is checked when the run ends)
     {
       await s.call('agentStart', 'subBusy', 'run', { doc: S, span: 1000, budgetMs: 1500 });
@@ -10475,6 +10478,119 @@ async function scenarioDrawFailures(s) {
   report('EDI.draw_failures', failed.length === 0, { ...out, failed });
 }
 
+// ---------------------------------------------------------------- subcircuit_inner
+// [SP_ELB_02_06]: elements inside a subcircuit work as alone, and pins may share an inner node.
+function subcircuitInnerHelpers() {
+  const C = window.CircuitJS1, H = window.__H, X = window.__X = {};
+  X.head = '$ 1 0.000005 10 50 5 50 5e-11\n';
+  const stop = () => C.setSimRunning(false);
+  const method = (o, p) => { for (const k in o) if (k.startsWith(p)) return o[k].bind(o); };
+  X.load = (t) => { stop(); H.importText(X.head + t); stop(); };
+  X.posts = (cls, nth) => { const e = C.getElements().filter((x) => x.getType() === cls)[nth || 0]; if (!e) return null; return Array.from({ length: method(e, 'getPostCount__')() }, (_, i) => { const q = method(e, 'getPost__I')(i), k = Object.keys(q).filter((z) => /_[xy]$/.test(z)).sort(); return [q[k[0]], q[k[1]]]; }); };
+  const esc = (s) => s.replace(/\\/g, '\\\\').replace(/ /g, '\\s').replace(/\r/g, '\\r');
+  let row = 0;
+  X.at = (p, n) => `207 ${p[0]} ${p[1]} ${p[0]} ${p[1] - 24} 4 ${n}\n`;
+  X.rail = (n, v, r = 1000) => { const y = 600 + 64 * row++; return `R 100 ${y} 50 ${y} 0 0 40 ${v} 0 0 0.5\nr 100 ${y} 200 ${y} 0 ${r}\n207 200 ${y} 250 ${y} 4 ${n}\n`; };
+  X.sine = (n) => { const y = 600 + 64 * row++; return `R 100 ${y} 50 ${y} 0 1 4000 2.5 2.5 0 0.5\nr 100 ${y} 200 ${y} 0 10\n207 200 ${y} 250 ${y} 4 ${n}\n`; };
+  X.step = (n) => { for (let i = 0; i < n; i++) C.stepSimulation(); };
+  X.volts = (names) => names.map((n) => +C.getNodeVoltage(n).toPrecision(5));
+  // the current from the outside into each pin of the subcircuits, mA
+  X.pins = () => C.getElements().filter((e) => e.getType() === 'CustomCompositeElm').map((e) => Array.from({ length: method(e, 'getPostCount__')() }, (_, i) => +(-1000 * method(e, 'getCurrentIntoNode__I')(i)).toPrecision(5)));
+  // the same element alone and as the only one of a subcircuit, each post fed through 1 kOhm; the
+  // first post gets a sine, so a gate passes its thresholds. Returns the largest difference of any step.
+  X.same = (line) => {
+    const run = (t, cls) => { row = 0; X.load(t); const p = X.posts(cls); if (!p) return null; X.load(t + p.map((q, i) => X.at(q, 'P' + i) + (i ? X.rail('P' + i, [5, 0, 3, 1, 4, 2][i % 6]) : X.sine('P0'))).join('')); const o = []; for (let i = 0; i < 120; i++) { X.step(1); o.push(X.volts(p.map((_, k) => 'P' + k))); } return o; };
+    const cls = (X.load(line + '\n'), C.getElements()[0].getType()), n = X.posts(cls).length, dump = line.split(' ').slice(5).join(' '), nodes = Array.from({ length: n }, (_, i) => i + 1);
+    const flat = run(line + '\n', cls), sub = run(`. T 0 2 ${n} ${n} ${nodes.map((i) => `p${i} ${i} ${i - 1} 2`).join(' ')} ${esc(cls + ' ' + nodes.join(' '))} ${esc(esc(dump))}\n410 208 208 304 208 1 T ${esc(dump)}\n`, 'CustomCompositeElm');
+    if (!sub) return 'not loaded';
+    const moved = new Set(flat.map((v) => v.join())).size > 1;
+    return { diff: Math.max(...flat.map((v, i) => Math.max(...v.map((a, k) => Math.abs(a - sub[i][k]))))), moved };
+  };
+  X.shared = '. SH 0 2 2 2 a 1 0 2 b 1 0 3 ResistorElm\\s1\\s0 0\\\\s1000\n'; X.sharedAt = (y) => `410 208 ${y} 304 ${y} 1 SH 0\\s1000\n`;
+  X.wires = '. PW 0 2 2 2 a 1 0 2 b 1 0 3 \\0 \\0\n'; X.wiresAt = (y) => `410 208 ${y} 304 ${y} 1 PW\n`;
+  // circuits around them: A gets 5 V, B a load, 1 kOhm each
+  X.put = (def, ats, names) => { row = 0; X.load(def + ats.join('')); const l = ats.map((_, i) => X.posts('CustomCompositeElm', i)); return def + ats.join('') + l.map((p, i) => p.map((q, k) => X.at(q, names[i][k])).join('')).join(''); };
+  X.read = (names, n = 50) => { X.step(n); return { v: X.volts(names), pins: X.pins() }; };
+}
+
+async function scenarioSubcircuitInner(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length, out = {};
+  const E = (body) => s.eval(`(async () => { const X = window.__X, H = window.__H, C = window.CircuitJS1; ${body} })()`);
+  await s.eval(`(${subcircuitInnerHelpers.toString()})()`);
+  await s.eval('window.__asked = []; window.__confirm0 = window.confirm; window.confirm = (m) => { window.__asked.push(m); return true; }; true');
+
+  // the same alone and inside
+  const L = '208 208 336 208';
+  out.same = await E(`const o = {}; for (const [k, l] of ${JSON.stringify([['dpdt', `429 ${L} 0 0 false 2`], ['dpdtThrown', `429 ${L} 0 1 false 2`], ['3 poles', `429 ${L} 0 0 false 3`], ['cross', `430 ${L} 0 0 false`], ['crossThrown', `430 ${L} 0 1 false`], ['switch', `s ${L} 0 0 false`], ['switchOpen', `s ${L} 0 1 false`], ['and', `150 ${L} 2 2 0 5`], ['nand', `151 ${L} 2 2 0 5`], ['or', `152 ${L} 2 2 0 5`], ['nor', `153 ${L} 2 2 0 5`], ['xor', `154 ${L} 6 3 0 5`], ['plainGate', `151 ${L} 0 2 0 5`]])}) o[k] = X.same(l); return o;`);
+  // three poles: the third is connected too, so its throw is not a loose node
+  out.poles = await E(`X.load('429 ${L} 0 0 false 3\\n'); const p = X.posts('DPDTSwitchElm'); X.load('429 ${L} 0 0 false 3\\n' + X.at(p[6], 'A') + X.at(p[7], 'B') + X.rail('A', 5)); X.step(5); const e = C.getElements()[0]; let c; for (const k in e) if (k.startsWith('getConnection__II')) c = e[k].bind(e); return { v: X.volts(['A', 'B']), c: [c(0, 1), c(3, 4), c(6, 7), c(6, 8), c(1, 3), c(2, 3)] };`);
+
+  // pins on one node
+  out.shared = await E(`X.load(X.put(X.shared, [X.sharedAt(208)], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const o = X.read(['A', 'B']); o.text = C.exportCircuit(); o.json = C.exportAsJson();
+    X.load(''); C.importCircuit(o.text, false); C.setSimRunning(false); o.byText = X.read(['A', 'B']); C.importFromJson(o.json); C.setSimRunning(false); o.byJson = X.read(['A', 'B']); return o;`);
+  await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); const cut = await s.call('count'); await s.key('KeyZ', { ctrl: true }); await sleep(150);
+  out.undo = await E(`C.setSimRunning(false); return X.read(['A', 'B']);`); out.undo.cut = cut;
+  out.joined = await E(`X.load(X.put(X.shared, [X.sharedAt(208)], ['AA']) + X.rail('A', 5) + X.rail('A', 0)); return X.read(['A']);`);
+  out.wires = await E(`X.load(X.put(X.wires, [X.wiresAt(208)], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); return X.read(['A', 'B']);`);
+  out.parallel = await E(`X.load(X.put(X.wires, [X.wiresAt(208), X.wiresAt(304)], ['AB', 'AB']) + X.rail('A', 5) + X.rail('B', 0)); return X.read(['A', 'B']);`);
+  out.battery = await E(`const n = H.logCount(); X.load(X.put(X.wires, [X.wiresAt(208)], ['AB']) + 'v 100 500 200 500 0 0 40 5 0 0 0.5\\n' + X.at([100, 500], 'A') + X.at([200, 500], 'B') + X.rail('B', 0)); X.step(5); return H.logsSince(n).filter((l) => /loop|цикл/i.test(l)).length;`);
+  // no false warning: a battery on the pins of a resistor, one of them shared
+  out.noLoop = await E(`const n = H.logCount(); X.load(X.put('. RS 0 2 2 3 a 1 0 2 b 2 0 3 c 1 1 2 ResistorElm\\\\s1\\\\s2 0\\\\\\\\s1000\\n', ['410 208 208 304 208 1 RS 0\\\\s1000\\n'], ['ABC']) + 'v 100 500 200 500 0 0 40 5 0 0 0.5\\n' + X.at([100, 500], 'A') + X.at([200, 500], 'B') + X.rail('B', 0)); X.step(5); return { log: H.logsSince(n).filter((l) => /loop|цикл/i.test(l)).length, v: X.volts(['A', 'B', 'C']) };`);
+
+  // a switch inside follows its saved position, not that of the definition
+  out.position = await E(`const o = {}; for (const [k, d, i] of [['closed', 0, 0], ['opened', 0, 1], ['closedLater', 1, 0]]) { X.load(X.put('. SW 0 2 2 2 a 1 0 2 b 2 0 3 SwitchElm\\\\s1\\\\s2 0\\\\\\\\s' + d + '\\\\\\\\sfalse\\n', ['410 208 208 304 208 1 SW 0\\\\s' + i + '\\\\sfalse\\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const j = C.exportAsJsonWithState(); o[k] = [X.read(['A', 'B'])]; C.importFromJson(j); C.setSimRunning(false); o[k].push(X.read(['A', 'B'])); } return o;`);
+
+  // Create Subcircuit
+  const create = async (name) => {
+    await s.call('clickMenuPath', [menuTexts('File'), menuTexts('Create Subcircuit...')]);
+    return s.eval(`(async () => { const d = Array.from(document.querySelectorAll('.gwt-DialogBox')).find((x) => x.offsetWidth > 0 && x.querySelector('input.gwt-TextBox')); if (!d) return null; d.querySelector('input.gwt-TextBox').value = ${JSON.stringify(name)}; Array.from(d.querySelectorAll('button')).find((x) => x.textContent.trim() === 'OK').click(); await new Promise((f) => setTimeout(f, 200)); return true; })()`);
+  };
+  const alerts0 = s.dialogs.length;
+  await E(`X.load('r 200 200 296 200 0 1000\\ng 296 200 296 216 0 0\\n207 200 200 152 200 4 one\\n207 200 200 200 152 4 two\\n');`);
+  out.created = { ok: await create('si-two') };
+  Object.assign(out.created, await E(`X.load(X.put('', ['410 208 208 304 208 1 si-two 0\\\\s1000\\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const o = X.read(['A', 'B']); o.def = C.exportCircuit().split('\\n').filter((l) => l.startsWith('. ')); return o;`));
+  // two pins and a wire, nothing else
+  await E(`X.load('w 200 200 296 200 0\\n207 200 200 152 200 4 one\\n207 296 200 344 200 4 two\\n');`);
+  out.onlyWire = { ok: await create('si-wire') };
+  Object.assign(out.onlyWire, await E(`X.load(X.put('', ['410 208 208 304 208 1 si-wire\\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); return X.read(['A', 'B']);`));
+  // inside another subcircuit
+  await E(`X.load(X.put('', ['410 208 208 304 208 1 si-two 0\\\\s1000\\n'], [['x', 'y']]));`);
+  out.nested = { ok: await create('si-nest') };
+  Object.assign(out.nested, await E(`const line = C.exportCircuit().split('\\n').find((l) => l.startsWith('410 ')); X.load(X.put('', ['410 208 208 304 208 1 si-nest ' + line.split(' ').slice(5).join(' ').replace(/\\\\/g, '\\\\\\\\').replace(/ /g, '\\\\s') + '\\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const o = X.read(['A', 'B']); o.defs = C.exportCircuit().split('\\n').filter((l) => l.startsWith('. ')).map((l) => l.split(' ')[1]); return o;`));
+  // under the name of the subcircuit inside: the inner one gets a free name
+  await E(`X.load(X.put('', ['410 208 208 304 208 1 si-two 0\\\\s1000\\n'], [['x', 'y']]));`);
+  out.selfName = { ok: await create('si-two') };
+  Object.assign(out.selfName, await E(`const line = C.exportCircuit().split('\\n').find((l) => l.startsWith('. si-two ')) || ''; const st = H.agentCall('listModels', { kind: 'subcircuit' }).data.models.map((m) => m.name).filter((n) => n.startsWith('si-two')).sort(); return { st, asked: window.__asked.length };`));
+  // a file whose definition names itself: the rest is there, at once
+  out.selfFile = await E(`const t0 = performance.now(); X.load('. SELF 0 2 1 1 a 1 0 2 CustomCompositeElm\\\\s1 1\\\\\\\\sSELF\\n410 208 208 304 208 1 SELF 1\\\\sSELF\\nr 208 208 208 300 0 1000\\n'); return { types: C.getElements().map((e) => e.getType()), quick: performance.now() - t0 < 2000 };`);
+  out.alerts = s.dialogs.length - alerts0;
+  await s.eval('window.confirm = window.__confirm0; true');
+
+  const near = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 1e-3 * Math.max(1, Math.abs(b[i])));
+  // 5 V over 1 kOhm to the node with 1 kOhm to ground inside and 1 kOhm outside at the other pin
+  const split = (o) => o && near(o.v, [5 / 3, 5 / 3]) && near(o.pins[0], [10 / 3, -5 / 3]);
+  const checks = {
+    sameInside: Object.values(out.same).every((d) => d.diff <= 1e-3), gatesSwitched: ['and', 'nand', 'nor', 'plainGate'].every((k) => out.same[k].moved),
+    thirdPole: near(out.poles.v, [5, 5]) && JSON.stringify(out.poles.c) === '[true,true,true,false,false,false]',
+    shared: split(out.shared), sharedText: split(out.shared.byText), sharedJson: split(out.shared.byJson), sharedUndo: out.undo.cut === 0 && split(out.undo),
+    joinedOutside: near(out.joined.v, [5 / 3]) && near([out.joined.pins[0][0] + out.joined.pins[0][1]], [5 / 3]),
+    wiresOnly: near(out.wires.v, [2.5, 2.5]) && near(out.wires.pins[0], [2.5, -2.5]),
+    parallel: near(out.parallel.v, [2.5, 2.5]) && out.parallel.pins.every((p) => near(p, [1.25, -1.25])),
+    switchPosition: ['closed', 'opened', 'closedLater'].every((k) => out.position[k].every((o) => near(o.v, k === 'opened' ? [5, 0] : [2.5, 2.5]) && near(o.pins[0], k === 'opened' ? [0, 0] : [2.5, -2.5]))),
+    batteryShorted: out.battery > 0, noFalseLoop: out.noLoop.log === 0 && near([out.noLoop.v[1] - out.noLoop.v[0], out.noLoop.v[2] - out.noLoop.v[0]], [5, 0]),
+    created: out.created.ok && out.created.def.length === 1 && split(out.created), createdOnlyWire: out.onlyWire.ok && near(out.onlyWire.v, [2.5, 2.5]) && near(out.onlyWire.pins[0], [2.5, -2.5]),
+    nested: out.nested.ok && split(out.nested) && out.nested.defs.sort().join() === 'si-nest,si-two',
+    selfName: out.selfName.ok && out.selfName.st.join() === 'si-two,si-two-2' && out.selfName.asked === 1,
+    selfFile: out.selfFile.quick && out.selfFile.types.join() === 'ResistorElm',
+    noAlerts: out.alerts === 0, noExceptions: s.exceptions.length === exMark,
+  };
+  const failed = Object.keys(checks).filter((k) => !checks[k]);
+  for (const o of [out.shared]) { delete o.text; delete o.json; }
+  fs.writeFileSync(path.join(OUT_DIR, 'subcircuit_inner.json'), JSON.stringify({ checks, notes: out }, null, 2));
+  report('ELB.subcircuit_inner', failed.length === 0, { ...out, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -10756,7 +10872,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -10800,7 +10916,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

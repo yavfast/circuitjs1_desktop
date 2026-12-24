@@ -36,12 +36,14 @@ public class DPDTSwitchElm extends SwitchElm {
         super(circuitDocument, xx, yy, false);
         noDiagonal = true;
         poleCount = 2;
+        allocPoles();
     }
 
     DPDTSwitchElm(CircuitDocument circuitDocument, int xx, int yy, boolean mm) {
         super(circuitDocument, xx, yy, mm);
         noDiagonal = true;
         poleCount = 2;
+        allocPoles();
     }
 
     public DPDTSwitchElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
@@ -56,6 +58,7 @@ public class DPDTSwitchElm extends SwitchElm {
         } catch (Exception e) {
         }
         noDiagonal = true;
+        allocPoles();
     }
 
     int getDumpType() {
@@ -72,10 +75,19 @@ public class DPDTSwitchElm extends SwitchElm {
     int voltageSources[];
     double currents[], curcounts[];
 
+    /** Also for a switch inside a subcircuit, which never gets {@link #setPoints}. */
+    private void allocPoles() {
+        if (voltageSources == null || voltageSources.length != poleCount) {
+            voltageSources = new int[poleCount];
+            currents = new double[poleCount];
+            curcounts = new double[poleCount];
+        }
+    }
+
     public void setPoints() {
         super.setPoints();
         calcLeads(32);
-        voltageSources = new int[poleCount];
+        allocPoles();
         if (throwPosts == null || throwPosts.length != 2 * poleCount)
             throwPosts = newPointArray(2 * poleCount);
         if (throwLeads == null || throwLeads.length != 4 * poleCount)
@@ -86,10 +98,6 @@ public class DPDTSwitchElm extends SwitchElm {
             polePosts = newPointArray(poleCount);
         if (linePoints == null)
             linePoints = newPointArray(2);
-        if (currents == null || currents.length != poleCount)
-            currents = new double[poleCount];
-        if (curcounts == null || curcounts.length != poleCount)
-            curcounts = new double[poleCount];
         Point p1 = geom().getPoint1();
         Point p2 = geom().getPoint2();
         Point l1 = geom().getLead1();
@@ -214,7 +222,8 @@ public class DPDTSwitchElm extends SwitchElm {
     }
 
     public boolean getConnection(int n1, int n2) {
-        return comparePair(n1, n2, 0, 1 + position) || comparePair(n1, n2, 3, 4 + position);
+        // the pole of a triple is its first post, the throws are the other two
+        return n1 / 3 == n2 / 3 && comparePair(n1 % 3, n2 % 3, 0, 1 + position);
     }
 
     public boolean isWireEquivalent() {

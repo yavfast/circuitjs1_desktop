@@ -102,7 +102,6 @@ public abstract class GateElm extends CircuitElm {
         ElmGeometry geom = geom();
         Point point1 = geom.getPoint1();
         Point point2 = geom.getPoint2();
-        inputStates = new boolean[inputCount];
         if (dn > 150 && this == circuitEditor().dragElm)
             setSize(2);
         int hs = gheight;
@@ -255,6 +254,9 @@ public abstract class GateElm extends CircuitElm {
         boolean high = !hasFlag(FLAG_INVERT_INPUTS);
         if (!hasSchmittInputs())
             return (getNodeVoltage(x) > highVoltage * .5) ? high : !high;
+        // here, not in setPoints(), which a gate inside a subcircuit never gets
+        if (inputStates == null || inputStates.length != inputCount)
+            inputStates = new boolean[inputCount];
         boolean res = getNodeVoltage(x) > highVoltage * (inputStates[x] ? .35 : .55);
         inputStates[x] = res;
         return res ? high : !high;

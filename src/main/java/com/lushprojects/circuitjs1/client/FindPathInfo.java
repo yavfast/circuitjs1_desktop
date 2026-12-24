@@ -79,19 +79,31 @@ public class FindPathInfo {
         }
         if (type == VOLTAGE) {
             // when checking for voltage loops, we only care about voltage sources/wires/ground
-            if (!(ce.isWireEquivalent() || ce instanceof VoltageElm || ce instanceof GroundElm)) {
+            if (!(ce.hasWires() || ce instanceof VoltageElm || ce instanceof GroundElm)) {
                 return false;
             }
         }
         // when checking for shorts, just check wires
-        if (type == SHORT && !ce.isWireEquivalent()) {
+        if (type == SHORT && !ce.hasWires()) {
             return false;
         }
         if (type == CAP_V) {
             // checking for capacitor/voltage source loops
-            if (!(ce.isWireEquivalent() || ce.isIdealCapacitor() || ce instanceof VoltageElm)) {
+            if (!(ce.hasWires() || ce.isIdealCapacitor() || ce instanceof VoltageElm)) {
                 return false;
             }
+        }
+        if (type != INDUCT && ce.hasWires() && !ce.isWireEquivalent()) {
+            // only some posts are joined by a wire (pins of a subcircuit on one inner node);
+            // its other connections have resistance
+            for (int j = 0; j < ce.getConnectionNodeCount(); j++) {
+                for (int k = 0; ce.getConnectionNode(j) == n1 && k != ce.getConnectionNodeCount(); k++) {
+                    if (j != k && ce.isWireBetween(j, k) && findPath(ce.getConnectionNode(k))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
         if (n1 == 0) {
             // look for posts which have a ground connection;

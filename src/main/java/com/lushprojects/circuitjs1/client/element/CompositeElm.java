@@ -33,7 +33,12 @@ public abstract class CompositeElm extends CircuitElm {
     protected static class VoltageSourceRecord {
         int vsNumForElement;
         int vsNode;
-        CircuitElm elm;
+        CircuitElm elm; // null for the wire of a shared pin
+        // [SP_ELB_02_06] the source is an ideal wire: from a pin to the first pin on its inner
+        // node (post), or through a switch while it is closed
+        boolean wire;
+        int post;
+        double current;
     }
 
     // need to use escape() instead of converting spaces to _'s so composite elements can be nested
@@ -49,6 +54,9 @@ public abstract class CompositeElm extends CircuitElm {
     protected int numNodes = 0;
     protected int[] nodes;
     protected Point[] posts;
+    // [SP_ELB_02_06] for each post the first post on the same inner node (itself when it is alone).
+    // Every post has a node of its own outside; a wire joins the others to the first one.
+    private int[] sharedPost;
     protected ArrayList<VoltageSourceRecord> voltageSources;
 
     CompositeElm(CircuitDocument circuitDocument, int xx, int yy) {
@@ -145,12 +153,16 @@ public abstract class CompositeElm extends CircuitElm {
 
         // Flatten compNodeHash in to compNodeList
         numPosts = externalNodes.length;
+        setupSharedPosts(externalNodes);
         for (int i = 0; i < externalNodes.length; i++) { // External Nodes First
-            if (compNodeHash.containsKey(externalNodes[i])) {
-                compNodeList.add(compNodeHash.get(externalNodes[i]));
-                compNodeHash.remove(externalNodes[i]);
-            } else
-                throw new IllegalArgumentException();
+            cn = compNodeHash.remove(externalNodes[i]);
+            if (cn == null) {
+                // no element is on the node: only pins joined by wires alone may be so
+                if (externalNodes[i] == 0 || !isShared(i))
+                    throw new IllegalArgumentException();
+                cn = new CircuitNode();
+            }
+            compNodeList.add(cn);
         }
         for (Entry<Integer, CircuitNode> entry : compNodeHash.entrySet()) {
             int key = entry.getKey();
@@ -190,10 +202,66 @@ public abstract class CompositeElm extends CircuitElm {
                 vsRecord.vsNumForElement = j;
                 voltageSources.add(vsRecord);
             }
+            // the solver joins the ends of wires and closed switches of a circuit, not of a subcircuit;
+            // a switch has the source when open too: its position may come with the saved state
+            CircuitElm ce = compElmList.get(i);
+            if ((ce.isRemovableWire() || ce instanceof SwitchElm) && ce.getPostCount() == 2 && cnt == 0) {
+                vsRecord = new VoltageSourceRecord();
+                vsRecord.elm = compElmList.get(i);
+                vsRecord.wire = true;
+                voltageSources.add(vsRecord);
+            }
         }
+        for (int i = 0; i < numPosts; i++) {
+            if (sharedPost[i] != i) {
+                vsRecord = new VoltageSourceRecord();
+                vsRecord.wire = true;
+                vsRecord.post = i;
+                voltageSources.add(vsRecord);
+            }
+        }
+        connectionMap = null;
+        groundConnectionMap = null;
 
         // dump new circuits with escape()
         flags |= FLAG_ESCAPE;
+    }
+
+    private void setupSharedPosts(int[] externalNodes) {
+        sharedPost = new int[externalNodes.length];
+        HashMap<Integer, Integer> firstPost = new HashMap<>();
+        for (int i = 0; i < externalNodes.length; i++) {
+            Integer first = firstPost.get(externalNodes[i]);
+            if (first == null)
+                firstPost.put(externalNodes[i], i);
+            sharedPost[i] = first == null ? i : first;
+        }
+    }
+
+    /** @return true when another post is on the same inner node */
+    private boolean isShared(int post) {
+        for (int i = 0; i < sharedPost.length; i++)
+            if (i != post && sharedPost[i] == sharedPost[post])
+                return true;
+        return false;
+    }
+
+    /** @return the local node that carries the inner elements of local node n */
+    private int innerNode(int n) {
+        return n < sharedPost.length ? sharedPost[n] : n;
+    }
+
+    @Override
+    public boolean hasWires() {
+        for (int i = 0; i < sharedPost.length; i++)
+            if (sharedPost[i] != i)
+                return true;
+        return false;
+    }
+
+    @Override
+    public boolean isWireBetween(int n1, int n2) {
+        return innerNode(n1) == innerNode(n2);
     }
 
     public boolean nonLinear() {
@@ -240,7 +308,8 @@ public abstract class CompositeElm extends CircuitElm {
         ArrayList<Integer> connectedNodes = new ArrayList<>();
 
         // keep list of nodes connected to n1
-        connectedNodes.add(n1);
+        connectedNodes.add(innerNode(n1));
+        n2 = innerNode(n2);
         int i;
         for (i = 0; i < connectedNodes.size(); i++) {
             // next node in list
@@ -263,8 +332,8 @@ public abstract class CompositeElm extends CircuitElm {
                         int m;
                         // find local node number (kn is global) and add it to list
                         for (m = 0; m != nodes.length; m++)
-                            if (nodes[m] == kn && !connectedNodes.contains(m))
-                                connectedNodes.add(m);
+                            if (nodes[m] == kn && !connectedNodes.contains(innerNode(m)))
+                                connectedNodes.add(innerNode(m));
                     }
             }
         }
@@ -303,7 +372,7 @@ public abstract class CompositeElm extends CircuitElm {
         Vector<Integer> connectedNodes = new Vector<Integer>();
 
         // keep list of nodes connected to n1
-        connectedNodes.add(n1);
+        connectedNodes.add(innerNode(n1));
         int i;
         for (i = 0; i < connectedNodes.size(); i++) {
             // next node in list
@@ -323,8 +392,8 @@ public abstract class CompositeElm extends CircuitElm {
                         int m;
                         // find local node number (kn is global) and add it to list
                         for (m = 0; m != nodes.length; m++)
-                            if (nodes[m] == kn && !connectedNodes.contains(m))
-                                connectedNodes.add(m);
+                            if (nodes[m] == kn && !connectedNodes.contains(innerNode(m)))
+                                connectedNodes.add(innerNode(m));
                     }
             }
         }
@@ -370,6 +439,16 @@ public abstract class CompositeElm extends CircuitElm {
             CircuitElm ce = compElmList.get(i);
             ce.setParentList(compElmList);
             ce.stamp();
+        }
+        for (VoltageSourceRecord vsr : voltageSources) {
+            if (!vsr.wire)
+                continue;
+            if (vsr.elm != null) {
+                // an open switch: a wire from ground to ground, which carries nothing
+                boolean closed = vsr.elm.isRemovableWire();
+                simulator().stampWire(closed ? vsr.elm.getNode(0) : 0, closed ? vsr.elm.getNode(1) : 0, vsr.vsNode);
+            } else
+                simulator().stampWire(nodes[sharedPost[vsr.post]], nodes[vsr.post], vsr.vsNode);
         }
     }
 
@@ -433,7 +512,8 @@ public abstract class CompositeElm extends CircuitElm {
         // voltSource(n) = v;
         VoltageSourceRecord vsr;
         vsr = voltageSources.get(n);
-        vsr.elm.setVoltageSource(vsr.vsNumForElement, v);
+        if (!vsr.wire)
+            vsr.elm.setVoltageSource(vsr.vsNumForElement, v);
         vsr.vsNode = v;
     }
 
@@ -441,7 +521,11 @@ public abstract class CompositeElm extends CircuitElm {
     public void setCurrent(int vsn, double c) {
         for (int i = 0; i < voltageSources.size(); i++)
             if (voltageSources.get(i).vsNode == vsn) {
-                voltageSources.get(i).elm.setCurrent(vsn, c);
+                VoltageSourceRecord vsr = voltageSources.get(i);
+                if (vsr.elm != null)
+                    vsr.elm.setCurrent(vsn, c);
+                else
+                    vsr.current = c;
             }
 
     }
@@ -452,6 +536,13 @@ public abstract class CompositeElm extends CircuitElm {
         cnLinks = compNodeList.get(n).links;
         for (int i = 0; i < cnLinks.size(); i++) {
             c += cnLinks.get(i).elm.getCurrentIntoNode(cnLinks.get(i).num);
+        }
+        // the wire of a shared pin takes its current from the first pin on the node
+        for (VoltageSourceRecord vsr : voltageSources) {
+            if (vsr.elm == null && vsr.post == n)
+                c += vsr.current;
+            else if (vsr.elm == null && sharedPost[vsr.post] == n)
+                c -= vsr.current;
         }
         return c;
     }

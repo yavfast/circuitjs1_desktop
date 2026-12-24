@@ -407,7 +407,7 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
      * model just built from a circuit: pins ordered by label text (case-insensitive), the
      * north/south positions shifted past the west/east columns, and the chip size that holds them.
      *
-     * @return null, or the problem (no external pin; two pins on one node)
+     * @return null, or the problem (no external pin)
      */
     public BuildProblem layoutPins() {
         if (extList.size() == 0) {
@@ -418,18 +418,12 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
                 return a.name.toLowerCase().compareTo(b.name.toLowerCase());
             }
         });
-        java.util.HashSet<Integer> nodeSet = new java.util.HashSet<Integer>();
         int i;
         int postCount = extList.size();
         int sideCounts[] = new int[] { 0, 0, 0, 0 };
         for (i = 0; i != postCount; i++) {
             ExtListEntry pin = extList.get(i);
             sideCounts[pin.side] += 1;
-            if (nodeSet.contains(pin.node)) {
-                return new BuildProblem("Can't have two input/output nodes connected!",
-                        "labels " + pin.name + " and another label are on one node");
-            }
-            nodeSet.add(pin.node);
         }
 
         int xOffsetLeft = (sideCounts[ChipElm.SIDE_W] > 0) ? 1 : 0;

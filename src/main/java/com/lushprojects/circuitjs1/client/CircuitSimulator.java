@@ -1391,6 +1391,21 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         stampMatrix(n2, vn, -1);
     }
 
+    /**
+     * An ideal wire inside an element: no voltage between the nodes, its current is the source's.
+     * When wires outside join the nodes already, it carries nothing (a source from a node to
+     * itself would make the matrix singular).
+     */
+    public void stampWire(int n1, int n2, int vs) {
+        if (n1 == n2) {
+            int vn = nodeList.size() + vs;
+            stampMatrix(vn, vn, 1);
+            stampRightSide(vn, 0);
+        } else {
+            stampVoltageSource(n1, n2, vs, 0);
+        }
+    }
+
     // use this if the amount of voltage is going to be updated in doStep(), by
     // updateVoltageSource()
     public void stampVoltageSource(int n1, int n2, int vs) {
@@ -1581,8 +1596,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
 
     /**
      * [SP_AGA_01_13] "Subcircuit source": the whole circuit as a model, read-only. The selection is
-     * ignored; two labels with different texts on one node are a problem (the editor's build keeps
-     * the first silently). The build allocates the nodes the subcircuit way (no ground at a
+     * ignored. The build allocates the nodes the subcircuit way (no ground at a
      * voltage source), without the element validation of an analysis (which would reset an
      * inductor that has no current path in the subcircuit allocation); afterwards the circuit is
      * analysed again with the normal node allocation, which gives every element the node and
@@ -1640,13 +1654,12 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     }
 
     /**
-     * The shared builder of a subcircuit model: external pins are the non-internal labelled
-     * nodes (pin side from the label direction); wires, labels, scopes, graphics and ground are
-     * not part of the model; ground becomes the model's ground node. Never alerts: problems carry
+     * The shared builder of a subcircuit model: external pins are the non-internal label texts,
+     * also several on one node (pin side from the direction of the first label); wires, labels,
+     * scopes, graphics and ground are not part of the model; ground becomes the model's ground node. Never alerts: problems carry
      * the editor's alert text and the agent's reason.
      *
-     * @param readOnly           true (agent): ignore the selection, reject two labels with
-     *                           different texts on one node, and allocate the nodes without
+     * @param readOnly           true (agent): ignore the selection, and allocate the nodes without
      *                           element validation ({@link #preStampCircuit(boolean, boolean)});
      *                           false (editor): the selection when there is one, as before
      */
@@ -1675,7 +1688,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
 
         boolean[] used = new boolean[nodeList.size()];
         boolean[] extnodes = new boolean[nodeList.size()];
-        String[] extText = new String[nodeList.size()];
+        java.util.HashSet<String> extNames = new java.util.HashSet<>();
 
         // find all the labeled nodes, get a list of them, and create a node number map
         for (CircuitElm ce : elmList) {
@@ -1688,13 +1701,8 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                     continue;
                 }
 
-                // already added to list?
-                if (extnodes[ce.getNode(0)]) {
-                    if (readOnly && !lne.text.equals(extText[ce.getNode(0)])) {
-                        // the editor's build keeps the first label silently
-                        return new CompositeBuild(null, new CustomCompositeModel.BuildProblem(null,
-                                "labels " + extText[ce.getNode(0)] + " and " + lne.text + " are on one node"));
-                    }
+                // already added to list? (labels with one text are one pin)
+                if (!extNames.add(lne.text)) {
                     continue;
                 }
 
@@ -1713,8 +1721,11 @@ public class CircuitSimulator extends BaseCirSimDelegate {
 
                 // create ext list entry for external nodes
                 sideLabels[side].add(lne);
+                if (extnodes[ce.getNode(0)]) {
+                    // [SP_ELB_02_06] pins joined by wires are a use of the node
+                    used[ce.getNode(0)] = true;
+                }
                 extnodes[ce.getNode(0)] = true;
-                extText[ce.getNode(0)] = lne.text;
                 if (ce.getNode(0) == 0) {
                     return new CompositeBuild(null, new CustomCompositeModel.BuildProblem(
                             "Node \"" + lne.text + "\" can't be connected to ground",

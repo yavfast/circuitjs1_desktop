@@ -34,17 +34,20 @@ public class CrossSwitchElm extends SwitchElm {
     public CrossSwitchElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy, false);
         noDiagonal = true;
+        allocPoles();
     }
 
     public CrossSwitchElm(CircuitDocument circuitDocument, int xx, int yy, boolean mm) {
         super(circuitDocument, xx, yy, mm);
         noDiagonal = true;
+        allocPoles();
     }
 
     public CrossSwitchElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
         noDiagonal = true;
+        allocPoles();
     }
 
     int getDumpType() {
@@ -58,6 +61,15 @@ public class CrossSwitchElm extends SwitchElm {
     int voltageSources[];
     double currents[], curcounts[];
 
+    /** Also for a switch inside a subcircuit, which never gets {@link #setPoints}. */
+    private void allocPoles() {
+        if (voltageSources == null || voltageSources.length != poleCount) {
+            voltageSources = new int[poleCount];
+            currents = new double[poleCount];
+            curcounts = new double[poleCount];
+        }
+    }
+
     public void setPoints() {
         super.setPoints();
         ElmGeometry geom = geom();
@@ -67,15 +79,13 @@ public class CrossSwitchElm extends SwitchElm {
         Point lead1 = geom.getLead1();
         Point lead2 = geom.getLead2();
         double dn = getDn();
-        voltageSources = new int[poleCount];
+        allocPoles();
         if (throwPosts == null || throwPosts.length != 2 * poleCount) throwPosts = newPointArray(2 * poleCount);
         if (throwLeads == null || throwLeads.length != 4 * poleCount) throwLeads = newPointArray(4 * poleCount);
         if (poleLeads == null || poleLeads.length != poleCount) poleLeads = newPointArray(poleCount);
         if (polePosts == null || polePosts.length != poleCount) polePosts = newPointArray(poleCount);
         if (linePoints == null) linePoints = newPointArray(2);
         if (crossPoints == null || crossPoints.length != 6) crossPoints = newPointArray(6);
-        if (currents == null || currents.length != poleCount) currents = new double[poleCount];
-        if (curcounts == null || curcounts.length != poleCount) curcounts = new double[poleCount];
         int i;
         for (i = 0; i != poleCount; i++) {
             int offset = -i * openhs * 3;
