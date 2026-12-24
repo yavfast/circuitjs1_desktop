@@ -42,8 +42,11 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.SimulationContextAware;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
-import com.lushprojects.circuitjs1.client.element.VoltageElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
+import com.lushprojects.circuitjs1.client.util.UnitValues;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class EditDialog extends Dialog {
     Editable elm;
@@ -80,6 +83,7 @@ public class EditDialog extends Dialog {
         bottomButtonPanel.setWidth("100%");
         bottomButtonPanel.setHorizontalAlignment(HasHorizontalAlignment.ALIGN_LEFT);
         bottomButtonPanel.setStyleName("topSpace");
+        mainPanel.add(problemLabel);
         mainPanel.add(bottomButtonPanel);
         applyButton = new Button(Locale.LS("Apply"));
         bottomButtonPanel.add(applyButton);
@@ -91,8 +95,10 @@ public class EditDialog extends Dialog {
         bottomButtonPanel.add(okButton = new Button(Locale.LS("OK")));
         okButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                inDocument(EditDialog.this::apply);
-                closeDialog();
+                inDocument(() -> {
+                    if (apply())
+                        closeDialog();
+                });
             }
         });
         bottomButtonPanel.setHorizontalAlignment(HasHorizontalAlignment.ALIGN_RIGHT);
@@ -116,7 +122,7 @@ public class EditDialog extends Dialog {
         int i;
         HorizontalPanel hp = new HorizontalPanel();
         VerticalPanel vp = new VerticalPanel();
-        mainPanel.insert(hp, mainPanel.getWidgetIndex(bottomButtonPanel));
+        mainPanel.insert(hp, mainPanel.getWidgetIndex(problemLabel));
         hp.add(vp);
         for (i = 0; i < einfos.length; i++) {
             Label l = null;
@@ -133,6 +139,7 @@ public class EditDialog extends Dialog {
                 l.setStyleName("topSpace");
             if (ei.choice != null) {
                 vp.add(ei.choice);
+                ei.shownChoice = ei.choice.getSelectedIndex();
                 ei.choice.addChangeHandler(new ChangeHandler() {
                     public void onChange(ChangeEvent e) {
                         itemStateChanged(e);
@@ -175,7 +182,7 @@ public class EditDialog extends Dialog {
                     ei.textf.setVisibleLength(50);
                 }
                 if (ei.text == null) {
-                    ei.textf.setText(unitString(ei));
+                    showValue(ei);
                 }
                 if (ei.isColor) {
                     ei.textf.getElement().setAttribute("type", "color");
@@ -192,19 +199,21 @@ public class EditDialog extends Dialog {
         einfocount = i;
     }
 
-    static final double ROOT2 = 1.41421356237309504880;
-
     double diffFromInteger(double x) {
         return Math.abs(x - Math.round(x));
     }
 
     String unitString(EditInfo ei) {
-        // for voltage elements, express values in rms if that would be shorter
-        if (elm != null && elm instanceof VoltageElm && !"Hz".equals(ei.unit) &&
-                Math.abs(ei.value) > 1e-4 &&
-                diffFromInteger(ei.value * 1e4) > diffFromInteger(ei.value * 1e4 / ROOT2))
-            return unitString(ei, ei.value / ROOT2) + "rms";
+        // express the amplitude of a wave in rms if that would be shorter
+        double rms = ei.value * ei.rmsFactor;
+        if (Math.abs(rms) > 1e-4 && diffFromInteger(rms * 1e4) < 1e-2 && diffFromInteger(ei.value * 1e4) > 1e-2)
+            return unitString(ei, rms) + "rms";
         return unitString(ei, ei.value);
+    }
+
+    private void showValue(EditInfo ei) {
+        ei.shownText = unitString(ei);
+        ei.textf.setText(ei.shownText);
     }
 
     static String unitString(EditInfo ei, double v) {
@@ -233,84 +242,90 @@ public class EditDialog extends Dialog {
         return noCommaFormat.format(v * 1e-9) + "G";
     }
 
-    double parseUnits(EditInfo ei) throws java.text.ParseException {
-        String s = ei.textf.getText();
-        return parseUnits(s);
+    /**
+     * [SP_EIC_02_04] The value typed for a row.
+     *
+     * @throws NumberFormatException when the text is not a number
+     */
+    static double parseUnits(EditInfo ei, String text) {
+        text = text.trim();
+        if (ei.canBeInfinite && text.equals(noCommaFormat.format(Double.POSITIVE_INFINITY)))
+            return Double.POSITIVE_INFINITY;
+        if (ei.rmsFactor != 0 && text.endsWith("rms"))
+            return parseUnits(text.substring(0, text.length() - 3), ei.getUnit()) / ei.rmsFactor;
+        return parseUnits(text, ei.getUnit());
     }
 
-    static double parseUnits(String s) throws java.text.ParseException {
-        s = s.trim();
-        double rmsMult = 1;
-        if (s.endsWith("rms")) {
-            s = s.substring(0, s.length() - 3).trim();
-            rmsMult = ROOT2;
-        }
-        // rewrite shorthand (eg "2k2") in to normal format (eg 2.2k) using regex
-        s = s.replaceAll("([0-9]+)([pPnNuUmMkKgG])([0-9]+)", "$1.$3$2");
-        // rewrite meg to M
-        s = s.replaceAll("[mM][eE][gG]$", "M");
-        int len = s.length();
-        char uc = s.charAt(len - 1);
-        double mult = 1;
-        switch (uc) {
-            case 'f':
-            case 'F':
-                mult = 1e-15;
-                break;
-            case 'p':
-            case 'P':
-                mult = 1e-12;
-                break;
-            case 'n':
-            case 'N':
-                mult = 1e-9;
-                break;
-            case 'u':
-            case 'U':
-                mult = 1e-6;
-                break;
-
-            // for ohm values, we used to assume mega for lowercase m, otherwise milli
-            case 'm':
-                mult = /*(ei.forceLargeM) ? 1e6 : */ 1e-3;
-                break;
-
-            case 'k':
-            case 'K':
-                mult = 1e3;
-                break;
-            case 'M':
-                mult = 1e6;
-                break;
-            case 'G':
-            case 'g':
-                mult = 1e9;
-                break;
-        }
-        if (mult != 1)
-            s = s.substring(0, len - 1).trim();
-        return noCommaFormat.parse(s) * mult * rmsMult;
+    static double parseUnits(String text) {
+        return parseUnits(text, null);
     }
 
-    void apply() {
-        int i;
-        for (i = 0; i != einfocount; i++) {
+    private static double parseUnits(String text, String unit) {
+        Double value = UnitValues.parseTyped(text, unit);
+        if (value == null)
+            throw new NumberFormatException(text);
+        return value;
+    }
+
+    @Override
+    boolean apply() {
+        return showProblems(applyRows(null));
+    }
+
+    /**
+     * [SP_EIC_02_02] Hands the rows over to the element: all of them, or none when a number cannot
+     * be read.
+     *
+     * @param changed a choice or checkbox that has been handed over and changed the rows of the
+     *                element, or null. The rows are built anew then, so what can be read is handed
+     *                over, but not to a row that is another one now
+     * @return what was not taken over as it was typed
+     */
+    private List<String> applyRows(EditInfo changed) {
+        List<String> problems = new ArrayList<>();
+        // a number nobody touched is not read again and gives no message
+        Double typed[] = new Double[einfocount];
+        boolean skipped[] = new boolean[einfocount];
+        for (int i = 0; i != einfocount; i++) {
             EditInfo ei = einfos[i];
-            boolean number = false;
-            if (ei.textf != null && ei.text == null) {
+            if (ei.isNumber() && !ei.textf.getText().equals(ei.shownText)) {
                 try {
-                    double d = parseUnits(ei);
-                    ei.value = d;
-                    number = true;
-                } catch (Exception ex) { /* ignored */ }
+                    typed[i] = parseUnits(ei, ei.textf.getText());
+                } catch (NumberFormatException ex) {
+                    problems.add(unreadable(ei, ei.textf.getText()));
+                    skipped[i] = true;
+                }
             }
-            if (ei.button != null)
+        }
+        if (changed == null && !problems.isEmpty())
+            return problems;
+
+        for (int i = 0; i != einfocount; i++) {
+            EditInfo ei = einfos[i];
+            if (ei.button != null || ei == changed || (ei.choice != null && ei.choice.getSelectedIndex() == ei.shownChoice)
+                    || (changed != null && !isSameRow(ei, elm.getEditInfo(i))))
+                skipped[i] = true;
+            if (skipped[i])
                 continue;
-            double entered = ei.value;
+            if (typed[i] != null)
+                ei.value = typed[i];
             elm.setEditValue(i, ei);
-            if (number && ei.value != entered) {
-                // the element keeps a limited value: show it
-                ei.textf.setText(unitString(ei));
+        }
+
+        // the values in force: only now, a row can depend on a later one
+        for (int i = 0; i != einfocount; i++) {
+            EditInfo ei = einfos[i];
+            if (skipped[i])
+                continue;
+            EditInfo now = ei.isNumber() ? elm.getEditInfo(i) : null;
+            if (now != null && now.isNumber()) {
+                // an element that writes another value back into ei.value needs no message; nor does rounding
+                if (typed[i] != null && ei.value == typed[i] && Math.abs(now.value - ei.value) > 1e-3 * Math.abs(ei.value))
+                    problems.add(ei.getPlainName() + ": \u201c" + ei.textf.getText() + "\u201d "
+                            + Locale.LS("is not possible here, the value is") + " " + unitString(now));
+                ei.value = now.value;
+                ei.rmsFactor = now.rmsFactor;
+                showValue(ei);
             }
 
             // update slider if any
@@ -322,6 +337,15 @@ public class EditDialog extends Dialog {
         }
         cframe.setUnsavedChanges(true);
         cframe.needAnalyze();
+        return problems;
+    }
+
+    /** Whether a row of the changed element is still the one the dialog shows at this place. */
+    private static boolean isSameRow(EditInfo shown, EditInfo now) {
+        if (now == null || shown.isNumber() != now.isNumber() || (shown.checkbox == null) != (now.checkbox == null)
+                || (shown.choice == null) != (now.choice == null))
+            return false;
+        return shown.checkbox == null || shown.checkbox.getText().equals(now.checkbox.getText());
     }
 
     @Override
@@ -345,7 +369,7 @@ public class EditDialog extends Dialog {
 
     private void changeItem(Object src) {
         int i;
-        boolean changed = false;
+        EditInfo changed = null;
         boolean applied = false;
         for (i = 0; i != einfocount; i++) {
             EditInfo ei = einfos[i];
@@ -353,22 +377,25 @@ public class EditDialog extends Dialog {
 
                 // if we're pressing a button, make sure to apply changes first
                 if (ei.button == src && !ei.newDialog) {
-                    apply();
+                    if (!apply())
+                        return;
                     applied = true;
                 }
 
                 elm.setEditValue(i, ei);
+                if (ei.choice != null)
+                    ei.shownChoice = ei.choice.getSelectedIndex();
                 if (ei.newDialog)
-                    changed = true;
+                    changed = ei;
                 if (!ei.noAnalyze)
                     cframe.needAnalyze();
             }
         }
-        if (changed) {
+        if (changed != null) {
             // apply changes before we reset everything
             // (need to check if we already applied changes; otherwise Diode create simple model button doesn't work)
             if (!applied)
-                apply();
+                showProblems(applyRows(changed));
 
             clearDialog();
             buildDialog();
@@ -381,7 +408,7 @@ public class EditDialog extends Dialog {
     }
 
     public void clearDialog() {
-        while (mainPanel.getWidget(0) != bottomButtonPanel)
+        while (mainPanel.getWidget(0) != problemLabel)
             mainPanel.remove(0);
     }
 

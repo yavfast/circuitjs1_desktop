@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -10789,6 +10789,141 @@ async function scenarioMouseGestures(s) {
   report('EDI.mouse_gestures', failed.length === 0, { checks: Object.keys(out.checks).length, failed, details: path.join(OUT_DIR, 'mouse_gestures.json') });
 }
 
+// ---------------------------------------------------------------- dialog_input
+// dialog_input: what a dialog does with the typed text (SP_EIC_02_02 to SP_EIC_02_04, SP_EIC_02_07) and
+// where a context menu opens (SP_MEN_02_04).
+function dialogInputHelpers() {
+  const C = window.CircuitJS1;
+  // a package-private method has the name of its package in front
+  const method = (o, name) => { for (const k in o) if ((k.startsWith(name + '__') || k.includes('$' + name + '__')) && typeof o[k] === 'function') return k; return null; };
+  const call = (o, name, ...a) => o[method(o, name)](...a);
+  const shown = () => Array.from(document.querySelectorAll('.gwt-DialogBox')).filter((d) => d.offsetWidth > 0 && getComputedStyle(d).visibility !== 'hidden' && d.querySelectorAll('.topSpace button').length > 1);
+  const I = window.__I = {
+    call, method,
+    dlg: () => shown().pop() || null,
+    boxes: () => (I.dlg() ? Array.from(I.dlg().querySelectorAll('input[type=text]')) : []),
+    texts: () => I.dlg() && I.boxes().map((b) => b.value),
+    checks: () => I.dlg() && Array.from(I.dlg().querySelectorAll('input[type=checkbox]')).map((c) => c.parentElement.textContent.trim() + '=' + c.checked),
+    problem: () => { const p = I.dlg() && I.dlg().querySelector('.dialogProblem'); return p && p.offsetWidth ? p.innerText : ''; },
+    // the last three buttons are Apply, OK, Cancel; a model dialog has no Apply
+    press(name) { if (!I.dlg()) return; const b = Array.from(I.dlg().querySelectorAll('button')); b[b.length - { Apply: 3, OK: 2, Cancel: 1 }[name]].click(); },
+    load(lines) { while (I.dlg()) { const n = shown().length; I.press('Cancel'); if (shown().length === n) break; } C.setSimRunning(false); C.importCircuit('$ 1 0.000005 10 50 5 50\n' + [].concat(lines).join('\n') + '\n', false); C.setSimRunning(false); },
+    open(i = 0) { const e = C.getElements()[i], d = call(e, 'getCircuitDocument'); call(call(d, 'getDialogManager'), 'showEditElementDialog', e); return I.texts(); },
+    type(values) { for (const [i, v] of Object.entries(values)) if (I.boxes()[i]) I.boxes()[i].value = v; },
+    sliders: (e) => call(call(call(e, 'getCircuitDocument'), 'getDialogManager'), 'showSliderDialog', e),
+    line: (i = 0) => C.exportCircuit().split('\n')[i + 1],
+    // loads one element, types, presses OK: the parameters of its line, whether the dialog stayed, its message
+    edit(line, values, press = 'OK') { I.load(line); I.open(); I.type(values); I.press(press); return { params: I.line().split(' ').slice(6), open: !!I.dlg(), problem: I.problem(), texts: I.texts() }; },
+    choose(i) { const c = I.dlg().querySelector('select'); c.selectedIndex = i; c.dispatchEvent(new Event('change', { bubbles: true })); },
+    toggle(name) { Array.from(I.dlg().querySelectorAll('input[type=checkbox]'))[name].click(); },
+  };
+}
+async function scenarioDialogInput(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})()`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1; ${body} })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.abs(b);
+  const R = 'r 200 200 296 200 0 1000', src = (type, max = 5, duty = 0.5) => `v 200 200 200 104 4 ${type} 40 ${max} 0 0 ${duty}`;
+
+  // numbers in every form that can be read
+  for (const [text, value] of [['4.416e-8', 4.416e-8], ['1.5E3', 1500], ['.5e+2', 50], ['2e1k', 20000], ['2k2', 2200], ['1meg', 1e6], ['5m', 0.005], ['47\u00b5', 47e-6], ['10 ohms', 10], ['2k2\u03a9', 2200], ['1 Megohm', 1e6], ['3,3k', 3300], ['0,047', 0.047], ['1,000', 1000], ['12,500.5', 12500.5]]) {
+    const r = await E(`return I.edit(${JSON.stringify(R)}, { 0: ${JSON.stringify(text)} });`);
+    ck('reads_' + text, near(+r.params[0], value) && !r.open, r);
+  }
+  // text that is no number: the dialog stays, tells it, keeps the text and the value
+  for (const text of ['abc', '', '1.2.3', '5 A', '1,5,2', '1e999', '7rms']) {
+    const r = await E(`return I.edit(${JSON.stringify(R)}, { 0: ${JSON.stringify(text)} });`);
+    ck('unreadable_' + text, r.params[0] === '1000' && r.open && r.problem.includes(text) && r.problem.length > text.length + 5 && r.texts[0] === text, r);
+  }
+  const mended = await E(`I.edit(${JSON.stringify(R)}, { 0: 'abc' }); I.type({ 0: '2k' }); I.press('OK'); return [I.line().split(' ')[6], !!I.dlg()];`);
+  ck('mended', mended[0] === '2000' && !mended[1], mended);
+  // the Enter key goes the same way
+  await E(`I.load(${JSON.stringify(R)}); I.open(); I.type({ 0: 'abc' }); I.boxes()[0].focus();`);
+  await s.key('Enter'); await sleep(100);
+  const enter = await E(`const a = [!!I.dlg(), I.dlg() && I.problem()]; if (I.dlg()) { I.type({ 0: '3k' }); I.boxes()[0].focus(); } return a;`);
+  await s.key('Enter'); await sleep(100);
+  const enter2 = await E(`return [!!I.dlg(), I.line().split(' ')[6]];`);
+  ck('enter', enter[0] && enter[1].includes('abc') && !enter2[0] && enter2[1] === '3000', { enter, enter2 });
+  // a value the element refuses or changes: told once, the field shows the value in force
+  const zero = await E(`const a = I.edit('l 200 200 296 200 0 0.5 0', { 0: '0' }); if (I.dlg()) I.press('OK'); return { ...a, after: !!I.dlg(), r: I.edit(${JSON.stringify(R)}, { 0: '0' }) };`);
+  ck('refused', zero.params[0] === '0.5' && zero.open && zero.texts[0] === '500m' && zero.problem.includes('500m') && !zero.after, zero);
+  ck('writtenBack', zero.r.params[0] === '1e-9' && !zero.r.open, zero.r);
+  // a list nobody touched is not handed over: this Zener diode has a model its list does not show
+  const zener = await E(`return I.edit('z 200 200 296 200 2 default', {});`);
+  ck('untouchedList', zener.params[0] === 'default' && !zener.open, zener);
+  const bits = await E(`return I.edit('166 200 200 296 200 0 4', { 0: '3.7' });`);
+  ck('changedByElement', bits.open && bits.texts[0] === '3' && bits.problem.includes('3.7'), bits);
+  // nothing is handed over when one row cannot be read; then all of it
+  const partly = await E(`const a = I.edit(${JSON.stringify(src(1))}, { 0: '7', 2: 'x' }); I.type({ 2: '50' }); I.press('OK'); return { ...a, line: I.line(), after: !!I.dlg() };`);
+  ck('allOrNothing', partly.params[2] === '5' && partly.params[1] === '40' && partly.open && partly.problem.includes('x') && partly.texts[0] === '7' && / 1 50 7 /.test(partly.line) && !partly.after, partly);
+  // the thresholds of a Schmitt trigger depend on each other
+  const schmitt = await E(`return I.edit('183 200 200 296 200 0 0.5 1.66 3.33 5 0', { 1: '5', 0: '4' });`);
+  ck('schmitt', schmitt.params.slice(1, 3).join() === '4,5' && !schmitt.open, schmitt);
+  // Apply keeps the dialog and shows the values in force
+  const applied = await E(`const a = I.edit(${JSON.stringify(R)}, { 0: '2k2' }, 'Apply'); I.press('OK'); return { ...a, after: !!I.dlg() };`);
+  ck('apply', applied.params[0] === '2200' && applied.open && applied.texts[0] === '2.2k' && applied.problem === '' && !applied.after, applied);
+
+  // rms: each waveform by its own factor
+  const S2 = Math.SQRT2, S3 = Math.sqrt(3);
+  for (const [name, type, duty, max] of [['sine', 1, 0.5, 5 * S2], ['square', 2, 0.3, 5], ['triangle', 3, 0.5, 5 * S3], ['sawtooth', 4, 0.5, 5 * S3], ['pulse', 5, 0.25, 10]]) {
+    const r = await E(`const a = I.edit(${JSON.stringify(src(type, 5, duty))}, { 0: '5rms' }); a.shown = I.open()[0]; I.press('Cancel'); return a;`);
+    ck('rms_' + name, near(+r.params[2], max) && !r.open && (type === 5 || type === 2 ? /^(10|5)$/ : /^5rms$/).test(r.shown), r);
+  }
+  const rmsDC = await E(`const a = I.edit(${JSON.stringify(src(0))}, { 0: '5rms' }); I.load(${JSON.stringify(src(0, 7.0710678119))}); a.dc = I.open()[0]; I.load('v 200 200 200 104 0 1 40 5 7.0710678119 0 0.5'); a.offset = I.open()[1]; return a;`);
+  ck('rms_dc', rmsDC.params[2] === '5' && rmsDC.open && !/rms/.test(rmsDC.dc + rmsDC.offset), rmsDC);
+  // the shown "5rms" of a sine is not read again as that of a triangle
+  const wave = await E(`I.load(${JSON.stringify(src(1, 5 * S2))}); const a = [I.open()[0]]; I.choose(3); a.push(I.line().split(' ')[8]); I.load(${JSON.stringify(src(1))}); I.open(); I.type({ 0: '7' }); I.choose(0); a.push(I.line().split(' ')[8], I.texts()[0]); return a;`);
+  ck('waveformChange', wave[0] === '5rms' && near(+wave[1], 5 * S2) && wave[2] === '7' && wave[3] === '7', wave);
+
+  // a checkbox that changes the rows: nothing goes to a row that was another one before
+  const mos = await E(`I.load('f 200 200 264 200 32 1.5 0.02'); I.open(); const a = [I.checks()]; I.type({ 0: '2.5' }); I.toggle(0); a.push(I.checks()); I.toggle(0); a.push(I.checks()); I.press('OK'); a.push(I.line()); return a;`);
+  ck('mosfetRows', /Digital Symbol=false|=false$/.test(mos[1][2]) && mos[1][0].endsWith('false') && mos[2].join() === mos[0].join() && mos[3].split(' ')[6] === '2.5', mos);
+
+  // the slider dialog: an unreadable limit is told, both limits stay
+  const slider = await E(`I.load([${JSON.stringify(R)}, '38 0 F0 0 1 5000 -1 Resistance']); const e = C.getElements()[0]; I.sliders(e);
+    const a = [I.texts()]; I.type({ 0: '10', 1: 'x9' }); I.press('OK'); a.push(!!I.dlg(), I.problem(), C.exportCircuit().split('\\n').find((l) => l.startsWith('38 '))); I.type({ 1: '2,5k' }); I.press('OK'); a.push(!!I.dlg(), C.exportCircuit().split('\\n').find((l) => l.startsWith('38 '))); return a;`);
+  const tick = await E(`I.load(${JSON.stringify(R)}); I.sliders(C.getElements()[0]); const line = () => C.exportCircuit().split('\\n').find((l) => l.startsWith('38 ')) || '', a = [I.texts().length]; I.toggle(0); a.push(I.texts().length); I.type({ 1: '3,3k' }); I.press('OK'); a.push(!!I.dlg(), line());
+    I.sliders(C.getElements()[0]); I.toggle(0); a.push(I.texts().length); I.press('OK'); a.push(line()); return a;`);
+  ck('sliderRows', tick[0] === 0 && tick[1] === 3 && !tick[2] && /^38 0 F1 0 1 3300 -1 \S\S/.test(tick[3]) && tick[4] === 0 && tick[5] === '', tick);
+  // a model dialog: an unreadable value and Cancel leave nothing behind; infinity can be typed as it is shown
+  const model = await E(`I.load('t 200 200 264 200 0 1 0 0 100 default'); I.open(); const before = C.exportCircuit(), b = () => Array.from(I.dlg().querySelectorAll('button')); b()[0].click(); const box = I.boxes(), inf = box.findIndex((x) => x.value === '\u221e');
+    const a = [box.length, inf]; I.type({ 0: 'zzA', 1: '5e-9', 2: 'bad' }); I.press('OK'); a.push(I.problem()); I.press('Cancel'); a.push(C.exportCircuit() === before); while (I.dlg()) I.press('Cancel');
+    I.open(); a.push(/zzA/.test(I.dlg().querySelector('select').innerText)); b()[0].click(); I.type({ 0: 'zzB', [inf]: '100' }); I.press('OK'); a.push(I.line()); const last = () => b()[b().length - 4]; last().click(); a.push(I.boxes()[inf].value); I.type({ [inf]: '\u221e' }); I.press('OK'); a.push(I.problem()); while (I.dlg()) I.press('Cancel'); a.push(C.exportCircuit()); return a;`);
+  ck('modelDialog', model[0] === 13 && model[1] > 0 && model[2].includes('bad') && model[3] && !model[4] && /^32 zzB 0 1e-13 0 0 1.5 0 0 2 1 1 0.01 0 1$/.test(model[5]) && model[6] === '100' && model[7] === '' && /\n32 \S+ 0 1e-13 0 0 1.5 0 0 2 1 1 0 0 1\n/.test(model[8]), model);
+  ck('slider', slider[1] && slider[2].includes('x9') && / 1 5000 /.test(slider[3]) && !slider[4] && / 10 2500 /.test(slider[5]), slider);
+  // context menus stay in the window, with their submenus
+  out.menus = {};
+  const win = await E('return [innerWidth, innerHeight];');
+  const mouse = (type, x, y, extra = {}) => s.cdp.send('Input.dispatchMouseEvent', { type, x, y, ...extra });
+  const popups = () => E(`return Array.from(document.querySelectorAll('.gwt-PopupPanel, .gwt-MenuBarPopup')).filter((p) => p.offsetWidth && p.querySelector('.gwt-MenuBar-vertical')).map((p) => { const b = p.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });`);
+  const rect = await s.call('canvasRect');
+  const inside = (r) => r && r[0] >= 0 && r[1] >= 0 && r[2] <= win[0] && r[3] <= win[1];
+  const closeMenu = async () => { await mouse('mousePressed', rect.x + 5, rect.y + 5, { button: 'left', buttons: 1, clickCount: 1 }); await mouse('mouseReleased', rect.x + 5, rect.y + 5, { button: 'left', clickCount: 1 }); await sleep(120); };
+  await E(`I.load(['v 0 288 0 0 0 0 40 5 0 0 0.5', 'r 0 0 480 0 0 1000', 'r 480 0 480 288 0 1000', 'w 0 288 480 288 0', 'o 1 64 0 4099 5 0.1 0 1']);`); await sleep(250);
+  const view = (await s.call('visibleTab')).view, k = rect.w / view.canvas.width, t = view.transform;
+  const at = (x, y) => [rect.x + (t[0] * x + t[4]) * k, rect.y + (t[3] * y + t[5]) * k];
+  for (const [name, x, y] of [['element', ...at(470, 288)], ['right', ...at(480, 150)], ['empty', rect.x + rect.w - 6, rect.y + 40], ['scope', rect.x + rect.w * 0.5, rect.y + rect.h - 12], ['scopeRight', rect.x + rect.w - 270, rect.y + rect.h - 20]]) {
+    await mouse('mouseMoved', x, y); await sleep(120);
+    await mouse('mousePressed', x, y, { button: 'right', buttons: 2, clickCount: 1 }); await mouse('mouseReleased', x, y, { button: 'right', clickCount: 1 }); await sleep(250);
+    const r = await popups(), m = { at: [Math.round(x), Math.round(y)], r, sub: {} };
+    m.items = await E(`return Array.from(document.querySelectorAll('.gwt-PopupPanel .gwt-MenuItem')).filter((i) => i.offsetWidth).map((i) => { const b = i.getBoundingClientRect(); return [i.innerText.trim().split('\\n')[0], b.x + b.width / 2, b.y + b.height / 2]; });`);
+    for (const [label, ix, iy] of m.items) { await mouse('mouseMoved', ix, iy); await sleep(30); const p = await popups(); if (p.length > 1) m.sub[label] = p[p.length - 1]; }
+    m.size = r[0] && [r[0][2] - r[0][0], r[0][3] - r[0][1]];
+    m.items = m.items.map((i) => i[0]).join('|');
+    out.menus[name] = m;
+    ck('menu_' + name, r.length === 1 && inside(r[0]) && Object.values(m.sub).every(inside), m);
+    await closeMenu(); await closeMenu();
+  }
+  ck('noExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark));
+  await E('delete window.__I;');
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'dialog_input.json'), JSON.stringify(out, null, 2));
+  report('EIC.dialog_input', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -11070,7 +11205,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -11114,7 +11249,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

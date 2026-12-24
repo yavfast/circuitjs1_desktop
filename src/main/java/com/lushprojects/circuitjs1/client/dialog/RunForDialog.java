@@ -90,7 +90,7 @@ public class RunForDialog extends Dialog {
     }
 
     @Override
-    void apply() {
+    boolean apply() {
         String text = spanBox.getText().trim();
         Double span = UnitValues.parse(text, "s");
         String message = span == null || span <= 0 ? "Enter a time greater than 0, e.g. 100 ms." : starter.start(text, span);
@@ -99,5 +99,6 @@ public class RunForDialog extends Dialog {
         } else {
             messageLabel.setText(Locale.LS(message));
         }
+        return message == null;
     }
 }

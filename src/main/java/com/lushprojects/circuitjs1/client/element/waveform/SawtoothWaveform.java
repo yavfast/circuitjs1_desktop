@@ -41,8 +41,13 @@ public class SawtoothWaveform extends Waveform {
     }
 
     @Override
+    public double getRmsFactor() {
+        return 1 / Math.sqrt(3);
+    }
+
+    @Override
     public EditInfo getEditInfo(VoltageElm elm, int n) {
-        if (n == 0) return new EditInfo("Max Voltage", maxVoltage, -20, 20, "V");
+        if (n == 0) return new EditInfo("Max Voltage", maxVoltage, -20, 20, "V").setRmsFactor(getRmsFactor());
         if (n == 2) return new EditInfo("DC Offset (V)", bias, -20, 20, "V");
         if (n == 3) return new EditInfo("Frequency (Hz)", frequency, 4, 500, "Hz");
         if (n == 4) return new EditInfo("Phase Offset (degrees)", phaseShift * 180 / Math.PI, -180, 180).setDimensionless();

@@ -79,6 +79,7 @@ Invariants:
 | `applyJsonProperties(Map)` | mirror | JSON import |
 | `copyFrom(Waveform)` | copies 7 shared fields | Type-change preservation |
 | `getJsonRailTypeName()` | `"Rail"` | AC→`ACRail`, Square→`SquareRail`, Var→`VariableRail` |
+| `getRmsFactor()` | 0 (no RMS row) | RMS without the offset by the amplitude: sine 1/√2, triangle and sawtooth 1/√3, square 1, pulse √duty; used by the Max Voltage row |
 | `isDC()` | false | DC short-circuits stamp path |
 | `isPulse()` | false | Type-change duty-cycle handling |
 | `stamp(VoltageElm)` | free voltage source between node 0 and 1 | DC overrides with pinned value |
@@ -222,3 +223,4 @@ Stamp done once with fixed value; `doStep` skipped via `isDC()` guard.
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-09-30 | `VarWaveform` removed (dead); SP_WFM_04_02 kept as a tombstone. |
 | 2026-12-24 | §03_04: a frequency change keeps the phase and has a limit again, as in the original program (lost when the waveforms became classes). |
+| 2026-12-24 | §02_02: `getRmsFactor()`; the dialog no longer takes "rms" as a sine's for every waveform. |

@@ -3,7 +3,7 @@
 > **Code:** SP_MEN
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_MEN](./menus-actions.concept.md)
 > **Depends on specs:** SP_UTL, SP_DRT, SP_IOF, SP_DOC, [SP_EDI](./canvas-editor.sp.md)
@@ -81,6 +81,10 @@ Processing logic:
 
 Emits the `$` header line: `dots`, `smallGrid`, `!volts`, `power`, `!showValues`, `autoTimeStep` flags, plus `maxTimeStep`, `iterCount`, `current`, `voltageRange`, `power`, `minTimeStep`. Uses `CircuitElm.dumpValues`.
 
+### 02_04. Context menus  {#SP_MEN_02_04}
+
+`doPopupMenu` opens the menu of a docked scope, an element, a scope element or the empty canvas at the mouse, one at a time (`showContextPanel`). It is measured first and moved left and up so that all of it is in the window; the menu of the empty canvas also leaves room for its submenus (400 × 450 px).
+
 ## 03. Validation Rules  {#SP_MEN_03}
 
 - Menu + item values must be interned string literals (enforced by convention; breaks silently otherwise).
@@ -127,3 +131,4 @@ Emits the `$` header line: `dots`, `smallGrid`, `!volts`, `power`, `!showValues`
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-23 | §02_01: printing waits for the picture. |
+| 2026-12-24 | §02_04: a context menu is moved into the window. |

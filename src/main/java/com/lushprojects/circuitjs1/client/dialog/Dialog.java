@@ -10,10 +10,13 @@ import com.google.gwt.event.logical.shared.ResizeHandler;
 import com.google.gwt.user.client.Event;
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.DialogBox;
+import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.Widget;
 import com.lushprojects.circuitjs1.client.OptionsManager;
+import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class Dialog extends DialogBox {
@@ -32,6 +35,8 @@ public class Dialog extends DialogBox {
     private static final Set<Dialog> showingDialogs = new HashSet<>();
 
     boolean closeOnEnter;
+    /** What the dialog could not take over; a dialog with number fields adds it above its buttons. */
+    final Label problemLabel = new Label();
     boolean positionRestored = false;
 
     private boolean positionExplicitlySet = false;
@@ -54,6 +59,8 @@ public class Dialog extends DialogBox {
     public Dialog(boolean autoHide, boolean modal) {
         super(autoHide, modal);
         closeOnEnter = true;
+        problemLabel.setStyleName("dialogProblem");
+        problemLabel.setVisible(false);
         loadPosition();
         loadCollapsedState();
     }
@@ -114,14 +121,32 @@ public class Dialog extends DialogBox {
     }
 
     public void enterPressed() {
-        if (closeOnEnter) {
-            apply();
+        if (closeOnEnter && apply()) {
             closeDialog();
         }
     }
 
-    void apply() {
-        // Can be overridden by subclasses
+    /**
+     * Takes over what was typed.
+     *
+     * @return false when something was not taken over: the dialog tells it and stays open
+     */
+    boolean apply() {
+        return true;
+    }
+
+    /** [SP_EIC_02_07] Shows a line for each problem, or nothing for an empty list, which gives true. */
+    boolean showProblems(List<String> problems) {
+        problemLabel.setText(String.join("\n", problems));
+        problemLabel.setVisible(!problems.isEmpty());
+        if (!problems.isEmpty()) {
+            Scheduler.get().scheduleDeferred(this::clampIntoViewport);
+        }
+        return problems.isEmpty();
+    }
+
+    static String unreadable(EditInfo ei, String text) {
+        return ei.getPlainName() + ": \u201c" + text + "\u201d " + Locale.LS("is not a number");
     }
 
     protected String getOptionPrefix() {

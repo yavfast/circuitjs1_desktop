@@ -106,7 +106,7 @@ public class SearchDialog extends Dialog {
         textBox.setFocus(true);
     }
 
-    void apply() {
+    boolean apply() {
         String s = listBox.getSelectedItemText();
 
         int i;
@@ -119,6 +119,7 @@ public class SearchDialog extends Dialog {
         }
 
         closeDialog();
+        return true;
     }
 
     void search() {

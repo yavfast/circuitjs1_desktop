@@ -127,6 +127,7 @@
 
 - **Return trigger:** after the first wave of fixes, or the next change to `EditDialog`.
 - **Relevant docs:** [C_DIN](../../docs/dialog-info.concept.md) · [C_EIC](../../docs/edit-info-contract.concept.md) · [C_WFM](../../docs/waveforms.concept.md)
+- **Status note:** done on 2026-12-24 in [task_20261224_153357_edit-dialog-input](../tasks/task_20261224_153357_edit-dialog-input.md) ([SP_EIC_02_02](../../docs/edit-info-contract.sp.md#SP_EIC_02_02)). Also fixed there: `3,3k` was read as 33k, and OK handed over lists nobody had touched. The scope properties dialog still ignores what it cannot read.
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

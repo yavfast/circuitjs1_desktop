@@ -1396,3 +1396,5 @@
 "Replace it?"="Замінити її?"
 "Its copy saved across sessions will be deleted."="Її копію, збережену між сеансами, буде видалено."
 "This name belongs to a built-in model:"="Цю назву має вбудована модель:"
+"is not a number"="не є числом"
+"is not possible here, the value is"="тут неможливо, значення —"

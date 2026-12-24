@@ -12,6 +12,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20261224_153357_edit-dialog-input](tasks/task_20261224_153357_edit-dialog-input.md) — what a dialog does with the typed text | fix → review | 2026-12-24 | main | numbers are read in every usual form; what cannot be read or is refused is told and keeps the dialog open; not run in NW.js |
 | [task_20261224_151300_drag-and-selection](tasks/task_20261224_151300_drag-and-selection.md) — what a mouse gesture takes and when it ends | fix → review | 2026-12-24 | main | a drag ends with its button wherever it is released, takes only what was under the press, and never lays an element exactly on another; not run in NW.js |
 | [task_20261224_144800_subcircuit-inner](tasks/task_20261224_144800_subcircuit-inner.md) — elements and pins of subcircuits | fix → review | 2026-12-24 | main | every element type works inside a subcircuit as alone; several pins may share an inner node, each with its own current; not run in NW.js |
 | [task_20261224_140547_build-settings](tasks/task_20261224_140547_build-settings.md) — build settings and GWT 2.13.1 | plan → verify | 2026-12-24 | main | GWT 2.13.1; one compiled script of 13.7 MB (was two of 18 MB); no WAR and nothing installed into `~/.m2`; two build variants, web and Linux x64 desktop; `npm run package`; the old AI memory system and unused build files removed |

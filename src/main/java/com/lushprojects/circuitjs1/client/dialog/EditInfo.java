@@ -48,6 +48,13 @@ public class EditInfo {
     public double minVal, maxVal;
     public boolean isColor = false;
     public String unit;
+    /** The RMS value of the wave by its amplitude; not 0 on a row that takes and shows "rms" values. */
+    public double rmsFactor;
+    boolean canBeInfinite;
+    /** The text the dialog put into {@link #textf}: another one was typed by the user. */
+    String shownText;
+    /** The entry of {@link #choice} the element has: a list nobody touched may show another one than the element uses. */
+    int shownChoice;
 
     // for slider dialog
     public TextBox minBox, maxBox, labelBox;
@@ -86,6 +93,50 @@ public class EditInfo {
     public EditInfo setDimensionless() {
         dimensionless = true;
         return this;
+    }
+
+    /** The number may be infinite, typed as it is shown. */
+    public EditInfo allowInfinite() {
+        canBeInfinite = true;
+        return this;
+    }
+
+    public EditInfo setRmsFactor(double factor) {
+        rmsFactor = factor;
+        return this;
+    }
+
+    /** Whether the row is a text box with a number. */
+    boolean isNumber() {
+        return text == null && choice == null && checkbox == null && button == null && textArea == null && widget == null;
+    }
+
+    /** The unit of the number, {@link #unit} or the one in the label, "Capacitance (F)"; null for one that reads as a prefix. */
+    String getUnit() {
+        String u = unit;
+        if (u == null && name.endsWith(")")) {
+            u = name.substring(name.lastIndexOf('(') + 1, name.length() - 1);
+        }
+        if (u == null || u.isEmpty() || "fpnumkKMGT".contains(u)) {
+            return null;
+        }
+        switch (u) {
+            case "ohms":
+            case "Ohms":
+            case "\u03a9":
+                return "Ohm";
+            case "volts":
+                return "V";
+            case "amps":
+                return "A";
+            default:
+                return u;
+        }
+    }
+
+    /** The label for a message: localised, without the tags of a link. */
+    String getPlainName() {
+        return Locale.LS(name).replaceAll("<[^>]*>", "");
     }
 
     public EditInfo disallowSliders() {

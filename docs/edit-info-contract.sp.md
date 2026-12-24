@@ -67,6 +67,8 @@ public interface Editable {
 | `fromSlider` | `boolean` | Set by `Adjustable`: `setEditValue` must not open a question. |
 | `minVal` / `maxVal` | `double` | Numeric range; seeds slider min/max. |
 | `isColor` | `boolean` | HTML5 color picker. |
+| `rmsFactor` | `double` | RMS value of the wave by its amplitude; not 0 on the rows that take and show "rms" values ([SP_WFM_02_02](./waveforms.sp.md#SP_WFM_02_02)). |
+| `shownText`, `shownChoice` | `String`, `int` | Kept by the dialog: what it put into the box or list, to tell what the user changed. |
 | `unit` | `String` | Suffix (`"Ω"`, `"V"`, `"Hz"`, …). |
 | `minBox` / `maxBox` / `labelBox` | `TextBox` | Used only by `SliderDialog`. |
 
@@ -175,39 +177,53 @@ FUNCTION buildDialog():
 
 Processing:
 ```
+typed(i): row i is a number AND its text differs from the shown one
+read all typed rows by parseUnits
+    a text that cannot be read: problem "is not a number"; the row is skipped, the text stays in the box
+IF a problem AND NOT called after a change of the rows (02_03): RETURN false   # nothing is handed over
 FOR i = 0..einfocount:
-    ei = einfos[i]
-    IF ei.textf != null AND ei.text == null:
-        TRY: ei.value = parseUnits(ei)
-        CATCH ParseException: continue   # silent, keep old
-    IF ei.button != null: continue
+    skip a button, an untouched list, an unreadable number
+    IF called after a change of the rows AND the element's row i is another one now: skip
     elm.setEditValue(i, ei)
-    IF the element changed the entered number in ei.value: ei.textf shows ei.value
-    IF elm instanceof CircuitElm:
-        adj = adjustableManager.findAdjustable(elm, i)
-        IF adj != null: adj.setSliderValue(ei.value)
+FOR each number row handed over:          # after all: a row can depend on a later one
+    now = elm.getEditInfo(i)
+    IF typed(i) AND the element did not change ei.value itself AND now has another value (by more than 0.1 %):
+        problem "is not possible here, the value is …"
+    ei.value = now.value; the box shows it
+    IF elm instanceof CircuitElm AND a slider is bound to (elm, i): adj.setSliderValue(ei.value)
 cframe.setUnsavedChanges(true)
 cframe.needAnalyze()
+RETURN showProblems(problems)       # true: nothing to tell
 ```
+
+All readable rows are applied, or none: Cancel after a refused OK leaves nothing behind, also in the dialog of a shared model. An element that writes the value it keeps into `ei.value` (a frequency limit, 0 as the smallest resistance) has no message for it. An RMS value of a pulse is converted with the duty cycle the source had before the edit.
 
 ### 02_03. EditDialog.itemStateChanged  {#SP_EIC_02_03}
 
 ```
 FOR i matching event source widget:
     IF ei.button != null AND !ei.newDialog AND !applied:
-        apply(); applied = true
+        IF !apply(): return
+        applied = true
     elm.setEditValue(i, ei)
     IF ei.newDialog: changed = true
 cframe.needAnalyze()
 IF changed:
-    IF !applied: apply()
+    IF !applied: apply the readable rows that are still the same ones (same kind; a checkbox: same label)
     clearDialog()    # remove widgets above buttonBar
     buildDialog()    # full re-query from n=0
 ```
 
 ### 02_04. EditDialog.parseUnits(String)  {#SP_EIC_02_04}
 
-SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2k` → collapse `meg` to `M` → read suffix char (`fFpPnNuUmkMGg`) and apply multiplier (lowercase `m` = milli; uppercase `M` = mega) → parse remainder with `noCommaFormat`. Throws `ParseException` on bad input.
+`parseUnits(EditInfo, String)` takes `rms` at the end off when the row has an `rmsFactor` (value / factor) and reads the rest by `UnitValues.parseTyped(text, unit)`, which adds to the strict parser of [SP_AGA_03_03](./agent-api.sp.md#SP_AGA_03_03) the habits of typing:
+
+- `2k2`, `1meg`, prefixes `P N U F g` in the other case; lowercase `m` = milli, uppercase `M` = mega; `µ` in both code points;
+- an exponent, `4.416e-8`, also before a prefix;
+- a decimal comma, `3,3k`; commas before every group of three digits separate thousands (`1,000`; not after a leading 0);
+- the unit of the row in any case, `10uf`, `5 ohms` (not `1mhz`, which would be a thousandth of a hertz): `EditInfo.unit` or the one in brackets in the label, unless it reads as a prefix.
+
+`∞` is read on a row that shows it (`allowInfinite()`: Early voltages and roll-off currents). Anything else throws `NumberFormatException`.
 
 ### 02_05. EditInfo factories/fluent  {#SP_EIC_02_05}
 
@@ -228,16 +244,22 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 | `show()` | super+register+defer position/collapse | Attach to DOM. A dialog that its owner did not place and that has no stored position is centred. |
 | `hide(boolean)` | save collapse+unregister | Detach. The position is not saved here. |
 | `closeDialog()` | wraps `hide()` | Convenience. |
-| `apply()` | no-op | Subclass commits. |
-| `enterPressed()` | if closeOnEnter: apply+close | Enter key hook. |
+| `apply()` | returns true | Subclass commits; false: something was not taken over, the dialog stays open. |
+| `enterPressed()` | if closeOnEnter and `apply()`: close | Enter key hook. |
 | `getOptionPrefix()` | `null` | Subclass returns storage key; `null` disables persistence. |
 | `endDragging(MouseUpEvent)` | if moved: clamp + re-anchor + savePosition | Drag-release: the only place that stores a position; a click on the caption without movement stores nothing. From then on `isPositionRestored()` is true, so the owner's default placement leaves the dialog alone. |
+
+### 02_07. Problems  {#SP_EIC_02_07}
+
+`Dialog.showProblems(list)` shows a red line for each value that was not taken over as typed, above the buttons, and is true for an empty list. `EditDialog` (with the diode and transistor model dialogs) and `SliderDialog` use it: OK and Enter close the dialog only without problems. An unreadable text in any row holds back all of them. The slider dialog keeps both limits when one of them cannot be read. After a refused value the box shows the value in force, so a second OK closes; an unreadable text stays in the box.
+
+The scope properties dialog applies on closing and still ignores what it cannot read.
 
 ## 03. Validation Rules  {#SP_EIC_03}
 
 ### 03_01. Input Validation  {#SP_EIC_03_01}
 
-- `EditDialog.parseUnits` throws `ParseException`; `apply()` silently discards.
+- `EditDialog.parseUnits` throws `NumberFormatException`; `apply()` tells the user ([02_07](#SP_EIC_02_07)).
 - `EditDialog.einfos[10]` has a hard cap — no bounds guard in `buildDialog`'s `for(i=0;;i++)` loop; owner returning non-null ≥ 10 throws AIOOBE.
 - `getEditInfo(n)` return `null` = terminator; no alternative length query.
 - `setEditValue(n, ei)` is always called with the same `ei` that `getEditInfo(n)` returned.
@@ -322,7 +344,9 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 | Case | Input | Behaviour |
 |------|-------|-----------|
 | Owner returns 11+ rows | — | AIOOBE on `einfos[10]` write |
-| Parse failure | `"abc"` | silent, old value kept |
+| Parse failure | `"abc"` | told, old value kept, the dialog stays |
+| Refused value | inductance `0` | told, the box shows the value in force |
+| Amplitude of a triangle | `5rms` | 5·√3 |
 | TextArea added | any row | `closeOnEnter=false` sticky for dialog life |
 | Two loadFile rows | two SRAMLoadFile in one dialog | shared element id → `document.getElementById` returns first |
 | Dialog w/ no `getOptionPrefix` | — | position/collapse not persisted |
@@ -344,3 +368,4 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-23 | §02_06, §03, §05: a dialog position is stored only after a drag; a stored `0,0` is ignored; an unplaced dialog is centred. |
 | 2026-12-24 | `fromSlider`; an element may write the value it keeps back into `EditInfo.value`, and the dialog shows it after Apply; a value in Hz is not shown as "rms". |
+| 2026-12-24 | §02_02–02_04, new §02_07: numbers in every usual form (small `e`, decimal comma, unit); unreadable, refused and changed values are told and keep the dialog open; rows nobody touched give no message and an untouched list is not handed over; after a checkbox or list that changes the rows nothing goes to a row that was another one; "rms" by the waveform (`rmsFactor`). |

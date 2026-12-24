@@ -102,6 +102,61 @@ public final class UnitValues {
         return Double.isNaN(d) || Double.isInfinite(d) ? null : d;
     }
 
+    /**
+     * [SP_EIC_02_04] The number a person typed into a dialog: {@link #parse} and the habits of
+     * writing it - {@code 2k2}, {@code 1meg}, a prefix or the unit in the other case ({@code 10UF},
+     * {@code 5 ohms}), a decimal comma ({@code 3,3k}). A comma before each group of three digits
+     * separates thousands.
+     *
+     * @return the finite value, or null when the text cannot be read as one number
+     */
+    public static Double parseTyped(String text, String unit) {
+        String s = text.trim().replace('\u00b5', 'u');
+        if (s.matches("[-+]?[1-9][0-9]{0,2}(,[0-9]{3})+([^0-9,].*)?")) {
+            s = s.replace(",", "");
+        } else if (s.indexOf('.') < 0 && s.indexOf(',') == s.lastIndexOf(',')) {
+            s = s.replace(',', '.');
+        }
+        s = s.replaceAll("^([-+]?[0-9]+)([pPnNuUmMkKgG])([0-9]+)([^0-9]*)$", "$1.$3$2$4");
+        s = s.replaceAll("[mM][eE][gG]", "M");
+        Double value = parse(s, unit);
+        if (value != null) {
+            return value;
+        }
+        String number = withoutUnit(s, unit);
+        if (number == null) {
+            return parseAnyCase(s);
+        }
+        // "1mhz" is meant as megahertz: not to be read as the thousandth of a hertz
+        return "Hz".equals(unit) && number.endsWith("m") ? null : parseAnyCase(number);
+    }
+
+    /** The text without the unit at its end in whatever case, or null when there is none. */
+    private static String withoutUnit(String s, String unit) {
+        String lower = s.toLowerCase();
+        for (String u : "Ohm".equals(unit) ? new String[] { "ohms", "ohm", "\u03c9" } : unit == null ? new String[0] : new String[] { unit.toLowerCase() }) {
+            if (lower.endsWith(u)) {
+                return s.substring(0, s.length() - u.length()).trim();
+            }
+        }
+        return null;
+    }
+
+    /** Reads a number without a unit; the prefixes with one meaning may be in the other case. */
+    private static Double parseAnyCase(String s) {
+        Double value = parse(s, null);
+        if (value == null && !s.isEmpty()) {
+            int last = s.length() - 1;
+            char c = s.charAt(last);
+            if ("PNUF".indexOf(c) >= 0) {
+                value = parse(s.substring(0, last) + Character.toLowerCase(c), null);
+            } else if (c == 'g') {
+                value = parse(s.substring(0, last) + 'G', null);
+            }
+        }
+        return value;
+    }
+
     private static boolean matchesUnit(String s, String unit) {
         if (unit == null) {
             return false;

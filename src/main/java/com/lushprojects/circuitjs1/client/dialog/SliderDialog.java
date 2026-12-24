@@ -42,6 +42,9 @@ import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
+import java.util.ArrayList;
+import java.util.List;
+
 // class EditDialog extends Dialog implements AdjustmentListener, ActionListener, ItemListener {
 public class SliderDialog extends Dialog {
     CircuitElm elm;
@@ -68,6 +71,7 @@ public class SliderDialog extends Dialog {
         hp.setWidth("100%");
         hp.setHorizontalAlignment(HasHorizontalAlignment.ALIGN_LEFT);
         hp.setStyleName("topSpace");
+        vp.add(problemLabel);
         vp.add(hp);
         hp.add(applyButton = new Button(Locale.LS("Apply")));
         applyButton.addClickHandler(new ClickHandler() {
@@ -78,8 +82,8 @@ public class SliderDialog extends Dialog {
         hp.add(okButton = new Button(Locale.LS("OK")));
         okButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                apply();
-                closeDialog();
+                if (apply())
+                    closeDialog();
             }
         });
         hp.setHorizontalAlignment(HasHorizontalAlignment.ALIGN_RIGHT);
@@ -105,7 +109,7 @@ public class SliderDialog extends Dialog {
                 continue;
             Adjustable adj = findAdjustable(i);
             String name = Locale.LS(ei.name);
-            idx = vp.getWidgetIndex(hp);
+            idx = vp.getWidgetIndex(problemLabel);
 
             // remove HTML
             name = name.replaceAll("<[^>]*>", "");
@@ -168,7 +172,8 @@ public class SliderDialog extends Dialog {
         return adjustableManager.findAdjustable(elm, item);
     }
 
-    void apply() {
+    boolean apply() {
+        List<String> problems = new ArrayList<>();
         int i;
         for (i = 0; i != einfocount; i++) {
             Adjustable adj = findAdjustable(i);
@@ -182,16 +187,33 @@ public class SliderDialog extends Dialog {
                 CirSim.console("slidertext " + adj.sliderText + " " + ei.labelBox);
                 if (adj.label != null)
                     adj.label.setText(adj.sliderText);
-                double d = EditDialog.parseUnits(ei.minBox.getText());
-                adj.minValue = d;
-                d = EditDialog.parseUnits(ei.maxBox.getText());
-                adj.maxValue = d;
-                adj.setSliderValue(ei.value);
+                Double min = readLimit(ei, ei.minBox, adj.minValue, problems);
+                Double max = readLimit(ei, ei.maxBox, adj.maxValue, problems);
+                if (min != null && max != null) {
+                    adj.minValue = min;
+                    adj.maxValue = max;
+                    adj.setSliderValue(ei.value);
+                }
             } catch (Exception e) {
                 CirSim.console(e.toString());
             }
         }
         sim.setUnsavedChanges(true);
+        return showProblems(problems);
+    }
+
+    /** The limit in the box, the present one when nobody touched it, or null when it is not a number. */
+    private static Double readLimit(EditInfo ei, TextBox box, double present, List<String> problems) {
+        String text = box.getText();
+        if (text.equals(EditDialog.unitString(ei, present))) {
+            return present;
+        }
+        try {
+            return EditDialog.parseUnits(ei, text);
+        } catch (NumberFormatException e) {
+            problems.add(unreadable(ei, text));
+            return null;
+        }
     }
 
     public void itemStateChanged(GwtEvent<?> e) {
@@ -251,7 +273,7 @@ public class SliderDialog extends Dialog {
     }
 
     public void clearDialog() {
-        while (vp.getWidget(0) != hp)
+        while (vp.getWidget(0) != problemLabel)
             vp.remove(0);
     }
 }

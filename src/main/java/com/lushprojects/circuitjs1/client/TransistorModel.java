@@ -223,12 +223,12 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
         }
         if (n == 1) return new EditInfo("Transport Saturation Current (IS)", satCur);
         if (n == 2) return new EditInfo("Reverse Beta (BR)", betaR);
-        if (n == 3) return new EditInfo("Forward Early Voltage (VAF)", 1 / invEarlyVoltF);
-        if (n == 4) return new EditInfo("Reverse Early Voltage (VAR)", 1 / invEarlyVoltR);
+        if (n == 3) return new EditInfo("Forward Early Voltage (VAF)", 1 / invEarlyVoltF).allowInfinite();
+        if (n == 4) return new EditInfo("Reverse Early Voltage (VAR)", 1 / invEarlyVoltR).allowInfinite();
         if (n == 5)
-            return new EditInfo("Corner For Forward Beta High Current Roll-Off (IKF)", 1 / invRollOffF);
+            return new EditInfo("Corner For Forward Beta High Current Roll-Off (IKF)", 1 / invRollOffF).allowInfinite();
         if (n == 6)
-            return new EditInfo("Corner For Reverse Beta High Current Roll-Off (IKR)", 1 / invRollOffR);
+            return new EditInfo("Corner For Reverse Beta High Current Roll-Off (IKR)", 1 / invRollOffR).allowInfinite();
         if (n == 7)
             return new EditInfo("Forward Current Emission Coefficient (NF)", emissionCoeffF);
         if (n == 8)

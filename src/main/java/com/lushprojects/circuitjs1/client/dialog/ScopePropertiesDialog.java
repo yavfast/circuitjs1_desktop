@@ -914,7 +914,7 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         }
     }
 
-    void apply() {
+    boolean apply() {
         String label = labelTextBox.getText();
         if (label.length() == 0)
             label = null;
@@ -930,6 +930,7 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         }
 
         applyTriggerHistory();
+        return true;
     }
 
     void applyTriggerHistory() {

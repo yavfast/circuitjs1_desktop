@@ -320,7 +320,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
                 emissionCoefficient = ei.value;
         }
         if (n == 4)
-            breakdownVoltage = Math.abs(ei.value);
+            breakdownVoltage = ei.value = Math.abs(ei.value);
         updateModel();
         if (circuitDocument != null) {
             circuitDocument.simulator.updateModels();

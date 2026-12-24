@@ -854,7 +854,6 @@ public class MenuManager extends BaseCirSimDelegate {
         ScopeManager scopeManager = scopeManager();
         scopeManager.menuScope = -1;
         menuPlot = -1;
-        int x, y;
 
         if (scopeManager.scopeSelected != -1) {
             CirSim.console("Scope selected: " + scopeManager.scopeSelected);
@@ -866,15 +865,7 @@ public class MenuManager extends BaseCirSimDelegate {
                         scopeManager.canUnstackScope(scopeManager.scopeSelected),
                         scopeManager.scopes[scopeManager.scopeSelected]);
 
-                if (contextPanel != null && contextPanel.isShowing()) {
-                    contextPanel.hide();
-                }
-
-                contextPanel = new PopupPanel(true);
-                contextPanel.add(scopePopupMenu.getMenuBar());
-                y = Math.max(0, Math.min(menuClientY, renderer().canvasHeight - 160));
-                contextPanel.setPopupPosition(menuClientX, y);
-                contextPanel.show();
+                showContextPanel(scopePopupMenu.getMenuBar(), menuClientX, menuClientY);
                 CirSim.console("Scope popup menu shown");
             } else {
                 CirSim.console("Scope cannot show menu");
@@ -916,15 +907,7 @@ public class MenuManager extends BaseCirSimDelegate {
                 elmFlipYMenuItem.setEnabled(canFlipY);
                 elmFlipXYMenuItem.setEnabled(canFlipXY);
 
-                // Закриваємо попереднє контекстне меню, якщо воно існує
-                if (contextPanel != null && contextPanel.isShowing()) {
-                    contextPanel.hide();
-                }
-
-                contextPanel = new PopupPanel(true);
-                contextPanel.add(elmMenuBar);
-                contextPanel.setPopupPosition(menuClientX, menuClientY);
-                contextPanel.show();
+                showContextPanel(elmMenuBar, menuClientX, menuClientY);
                 CirSim.console("Element popup menu shown");
             } else {
                 ScopeElm s = (ScopeElm) mouseElm;
@@ -932,15 +915,7 @@ public class MenuManager extends BaseCirSimDelegate {
                     menuPlot = s.elmScope.selectedPlot;
                     scopePopupMenu.doScopePopupChecks(true, false, false, false, s.elmScope);
 
-                    // Закриваємо попереднє контекстне меню, якщо воно існує
-                    if (contextPanel != null && contextPanel.isShowing()) {
-                        contextPanel.hide();
-                    }
-
-                    contextPanel = new PopupPanel(true);
-                    contextPanel.add(scopePopupMenu.getMenuBar());
-                    contextPanel.setPopupPosition(menuClientX, menuClientY);
-                    contextPanel.show();
+                    showContextPanel(scopePopupMenu.getMenuBar(), menuClientX, menuClientY);
                     CirSim.console("ScopeElm popup menu shown");
                 } else {
                     CirSim.console("ScopeElm cannot show menu");
@@ -950,18 +925,24 @@ public class MenuManager extends BaseCirSimDelegate {
             CirSim.console("Main popup menu");
             doMainMenuChecks();
 
-            if (contextPanel != null && contextPanel.isShowing()) {
-                contextPanel.hide();
-            }
-
-            contextPanel = new PopupPanel(true);
-            contextPanel.add(mainMenuBar);
-            x = Math.max(0, Math.min(menuClientX, renderer().canvasWidth - 400));
-            y = Math.max(0, Math.min(menuClientY, renderer().canvasHeight - 450));
-            contextPanel.setPopupPosition(x, y);
-            contextPanel.show();
-            CirSim.console("Main popup menu shown at: " + x + ", " + y);
+            // leaves room for the submenus
+            showContextPanel(mainMenuBar, Math.min(menuClientX, renderer().canvasWidth - 400),
+                    Math.min(menuClientY, renderer().canvasHeight - 450));
+            CirSim.console("Main popup menu shown");
         }
+    }
+
+    /** [SP_MEN_02_04] Opens a context menu at a point of the window, moved so that all of it is visible. */
+    private void showContextPanel(MenuBar menu, int x, int y) {
+        if (contextPanel != null && contextPanel.isShowing()) {
+            contextPanel.hide();
+        }
+        PopupPanel panel = contextPanel = new PopupPanel(true);
+        panel.add(menu);
+        // the width is rounded: a menu with less room than it needs would wrap and grow
+        panel.setPopupPositionAndShow((width, height) -> panel.setPopupPosition(
+                Math.max(0, Math.min(x, Window.getClientWidth() - width - 1)),
+                Math.max(0, Math.min(y, Window.getClientHeight() - height))));
     }
 
     static int lastSubcircuitMenuUpdate;

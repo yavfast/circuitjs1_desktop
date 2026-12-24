@@ -71,6 +71,11 @@ public abstract class Waveform {
 
     public abstract void setEditValue(VoltageElm elm, int n, EditInfo ei);
 
+    /** [SP_WFM_02_02] The RMS value of the wave without its offset by its amplitude; 0 when it has none. */
+    public double getRmsFactor() {
+        return 0;
+    }
+
     public abstract String getJsonTypeName();
 
     public void getJsonProperties(VoltageElm elm, java.util.Map<String, Object> props) {

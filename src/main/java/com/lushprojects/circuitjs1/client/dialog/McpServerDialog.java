@@ -167,8 +167,9 @@ public class McpServerDialog extends Dialog {
     }
 
     @Override
-    void apply() {
+    boolean apply() {
         save();
+        return true;
     }
 
     /** Shows the current status; also run on every status change while the dialog is shown. */

@@ -154,6 +154,8 @@ public class ResistorElm extends CircuitElm {
 
     public void setEditValue(int n, EditInfo ei) {
         resistance = (ei.value <= 0) ? 1e-9 : ei.value;
+        if (ei.value == 0)
+            ei.value = resistance; // 0 stands for the smallest resistance and needs no message
     }
 
     public int getShortcut() {
