@@ -236,6 +236,7 @@ public class CircuitDocument {
     /** Starts a new content lifetime ([SP_AGA_04_03]): all ID counters reset. */
     public void resetElementIds() {
         elementIdRegistry.reset();
+        drawFailures.clear();
     }
 
     /**
@@ -636,6 +637,14 @@ public class CircuitDocument {
             // a run stops a paused document ("Run for"): the tab and the toolbar learn of the error too
             notifyStateChanged();
         }
+    }
+
+    /** Elements (by ID) and parts of the frame that threw while they were drawn ([SP_EDI_02_04]). */
+    private final Set<String> drawFailures = new HashSet<>();
+
+    /** @return true the first time {@code what} fails since the content of the document was replaced */
+    boolean noteDrawFailure(String what) {
+        return drawFailures.add(what);
     }
 
     public void clearError() {

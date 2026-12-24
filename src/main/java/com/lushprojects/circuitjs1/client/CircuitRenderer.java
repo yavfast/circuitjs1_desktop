@@ -13,6 +13,7 @@ import com.lushprojects.circuitjs1.client.run.UserRun;
 import com.lushprojects.circuitjs1.client.util.Locale;
 import com.lushprojects.circuitjs1.client.util.PerfMonitor;
 
+import com.google.gwt.core.client.GWT;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -203,8 +204,11 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         if (!needsRepaint) {
             needsRepaint = true;
             Scheduler.get().scheduleDeferred(() -> {
-                render();
-                needsRepaint = false;
+                try {
+                    render();
+                } finally {
+                    needsRepaint = false; // also after a failure, or the canvas would stay frozen
+                }
             });
         }
     }
@@ -217,6 +221,87 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         frameCount = 0;
         framesPerSecond = 0;
         stepsPerSecond = 0;
+        speedMeter.reset();
+    }
+
+    /** The measured speed of the free-running simulation, shown beside the time. */
+    private final SpeedMeter speedMeter = new SpeedMeter();
+
+    /**
+     * [SP_EDI_02_04] Draws one part of a frame. When it throws, the rest of the frame is drawn all
+     * the same: the state of the graphics goes back to the one before the part.
+     */
+    private void drawPart(Graphics graphics, String part, Runnable drawing) {
+        int saveDepth = graphics.getSaveDepth();
+        graphics.save();
+        try {
+            drawing.run();
+        } catch (Exception e) {
+            reportDrawFailure(part, e);
+        } finally {
+            graphics.restoreTo(saveDepth);
+        }
+    }
+
+    /**
+     * Draws elements in their order; {@code last} (may be null) after all of them, in red. An
+     * element that throws is shown as a red line between its ends.
+     */
+    private void drawElementList(Graphics graphics, List<CircuitElm> elements, CircuitElm last) {
+        int saveDepth = graphics.getSaveDepth();
+        graphics.save();
+        boolean lastFound = false;
+        for (CircuitElm ce : elements) {
+            if (ce == last) {
+                lastFound = true;
+            } else if (!drawElement(graphics, ce)) {
+                graphics.restoreTo(saveDepth);
+                graphics.save();
+                drawFailedElement(graphics, ce);
+            }
+        }
+        if (lastFound) {
+            graphics.pushForcedColor(Color.red);
+            boolean drawn = drawElement(graphics, last);
+            graphics.popForcedColor();
+            if (!drawn) {
+                graphics.restoreTo(saveDepth);
+                graphics.save();
+                drawFailedElement(graphics, last);
+            }
+        }
+        graphics.restoreTo(saveDepth);
+    }
+
+    /** @return false when the element threw: the state of the graphics is unknown then */
+    private boolean drawElement(Graphics graphics, CircuitElm ce) {
+        if (cirSim.menuManager.powerCheckItem.getState()) {
+            graphics.setColor(Color.gray);
+        }
+        try {
+            ce.draw(graphics);
+            return true;
+        } catch (Exception e) {
+            String id = ce.hasElementId() ? ce.getElementId() + " " : ""; // no ID creation from draw code
+            reportDrawFailure("element " + id + "(" + ce.getJsonTypeName() + ")", e);
+            return false;
+        }
+    }
+
+    private static void drawFailedElement(Graphics graphics, CircuitElm ce) {
+        graphics.setColor(Color.red);
+        graphics.drawLine(ce.getX(), ce.getY(), ce.getX2(), ce.getY2());
+    }
+
+    /**
+     * Logs a failure and hands it to the global handler, once per part or element of a circuit
+     * (undo and redo make new objects of the same elements).
+     */
+    private void reportDrawFailure(String what, Exception e) {
+        if (getActiveDocument().noteDrawFailure(what)) {
+            CirSim.console("Exception while drawing " + what + ": " + e.getMessage());
+            GWT.reportUncaughtException(e);
+        }
     }
 
     public void render() {
@@ -233,9 +318,9 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             // simulator().stopElm.setMouseElm(true);
         }
 
-        scopeManager().setupScopes();
-
         Graphics graphics = new Graphics(canvasContext);
+        drawPart(graphics, "scope layout", () -> scopeManager().setupScopes());
+
         setupFrame(graphics);
 
         // Simulation run logic moved to CircuitDocument
@@ -299,6 +384,10 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             lastTimeMillis = 0;
         }
 
+        // a run (agent or user) is not paced by the speed bar
+        speedMeter.update(simulator.simRunning && !getActiveDocument().isAgentBusy(), sysTime, simulator.t,
+                cirSim.getIterCount(), simulator.maxTimeStep);
+
         if (sysTime - lastSecondTimeMillis >= 1000) {
             framesPerSecond = frameCount;
             stepsPerSecond = simulator.steps;
@@ -336,24 +425,14 @@ public class CircuitRenderer extends BaseCirSimDelegate {
 
     private void drawElements(Graphics graphics, CircuitSimulator simulator) {
         perfmon.startContext("elm.draw()");
-        for (CircuitElm ce : simulator.elmList) {
-            if (cirSim.menuManager.powerCheckItem.getState()) {
-                graphics.setColor(Color.gray);
-            }
-            boolean isStopErrorElm = simulator.stopMessage != null && simulator.stopElm == ce;
-            if (isStopErrorElm) {
-                graphics.pushForcedColor(Color.red);
-            }
-            try {
-                ce.draw(graphics);
-            } finally {
-                if (isStopErrorElm) {
-                    graphics.popForcedColor();
-                }
-            }
-        }
+        // the element that stopped the simulation comes last, so that nothing hides it
+        drawElementList(graphics, simulator.elmList, simulator.stopMessage != null ? simulator.stopElm : null);
         perfmon.stopContext();
 
+        drawPart(graphics, "posts", () -> drawPosts(graphics, simulator));
+    }
+
+    private void drawPosts(Graphics graphics, CircuitSimulator simulator) {
         CircuitEditor circuitEditor = circuitEditor();
         if (circuitEditor.mouseMode != MouseMode.DRAG_ROW && circuitEditor.mouseMode != MouseMode.DRAG_COLUMN
                 && !simulator.postDrawList.isEmpty()) {
@@ -405,13 +484,16 @@ public class CircuitRenderer extends BaseCirSimDelegate {
     private void drawHandles(Graphics graphics) {
         CircuitEditor circuitEditor = circuitEditor();
         if (circuitEditor.tempMouseMode == MouseMode.SELECT && circuitEditor.mouseElm != null) {
-            circuitEditor.mouseElm.drawHandles(graphics, ColorSettings.get().getSelectColor());
+            drawPart(graphics, "handles",
+                    () -> circuitEditor.mouseElm.drawHandles(graphics, ColorSettings.get().getSelectColor()));
         }
 
         if (circuitEditor.dragElm != null && (circuitEditor.dragElm.getX() != circuitEditor.dragElm.getX2()
             || circuitEditor.dragElm.getY() != circuitEditor.dragElm.getY2())) {
-            circuitEditor.dragElm.draw(graphics);
-            circuitEditor.dragElm.drawHandles(graphics, ColorSettings.get().getSelectColor());
+            drawPart(graphics, "new element", () -> {
+                circuitEditor.dragElm.draw(graphics);
+                circuitEditor.dragElm.drawHandles(graphics, ColorSettings.get().getSelectColor());
+            });
         }
     }
 
@@ -515,14 +597,18 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         int currentScopeCount = scopeManager.scopeCount;
 
         Scope.clearCursorInfo();
-        for (int i = 0; i < currentScopeCount; i++)
-            scopeManager.scopes[i].selectScope(circuitEditor.mouseCursorX, circuitEditor.mouseCursorY);
-        if (simulator.scopeElmArr != null)
-            for (int i = 0; i < simulator.scopeElmArr.length; i++)
-                simulator.scopeElmArr[i].selectScope(circuitEditor.mouseCursorX, circuitEditor.mouseCursorY);
+        drawPart(g, "scope cursor", () -> {
+            for (int i = 0; i < currentScopeCount; i++)
+                scopeManager.scopes[i].selectScope(circuitEditor.mouseCursorX, circuitEditor.mouseCursorY);
+            if (simulator.scopeElmArr != null)
+                for (int i = 0; i < simulator.scopeElmArr.length; i++)
+                    simulator.scopeElmArr[i].selectScope(circuitEditor.mouseCursorX, circuitEditor.mouseCursorY);
+        });
 
-        for (int i = 0; i < currentScopeCount; i++)
-            scopeManager.scopes[i].draw(g);
+        for (int i = 0; i < currentScopeCount; i++) {
+            Scope scope = scopeManager.scopes[i];
+            drawPart(g, "scope " + (i + 1), () -> scope.draw(g));
+        }
 
         if (circuitEditor.mouseWasOverSplitter) {
             g.setColor(ColorSettings.get().getSelectColor());
@@ -533,14 +619,15 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         g.setColor(ColorSettings.get().getBackgroundColor());
 
         if (!circuitInfo().hideInfoBox) {
-            drawInfoBox(g, infoBoxStartX, currentScopeCount);
+            int leftX = infoBoxStartX;
+            drawPart(g, "info box", () -> drawInfoBox(g, leftX, currentScopeCount));
         }
     }
 
     private void drawInfoBox(Graphics graphics, int leftX, int scopeCount) {
         CircuitSimulator simulator = simulator();
         CircuitEditor circuitEditor = circuitEditor();
-        String[] infoLines = new String[10];
+        String[] infoLines = new String[16]; // an element fills up to 10; run, hint and connections follow
         SimulationRun userRun = UserRun.of(getActiveDocument());
 
         CircuitElm mouseElm = circuitEditor.mouseElm;
@@ -563,10 +650,11 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             }
         } else {
             infoLines[0] = "t = " + CircuitElm.getTimeText(simulator().t);
-            double timeRate = 160 * cirSim.getIterCount() * simulator.timeStep;
-            // the speed bar does not pace a "Run for"
-            if (timeRate >= .1 && userRun == null) {
-                infoLines[0] += " (" + CircuitElm.showFormat(timeRate) + "x)";
+            // the measured speed, with two digits: it varies a little from one update to the next
+            double speed = speedMeter.getSpeed();
+            if (speed >= .1) {
+                double unit = Math.pow(10, Math.floor(Math.log10(speed)) - 1);
+                infoLines[0] += " (" + CircuitElm.showFormat(Math.round(speed / unit) * unit) + "x)";
             }
             infoLines[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(simulator.timeStep);
         }
@@ -615,8 +703,10 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             yBase = circuitArea.height;
         }
         graphics.setColor(ColorSettings.get().getForegroundColor());
+        // closer lines in a low window, so that the last ones stay visible
+        double lineHeight = lineIdx == 0 ? 15 : Math.max(11, Math.min(15, (canvasHeight - yBase - 4) / (double) lineIdx));
         for (lineIdx = 0; infoLines[lineIdx] != null; lineIdx++) {
-            graphics.drawString(infoLines[lineIdx], x, yBase + 15 * (lineIdx + 1));
+            graphics.drawString(infoLines[lineIdx], x, (int) (yBase + lineHeight * (lineIdx + 1)));
         }
     }
 
@@ -772,9 +862,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             graphics.setLineCap(Context2d.LineCap.ROUND);
 
             CircuitSimulator simulator = simulator();
-            for (CircuitElm elm : simulator.elmList) {
-                elm.draw(graphics);
-            }
+            drawElementList(graphics, simulator.elmList, null);
             for (Point post : simulator.postDrawList) {
                 CircuitElm.drawPost(graphics, post);
             }

@@ -3,7 +3,7 @@
 > **Code:** SP_EDI
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_EDI](./canvas-editor.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), SP_RND, SP_GEO, SP_UTL, SP_SIM, SP_DOC
@@ -126,6 +126,19 @@ Processing logic:
         IF showMouseMode  THEN drawMouseMode
         cirSim.callUpdateHook()
 
+**Failures.** One part of the frame that throws does not stop the picture:
+
+- `repaint()` accepts the next request whatever the outcome of `render()`.
+- An element that throws in `draw` is shown as a red line between its ends; the elements after it are drawn with the graphics state they would have had without the failure. The same holds for the scope layout, each docked scope, the posts, the handles, the element being placed and the info box: a failing part is missing, the rest is there.
+- The first failure of an element (by its ID) or a part writes one log entry (`Exception while drawing …`) and goes to the global exception handler, which shows its dialog. Later frames are silent, after undo and redo too, until the content of the document is replaced.
+- The image export of the menu draws its elements by the same rule. The agent's `render` does not: it reports the failure ([SP_AGA_02_08](./agent-api.sp.md#SP_AGA_02_08)).
+
+**Order.** Elements are drawn in list order, except the element that stopped the simulation: it comes last, in red, so nothing hides it.
+
+**Speed beside the time.** `t = … (N x)` shows the measured speed: simulated time per real time, over the last second at most, updated five times a second, with two digits. A change of the speed bar or of the longest time step starts the measurement again. It is shown from 0.1 on, and not while the simulation is stopped or a run (agent or user) steps the document.
+
+**Info box.** An element's lines are at most as wide as the box (160 px) for a built-in transistor, MOSFET and JFET; the lines move closer (down to 11 px) when the window is too low for all of them.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -155,6 +168,7 @@ Processing logic:
 | pushUndo | normal edit | valid circuit | undoStack grows; redoStack cleared |
 | doPaste | circuit text | valid dump | new elements selected; layout offset applied |
 | render | first frame after repaint() | canvas resized | DPR re-applied once; draws complete |
+| render | an element throws in `draw` | paused or running | later frames come; the other elements, scopes and the info box are drawn; one dialog, one log entry (live scenario `draw_failures`) |
 | click | SELECT mode, <150 ms hold | on element | hover only; no move |
 | click+drag | SELECT mode, ≥150 ms hold | on element | promotes to DRAG_SELECTED |
 
@@ -182,3 +196,4 @@ Processing logic:
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | §02_02, §04_01: gesture pushes, modified mark of every edit path. |
 | 2026-12-24 | §01_01 `DRAG_POST`: a joint is found by the drawn ends, once in a gesture. |
+| 2026-12-24 | §02_04: failures while drawing, the stopped element last, the measured speed, info lines. |

@@ -593,21 +593,22 @@ public class TransistorElm extends CircuitElm {
     }
 
     public void getInfo(String arr[]) {
-        arr[0] = Locale.LS("transistor") + " (" + ((pnp == -1) ? "PNP" : "NPN") + ", " + model.name + ", \u03b2=" + showFormat(beta) + ")";
+        arr[0] = Locale.LS("transistor") + ((pnp == -1) ? " (PNP)" : " (NPN)");
+        arr[1] = model.name + ", \u03b2=" + showFormat(beta); // a line of its own: the info box is narrow
         double vbc = getNodeVoltage(0) - getNodeVoltage(1);
         double vbe = getNodeVoltage(0) - getNodeVoltage(2);
         double vce = getNodeVoltage(1) - getNodeVoltage(2);
         if (vbc * pnp > .2)
-            arr[1] = vbe * pnp > .2 ? "saturation" : "reverse active";
+            arr[2] = vbe * pnp > .2 ? "saturation" : "reverse active";
         else
-            arr[1] = vbe * pnp > .2 ? "fwd active" : "cutoff";
-        arr[1] = Locale.LS(arr[1]);
-        arr[2] = "Ic = " + getCurrentText(ic);
-        arr[3] = "Ib = " + getCurrentText(ib);
-        arr[4] = "Vbe = " + getVoltageText(vbe);
-        arr[5] = "Vbc = " + getVoltageText(vbc);
-        arr[6] = "Vce = " + getVoltageText(vce);
-        arr[7] = "P = " + getUnitText(getPower(), "W");
+            arr[2] = vbe * pnp > .2 ? "fwd active" : "cutoff";
+        arr[2] = Locale.LS(arr[2]);
+        arr[3] = "Ic = " + getCurrentText(ic);
+        arr[4] = "Ib = " + getCurrentText(ib);
+        arr[5] = "Vbe = " + getVoltageText(vbe);
+        arr[6] = "Vbc = " + getVoltageText(vbc);
+        arr[7] = "Vce = " + getVoltageText(vce);
+        arr[8] = "P = " + getUnitText(getPower(), "W");
     }
 
     public double getScopeValue(int x) {
