@@ -3,7 +3,7 @@
 > **Code:** PL_WFM
 > **Status:** completed
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_WFM](./waveforms.concept.md)
 > **Specification:** [SP_WFM](./waveforms.sp.md)
@@ -74,7 +74,6 @@ Items deferred from current cycle (from `.dev_flow/onboard/analysis/domain-core_
 
 - **`WF_VAR` factory fallthrough (#2).** `Waveform.create(WF_VAR, …)` silently returns `DCWaveform`. Any caller expecting `VarWaveform` gets a DC source without warning.
 - **`NoiseWaveform` missing `dcAnalysisFlag` short-circuit (#6).** During DC op-point pass, noise injects last latched value (possibly non-zero) rather than returning `bias`.
-- **`freqTimeZero` only resets on `reset()` (#4).** Mid-run frequency edits cause a one-shot phase jump. Document or reset on frequency-edit path.
 - **`VarWaveform.frequency` field misuse (#1).** Storing current output voltage in `frequency` is confusing; rename to `currentValue` (or similar) would be clearer.
 - **Dump always emits 5 params (#3).** Even DC/Noise carry unused `freq/phase/duty` slots; diff noise and bandwidth.
 - **Edit slot numbering ad-hoc (#5).** Slots 0, 2, 3, 4, 5 used; slot 1 implicitly reserved. Not enforced — a subclass returning slot 1 would shadow the type chooser.
@@ -88,3 +87,4 @@ Items deferred from current cycle (from `.dev_flow/onboard/analysis/domain-core_
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | Backlog item #4 (`freqTimeZero`) done: SP_WFM_03_04. |

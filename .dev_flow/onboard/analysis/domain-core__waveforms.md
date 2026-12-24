@@ -479,7 +479,7 @@ detected cycles (12 + 15 edges). Concrete shape of the cycle:
    maxV, bias, phase, duty`). Waveforms that don't use some of those
    (DC, Noise) still carry whatever values were last set, which is
    bandwidth-wasteful and makes diff-reading of circuit files noisy.
-4. **`freqTimeZero` is never reset on frequency change** — only on
+4. *(Fixed 2026-12-24, SP_WFM_03_04.)* **`freqTimeZero` is never reset on frequency change** — only on
    `VoltageElm.reset()`. Changing frequency mid-simulation causes a phase
    discontinuity. Noted in `w(elm)` but not documented.
 5. **Edit slot numbering is ad-hoc**: slots 0, 2, 3, 4, 5 are used while

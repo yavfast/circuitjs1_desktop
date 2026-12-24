@@ -28,10 +28,11 @@ import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.element.waveform.Waveform;
 
 public class AMElm extends CircuitElm {
     static final int FLAG_COS = 2;
-    double carrierfreq, signalfreq, maxVoltage, freqTimeZero;
+    double carrierfreq, signalfreq, maxVoltage, carrierTimeZero, signalTimeZero;
     private final Point lead1 = new Point();
 
     public AMElm(CircuitDocument circuitDocument, int xx, int yy) {
@@ -67,7 +68,7 @@ public class AMElm extends CircuitElm {
       }*/
 
     public void reset() {
-        freqTimeZero = 0;
+        carrierTimeZero = signalTimeZero = 0;
         curcount = 0;
     }
 
@@ -84,8 +85,9 @@ public class AMElm extends CircuitElm {
     }
 
     double getVoltage() {
-        double w = 2 * PI * (simulator().t - freqTimeZero);
-        return ((Math.sin(w * signalfreq) + 1) / 2) * Math.sin(w * carrierfreq) * maxVoltage;
+        double signal = 2 * PI * (simulator().t - signalTimeZero) * signalfreq;
+        double carrier = 2 * PI * (simulator().t - carrierTimeZero) * carrierfreq;
+        return ((Math.sin(signal) + 1) / 2) * Math.sin(carrier) * maxVoltage;
     }
 
     final int circleSize = 17;
@@ -172,13 +174,24 @@ public class AMElm extends CircuitElm {
         return null;
     }
 
+    /** Both waves go on from their phase ([SP_WFM_03_04]). */
+    private void setCarrierFrequency(double f) {
+        carrierTimeZero = Waveform.continuedTimeZero(this, carrierTimeZero, carrierfreq, f);
+        carrierfreq = f;
+    }
+
+    private void setSignalFrequency(double f) {
+        signalTimeZero = Waveform.continuedTimeZero(this, signalTimeZero, signalfreq, f);
+        signalfreq = f;
+    }
+
     public void setEditValue(int n, EditInfo ei) {
         if (n == 0)
             maxVoltage = ei.value;
         if (n == 1)
-            carrierfreq = ei.value;
+            setCarrierFrequency(ei.value);
         if (n == 2)
-            signalfreq = ei.value;
+            setSignalFrequency(ei.value);
     }
 
     @Override
@@ -198,8 +211,8 @@ public class AMElm extends CircuitElm {
     @Override
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
-        carrierfreq = getJsonDouble(properties, "carrier_frequency", carrierfreq);
-        signalfreq = getJsonDouble(properties, "signal_frequency", signalfreq);
+        setCarrierFrequency(getJsonDouble(properties, "carrier_frequency", carrierfreq));
+        setSignalFrequency(getJsonDouble(properties, "signal_frequency", signalfreq));
         maxVoltage = getJsonDouble(properties, "max_voltage", maxVoltage);
     }
 

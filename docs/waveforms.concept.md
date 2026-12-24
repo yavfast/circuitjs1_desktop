@@ -3,7 +3,7 @@
 > **Code:** C_WFM
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** [C_ELB](./element-base.concept.md), [C_RND](./rendering-primitives.concept.md), [C_UTL](./util-locale-log.concept.md), C_EIC (edit-info-contract, pending)
@@ -79,7 +79,7 @@ Default `doStep(VoltageElm)` calls `updateVoltageSource(n0, n1, voltSource, getV
 
 ### 3.2. Edge Cases  {#C_WFM_03_02}
 
-- **`freqTimeZero` anti-glitch** reset only on `VoltageElm.reset()`; mid-run frequency changes cause one-shot phase jump.
+- **`freqTimeZero` anti-glitch**: a mid-run frequency change moves the time origin, so the wave goes on from its phase; `VoltageElm.reset()` sets it to 0 ([SP_WFM_03_04](./waveforms.sp.md#SP_WFM_03_04)).
 - **Legacy `FLAG_COS`** auto-migrates to `phaseShift = π/2` on load; one-way migration.
 - **`FLAG_PULSE_DUTY`** absence → `dutyCycle` coerced to `1/(2π)` (legacy default).
 - **Truncated dump line** → `VoltageElm` ctor try/catch falls back to default-constructed waveform.
@@ -110,3 +110,4 @@ The cross-package cycle `element ↔ element/waveform` is documented (12 + 15 ed
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | §3.2: a frequency change keeps the phase. |

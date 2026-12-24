@@ -4,9 +4,12 @@ import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.RailElm;
 import com.lushprojects.circuitjs1.client.element.VoltageElm;
 
+import com.google.gwt.user.client.Window;
+import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.util.Locale;
 
 public abstract class Waveform {
     public static final int FLAG_COS = 2;
@@ -98,7 +101,7 @@ public abstract class Waveform {
     public void applyJsonProperties(VoltageElm elm, java.util.Map<String, Object> properties) {
         maxVoltage = CircuitElm.getJsonDouble(properties, "max_voltage", 5);
         bias = CircuitElm.getJsonDouble(properties, "dc_offset", 0);
-        frequency = CircuitElm.getJsonDouble(properties, "frequency", 40);
+        setFrequency(elm, CircuitElm.getJsonDouble(properties, "frequency", 40));
         phaseShift = CircuitElm.getJsonDouble(properties, "phase_shift", 0) * Math.PI / 180;
         dutyCycle = CircuitElm.getJsonDouble(properties, "duty_cycle", 0.5);
     }
@@ -165,6 +168,48 @@ public abstract class Waveform {
     }
 
     public void stepFinished(VoltageElm elm) {
+    }
+
+    /**
+     * [SP_WFM_03_04] The user's edit of the frequency. Above an eighth of the sampling rate the
+     * dialog offers a shorter time step; without it, and always on a slider, the frequency stays
+     * at that limit and {@code ei.value} tells the value in force.
+     */
+    protected void editFrequency(VoltageElm elm, EditInfo ei) {
+        // the dialog reads back the text it shows: 32.3k gives 32299.999999999996
+        if (Math.abs(ei.value - frequency) <= 1e-9 * Math.abs(frequency)) {
+            return;
+        }
+        CircuitSimulator simulator = elm.simulator();
+        double limit = 1 / (8 * simulator.maxTimeStep);
+        double size = Math.abs(ei.value);
+        // the margin lets a dialog write back the limit it shows rounded
+        if (size > limit * (1 + 1e-6)) {
+            if (!ei.fromSlider && Window.confirm(Locale.LS("Adjust timestep to allow for higher frequencies?"))) {
+                simulator.setMaxTimeStep(1 / (32 * size));
+            } else {
+                ei.value = ei.value < 0 ? -limit : limit;
+            }
+        }
+        setFrequency(elm, ei.value);
+    }
+
+    private void setFrequency(VoltageElm elm, double newFrequency) {
+        freqTimeZero = continuedTimeZero(elm, freqTimeZero, frequency, newFrequency);
+        frequency = newFrequency;
+    }
+
+    /**
+     * [SP_WFM_03_04] The time origin that keeps {@code (t - origin) * frequency}, the phase, when
+     * the frequency of a source of a running circuit changes. An element that is not in the
+     * circuit yet (a load, a paste) keeps its origin.
+     */
+    public static double continuedTimeZero(CircuitElm elm, double timeZero, double oldFrequency, double newFrequency) {
+        CircuitSimulator simulator = elm.simulator();
+        if (newFrequency == oldFrequency || !simulator.elmList.contains(elm)) {
+            return timeZero;
+        }
+        return newFrequency == 0 ? 0 : simulator.t - oldFrequency * (simulator.t - timeZero) / newFrequency;
     }
 
     protected double w(VoltageElm elm) {

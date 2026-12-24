@@ -75,6 +75,19 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     }
 
     /**
+     * Sets the maximum time step on the user's word outside the time step bar ([SP_WFM_03_04])
+     * and shows it on the bar. The caller requests the analysis, which starts a step of this size.
+     */
+    public void setMaxTimeStep(double step) {
+        maxTimeStep = step;
+        minTimeStep = Math.min(minTimeStep, step);
+        CirSim sim = (CirSim) cirSim;
+        if (circuitDocument == sim.getActiveDocument() && sim.controlsDialog != null && sim.timeStepBar != null) {
+            sim.controlsDialog.syncTimeStepBar();
+        }
+    }
+
+    /**
      * Non-fatal warning message for recoverable structural/numeric issues.
      * Unlike stopMessage, this does not stop the simulation loop.
      */

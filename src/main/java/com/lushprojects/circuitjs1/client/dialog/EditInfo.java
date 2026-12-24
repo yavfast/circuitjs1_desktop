@@ -43,6 +43,8 @@ public class EditInfo {
     public boolean noAnalyze;
     public boolean dimensionless;
     public boolean noSliders;
+    /** The value comes from a slider: the element must not ask the user anything. */
+    public boolean fromSlider;
     public double minVal, maxVal;
     public boolean isColor = false;
     public String unit;

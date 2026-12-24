@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -10142,6 +10142,114 @@ async function scenarioNewtonConvergence(s) {
   report('SIM.newton_convergence', failed.length === 0, { ...out, failed });
 }
 
+// ---------------------------------------------------------------- source_frequency
+// [SP_WFM_03_04]: a source goes on from its phase when its frequency changes in the dialog, on a
+// slider or through the agent API; a frequency above an eighth of the sampling rate asks for a
+// shorter time step in the dialog and stops at the limit on a slider.
+function sourceFrequencyHelpers() {
+  const C = window.CircuitJS1, H = window.__H, dt = 5e-6, P = 2 * Math.PI;
+  const frac = (x) => ((x % 1) + 1) % 1;
+  const wave = { // voltage by phase in turns; 5 V, duty 0.5
+    1: (p) => 5 * Math.sin(P * p), 2: (p) => (frac(p) > 0.5 ? -5 : 5), 5: (p) => (frac(p) < 0.5 ? 5 : 0), 4: (p) => 10 * frac(p) - 5,
+    3: (p) => { const x = frac(p); return 5 * (x < 0.5 ? 4 * x - 1 : 3 - 4 * x); },
+  };
+  const V = () => C.getNodeVoltage('q');
+  const dialog = (title) => Array.from(document.querySelectorAll('.gwt-DialogBox')).find((x) => x.offsetWidth > 0 && x.textContent.includes(title));
+  // the element's dialog, whatever the language: the one with a waveform list or number fields
+  const edit = () => Array.from(document.querySelectorAll('.gwt-DialogBox')).find((x) => x.offsetWidth > 0 && x.querySelectorAll('input[type=text]').length > 2);
+  const F = window.__F = {
+    wave, frac, V, asked: 0,
+    answer(yes) { F.asked = 0; window.confirm = () => { F.asked++; return yes; }; },
+    load(line, item, max) {
+      C.setSimRunning(false);
+      H.importText(`$ 1 ${dt} 10.2 50 5 50 5e-11\n${line}\n207 200 200 280 200 4 q\nr 200 200 200 296 0 1000\ng 200 296 200 312 0 0\n38 0 F1 ${item} 0 ${max} -1 Frequency\n`);
+      C.resetSimulation(); C.setSimRunning(false);
+    },
+    step(n) { for (let i = 0; i < n; i++) C.stepSimulation(); return V(); },
+    time: () => C.getSimInfo().time,
+    maxStep: () => C.getSimInfo().maxTimeStep,
+    // phase of the last computed value (turns): the step computes at its start or at its end
+    phaseNow(fn, f) { const t = F.time(), at = [t - dt, t].find((x) => Math.abs(fn(f * x) - V()) < 1e-6); return { t, at, phase: f * at }; },
+    // the pencil of the slider row opens the element's dialog
+    open() { Array.from(dialog('Adjustable Sliders').querySelectorAll('button')).find((b) => b.textContent === '\u270E').click(); return !!edit(); },
+    set(values, press) {
+      const d = edit(), box = Array.from(d.querySelectorAll('input[type=text]'));
+      for (const [i, v] of Object.entries(values)) box[i].value = v;
+      Array.from(d.querySelectorAll('button')).slice(-3)[press === 'Apply' ? 0 : 1].click(); // Apply, OK, Cancel
+      return edit() ? Array.from(edit().querySelectorAll('input[type=text]')).map((x) => x.value) : null;
+    },
+    row() { return dialog('Adjustable Sliders').innerText.replace(/\s+/g, ' '); },
+    bar() { const m = document.body.innerText.match(/Time Step: ([^\n]*)/); return m && m[1]; },
+    slider() { const r = dialog('Adjustable Sliders').querySelector('canvas').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; },
+  };
+}
+
+async function scenarioSourceFrequency(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${sourceFrequencyHelpers.toString()})()`);
+  const E = (body) => s.eval(`(async () => { const F = window.__F, H = window.__H, C = window.CircuitJS1; ${body} })()`);
+  const source = (type, f) => `R 200 200 200 120 0 ${type} ${f} 5 0 0 0.5`;
+  const drag = async (from, to) => { const r = await E('return F.slider();'); await s.mouseDrag(r.x + r.w * from, r.y + r.h / 2, r.x + r.w * to, r.y + r.h / 2); await sleep(200); };
+  const out = { dialog: {} };
+  // the largest error against the wave that goes on from the phase at the change, over 100 steps
+  const follow = `const goOn = (w, before, f2) => { let worst = 0; for (let i = 1; i <= 100; i++) { const v = F.step(1); worst = Math.max(worst, Math.abs(v - w(before.phase + (before.t - before.at) * before.f + (F.time() - before.t - (before.t - before.at)) * f2))); } return +worst.toFixed(6); };`;
+  for (const type of [1, 2, 3, 4, 5]) {
+    out.dialog[type] = await E(`${follow} F.answer(false); F.load(${JSON.stringify(source(type, 130))}, 3, 1000); F.step(2468);
+      const w = F.wave[${type}], b = F.phaseNow(w, 130); b.f = 130; F.open(); F.set({ 2: '317' }, 'OK'); return [b.at !== undefined, goOn(w, b, 317), F.asked];`);
+  }
+  // off and on again: the wave stops at its phase offset and starts from there
+  out.zero = await E(`F.load(${JSON.stringify(source(1, 130))}, 3, 1000); F.step(2468); F.open(); F.set({ 2: '0' }, 'OK'); const v0 = F.step(1); F.step(50); F.open(); F.set({ 2: '100' }, 'OK'); F.step(1); return [v0, +F.step(1).toFixed(3)];`);
+  // Apply without a change moves nothing
+  out.same = await E(`${follow} F.load(${JSON.stringify(source(1, 130))}, 3, 1000); F.step(2468); const b = F.phaseNow(F.wave[1], 130); b.f = 130; F.open(); F.set({}, 'Apply'); F.set({}, 'OK'); return goOn(F.wave[1], b, 130);`);
+  out.agent = await E(`${follow} F.load(${JSON.stringify(source(1, 130))}, 3, 1000); F.step(2468); const b = F.phaseNow(F.wave[1], 130); b.f = 130;
+    const r = H.agentCall('applyEdits', { edits: [{ op: 'set', id: C.getElementIds()[0], properties: { frequency: '317Hz' } }] }); return [r.ok, r.issues, goOn(F.wave[1], b, 317)];`);
+  // AM: both waves; FM: the signal, read from the phase the carrier gathers in a step
+  out.am = await E(`F.load('200 200 200 200 120 0 1000 70 5', 1, 1000); F.step(2468);
+    const P = 2 * Math.PI, w = (c, g) => 5 * (Math.sin(P * g) + 1) / 2 * Math.sin(P * c), t = F.time(), at = [t - 5e-6, t].find((x) => Math.abs(w(1000 * x, 70 * x) - F.V()) < 1e-6);
+    F.open(); F.set({ 1: '1700', 2: '190' }, 'OK'); let worst = 0;
+    for (let i = 0; i < 100; i++) { const v = F.step(1), d = F.time() - t - (t - at); worst = Math.max(worst, Math.abs(v - w(1000 * t + 1700 * d, 70 * t + 190 * d))); }
+    return [at !== undefined, +worst.toFixed(6)];`);
+  out.fm = await E(`F.load('201 200 200 200 120 0 0 70 1 10', 2, 1000); const signal = () => { const a = Math.asin(F.V()), b = Math.asin(F.step(1)); return (b - a) / (2 * Math.PI * 5e-6 * 10); };
+    F.step(2468); const a = signal(); F.open(); F.set({ 2: '190' }, 'OK'); const b = signal(); return [+a.toFixed(3), +b.toFixed(3)];`);
+  // slider: a real drag; the wave goes on from its phase, whatever steps the drag went through
+  await E(`F.answer(true); F.load(${JSON.stringify(source(1, 130))}, 3, 1000); F.step(2468);`);
+  const v0 = await E('return F.V();');
+  await drag(0.2, 0.7);
+  out.slider = await E(`const v = F.step(1); return { row: F.row(), jump: +Math.abs(v - ${v0}).toFixed(3), asked: F.asked };`);
+  // a slider that reaches above the limit of 25 kHz stops there and asks nothing
+  await E(`F.answer(true); F.load(${JSON.stringify(source(1, 20000))}, 3, 100000);`);
+  await drag(0.25, 0.9);
+  out.sliderLimit = await E('return { row: F.row(), asked: F.asked, step: F.maxStep() };');
+  // dialog above the limit
+  out.refused = await E(`F.answer(false); F.load(${JSON.stringify(source(1, 130))}, 3, 1000); F.open(); const shown = F.set({ 2: '100k' }, 'Apply'); const asked = F.asked; F.set({}, 'OK'); return { shown: shown[2], asked, again: F.asked - asked, step: F.maxStep(), freq: C.exportCircuit().split('\\n').find((l) => l[0] === 'R') };`);
+  out.accepted = await E(`F.answer(true); F.load(${JSON.stringify(source(1, 130))}, 3, 1000); F.step(2468); F.open(); F.set({ 2: '100k' }, 'OK'); const asked = F.asked, t = F.time(); F.step(1);
+    return { asked, step: F.maxStep(), taken: +(F.time() - t).toPrecision(4), bar: F.bar(), freq: C.exportCircuit().split('\\n').find((l) => l[0] === 'R') };`);
+  // undo takes back the frequency and the step
+  await s.call('focus'); await s.key('KeyZ', { ctrl: true }); await sleep(300);
+  out.undo = await E(`return { step: F.maxStep(), bar: F.bar(), freq: C.exportCircuit().split('\\n').find((l) => l[0] === 'R') };`);
+  // a circuit saved with a higher frequency opens as it is, and an edit of the voltage does not
+  // ask about it (32.3 kHz does not survive the way through the text field exactly)
+  out.loaded = await E(`F.answer(false); F.load(${JSON.stringify(source(1, 32300))}, 3, 100000); F.step(5); F.open(); F.set({ 0: '4' }, 'OK'); return { asked: F.asked, freq: C.exportCircuit().split('\\n').find((l) => l[0] === 'R') };`);
+  await E('delete window.confirm; delete window.__F;');
+  const checks = {
+    dialog: Object.values(out.dialog).every(([seen, worst, asked]) => seen && worst < 1e-6 && asked === 0),
+    zero: Math.abs(out.zero[0]) < 1e-9 && out.zero[1] > 0 && out.zero[1] < 0.05,
+    same: out.same < 1e-6, agent: out.agent[0] === true && out.agent[2] < 1e-6,
+    am: out.am[0] && out.am[1] < 1e-6, fm: Math.abs(out.fm[1] - out.fm[0]) < 0.02,
+    slider: / [5-8]\d\d(\.\d+)? Hz/.test(out.slider.row) && out.slider.jump < 0.15 && out.slider.asked === 0,
+    sliderLimit: / 25 kHz/.test(out.sliderLimit.row) && out.sliderLimit.asked === 0 && out.sliderLimit.step === 5e-6,
+    refused: out.refused.shown === '25k' && out.refused.asked === 1 && out.refused.again === 0 && out.refused.step === 5e-6 && Math.abs(+out.refused.freq.split(' ')[7] - 25000) < 1e-6,
+    accepted: out.accepted.asked === 1 && Math.abs(out.accepted.step - 3.125e-7) < 1e-12 && Math.abs(out.accepted.taken - 3.125e-7) < 1e-10 && /^312\.5 ns/.test(out.accepted.bar) && / 1 100000 5 /.test(out.accepted.freq),
+    undo: out.undo.step === 5e-6 && /^5 /.test(out.undo.bar) && / 1 130 5 /.test(out.undo.freq),
+    loaded: out.loaded.asked === 0 && / 1 32300 4 /.test(out.loaded.freq),
+    noExceptions: s.exceptions.length === exMark,
+  };
+  const failed = Object.keys(checks).filter((k) => !checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'source_frequency.json'), JSON.stringify({ checks, notes: out }, null, 2));
+  report('ESRC.source_frequency', failed.length === 0, { ...out, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -10423,7 +10531,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -10467,7 +10575,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

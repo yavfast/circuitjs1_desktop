@@ -72,6 +72,7 @@
 
 - **Return trigger:** next; before the next packaged release.
 - **Relevant docs:** [C_ESRC](../../docs/elements-sources.concept.md) · [C_WFM](../../docs/waveforms.concept.md)
+- **Status note:** done on 2026-12-24 in [task_20261224_132307_source-frequency](../tasks/task_20261224_132307_source-frequency.md) ([SP_WFM_03_04](../../docs/waveforms.sp.md#SP_WFM_03_04)).
 - **Notes:** Not an upstream fix: restore the behaviour of 943b76fa. Close the matching item of the [PL_WFM backlog](../../docs/waveforms.plan.md#backlog) (`freqTimeZero` only resets on `reset()`). A dialog in the middle of a slider drag needs a decision.
 
 | What the user sees | Where | Upstream | Effort | Certainty |

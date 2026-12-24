@@ -200,7 +200,7 @@ public class EditDialog extends Dialog {
 
     String unitString(EditInfo ei) {
         // for voltage elements, express values in rms if that would be shorter
-        if (elm != null && elm instanceof VoltageElm &&
+        if (elm != null && elm instanceof VoltageElm && !"Hz".equals(ei.unit) &&
                 Math.abs(ei.value) > 1e-4 &&
                 diffFromInteger(ei.value * 1e4) > diffFromInteger(ei.value * 1e4 / ROOT2))
             return unitString(ei, ei.value / ROOT2) + "rms";
@@ -296,15 +296,22 @@ public class EditDialog extends Dialog {
         int i;
         for (i = 0; i != einfocount; i++) {
             EditInfo ei = einfos[i];
+            boolean number = false;
             if (ei.textf != null && ei.text == null) {
                 try {
                     double d = parseUnits(ei);
                     ei.value = d;
+                    number = true;
                 } catch (Exception ex) { /* ignored */ }
             }
             if (ei.button != null)
                 continue;
+            double entered = ei.value;
             elm.setEditValue(i, ei);
+            if (number && ei.value != entered) {
+                // the element keeps a limited value: show it
+                ei.textf.setText(unitString(ei));
+            }
 
             // update slider if any
             if (elm instanceof CircuitElm) {

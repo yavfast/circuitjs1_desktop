@@ -3,7 +3,7 @@
 > **Code:** SP_EIC
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_EIC](./edit-info-contract.concept.md)
 > **Depends on specs:** [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_LUW](./legacy-ui-wrappers.sp.md), [SP_ELB](./element-base.sp.md)
@@ -64,6 +64,7 @@ public interface Editable {
 | `newDialog` | `boolean` | Button spawns sub-dialog (also triggers rebuild). |
 | `dimensionless` | `boolean` | Suppress SI formatting/parsing. |
 | `noSliders` | `boolean` | Gate out "Create Adjustable" menu. |
+| `fromSlider` | `boolean` | Set by `Adjustable`: `setEditValue` must not open a question. |
 | `minVal` / `maxVal` | `double` | Numeric range; seeds slider min/max. |
 | `isColor` | `boolean` | HTML5 color picker. |
 | `unit` | `String` | Suffix (`"Ω"`, `"V"`, `"Hz"`, …). |
@@ -181,6 +182,7 @@ FOR i = 0..einfocount:
         CATCH ParseException: continue   # silent, keep old
     IF ei.button != null: continue
     elm.setEditValue(i, ei)
+    IF the element changed the entered number in ei.value: ei.textf shows ei.value
     IF elm instanceof CircuitElm:
         adj = adjustableManager.findAdjustable(elm, i)
         IF adj != null: adj.setSliderValue(ei.value)
@@ -341,3 +343,4 @@ SI-prefix parser. Steps: trim → strip `rms` (×√2) → rewrite `2k2` to `2.2
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-23 | §02_06, §03, §05: a dialog position is stored only after a drag; a stored `0,0` is ignored; an unplaced dialog is centred. |
+| 2026-12-24 | `fromSlider`; an element may write the value it keeps back into `EditInfo.value`, and the dialog shows it after Apply; a value in Hz is not shown as "rms". |

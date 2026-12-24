@@ -195,6 +195,7 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
         EditInfo ei = elm.getEditInfo(editItem);
         double before = ei.value;
         ei.value = getSliderValue();
+        ei.fromSlider = true;
         elm.setEditValue(editItem, ei);
         updateValueLabel();
         // a click on the thumb runs the command without a change, and an element may keep a

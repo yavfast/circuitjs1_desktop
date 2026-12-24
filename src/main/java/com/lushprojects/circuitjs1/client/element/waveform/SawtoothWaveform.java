@@ -53,7 +53,7 @@ public class SawtoothWaveform extends Waveform {
     public void setEditValue(VoltageElm elm, int n, EditInfo ei) {
         if (n == 0) maxVoltage = ei.value;
         if (n == 2) bias = ei.value;
-        if (n == 3) frequency = ei.value;
+        if (n == 3) editFrequency(elm, ei);
         if (n == 4) phaseShift = ei.value * Math.PI / 180;
     }
 

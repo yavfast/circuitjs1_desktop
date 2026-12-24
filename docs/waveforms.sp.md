@@ -3,7 +3,7 @@
 > **Code:** SP_WFM
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_WFM](./waveforms.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_EIC](./edit-info-contract.sp.md)
@@ -26,7 +26,7 @@ File: `Waveform.java:11`. Shared parameter model (public fields):
 |-------|------|---------|-------------|-------------|
 | `frequency` | `double` | 40.0 Hz | Edit 4…500 Hz | Hz; repurposed by VarWaveform as current output V |
 | `maxVoltage` | `double` | 5.0 V | Edit −20…20 V | Amplitude (peak / DC / ± noise / Var upper) |
-| `freqTimeZero` | `double` | 0 | — | Time origin for `w(elm)`; reset in `VoltageElm.reset()` |
+| `freqTimeZero` | `double` | 0 | — | Time origin for `w(elm)`; 0 after `VoltageElm.reset()`, moved by a frequency change ([§03_04](#SP_WFM_03_04)) |
 | `bias` | `double` | 0 V | −20…20 V | DC offset; Var uses as min-voltage bound |
 | `phaseShift` | `double` | 0 rad | UI ±180° | Stored radians, shown degrees |
 | `dutyCycle` | `double` | 0.5 | [0, 1] | UI 0–100%; meaningful for Square/Pulse |
@@ -145,6 +145,14 @@ JSON element-type names: `VoltageSourceDC`, `VoltageSourceAC`, `VoltageSourceSqu
 - `phaseShift`: −180…180 °
 - `dutyCycle`: 0…100 %
 
+### 03_04. Change of the frequency  {#SP_WFM_03_04}
+
+- **The wave goes on from its phase.** `freqTimeZero := t − fOld · (t − freqTimeZero) / fNew` (0 when `fNew = 0`), so `w` is the same before and after the change. `Waveform.continuedTimeZero` gives the origin; it holds for the dialog, a slider and a property set on a live element (`applyJsonProperties`), and for both waves of `AMElm` and the signal of `FMElm`. An element that is not in the circuit yet (load, paste) keeps its origin. An edit that does not change the frequency (within 1e-9, the rounding of the text field) moves nothing and asks nothing.
+- **Limit** of the five periodic waves when the user edits: `|f| ≤ 1 / (8 · maxTimeStep)`.
+  - In the dialog a higher value asks "Adjust timestep to allow for higher frequencies?". Yes: `maxTimeStep := 1 / (32 · |f|)` through `CircuitSimulator.setMaxTimeStep`, which also lowers `minTimeStep` to it when needed and moves the time step bar. No: the frequency becomes the limit and the dialog shows it.
+  - A slider (`EditInfo.fromSlider`) never asks: the frequency stops at the limit and the value beside the slider shows it.
+  - A load and a property set do not apply the limit: a circuit saved above it opens as it is.
+
 ## 04. State Transitions  {#SP_WFM_04}
 
 ### 04_01. NoiseWaveform sample-and-hold  {#SP_WFM_04_01}
@@ -203,7 +211,9 @@ Stamp done once with fixed value; `doStep` skipped via `isDC()` guard.
 | Case | Input | Expected |
 |------|-------|----------|
 | Truncated dump line | missing tokens | waveformInstance default-created |
-| Mid-run frequency edit | user changes freq | phase discontinuity (freqTimeZero not reset) |
+| Mid-run frequency edit | user changes freq | the wave goes on from its phase; live scenario `source_frequency` |
+| Frequency 0, then f | user changes freq twice | constant at the phase offset, then starts from it |
+| Frequency above the limit | 100 kHz at 5 µs | dialog asks; slider stops at 25 kHz |
 
 ## Changelog
 
@@ -211,3 +221,4 @@ Stamp done once with fixed value; `doStep` skipped via `isDC()` guard.
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-09-30 | `VarWaveform` removed (dead); SP_WFM_04_02 kept as a tombstone. |
+| 2026-12-24 | §03_04: a frequency change keeps the phase and has a limit again, as in the original program (lost when the waveforms became classes). |

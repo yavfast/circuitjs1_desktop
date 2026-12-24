@@ -27,6 +27,7 @@ import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.element.waveform.Waveform;
 
 public class FMElm extends CircuitElm {
     static final int FLAG_COS = 2;
@@ -171,13 +172,19 @@ public class FMElm extends CircuitElm {
         return null;
     }
 
+    /** The signal goes on from its phase ([SP_WFM_03_04]); the carrier's phase is accumulated. */
+    private void setSignalFrequency(double f) {
+        freqTimeZero = Waveform.continuedTimeZero(this, freqTimeZero, signalfreq, f);
+        signalfreq = f;
+    }
+
     public void setEditValue(int n, EditInfo ei) {
         if (n == 0)
             maxVoltage = ei.value;
         if (n == 1)
             carrierfreq = ei.value;
         if (n == 2)
-            signalfreq = ei.value;
+            setSignalFrequency(ei.value);
         if (n == 3)
             deviation = ei.value;
     }
@@ -201,7 +208,7 @@ public class FMElm extends CircuitElm {
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
         carrierfreq = getJsonDouble(properties, "carrier_frequency", carrierfreq);
-        signalfreq = getJsonDouble(properties, "signal_frequency", signalfreq);
+        setSignalFrequency(getJsonDouble(properties, "signal_frequency", signalfreq));
         maxVoltage = getJsonDouble(properties, "max_voltage", maxVoltage);
         deviation = getJsonDouble(properties, "deviation", deviation);
     }

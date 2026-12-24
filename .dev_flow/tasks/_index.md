@@ -23,6 +23,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [source-frequency](task_20261224_132307_source-frequency.md) | review | done | main | 2026-12-24 |
 | [state-after-load](task_20261224_121000_state-after-load.md) | review | done | main | 2026-12-24 |
 | [newton-convergence](task_20261224_111329_newton-convergence.md) | review | done | main | 2026-12-24 |
 | [chip-input-sampling](task_20261224_104626_chip-input-sampling.md) | review | done | main | 2026-12-24 |

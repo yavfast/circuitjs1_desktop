@@ -3,7 +3,7 @@
 > **Code:** SP_ADJ
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_ADJ](./adjustable-sliders.concept.md)
 > **Depends on specs:** SP_LUW, [SP_ELB](./element-base.sp.md), SP_EIC, SP_IOF
@@ -51,6 +51,7 @@ Uniqueness key: `(elmIndex, editItem, sharedIndex)`.
         ei = elm.getEditInfo(editItem)
         changed = ei.value != getSliderValue()
         ei.value = getSliderValue()
+        ei.fromSlider = true                   -- the element must not ask the user anything
         renderer().needsAnalysis()
         elm.setEditValue(editItem, ei)
         updateValueLabel()
@@ -136,6 +137,7 @@ Stable-partition: all `sharedSlider == null` first (owners), then sharers. Prese
 |------|-------|----------|
 | element deleted mid-session | `deleteSliders(elm)` | all bindings removed reverse-iter |
 | >10 edit items | element with 12 items | AIOOB in SliderDialog (known bug) |
+| value above what the element accepts | a source frequency above its limit ([SP_WFM_03_04](./waveforms.sp.md#SP_WFM_03_04)) | the element keeps the limit, the value label shows it, the thumb stays where the user put it |
 | label empty | sliderText="" | createSlider returns false; dropped |
 | malformed `38` line | bad tokenizer | partial Adjustable; dropped if elm=null |
 
@@ -146,3 +148,4 @@ Stable-partition: all `sharedSlider == null` first (owners), then sharers. Prese
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-09-30 | `HasBuiltInSlider` / `HasControlWidget`; createSliders on paste; rounding slider position. |
 | 2026-12-24 | §02_01: a changed value sets the modified mark; so does Apply in the slider definition dialog. |
+| 2026-12-24 | §02_01: `fromSlider`; §05_03: a value the element limits. |

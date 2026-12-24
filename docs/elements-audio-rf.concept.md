@@ -105,7 +105,7 @@ Crystal: entirely delegated to CompositeElm's children; custom
 
 **AM (closed-form, 100% depth):**
 
-    w = 2π(t - freqTimeZero)
+    w = 2π(t - timeZero)        # each wave has its own origin, moved when its frequency changes (SP_WFM_03_04)
     v = ((1 + sin(w·f_signal))/2) · sin(w·f_carrier) · V_max
 
 **FM (Euler phase accumulator):**
