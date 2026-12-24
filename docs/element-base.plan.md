@@ -3,7 +3,7 @@
 > **Code:** PL_ELB
 > **Status:** completed
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_ELB](./element-base.concept.md)
 > **Specification:** [SP_ELB](./element-base.sp.md)
@@ -25,7 +25,7 @@ Provide the abstract contract every `*Elm` subclass implements — unifying simu
 | Geometry storage | Delegated to `ElmGeometry` | Single source of truth; prevents field drift. |
 | Persistence | Dual: legacy text + JSON | Text for back-compat with Falstad format; JSON for modern export. |
 | Dialog binding | `dialog.Editable` marker + `EditInfo` rows | Decouples element from concrete dialog widgets. |
-| Abstract-ish `getDumpType` | Concrete that throws at runtime | GWT compiler workaround for OTAElm. |
+| Abstract-ish `getDumpType` | Concrete that throws at runtime | GWT compiler workaround for OTAElm; the default is also the "no text-format type" answer that `getDumpCode()` reads (Backlog, `getDumpType()` item). |
 
 ## Progress
 
@@ -102,7 +102,7 @@ Items deferred from current cycle (from `.dev_flow/onboard/analysis/domain-core_
 - **`voltSource` single-source assumption (#4).** Default `setVoltageSource` overwrites one field; silent bug for multi-source elements that forget to override.
 - **God-class size (#3).** `CircuitElm` is 1955 LOC mixing 7 concerns. Extraction candidates: `ElmPersistence`, `ElmRendering`, `ElmPins`.
 - **Deprecated JSON pin APIs (#14).** `getJsonPinNames`/`getJsonPinPosition` still in use despite `getPins()`/`Pin.getPosition()` replacements.
-- **`getDumpType()` abstract workaround (#1).** GWT compiler quirk for OTAElm forces non-abstract + runtime throw. Revisit if/when GWT version changes.
+- **`getDumpType()` non-abstract (#1).** Revisited on GWT 2.13.1 (2026-12-24): it stays for now. The default that throws is no longer only a compiler workaround: `CustomCompositeChipElm` (a drawing helper with no text type) and `GraphicElm` (never instantiated itself; the base of `BoxElm`, `LineElm`, `TextElm`) do not override it, and `getDumpCode()` reads the throw as "no text-format type" (used by `agent/Catalogue`). The method becomes abstract only after `CustomCompositeChipElm` gets an explicit "no text type" answer and `GraphicElm` is made abstract — a change of the [SP_ELB](./element-base.sp.md) contract, not a cleanup. Whether the GWT compiler still miscompiles the abstract form for `OTAElm` was not tested.
 - **Flag-bit collision risk.** No central registry for per-element flag bits (`FLAG_SMALL`, `FLAG_IEC`, `FLAG_LABEL`, `FLAG_COS`, `FLAG_PULSE_DUTY`, `FLAG_ESCAPE`, `FLAG_BACK_EULER`, `FLAG_CUSTOM_VOLTAGE`, `FLAG_FLIP_*`, `FLAG_SHOW_LABEL`, `FLAG_SCHMITT`, `FLAG_CLOCK`) — all live on `int flags` with hand-assigned ordinals; no guard against re-use when new elements are added.
 - **`BaseCircuitElm.formatNumber` cross-layer edge (#5).** `util/PerfMonitor` → `element/BaseCircuitElm` exists only for `formatNumber`. Moving helpers to `util/` would cut the edge.
 - **`Inductor` in element/ package (#6).** Not a `CircuitElm`; consider `physics/` sub-package.
@@ -118,3 +118,4 @@ Items deferred from current cycle (from `.dev_flow/onboard/analysis/domain-core_
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | Backlog: the `getDumpType()` item revisited after the update to GWT 2.13.1 — kept, with the code that now depends on it. |

@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261224_190900_old-leftovers`
 > **Created:** 2026-12-24 19:09
-> **Last updated:** 2026-12-24 19:12
+> **Last updated:** 2026-12-24 21:39
 > **Status:** `done`
 > **Contributors:** `main`
 > **Autonomy:** `checkpoints`
@@ -74,8 +74,32 @@ Change class: trivial — no behavior change. The developer answered the complet
 | Round | Baseline (tree) | Scope | Mode | Level | Result | carry_over |
 |-------|-----------------|-------|------|-------|--------|------------|
 | 1 | `4ff5316f727706fa1c9a146df5dddc6462f6d0e3` | full — first round | full | quick — a trivial-class change with no code; its reach is the references to the deleted files | PASS | none |
+| 1 (second subtask) | `dda3994ee865036744b30be1dcdefec137694eca` | full — first round of the subtask | full | quick — two documents, no code; what matters is whether each statement about the code is true | FAIL: 4 blocking (`should`), 2 advisory | none after the fixes |
+| 2 (second subtask) | delta from `dda3994ee865036744b30be1dcdefec137694eca` | delta | confirm — contained fixes of non-`must` findings | — | PASS | none |
 
 **Unobserved:** no build was run after the removals — none of the removed files is read by `pom.xml`, `scripts/dev_n_build.js` or the tests (checked by search, not by a run).
+
+### Subtask: the `getDumpType()` workaround, revisited
+
+> Author: `main` — Created: 21:04 — Last updated: 21:39 — Status: `done`
+
+The developer's «Продовжуй» (21:03) after the report that named this as the one open item; the tree was clean by then (the other session had committed).
+
+Found by reading, no build (a script over `client/**/*.java` that matched 142 descendants of `CircuitElm`, then a search in each candidate): two concrete classes have no `getDumpType()` in their chain — `CustomCompositeChipElm` and `GraphicElm` (the base of `BoxElm`, `LineElm`, `TextElm`). `CircuitElm.getDumpCode()` catches the `IllegalStateException` of the default and returns null for "no text-format type"; `agent/Catalogue.measure()` reads it. So the non-abstract default is a contract in use: the method becomes abstract only after `CustomCompositeChipElm` gets an explicit "no text type" answer and `GraphicElm` (never instantiated itself) is made abstract — a contract change, not a cleanup.
+
+Changed: the backlog item and the decision row of [element-base.plan.md](../../docs/element-base.plan.md) record the revisit and its result; [SP_ELB](../../docs/element-base.sp.md) §02_05, §03_01 and §05_01, [C_ELB](../../docs/element-base.concept.md) §1.2 and §3.2 and the rule file `rules/structure.md` now give both reasons for the default and name `getDumpCode()`; code untouched.
+
+**Progress:**
+
+- [x] Revisit by reading the code; backlog item and changelog of `docs/element-base.plan.md` updated
+- [x] Review round 1 (clean-context subagent, level `quick`): FAIL — no `must`; 4 `should` (blocking: criticality unstated), all in documents: the spec still said "required" with no word of `getDumpCode()`; "cannot become abstract" claimed too much; the plan's decision row and the concept and the rule gave the compiler workaround as the only reason. All four fixed; the stale line numbers of the touched lines replaced by method names. The facts about the code were confirmed (exactly two concrete classes without the method; `agent/Catalogue` the only reader)
+- [x] Review round 2 (`confirm`, main context): every prescribed fix is in the delta
+- [x] Commit sign-off (developer, 21:39): commit — yes; no push
+- [x] Commit (five files of this subtask)
+
+**Next:** — (task closed; intent: met — the workaround stays, with the reason recorded)
+
+**Unobserved:** whether GWT 2.13.1 still miscompiles an abstract `getDumpType()` for `OTAElm` — needs the abstract form, a compile and a run of an OTA circuit; not done, because the abstract form is not possible without a contract change.
 
 ## Coordination Notes
 

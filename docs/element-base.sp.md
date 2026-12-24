@@ -180,7 +180,8 @@ Invariants:
 ### 02_05. Persistence contract  {#SP_ELB_02_05}
 
 Legacy text:
-- `getDumpType()` — **required**; throws `IllegalStateException` if not overridden.
+- `getDumpType()` — **required** for an element with a text-format type; the default throws `IllegalStateException`. An element with no text-format type (`CustomCompositeChipElm`, a drawing helper whose `dump()` returns null) leaves the default.
+- `getDumpCode()` — the leading dump token (`"r"`, `"403"`), or null for an element with no text-format type: it catches the throw of the default `getDumpType()`. Read by the agent catalogue.
 - `dump()` — default `type x1 y1 x2 y2 flags`; subclasses append tokens.
 - `getDumpClass()` — returns `getClass()` (legacy).
 - `dumpValues(Object...)` / `dumpValue(int|double|boolean)` — token helpers.
@@ -218,7 +219,7 @@ What the validation of a circuit ([SP_NET_02_04](./netlist-graph.sp.md#SP_NET_02
 
 ### 03_01. Input Validation  {#SP_ELB_03_01}
 
-- `getDumpType()` throws `IllegalStateException` unless overridden (`CircuitElm.java:320-327`).
+- `getDumpType()` throws `IllegalStateException` unless overridden (`CircuitElm.getDumpType()`); `getDumpCode()` turns that throw into null.
 - `ChipElm.stamp()` logs `"voltage source count does not match number of outputs"` on mismatch (`ChipElm.java:329`).
 - `ChipElm.writeOutput(n, v)` logs `"pin n is not an output!"` on non-output write.
 - `ChipElm.setVoltageSource(j, vs)` logs `"setVoltageSource failed for <elm>"` when `j` exceeds output count.
@@ -286,6 +287,7 @@ Ordering guarantees:
 | `nonLinear` | diode | — | returns true; simulator uses Newton iteration |
 | `setCurrent(vn,c)` | ChipElm | vn matches an output pin's voltSource | `pins[i].current == c` for that i |
 | `getDumpType` | base-only element | no override | throws `IllegalStateException` |
+| `getDumpCode` | element with no text-format type | `CustomCompositeChipElm` | null |
 
 ### 05_02. Invariant Checks  {#SP_ELB_05_02}
 
@@ -339,6 +341,7 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | §02_05, §03_01, §05_01: `getDumpType()` is required for an element with a text-format type; `getDumpCode()` returns null for one without (described from the code; no code change). |
 | 2026-12-24 | §01_05 `setDrawnEnd`: the stored endpoint is no longer replaced by the drawn one; §02_05 same pins after a load, pins that follow the properties, JSON without `_endpoint` (task_20261224_133457_json-small-parts) |
 | 2026-12-24 | §02_06 elements inside a composite: no geometry, pins on one inner node, inner wires; §02_02 `hasWires`, `isWireBetween` (task_20261224_144800_subcircuit-inner) |
 | 2026-12-24 | §02_07 (new) ideal outputs and contacts (task_20261224_194100_validation-messages) |

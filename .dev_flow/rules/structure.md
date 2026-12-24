@@ -18,7 +18,7 @@ Every concrete element class must override the subset of `CircuitElm`'s contract
 
 | Method | Default site | Must override when |
 |---|---|---|
-| `getDumpType()` | `CircuitElm.java:320` (throws) | always |
+| `getDumpType()` | `CircuitElm.getDumpType()` (throws) | always for an element with a text-format type |
 | `getDumpClass()` | `CircuitElm.java:330` | always if the class renames |
 | `stamp()` | `CircuitElm.java:578` | element contributes MNA stamps |
 | `doStep()` | `CircuitElm.java:582` | element is dynamic or nonlinear |
@@ -53,7 +53,7 @@ public class MyElm extends CircuitElm { /* forgets getDumpType() */ }
 ```
 
 ### Rationale
-`getDumpType()` is **intentionally non-abstract** (`CircuitElm.java:320-327`) to work around a GWT compiler bug; the compiler will not catch a missing override. The contract list above is the substitute for language-level enforcement.
+`getDumpType()` is **intentionally non-abstract** (`CircuitElm.getDumpType()`) to work around a GWT compiler bug; the compiler will not catch a missing override. The default that throws is also the "no text-format type" answer: `CircuitElm.getDumpCode()` returns null for an element that leaves it (`CustomCompositeChipElm`). The contract list above is the substitute for language-level enforcement.
 
 ---
 

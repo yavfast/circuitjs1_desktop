@@ -3,7 +3,7 @@
 > **Code:** C_ELB
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-24
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** [C_UTL](./util-locale-log.concept.md), [C_GEO](./geometry.concept.md), [C_RND](./rendering-primitives.concept.md), C_EIC (edit-info-contract, pending)
@@ -33,7 +33,7 @@ All three roles live on one class (`CircuitElm`) because the editor, simulator, 
 - **Single state vector.** Endpoints, leads and bounding-box are stored in `ElmGeometry` (owned via `geom()`), not as loose fields — all geometry mutations funnel through the same object.
 - **Default-override pattern.** Every concern has a default no-op / sensible default; subclasses override only what differs. ~50 override points exist.
 - **Stamp-once / step-many.** `stamp()` runs once per topology analysis; `doStep()` may run many times per timestep (Newton iterations).
-- **Persistence must be declared.** `getDumpType()` throws `IllegalStateException` if not overridden (nominally-abstract via GWT workaround).
+- **Persistence must be declared.** `getDumpType()` throws `IllegalStateException` if not overridden (nominally-abstract via GWT workaround). An element with no text-format type leaves the default, and `getDumpCode()` answers null for it.
 
 ## 2. Domain Model  {#C_ELB_02}
 
@@ -101,7 +101,7 @@ The editor and renderer run on the same collection, using `getPost`, `getMouseDi
 
 ### 3.2. Edge Cases  {#C_ELB_03_02}
 
-- `getDumpType()` intentionally non-abstract (GWT compiler workaround for `OTAElm`); throws at runtime if not overridden.
+- `getDumpType()` intentionally non-abstract (GWT compiler workaround for `OTAElm`); throws at runtime if not overridden. The throw is also how `getDumpCode()` recognises an element with no text-format type (a standalone composite chip) and returns null.
 - Default `setVoltageSource` writes into a single `voltSource` field — valid only for 0- or 1-source elements. Multi-source elements (ChipElm, CompositeElm, OpAmpElm, TransformerElm) must override.
 - Default `getCurrentIntoNode(n)` handles two-terminal elements only; multi-port elements must override (ChipElm returns `pins[n].current`, CompositeElm sums child currents and those of the wires between pins that share an inner node, [SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)).
 - `allocNodes()` is self-healing: `getNodeState(i)` reallocates on index out-of-bounds rather than throwing.
@@ -135,3 +135,4 @@ What `element-base` exposes to the rest of the system:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-24 | §1.2 and §3.2: the default `getDumpType()` is also the "no text-format type" answer read by `getDumpCode()` (described from the code; no code change). |
