@@ -173,14 +173,14 @@ public class CircuitRenderer extends BaseCirSimDelegate {
 
     /** The smallest scale of a zoom: a large circuit may shrink to half of the window. */
     private double getMinScale() {
-        Rectangle bounds = getCircuitBounds();
-        return bounds == null ? MIN_SCALE : Math.min(MIN_SCALE, getFitScale(bounds, circuitArea.height) / 2);
+        // the boxes of the last frame do: measuring would draw the circuit once more at every step of the wheel
+        Rectangle area = getPictureArea(false);
+        return area == null ? MIN_SCALE : Math.min(MIN_SCALE, getFitScale(area, circuitArea.height) / 2);
     }
 
-    /** The scale at which the circuit fills the circuit area down to {@code height}. */
-    private double getFitScale(Rectangle bounds, int height) {
-        // Add some space on edges because bounds calculation is not perfect
-        return Math.min(circuitArea.width / (double) (bounds.width + 140), height / (double) (bounds.height + 100));
+    /** The scale at which the picture area fills the circuit area down to {@code height}. */
+    private double getFitScale(Rectangle area, int height) {
+        return Math.min(circuitArea.width / (double) area.width, height / (double) area.height);
     }
 
     void setCircuitScale(double newScale, boolean fromMenu) {
@@ -788,7 +788,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         if (simulator().elmList == null) // avoid exception if called during initialization
             return;
 
-        Rectangle bounds = getCircuitBounds();
+        Rectangle area = getPictureArea(true);
         setCircuitArea();
 
         double scale = 1.0;
@@ -800,23 +800,64 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             effectiveCircuitHeight -= (int) ((double) effectiveCircuitHeight * scopeHeightFraction);
         }
 
-        if (bounds != null) {
-            scale = getFitScale(bounds, effectiveCircuitHeight);
+        if (area != null) {
+            scale = getFitScale(area, effectiveCircuitHeight);
         }
         scale = Math.min(scale, 1.5); // Limit scale for large windows
 
         // Calculate transform to fill most of the screen
         transform[0] = transform[3] = scale;
         transform[1] = transform[2] = 0;
-        if (bounds != null) {
-            transform[4] = (circuitArea.width - bounds.width * scale) / 2 - bounds.x * scale;
-            transform[5] = (effectiveCircuitHeight - bounds.height * scale) / 2 - bounds.y * scale;
+        if (area != null) {
+            transform[4] = (circuitArea.width - area.width * scale) / 2 - area.x * scale;
+            transform[5] = (effectiveCircuitHeight - area.height * scale) / 2 - area.y * scale;
         } else {
             transform[4] = transform[5] = 0;
         }
     }
 
-    Rectangle getCircuitBounds() {
+    /** Space around the ends of the elements in a picture, both sides together, in circuit pixels. */
+    private static final int WIDTH_MARGIN = 140, HEIGHT_MARGIN = 100;
+    /** The largest side of an image: a safe one, a canvas too large for the browser gives an empty image. */
+    private static final int IMAGE_MAX_SIDE = 32767;
+    /** The largest image in pixels: a canvas takes four bytes for each, and its PNG is made from a copy. */
+    private static final double IMAGE_MAX_AREA = 1e8;
+
+    /**
+     * [SP_IEU_02_07] The part of the circuit plane an image or the centred window shows: the ends of the elements with
+     * a margin, and more on each side where something drawn, a chip, a pin or a label, would come closer to the edge than
+     * {@link #OFFSCREEN_MARGIN}.
+     *
+     * @param measure draw the elements into the scratch canvas first: before the first frame the boxes hold the ends
+     *                only, and value labels are never in them
+     * @return null without elements
+     */
+    private Rectangle getPictureArea(boolean measure) {
+        Rectangle drawn = measure ? new OffscreenImage(false, 1, false, 0).measureAtOnce() : offscreenBounds();
+        Rectangle ends = getCircuitBounds(); // after the drawing: a text finds its end there
+        if (ends == null || drawn == null) {
+            return null;
+        }
+        int x1 = drawn.x, y1 = drawn.y, x2 = drawn.x + drawn.width, y2 = drawn.y + drawn.height;
+        for (CircuitElm ce : simulator().elmList) {
+            // the pins of a chip are outside its box
+            for (int i = 0; i < ce.getPostCount(); i++) {
+                Point post = ce.getPost(i);
+                x1 = Math.min(x1, post.x);
+                y1 = Math.min(y1, post.y);
+                x2 = Math.max(x2, post.x);
+                y2 = Math.max(y2, post.y);
+            }
+        }
+        x1 = Math.min(x1 - OFFSCREEN_MARGIN, ends.x - WIDTH_MARGIN / 2);
+        y1 = Math.min(y1 - OFFSCREEN_MARGIN, ends.y - HEIGHT_MARGIN / 2);
+        x2 = Math.max(x2 + OFFSCREEN_MARGIN, ends.x + ends.width + WIDTH_MARGIN / 2);
+        y2 = Math.max(y2 + OFFSCREEN_MARGIN, ends.y + ends.height + HEIGHT_MARGIN / 2);
+        return new Rectangle(x1, y1, x2 - x1, y2 - y1);
+    }
+
+    /** The bounds of the ends of all elements; what is drawn beyond them is in {@link #getPictureArea}. */
+    private Rectangle getCircuitBounds() {
         int minx = 30000, maxx = -30000, miny = 30000, maxy = -30000;
         CircuitSimulator simulator = simulator();
         if (simulator.elmList.isEmpty()) {
@@ -840,7 +881,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         return new Rectangle(minx, miny, maxx - minx, maxy - miny);
     }
 
-    void drawCircuitInContext(Context2d context, int type, Rectangle bounds, int w, int h) {
+    private void drawCircuitInContext(Context2d context, int type, Rectangle area, int w, int h) {
         Graphics graphics = new Graphics(context);
         graphics.setTransform(1, 0, 0, 1, 0, 0);
         double[] oldTransform = Arrays.copyOf(transform, 6);
@@ -850,7 +891,6 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         boolean originalDotsState = cirSim.menuManager.dotsCheckItem.getState();
 
         try {
-            double scale = 1.0;
             boolean isPrint = (type == CirSim.CAC_PRINT);
             if (isPrint) {
                 cirSim.menuManager.printableCheckItem.setState(true);
@@ -867,14 +907,12 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             graphics.fillRect(0, 0, w, h);
             cirSim.menuManager.dotsCheckItem.setState(false);
 
-            int widthMargin = 140;
-            int heightMargin = 100;
-            scale = Math.min(w / (double) (bounds.width + widthMargin), h / (double) (bounds.height + heightMargin));
+            double scale = Math.min(w / (double) area.width, h / (double) area.height);
 
             // ScopeElms need the transform array to be updated
             transform[0] = transform[3] = scale;
-            transform[4] = -(bounds.x - widthMargin / 2.0);
-            transform[5] = -(bounds.y - heightMargin / 2.0);
+            transform[4] = -area.x;
+            transform[5] = -area.y;
 
             graphics.scale(scale, scale);
             graphics.translate(transform[4], transform[5]);
@@ -896,33 +934,34 @@ public class CircuitRenderer extends BaseCirSimDelegate {
 
     public Canvas getCircuitAsCanvas(int type) {
         Canvas exportCanvas = Canvas.createIfSupported();
-        Rectangle bounds = getCircuitBounds();
-        if (bounds == null)
+        Rectangle area = getPictureArea(true);
+        if (area == null)
             return exportCanvas; // Return empty canvas if no bounds
 
-        int widthMargin = 140;
-        int heightMargin = 100;
-        int w = (bounds.width * 2 + widthMargin);
-        int h = (bounds.height * 2 + heightMargin);
+        int w = area.width * 2 - WIDTH_MARGIN;
+        int h = area.height * 2 - HEIGHT_MARGIN;
+        if (Math.max(w, h) > IMAGE_MAX_SIDE || (double) w * h > IMAGE_MAX_AREA) {
+            // the largest image that can be made
+            double scale = Math.min(IMAGE_MAX_SIDE / (double) Math.max(area.width, area.height),
+                    Math.sqrt(IMAGE_MAX_AREA / ((double) area.width * area.height)));
+            w = Math.max(1, (int) (area.width * scale));
+            h = Math.max(1, (int) (area.height * scale));
+        }
         exportCanvas.setCoordinateSpaceWidth(w);
         exportCanvas.setCoordinateSpaceHeight(h);
 
         Context2d context = exportCanvas.getContext2d();
-        drawCircuitInContext(context, type, bounds, w, h);
+        drawCircuitInContext(context, type, area, w, h);
         return exportCanvas;
     }
 
     public String getCircuitAsSVG() {
-        Rectangle bounds = getCircuitBounds();
-        if (bounds == null)
+        Rectangle area = getPictureArea(true);
+        if (area == null)
             return ""; // Return empty string if no bounds
 
-        int widthMargin = 140;
-        int heightMargin = 100;
-        int w = (bounds.width + widthMargin);
-        int h = (bounds.height + heightMargin);
-        Context2d context = CirSim.createSVGContext(w, h);
-        drawCircuitInContext(context, CirSim.CAC_SVG, bounds, w, h);
+        Context2d context = CirSim.createSVGContext(area.width, area.height);
+        drawCircuitInContext(context, CirSim.CAC_SVG, area, area.width, area.height);
         return CirSim.getSerializedSVG(context);
     }
 
@@ -1059,22 +1098,46 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         }
 
         /**
+         * The whole measure pass in one go. An element that fails to draw counts with its ends and its box; the
+         * drawing that follows tells about it.
+         */
+        private Rectangle measureAtOnce() {
+            while (measured < elms.size()) {
+                int before = measured;
+                try {
+                    drawElements(Double.POSITIVE_INFINITY, true);
+                } catch (Throwable e) {
+                    if (measured == before) {
+                        break;
+                    }
+                }
+            }
+            return getMeasuredArea();
+        }
+
+        /** The bounds of everything the measure pass drew, null without elements. */
+        private Rectangle getMeasuredArea() {
+            Rectangle area = offscreenBounds();
+            // labels drawn outside the elements' bounding boxes (value labels): the measure pass
+            // drew at OFFSCREEN_MARGIN with scale 1, so device = circuit + margin
+            double[] text = measureGraphics.getTextExtent();
+            if (area == null || text == null) {
+                return area;
+            }
+            int x1 = Math.min(area.x, (int) Math.floor(text[0]) - OFFSCREEN_MARGIN);
+            int y1 = Math.min(area.y, (int) Math.floor(text[1]) - OFFSCREEN_MARGIN);
+            int x2 = Math.max(area.x + area.width, (int) Math.ceil(text[2]) - OFFSCREEN_MARGIN);
+            int y2 = Math.max(area.y + area.height, (int) Math.ceil(text[3]) - OFFSCREEN_MARGIN);
+            return new Rectangle(x1, y1, x2 - x1, y2 - y1);
+        }
+
+        /**
          * Sizes the image from the settled bounds and the scope panel and allocates its canvas.
          *
          * @return true when a canvas was allocated (not reused, not too large)
          */
         private boolean layout() {
-            area = offscreenBounds();
-            // labels drawn outside the elements' bounding boxes (value labels): the measure pass
-            // drew at OFFSCREEN_MARGIN with scale 1, so device = circuit + margin
-            double[] text = measureGraphics.getTextExtent();
-            if (area != null && text != null) {
-                int x1 = Math.min(area.x, (int) Math.floor(text[0]) - OFFSCREEN_MARGIN);
-                int y1 = Math.min(area.y, (int) Math.floor(text[1]) - OFFSCREEN_MARGIN);
-                int x2 = Math.max(area.x + area.width, (int) Math.ceil(text[2]) - OFFSCREEN_MARGIN);
-                int y2 = Math.max(area.y + area.height, (int) Math.ceil(text[3]) - OFFSCREEN_MARGIN);
-                area = new Rectangle(x1, y1, x2 - x1, y2 - y1);
-            }
+            area = getMeasuredArea();
             scopes.clear();
             panel = null;
             ScopeManager sm = scopeManager();

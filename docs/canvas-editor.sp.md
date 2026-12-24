@@ -193,6 +193,7 @@ Purpose: the wheel acts on what is under the cursor, and a zoom moves nothing it
   Editing by the wheel is on when "Edit Values With Mouse Wheel" is checked, "Disable Editing" is not, and the last zoom was over a second ago.
 - **Zoom step.** `scale *= exp(units * wheelSensitivity / 100)`, `units` at most 50; the menu uses ±20. A ratio, so steps back lead back to the same view.
 - **Fixed point.** The point of the circuit under the cursor (from the menu: in the middle of the circuit area) stays, computed without rounding.
+- **Centring** (Center Circuit, a load, a tab without a view): the picture area of [SP_IEU_02_07](./import-export-ui.sp.md#SP_IEU_02_07) fills the circuit area, at a scale of at most 1.5.
 - **Limits.** 0.2 to 2.5. For a circuit so large that half of its fitting scale is below 0.2, that half is the lower limit. At a limit nothing changes, the position included. A scale already beyond a limit is not pushed back to it.
 
 ## 03. Validation Rules  {#SP_EDI_03}
@@ -258,3 +259,4 @@ Purpose: the wheel acts on what is under the cursor, and a zoom moves nothing it
 | 2026-12-24 | §02_05 added: what a gesture takes and when it ends; §01_01, §01_02, §04_01, §05_03 follow. |
 | 2026-12-24 | §02_06 added: mirroring. |
 | 2026-12-24 | §02_07 added: wheel and zoom. |
+| 2026-12-24 | §02_07: centring takes chips and labels into account. |

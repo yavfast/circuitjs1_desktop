@@ -252,6 +252,7 @@
 - **Return trigger:** the next change to image export or print, or a user report.
 - **Relevant docs:** [C_IEU](../../docs/import-export-ui.concept.md) · [C_RND](../../docs/rendering-primitives.concept.md)
 - **Notes:** The renderer of the Agent API measures text extents already: reuse it.
+- **Status note:** done on 2026-12-24 in [task_20261224_192000_export-and-bounds](../tasks/task_20261224_192000_export-and-bounds.md) ([SP_IEU_02_07](../../docs/import-export-ui.sp.md#SP_IEU_02_07)).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

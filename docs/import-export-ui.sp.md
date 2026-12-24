@@ -3,7 +3,7 @@
 > **Code:** SP_IEU
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-01
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_IEU](./import-export-ui.concept.md)
 > **Depends on specs:** [SP_EIC](./edit-info-contract.sp.md), [SP_IOF](./io-framework.sp.md), [SP_UTL](./util-locale-log.sp.md)
@@ -152,6 +152,17 @@ sim.getActiveDocument().circuitLoader.readCircuit(s1)   # single-arg auto-detect
 sim.allowSave(false)
 ```
 
+### 02_07. What an image shows  {#SP_IEU_02_07}
+
+Purpose: an exported or copied image, a print and the centred window hold everything the circuit draws.
+
+- **Picture area** (`CircuitRenderer.getPictureArea`): the ends of all elements with 70 px on the left and right and 50 px above and below. A side moves outwards where something drawn would be closer to it than one grid cell (16 px): the box of an element, a pin, or a text. The elements are drawn into a scratch canvas first, so this holds before the first frame too, and a label counts with its real width.
+- **Users:** Export as Image (PNG, SVG), Copy Circuit Image to Clipboard, Print, `CircuitJS1.getCircuitAsSVG()`, and the centring of a circuit. The lower zoom limit takes the boxes of the last frame, without drawing. The Agent API `render` has an area of its own ([SP_AGA_02_08](./agent-api.sp.md#SP_AGA_02_08)).
+- **An element that fails to draw** counts with its ends and its box; the image shows the red line of [SP_EDI_02_04](./canvas-editor.sp.md#SP_EDI_02_04).
+- **Box of an element.** What `draw()` paints is inside its box, its pins and its texts. An element that paints further out enlarges its box (`adjustBbox`).
+- **Size.** SVG: the picture area at scale 1. PNG, copy and print: twice the area less one margin (140, 100). Above 32767 px a side or 100 megapixels, the image gets the largest scale that keeps both limits. Both are below the limits of Chromium (65535 px a side, 268 megapixels), over which a canvas gives an empty image without an error.
+- **Print.** The image is at most as wide and as high as the page, so a print is one page. A smaller image is not enlarged.
+
 ## 03. Validation Rules  {#SP_IEU_03}
 
 ### 03_01. Input Validation  {#SP_IEU_03_01}
@@ -210,6 +221,7 @@ idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with
 | JSON round-trip | Export JSON → Re-Import | current circuit | identical circuit (auto-detect → JSON importer) |
 | URL export | typical circuit | — | `?ctz=` URL with < 2000 chars; compression lossless |
 | PNG export | any | CAC_IMAGE | `data:image/png;base64,...` anchor with Download attribute |
+| Images hold all | chip, labels, texts, very large circuit; print of a tall one | — | nothing at the edge, no empty image, one page (live scenario `export_bounds`) |
 | SVG export | any | CAC_SVG (canvas2svg loaded) | base64 SVG anchor; filename `circuit-yyyyMMdd-HHmm.svg` |
 | LocalFile export | text payload | — | browser triggers .txt download; Blob URL revokes previous |
 | Import from Text | pasted legacy dump, subOnly=false | — | replaces current circuit; `allowSave(false)` |
@@ -259,3 +271,4 @@ idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-01 | `ExportAsLocalFileDialog` rows removed (class deleted, BL-C08). |
+| 2026-12-24 | §02_07 added: what an image, a print and the centred window show. |

@@ -145,6 +145,7 @@ public class MotorProtectionSwitchElm extends CircuitElm {
         int i;
         int hs = 6;
         setBbox(posts[0], posts[5], hs);
+        adjustBbox(getX() - 84, getY() + 36, getX() + 2 * 48 + 24, getY() + 176); // the lever and the frames of the trips
         g.save();
         g.translate(getX(), getY());
         int spx = 48;

@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | wheel_zoom | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | wheel_zoom | export_bounds | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -11599,6 +11599,88 @@ async function scenarioWheelZoom(s) {
   report('EDI.wheel_zoom', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- export_bounds
+// export_bounds: an exported, copied or printed image holds everything the circuit draws, also of a very large circuit,
+// a print takes one page, and a centred circuit is inside the window with its chips and labels (SP_IEU_02_07).
+async function scenarioExportBounds(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})()`);
+  await s.eval(`(() => { const C = window.CircuitJS1, I = window.__I;
+    const field = I.field = (o, name) => { for (const k in o) if (k.endsWith('_' + name)) return o[k]; };
+    I.num = (o, k) => (o[k] !== undefined ? o[k] : field(o, k));
+    // the free space around what is drawn in an image, in its pixels: left, top, right, bottom
+    I.space = async (src) => { const im = new Image(); im.src = src; try { await im.decode(); } catch (x) { return { broken: src.length }; }
+      const w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, 2000 / Math.max(w, h)), c = document.createElement('canvas'), cw = c.width = Math.ceil(w * k), ch = c.height = Math.ceil(h * k);
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, cw, ch);
+      const d = new Uint32Array(x.getImageData(0, 0, cw, ch).data.buffer), bg = d[0]; let x1 = cw, y1 = ch, x2 = -1, y2 = -1;
+      for (let i = 0; i < d.length; i++) if (d[i] !== bg) { const px = i % cw, py = (i / cw) | 0; if (px < x1) x1 = px; if (px > x2) x2 = px; if (py < y1) y1 = py; if (py > y2) y2 = py; }
+      return { w, h, empty: x2 < 0, bg: bg >>> 0, space: [x1, y1, cw - 1 - x2, ch - 1 - y2].map((v) => Math.round(v / k)) }; };
+    I.svg = () => new Promise((r) => { const o = C.onsvgrendered; C.onsvgrendered = (q, x) => { C.onsvgrendered = o; r('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x)); }; C.getCircuitAsSVG(); });
+    // the document of the print frame, which is not added to the page
+    I.catchPrint = () => { const b = document.body; b.appendChild = function (n) { if (n.tagName !== 'IFRAME') return Node.prototype.appendChild.call(this, n); delete b.appendChild; I.printed = n.srcdoc; return n; }; };
+  })()`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1; try { ${body} } catch (x) { return { exc: 'EXC ' + x }; } })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const load = async (lines) => { await s.call('closeDialogs'); await s.eval(`CircuitJS1.setSimRunning(false); CircuitJS1.importCircuit(${JSON.stringify('$ 1 0.000005 10 50 5 50\n' + lines.join('\n') + '\n')}, false);`); await sleep(250); };
+  const menu = (text) => s.call('clickMenuPath', [menuTexts('File'), menuTexts(text)]);
+  const png = async () => { const m = await menu('Export As Image...'); await sleep(150);
+    const r = await E(`const a = [...document.querySelectorAll('a')].find((q) => q.getAttribute('Download')); return a ? await I.space(a.href) : { none: true };`); await s.call('closeDialogs'); return { ...r, m: m && m.ok === undefined ? undefined : m }; };
+  const svg = () => E('return I.space(await I.svg());');
+  const free = (r, n) => r.space && !r.empty && Math.min(...r.space) >= n;
+  // the window with the boxes of all elements as drawn, in canvas pixels: free space on the four sides
+  const inWindow = async () => { const v = (await s.call('visibleTab')).view, t = v.transform;
+    const b = await E(`const o = [1e9, 1e9, -1e9, -1e9]; for (const e of C.getElements()) { const q = I.call(e, 'getBoundingBox'), x = I.num(q, 'x'), y = I.num(q, 'y'); o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.max(o[2], x + I.num(q, 'width')); o[3] = Math.max(o[3], y + I.num(q, 'height')); } return o;`);
+    return b.map ? { scale: t[0], space: [t[0] * b[0] + t[4], t[3] * b[1] + t[5], v.canvas.width - t[0] * b[2] - t[4], v.canvas.height - t[3] * b[3] - t[5]].map(Math.round) } : b; };
+  const all = async (name, lines) => { await load(lines); const r = { png: await png(), svg: await svg(), window: await inWindow() };
+    ck(name + 'Png', free(r.png, 8), r.png); ck(name + 'Svg', free(r.svg, 8), r.svg); ck(name + 'Window', free(r.window, 0), r.window); return r; };
+
+  // the pins of a chip reach far below its two ends; labels and free texts have no end where they stop
+  await all('chip', ['164 200 200 232 200 0 20 ' + '0 '.repeat(20) + 'false 0']);
+  await all('label', ['207 400 200 432 200 4 a_label_that_is_much_longer_than_the_margin_of_an_image', 'r 300 200 400 200 0 100']);
+  await all('text', ['x 200 200 240 204 4 48 Text\\sof\\sa\\slarge\\ssize\\sthat\\sgoes\\sfar', 'w 200 260 260 260 0']);
+  await all('leftLabel', ['207 200 200 168 200 4 a_label_that_goes_to_the_left_of_its_node_far_away', 'r 200 200 300 200 0 100']);
+  // a circuit with room on every side keeps the image it had
+  await load(['r 200 200 400 200 0 100', 'w 200 200 200 400 0', 'w 200 400 400 400 0', 'w 400 200 400 400 0']);
+  const plain = await png(), plainSvg = await svg();
+  ck('plainSize', plain.w === 540 && plain.h === 500 && plainSvg.w === 340 && plainSvg.h === 300, { plain, plainSvg });
+
+  // larger than a canvas may be
+  await load(['r 0 0 0 100 0 100', 'w 0 100 9600 7200 0', 'r 9600 7200 9600 7300 0 100']);
+  const large = await png();
+  ck('largePng', free(large, 8) && Math.max(large.w, large.h) <= 32767 && large.w >= 9000, large);
+  await load(['r 0 0 100 0 0 100', 'w 100 0 20000 0 0']);
+  const wide = await png();
+  ck('widePng', free(wide, 8) && Math.max(wide.w, wide.h) <= 32767 && wide.w >= 30000, wide);
+
+  // a print takes one page, whatever the shape of the circuit
+  const target = await (await fetch(`http://127.0.0.1:${s.cdpPort}/json/new?about:blank`, { method: 'PUT' })).json();
+  const cdp2 = new CDP(target.webSocketDebuggerUrl);
+  try {
+    await cdp2.open(); await cdp2.send('Page.enable');
+    const print = async (lines, landscape) => {
+      await load(lines); await E('delete I.printed; I.catchPrint();'); await s.key('KeyP', { ctrl: true }); await sleep(200);
+      const html = await s.eval('window.__I.printed || null'); if (!html) return { none: true };
+      const { frameTree } = await cdp2.send('Page.getFrameTree');
+      await cdp2.send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }); await sleep(500);
+      const { data } = await cdp2.send('Page.printToPDF', { landscape, printBackground: true });
+      const box = (await cdp2.send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const i = document.images[0]; return [i.naturalWidth, i.naturalHeight]; })()` })).result.value;
+      return { pages: (Buffer.from(data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, box };
+    };
+    for (const [name, lines] of [['tall', ['r 100 0 100 100 0 100', 'w 100 100 100 3000 0']], ['wide', ['r 0 100 100 100 0 100', 'w 100 100 3000 100 0']], ['small', ['r 100 100 200 100 0 100']]]) {
+      const p = await print(lines, false), l = await print(lines, true);
+      ck(name + 'Print', p.pages === 1 && l.pages === 1, { p, l });
+    }
+  } finally { cdp2.close && cdp2.close(); await fetch(`http://127.0.0.1:${s.cdpPort}/json/close/${target.id}`).catch(() => {}); }
+
+  await E('delete window.__I;');
+  ck('noExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark, exMark + 3));
+  const failed = Object.keys(out.checks).filter((n) => !out.checks[n]);
+  fs.writeFileSync(path.join(OUT_DIR, 'export_bounds.json'), JSON.stringify(out, null, 2));
+  report('IEU.export_bounds', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- model_tiers
 // [SP_SHM_05_03]: a model name means what the circuit says. Two files give `amp` (a subcircuit) and
 // `mydiode` different definitions; opening, Undo, a restart, paste, a redefined built-in model and
@@ -11880,7 +11962,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -11924,7 +12006,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

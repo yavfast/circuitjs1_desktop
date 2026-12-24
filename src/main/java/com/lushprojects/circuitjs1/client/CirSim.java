@@ -988,7 +988,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 			contentWindow.addEventListener('afterprint', function(){iframe.remove()});
 			contentWindow.print();
 		};
-		iframe.srcdoc = '<body style="margin:0"><img style="display:block;max-width:100%" src="'
+		iframe.srcdoc = '<body style="margin:0"><img style="display:block;max-width:100%;max-height:100vh" src="'
 			+ cv.toDataURL("image/png") + '"></body>';
 		$doc.body.appendChild(iframe);
 	}-*/;
