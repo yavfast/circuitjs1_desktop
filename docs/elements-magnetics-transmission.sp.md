@@ -174,6 +174,7 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 | winding `resistance` | >= 0; if 0 → stamp `1e8` conductance stub | `:487-489` |
 | winding distance (Transformer) | >= 32 px; text: from the box of the endpoints, JSON: from the pins `p1`-`p2`, else from that box | `applyJsonPinPositions` |
 | height of the winding stacks (Custom) | text: from the stored endpoints, JSON: from the pins | `applyJsonPinPositions` |
+| side and gap of the windings (Custom) | above the start of the element in both directions (`FLAG_FLIP`: below), 8 px between two coils. A text line that ends after its coil currents (at least one) is from the original program or from this one before 2025-12-18: coils 32 px wide, 16 px between them, below the start when the end is to the right of it. The gap is kept as the last field of the text line and as the JSON property `node_gap`, written when it is not 8 | text constructor |
 | `description` (Custom) | non-empty, no `n==0` token, ≤1 `:` separator; fallback on import reject | `:484-523, 1169-1173` |
 | `delay` (TransLine) | > 0; triggers `reset()` | `TransLineElm.java:309-315` |
 | `imped` (TransLine) | > 0; triggers `reset()` | `:309-315` |
@@ -264,3 +265,4 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | §03_01: the winding distance of a transformer and the height of a custom transformer survive JSON; they were always the default ones |
+| 2026-12-24 | §03_01: custom transformers of the original program keep their pins; Flip X no longer turns them over |

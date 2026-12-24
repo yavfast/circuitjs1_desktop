@@ -284,6 +284,21 @@ public class CrossSwitchElm extends SwitchElm {
         }
     }
 
+    public void flipX(int c2, int count) {
+        moveAxisForFlip(openhs * 3, getDx() == 0, count);
+        super.flipX(c2, count);
+    }
+
+    public void flipY(int c2, int count) {
+        moveAxisForFlip(openhs * 3, getDy() == 0, count);
+        super.flipY(c2, count);
+    }
+
+    public void flipXY(int xmy, int count) {
+        moveAxisForFlip(openhs * 3, false, count);
+        super.flipXY(xmy, count);
+    }
+
     @Override
     public String getJsonTypeName() {
         return "CrossSwitch";

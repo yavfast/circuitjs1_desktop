@@ -72,7 +72,21 @@ Processing logic:
                 IF elm instanceof SwitchElm AND elm.label == self.label:
                     elm.simpleToggle()
         IF link > 0 (Switch2Elm, MBBSwitchElm):
-            FOR each elm: IF matching link: elm.position = self.position
+            FOR each elm: IF matching link: elm.position = self.position,
+                counted from the other side when FLAG_FLIPPED differs
+
+A mirrored `Switch2Elm` or `MBBSwitchElm` has its throws numbered from the
+other side: a flip changes the position (`throwCount - 1 - position`; the MBB
+switch goes on by two of its four; the open centre position stays) and toggles
+`FLAG_FLIPPED` (8). Switches linked by their group number so go on closing the same throws after one
+of them was mirrored. A file made before 2026-12-24 has no such flag: its
+switches take equal positions, as before. A switch with an even number of
+throws above two is not centred on its axis; the flag puts the throws on the
+other side. `DPDTSwitchElm` and `CrossSwitchElm` move their axis instead
+(`moveAxisForFlip`), except when one is flipped alone across its axis.
+
+JSON: `state` is `closed` (position 0) or `open` (any other); a position above
+1 is written as `position` too and counts for the state `open`.
 
 ### 02_02. MotorProtectionSwitchElm I²t latch  {#SP_ESW_02_02}
 
@@ -177,3 +191,4 @@ Before the first `doStep()` there is no resistance yet, and the current is 0.
 |------|--------|
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §02_03: current before the first step |
+| 2026-12-24 | §02_01: mirrored switches in a group; mirroring of every switch keeps the closed contacts |

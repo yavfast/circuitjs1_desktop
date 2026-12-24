@@ -190,7 +190,7 @@ public class MBBSwitchElm extends SwitchElm {
                 if (o instanceof MBBSwitchElm) {
                     MBBSwitchElm s2 = (MBBSwitchElm) o;
                     if (s2.link == link)
-                        s2.position = position;
+                        s2.position = s2.hasFlag(FLAG_FLIPPED) == hasFlag(FLAG_FLIPPED) ? position : mirroredPosition();
                 }
             }
         }
@@ -235,6 +235,31 @@ public class MBBSwitchElm extends SwitchElm {
         return 0;
     }
 
+    /** The position that connects the other throw (or both, as before). */
+    private int mirroredPosition() {
+        return (position + 2) % 4;
+    }
+
+    private void flipThrows() {
+        position = mirroredPosition();
+        flags ^= FLAG_FLIPPED;
+    }
+
+    public void flipX(int c2, int count) {
+        flipThrows();
+        super.flipX(c2, count);
+    }
+
+    public void flipY(int c2, int count) {
+        flipThrows();
+        super.flipY(c2, count);
+    }
+
+    public void flipXY(int xmy, int count) {
+        flipThrows();
+        super.flipXY(xmy, count);
+    }
+
     @Override
     public String getJsonTypeName() {
         return "MBBSwitch";
@@ -244,6 +269,14 @@ public class MBBSwitchElm extends SwitchElm {
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("link_group", link);
+        putThrowPosition(props);
+        return props;
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("position", 1);
         return props;
     }
 
@@ -251,6 +284,7 @@ public class MBBSwitchElm extends SwitchElm {
     public void applyJsonProperties(java.util.Map<String, Object> props) {
         super.applyJsonProperties(props);
         link = getJsonInt(props, "link_group", link);
+        applyThrowPosition(props, 4);
     }
 
     @Override

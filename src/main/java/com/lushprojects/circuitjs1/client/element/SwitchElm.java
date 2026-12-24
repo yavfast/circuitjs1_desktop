@@ -35,6 +35,8 @@ public class SwitchElm extends CircuitElm {
     int position, posCount;
     final int FLAG_IEC = 2;
     final int FLAG_LABEL = 4;
+    /** A throw switch was mirrored: its throws are numbered from the other side than those of its group. */
+    static final int FLAG_FLIPPED = 8;
     String label;
 
     public SwitchElm(CircuitDocument circuitDocument, int xx, int yy) {
@@ -210,6 +212,22 @@ public class SwitchElm extends CircuitElm {
             toggle();
     }
 
+    /**
+     * Moves the axis sideways before a mirroring, for a switch whose posts are not centred on its
+     * axis: `distance` is the sum of the offsets of its outermost posts. A switch flipped alone
+     * across its axis stays: its posts mirror into each other.
+     *
+     * @param across the flip leaves the direction of the axis as it is
+     * @param count  number of selected elements, 0 when all elements are flipped
+     */
+    void moveAxisForFlip(int distance, boolean across, int count) {
+        if (across && (count == 1 || (count == 0 && simulator().elmList.size() == 1)))
+            return;
+        int mx = getDx() == 0 ? (int) (getDpx1() * distance) : 0;
+        int my = getDy() == 0 ? (int) (getDpy1() * distance) : 0;
+        setEndpoints(getX() - mx, getY() - my, getX2() - mx, getY2() - my);
+    }
+
     void simpleToggle() {
         position++;
         if (position >= posCount)
@@ -310,6 +328,19 @@ public class SwitchElm extends CircuitElm {
             props.put("iec_symbol", true);
         }
         return props;
+    }
+
+    /** Writes a position above 1, which the key "state" (closed: 0, open: 1) cannot tell. */
+    void putThrowPosition(java.util.Map<String, Object> props) {
+        if (position > 1)
+            props.put("position", position);
+    }
+
+    /** Reads the position of {@link #putThrowPosition}; it counts only for the state "open". */
+    void applyThrowPosition(java.util.Map<String, Object> props, int positions) {
+        int p = getJsonInt(props, "position", position);
+        if (position == 1 && p > 1 && p < positions)
+            position = p;
     }
 
     // [SP_AGA_03_03] keys getJsonProperties() writes only when they differ from these defaults

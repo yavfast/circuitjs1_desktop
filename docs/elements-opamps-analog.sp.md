@@ -120,7 +120,8 @@ slewRate is in V/ns).
 - `OpAmpRealElm` — three model strings (`model741String`,
   `lm324ModelString`, `lm324v2ModelString`). Slew rate tuned via
   compensation cap `C = 30e-12 / (slewRate / 0.6)`. Current limit
-  adjusts output-stage resistors + transistor betas.
+  adjusts output-stage resistors + transistor betas. `FLAG_FLIP` (4) puts the
+  inputs and the supplies on the other side ([SP_EDI_02_06](./canvas-editor.sp.md#SP_EDI_02_06)).
 - `OTAElm` — 2 RailElm supplies (±9 V) + 15 transistors with
   Iabc / Ibias programming inputs.
 - `ComparatorElm` — OpAmpElm + AnalogSwitchElm + GroundElm. Op-amp's
@@ -191,3 +192,4 @@ Schmitt state machine — see 02_04. VCO direction flip — see 02_06.
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §02_01: output overload past 1000 A. §02_02: the output check, finer current difference; §05_01 rows |
 | 2026-12-24 | A text line with `FLAG_GAIN` but no gain value has the gain 100000 |
+| 2026-12-24 | §02_05: the real op-amp can be mirrored in every direction |

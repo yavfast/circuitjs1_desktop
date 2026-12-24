@@ -809,13 +809,16 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Custom Transformer (CustomTransformerElm)
 ```
-406 <x> <y> <x2> <y2> <flags> <inductance> <couplingCoef> <description> <coilCount> [coilCurrents...]
+406 <x> <y> <x2> <y2> <flags> <inductance> <couplingCoef> <description> <coilCount> [coilCurrents...] [<tapCount> [<node> <offset>]... <windingResistance> [<gap>]]
 ```
 - `inductance`: Inductance value
 - `couplingCoef`: Coupling coefficient
 - `description`: Description string (escaped)
 - `coilCount`: Number of coils
 - `coilCurrents...`: Initial current for each coil
+- `tapCount`, `node`, `offset`: nodes moved along the winding stack, and their distance from its start. A line without these fields is from the original program: it is drawn on the other side, with wider gaps ([SP_EMG_03_01](./elements-magnetics-transmission.sp.md#SP_EMG_03_01)).
+- `windingResistance`: resistance of each winding
+- `gap`: distance between two coils, when it is not 8
 
 ### Optocoupler (OptocouplerElm)
 ```

@@ -206,6 +206,7 @@
 - **Return trigger:** the next change to these elements, or a user report.
 - **Relevant docs:** [C_ETR](../../docs/elements-transistors.concept.md) · [C_ESW](../../docs/elements-switches.concept.md) · [C_ECH](../../docs/elements-chips.concept.md)
 - **Notes:** Both the JFET and the triode need a flag so that old files keep their look.
+- **Status note:** done on 2026-12-24 in [task_20261224_175200_flip-geometry](../tasks/task_20261224_175200_flip-geometry.md) ([SP_EDI_02_06](../../docs/canvas-editor.sp.md#SP_EDI_02_06)).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

@@ -30,6 +30,9 @@ import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 public class JfetElm extends MosfetElm {
+    /** Not {@link #FLAG_FLIP}: older versions set that one in files, but drew the JFET unflipped. */
+    static final int FLAG_JFET_FLIP = 128;
+
     // Gate-Source diode (p-n junction)
     Diode diodeGS;
     // Gate-Drain diode (p-n junction)
@@ -125,7 +128,7 @@ public class JfetElm extends MosfetElm {
 
         // find the coordinates of the various points we need to draw
         // the JFET.
-        int hs2 = hs * dsign;
+        int hs2 = hasFlag(FLAG_JFET_FLIP) ? -hs * dsign : hs * dsign;
         if (j_src == null)
             j_src = newPointArray(3);
         if (j_drn == null)
@@ -209,6 +212,11 @@ public class JfetElm extends MosfetElm {
 
     boolean showBulk() {
         return false;
+    }
+
+    @Override
+    int getFlipFlag() {
+        return FLAG_JFET_FLIP;
     }
 
     int getDumpType() {

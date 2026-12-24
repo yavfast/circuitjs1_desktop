@@ -266,31 +266,24 @@ public class DPDTSwitchElm extends SwitchElm {
         return 0;
     }
 
-    void flip() {
-        int dx = getDx();
-        int dy = getDy();
-        if (dx == 0)
-            setEndpoints(getX() - (int) (getDpx1() * openhs * 3), getY(), getX() - (int) (getDpx1() * openhs * 3),
-                    getY2());
-        if (dy == 0)
-            setEndpoints(getX(), getY() - (int) (getDpy1() * openhs * 3), getX2(),
-                    getY() - (int) (getDpy1() * openhs * 3));
+    private void flip(boolean across, int count) {
+        moveAxisForFlip(openhs * 3 * (poleCount - 1), across, count);
         position = 1 - position;
     }
 
     public void flipX(int c2, int count) {
-        flip();
+        flip(getDx() == 0, count);
         super.flipX(c2, count);
     }
 
     public void flipY(int c2, int count) {
-        flip();
+        flip(getDy() == 0, count);
         super.flipY(c2, count);
     }
 
-    public void flipXY(int c2, int count) {
-        flip();
-        super.flipXY(c2, count);
+    public void flipXY(int xmy, int count) {
+        flip(false, count);
+        super.flipXY(xmy, count);
     }
 
     @Override

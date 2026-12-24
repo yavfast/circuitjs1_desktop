@@ -765,20 +765,25 @@ public class MosfetElm extends CircuitElm {
         return -ids + diodeCurrent2;
     }
 
+    /** The flag that swaps the sides of source and drain. */
+    int getFlipFlag() {
+        return FLAG_FLIP;
+    }
+
     public void flipX(int c2, int count) {
         if (getX() == getX2())
-            flags ^= FLAG_FLIP;
+            flags ^= getFlipFlag();
         super.flipX(c2, count);
     }
 
     public void flipY(int c2, int count) {
         if (getY() == getY2())
-            flags ^= FLAG_FLIP;
+            flags ^= getFlipFlag();
         super.flipY(c2, count);
     }
 
     public void flipXY(int xmy, int count) {
-        flags ^= FLAG_FLIP;
+        flags ^= getFlipFlag();
         super.flipXY(xmy, count);
     }
 

@@ -127,13 +127,6 @@ public abstract class ChipElm extends CircuitElm {
             return;
         int i;
         int n = Math.min(getPostCount(), pins.length);
-        boolean hasVertical = false;
-        // check if there are any vertical pins.  if not, we can make the labels wider
-        for (i = 0; i != n; i++)
-            if (pins[i] != null && (pins[i].side == SIDE_N || pins[i].side == SIDE_S)) {
-                hasVertical = true;
-                break;
-            }
         for (i = 0; i != n; i++) {
             Pin p = pins[i];
             if (p == null || p.text == null || p.textloc == null)
@@ -141,11 +134,10 @@ public abstract class ChipElm extends CircuitElm {
             int fsz = 10 * csize;
             Font f = new Font("normal", 0, fsz);
             double availSpace = cspc * 2 - 8;
-            // allow a little more space if the chip is wide and there are no vertical pins
-            // (we could still do this if vertical pins are present but then we would have to do
-            // more work to avoid overlaps)
-            if (!hasVertical && sizeX > 2)
-                availSpace = cspc * 2.5 + cspc * (sizeX - 3);
+            // allow more space in a wide chip, except in a row with the name of a vertical pin;
+            // in a chip with a label inside, only when it has no vertical pin at all
+            if (flippedSizeX > 2 && !isInRowOfVerticalPin(p, n) && !(hasInnerLabel() && hasVerticalPin(n)))
+                availSpace = cspc * 2.5 + cspc * (flippedSizeX - 3);
             int sw = (int) out.measureWidth(p.text, f);
             // scale font down if it's too big
             while (sw > availSpace && fsz > 1) {
@@ -169,6 +161,32 @@ public abstract class ChipElm extends CircuitElm {
             }
             out.add(t);
         }
+    }
+
+    /** A text of the chip itself is written in its middle. */
+    boolean hasInnerLabel() {
+        return false;
+    }
+
+    private boolean hasVerticalPin(int n) {
+        for (int i = 0; i != n; i++)
+            if (pins[i] != null && isVertical(pins[i]))
+                return true;
+        return false;
+    }
+
+    private static boolean isVertical(Pin p) {
+        return p.side == SIDE_N || p.side == SIDE_S;
+    }
+
+    /** The name of pin `p` stands in one row with the name of a pin on the top or the bottom side, or is one. */
+    private boolean isInRowOfVerticalPin(Pin p, int n) {
+        for (int i = 0; i != n; i++) {
+            Pin q = pins[i];
+            if (q != null && q.textloc != null && isVertical(q) && q.textloc.y == p.textloc.y)
+                return true;
+        }
+        return false;
     }
 
     void drawChip(Graphics g) {
@@ -250,7 +268,8 @@ public abstract class ChipElm extends CircuitElm {
             xx = x;
             yy = y;
         } else {
-            int xx2 = circuitEditor().snapGrid(xx);
+            // the end is not drawn: far to the right it would only widen the bounds of the circuit
+            int xx2 = Math.min(circuitEditor().snapGrid(xx), x + (sizeX + 1) * cspc2);
             setEndpoints(x, yy, xx2, yy);
         }
         setPoints();

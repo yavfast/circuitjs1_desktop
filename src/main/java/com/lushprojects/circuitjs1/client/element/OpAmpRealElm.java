@@ -89,6 +89,8 @@ public class OpAmpRealElm extends CompositeElm {
     double capValue;
     final double defaultCurrentLimit = .0231;
     final int FLAG_SWAP = 2;
+    /** The inputs and the supplies have changed sides. */
+    static final int FLAG_FLIP = 4;
 
     public OpAmpRealElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy); // , model741String, model741ExternalNodes);
@@ -250,7 +252,7 @@ public class OpAmpRealElm extends CompositeElm {
         if (ww > dn / 2)
             ww = (int) (dn / 2);
         calcLeads(ww * 2);
-        int hs = opheight * dsign;
+        int hs = hasFlag(FLAG_FLIP) ? -opheight * dsign : opheight * dsign;
         int hsswap = hs;
         if ((flags & FLAG_SWAP) != 0)
             hsswap = -hsswap;
@@ -346,14 +348,21 @@ public class OpAmpRealElm extends CompositeElm {
         }
     }
 
-    public boolean canFlipX() {
-        int _dy = getDy();
-        return (_dy == 0);
+    public void flipX(int c2, int count) {
+        if (getX() == getX2())
+            flags ^= FLAG_FLIP;
+        super.flipX(c2, count);
     }
 
-    public boolean canFlipY() {
-        int _dx = getDx();
-        return (_dx == 0);
+    public void flipY(int c2, int count) {
+        if (getY() == getY2())
+            flags ^= FLAG_FLIP;
+        super.flipY(c2, count);
+    }
+
+    public void flipXY(int xmy, int count) {
+        flags ^= FLAG_FLIP;
+        super.flipXY(xmy, count);
     }
 
     @Override

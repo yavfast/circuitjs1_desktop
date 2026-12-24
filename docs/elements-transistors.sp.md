@@ -107,6 +107,8 @@ subclass is a "new blank element" convenience.
   and post 2 minus post 1.
 - Defaults: `vt = -4 V`, `β = 0.00125` (Hayes/Horowitz p.155).
 
+- Side flags of JFET, Darlington and triode: [SP_EDI_02_06](./canvas-editor.sp.md#SP_EDI_02_06).
+
 ### 02_04. Saved operating point  {#SP_ETR_02_04}
 
 A circuit may hold its state in transistors (a memory cell, a bistable
@@ -193,3 +195,4 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 | 2026-12-24 | §02_04: MOSFETs and JFETs save their voltages in the text format; all transistors start from the saved ones |
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §01_04: triode slopes named. §03: gmin escalation follows the transistor's own convergence; §05_01 row |
+| 2026-12-24 | §02_03: JFETs, Darlingtons and triodes can be mirrored |

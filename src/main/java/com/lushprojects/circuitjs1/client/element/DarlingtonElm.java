@@ -14,6 +14,8 @@ import com.lushprojects.circuitjs1.client.util.Locale;
 // Iain Sharp, Feb 2017
 
 public class DarlingtonElm extends CompositeElm {
+    /** The collector and the emitter have changed sides. */
+    static final int FLAG_FLIP = 2;
 
     private Polygon rectPoly, arrowPoly;
     private Point rect[], coll[], emit[], base, coll2[];
@@ -122,20 +124,22 @@ public class DarlingtonElm extends CompositeElm {
         double dn = getDn();
         int dsign = getDsign();
         int hs = 16;
-        int hs2 = hs * dsign * pnp;
+        // the side of the collector
+        int side = hasFlag(FLAG_FLIP) ? -dsign * pnp : dsign * pnp;
+        int hs2 = hs * side;
         // calc collector, emitter posts
         coll = newPointArray(2);
         coll2 = newPointArray(2);
         emit = newPointArray(2);
         interpPoint2(geom().getPoint1(), geom().getPoint2(), coll[0], emit[0], 1, hs2);
-        coll2[0] = interpPoint(geom().getPoint1(), geom().getPoint2(), 1, hs2 - 5 * dsign * pnp);
+        coll2[0] = interpPoint(geom().getPoint1(), geom().getPoint2(), 1, hs2 - 5 * side);
         // calc rectangle edges
         rect = newPointArray(4);
         interpPoint2(geom().getPoint1(), geom().getPoint2(), rect[0], rect[1], 1 - 16 / dn, hs);
         interpPoint2(geom().getPoint1(), geom().getPoint2(), rect[2], rect[3], 1 - 13 / dn, hs);
         // calc points where collector/emitter leads contact rectangle
-        interpPoint2(geom().getPoint1(), geom().getPoint2(), coll[1], emit[1], 1 - 13 / dn, 6 * dsign * pnp);
-        coll2[1] = interpPoint(geom().getPoint1(), geom().getPoint2(), 1 - 13 / dn, dsign * pnp);
+        interpPoint2(geom().getPoint1(), geom().getPoint2(), coll[1], emit[1], 1 - 13 / dn, 6 * side);
+        coll2[1] = interpPoint(geom().getPoint1(), geom().getPoint2(), 1 - 13 / dn, side);
         // calc point where base lead contacts rectangle
         base = new Point();
         interpPoint(geom().getPoint1(), geom().getPoint2(), base, 1 - 16 / dn);
@@ -147,7 +151,7 @@ public class DarlingtonElm extends CompositeElm {
         else {
             if (ptemp == null)
                 ptemp = new Point();
-            interpPoint(geom().getPoint1(), geom().getPoint2(), ptemp, 1 - 11 / dn, -5 * dsign * pnp);
+            interpPoint(geom().getPoint1(), geom().getPoint2(), ptemp, 1 - 11 / dn, -5 * side);
             arrowPoly = calcArrow(emit[0], ptemp, 8, 4);
         }
         setPost(0, geom().getPoint1());
@@ -156,8 +160,21 @@ public class DarlingtonElm extends CompositeElm {
 
     }
 
-    public boolean canFlipY() {
-        return false;
+    public void flipX(int c2, int count) {
+        if (getX() == getX2())
+            flags ^= FLAG_FLIP;
+        super.flipX(c2, count);
+    }
+
+    public void flipY(int c2, int count) {
+        if (getY() == getY2())
+            flags ^= FLAG_FLIP;
+        super.flipY(c2, count);
+    }
+
+    public void flipXY(int xmy, int count) {
+        flags ^= FLAG_FLIP;
+        super.flipXY(xmy, count);
     }
 
     @Override

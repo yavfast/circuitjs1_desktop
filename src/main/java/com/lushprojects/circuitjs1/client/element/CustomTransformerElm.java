@@ -44,6 +44,9 @@ public class CustomTransformerElm extends CircuitElm {
     }-*/;
 
     private static final int NODE_GAP = 8;
+    /** The gap of the original program, kept for the transformers of its files. */
+    private static final int ORIGINAL_NODE_GAP = 16;
+    private int nodeGap = NODE_GAP;
     private static final int HANDLE_CORNER_COUNT = 4;
 
     private static final class Node {
@@ -118,7 +121,7 @@ public class CustomTransformerElm extends CircuitElm {
     private int stackMaxOffset(int stackNodes, int stackCoils, int coilWidth) {
         if (stackNodes <= 0 || stackCoils <= 0)
             return 0;
-        return stackCoils * coilWidth + stackGapCount(stackNodes, stackCoils) * NODE_GAP;
+        return stackCoils * coilWidth + stackGapCount(stackNodes, stackCoils) * nodeGap;
     }
 
     private int getPrimaryNodes() {
@@ -149,14 +152,14 @@ public class CustomTransformerElm extends CircuitElm {
 
         int reqPrimary = 0;
         if (primaryCoilsLocal > 0) {
-            int gaps = stackGapCount(primaryNodes, primaryCoilsLocal) * NODE_GAP;
+            int gaps = stackGapCount(primaryNodes, primaryCoilsLocal) * nodeGap;
             int avail = max(0, targetThickness - gaps);
             reqPrimary = (avail + primaryCoilsLocal - 1) / primaryCoilsLocal;
         }
 
         int reqSecondary = 0;
         if (secondaryCoilsLocal > 0) {
-            int gaps = stackGapCount(secondaryNodes, secondaryCoilsLocal) * NODE_GAP;
+            int gaps = stackGapCount(secondaryNodes, secondaryCoilsLocal) * nodeGap;
             int avail = max(0, targetThickness - gaps);
             reqSecondary = (avail + secondaryCoilsLocal - 1) / secondaryCoilsLocal;
         }
@@ -218,6 +221,17 @@ public class CustomTransformerElm extends CircuitElm {
         for (int i = 0; i < lim; i++)
             windings[i].current = savedCoilCurrents[i];
 
+        // A line that ends after its coil currents is from the original program (or from this one before 2025-12-18):
+        // coils 32 wide whatever the end point says, with wider gaps, drawn below the start when the
+        // end is to the right of it. This version draws them above it, in both directions.
+        if (savedCoilCount > 0 && !st.hasMoreTokens()) {
+            savedThickness = 0;
+            nodeGap = ORIGINAL_NODE_GAP;
+            if (xb > xa)
+                flags ^= FLAG_FLIP;
+            setPoints();
+        }
+
         // Optional extra geometry fields (backward-compatible): tap overrides.
         // Format: <tapOverrideCount> [<nodeIndex> <offset> ...]
         if (st.hasMoreTokens()) {
@@ -241,6 +255,9 @@ public class CustomTransformerElm extends CircuitElm {
             if (windingResistance < 0)
                 windingResistance = 0.1;
         }
+        // Optional gap between two coils, when it is not the usual one.
+        if (st.hasMoreTokens())
+            nodeGap = max(0, parseInt(st.nextToken()));
 
         // Apply saved thickness (if any) by deriving the shared per-coil width.
         if (savedThickness > 0) {
@@ -363,8 +380,10 @@ public class CustomTransformerElm extends CircuitElm {
                 ny2 = ny1 + minThickness;
         }
 
-        int newX = nx1;
-        int newX2 = nx2;
+        // the primary stays on its side
+        boolean reversed = getX2() < getX();
+        int newX = reversed ? nx2 : nx1;
+        int newX2 = reversed ? nx1 : nx2;
 
         int targetThickness = abs(ny2 - ny1);
         width = max(minCoilWidth, requiredCoilWidthForThickness(targetThickness));
@@ -435,6 +454,8 @@ public class CustomTransformerElm extends CircuitElm {
         }
         // Optional winding resistance (Ohms)
         s += dumpValue(windingResistance) + " ";
+        if (nodeGap != NODE_GAP)
+            s += dumpValue(nodeGap) + " ";
         return s;
     }
 
@@ -760,7 +781,7 @@ public class CustomTransformerElm extends CircuitElm {
                     c++;
                     offset += width;
                 } else {
-                    offset += NODE_GAP;
+                    offset += nodeGap;
                 }
             }
         }
@@ -1123,11 +1144,6 @@ public class CustomTransformerElm extends CircuitElm {
         }
     }
 
-    public void flipX(int c2, int count) {
-        flags ^= FLAG_FLIP;
-        super.flipX(c2, count);
-    }
-
     public void flipY(int c2, int count) {
         flags ^= FLAG_FLIP;
         super.flipY(c2, count);
@@ -1167,7 +1183,16 @@ public class CustomTransformerElm extends CircuitElm {
                 props.put("tap_offsets", tapOffsets);
         }
 
+        if (nodeGap != NODE_GAP)
+            props.put("node_gap", nodeGap);
         props.put("trapezoidal", isTrapezoidal());
+        return props;
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("node_gap", NODE_GAP);
         return props;
     }
 
@@ -1219,6 +1244,7 @@ public class CustomTransformerElm extends CircuitElm {
             parseDescription(oldDescription);
             description = oldDescription;
         }
+        nodeGap = max(0, getJsonInt(props, "node_gap", nodeGap));
         // as the saved height in the text constructor
         if (jsonThickness > 0)
             width = max(minCoilWidth(), requiredCoilWidthForThickness(jsonThickness));

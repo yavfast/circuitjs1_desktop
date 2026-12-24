@@ -86,6 +86,9 @@ public class Switch2Elm extends SwitchElm {
             int hs = -openhs * (i - (throwCount - 1) / 2);
             if (throwCount == 2 && i == 0)
                 hs = openhs;
+            // an even number of throws above two is not centred on the axis
+            if (hasFlag(FLAG_FLIPPED) && throwCount > 2 && throwCount % 2 == 0)
+                hs += openhs;
             interpPoint(geom().getLead1(), geom().getLead2(), swpoles[i], 1, hs);
             interpPoint(geom().getPoint1(), geom().getPoint2(), swposts[i], 1, hs);
         }
@@ -167,13 +170,14 @@ public class Switch2Elm extends SwitchElm {
     public void toggle() {
         super.toggle();
         if (link != 0) {
+            int p = hasFlag(FLAG_FLIPPED) ? mirroredPosition(position) : position;
             int i;
             for (i = 0; i != simulator().elmList.size(); i++) {
                 Object o = simulator().elmList.get(i);
                 if (o instanceof Switch2Elm) {
                     Switch2Elm s2 = (Switch2Elm) o;
-                    if (s2.link == link && position < s2.posCount)
-                        s2.position = position;
+                    if (s2.link == link && s2 != this && p < s2.posCount)
+                        s2.position = s2.hasFlag(FLAG_FLIPPED) ? s2.mirroredPosition(p) : p;
                 }
             }
         }
@@ -249,19 +253,29 @@ public class Switch2Elm extends SwitchElm {
         return 'S';
     }
 
+    /** Position `p` counted from the other side; the open position in the centre stays. */
+    private int mirroredPosition(int p) {
+        return p < throwCount ? throwCount - 1 - p : p;
+    }
+
+    private void flipThrows() {
+        position = mirroredPosition(position);
+        flags ^= FLAG_FLIPPED;
+    }
+
     public void flipX(int c2, int count) {
+        flipThrows();
         super.flipX(c2, count);
-        position = posCount - 1 - position;
     }
 
     public void flipY(int c2, int count) {
+        flipThrows();
         super.flipY(c2, count);
-        position = posCount - 1 - position;
     }
 
-    public void flipXY(int c2, int count) {
-        super.flipXY(c2, count);
-        position = posCount - 1 - position;
+    public void flipXY(int xmy, int count) {
+        flipThrows();
+        super.flipXY(xmy, count);
     }
 
     @Override
@@ -275,6 +289,14 @@ public class Switch2Elm extends SwitchElm {
         props.put("link_group", link);
         props.put("throw_count", throwCount);
         props.put("center_off", hasCenterOff());
+        putThrowPosition(props);
+        return props;
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("position", 1);
         return props;
     }
 
@@ -296,6 +318,7 @@ public class Switch2Elm extends SwitchElm {
             else
                 flags &= ~FLAG_CENTER_OFF;
         }
+        applyThrowPosition(props, hasCenterOff() ? 3 : throwCount);
     }
 
     @Override

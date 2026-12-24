@@ -28,6 +28,11 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
 public class TriodeElm extends CircuitElm {
+    /** The plate and the cathode have changed sides. */
+    static final int FLAG_FLIP = 1;
+    /** The plate is on the same side whichever way the triode was drawn; older files do not have it. */
+    static final int FLAG_DSIGN_FIX = 2;
+
     double mu, kg1;
     double curcountp, curcountc, curcountg, currentp, currentg, currentc;
     final double gridCurrentR = 6000;
@@ -36,6 +41,7 @@ public class TriodeElm extends CircuitElm {
         super(circuitDocument, xx, yy);
         mu = 93;
         kg1 = 680;
+        flags |= FLAG_DSIGN_FIX;
         setup();
     }
 
@@ -76,13 +82,16 @@ public class TriodeElm extends CircuitElm {
     public void setPoints() {
         super.setPoints();
         double dn = getDn();
+        int side = hasFlag(FLAG_DSIGN_FIX) ? getDsign() : 1;
+        if (hasFlag(FLAG_FLIP))
+            side = -side;
         plate = newPointArray(4);
         grid = newPointArray(8);
         cath = newPointArray(4);
         grid[0] = geom().getPoint1();
-        int nearw = 8;
+        int nearw = 8 * side;
         interpPoint(geom().getPoint1(), geom().getPoint2(), plate[1], 1, nearw);
-        int farw = 32;
+        int farw = 32 * side;
         interpPoint(geom().getPoint1(), geom().getPoint2(), plate[0], 1, farw);
         int platew = 18;
         interpPoint2(geom().getPoint2(), plate[1], plate[2], plate[3], 1, platew);
@@ -96,7 +105,7 @@ public class TriodeElm extends CircuitElm {
         }
         midgrid = geom().getPoint2();
 
-        int cathw = 16;
+        int cathw = 16 * side;
         midcath = interpPoint(geom().getPoint1(), geom().getPoint2(), 1, -nearw);
         interpPoint2(geom().getPoint2(), plate[1], cath[1], cath[2], -1, cathw);
         interpPoint(geom().getPoint2(), plate[1], cath[3], -1.2, -cathw);
@@ -106,8 +115,10 @@ public class TriodeElm extends CircuitElm {
     public void draw(Graphics g) {
         g.setColor(neutralColor());
         drawThickCircle(g, geom().getPoint2().x, geom().getPoint2().y, circler);
-        setBbox(geom().getPoint1(), plate[0], 16);
-        adjustBbox(cath[0].x, cath[1].y, geom().getPoint2().x + circler, geom().getPoint2().y + circler);
+        Point center = geom().getPoint2();
+        setBbox(center.x - circler, center.y - circler, center.x + circler, center.y + circler);
+        adjustBbox(geom().getPoint1(), geom().getPoint1());
+        adjustBbox(plate[0], cath[0]);
         // draw plate
         setVoltageColor(g, getNodeVoltage(0));
         setPowerColor(g, currentp * (getNodeVoltage(0) - getNodeVoltage(2)));
@@ -277,12 +288,22 @@ public class TriodeElm extends CircuitElm {
         return getNodeVoltage(plateN) - getNodeVoltage(cathN);
     }
 
-    public boolean canFlipX() {
-        return false;
+    public void flipX(int c2, int count) {
+        // without FLAG_DSIGN_FIX the plate changes sides with the direction of the triode
+        if (getX() == getX2() || !hasFlag(FLAG_DSIGN_FIX))
+            flags ^= FLAG_FLIP;
+        super.flipX(c2, count);
     }
 
-    public boolean canFlipY() {
-        return false;
+    public void flipY(int c2, int count) {
+        if (getY() == getY2() || !hasFlag(FLAG_DSIGN_FIX))
+            flags ^= FLAG_FLIP;
+        super.flipY(c2, count);
+    }
+
+    public void flipXY(int xmy, int count) {
+        flags ^= FLAG_FLIP;
+        super.flipXY(xmy, count);
     }
 
     @Override

@@ -73,6 +73,11 @@ public class CustomCompositeChipElm extends ChipElm {
         return false;
     }
 
+    @Override
+    boolean hasInnerLabel() {
+        return label != null;
+    }
+
     void drawLabel(Graphics g, int x, int y) {
         if (label == null)
             return;

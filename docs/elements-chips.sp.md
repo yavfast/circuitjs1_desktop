@@ -78,6 +78,11 @@ Invariants:
   - `diodeDirection==1` — common-cathode LED, gnd pin added.
   - `diodeDirection==-1` — common-anode LED, Vcc pin added.
 
+### 01_06. Pin names and the end point  {#SP_ECH_01_06}
+
+- A pin name is written in the font of the chip, shrunk until it fits. In a chip wider than two cells a name on the left or right side has more room (`2.5 + width - 3` cells), except in a row where a pin of the top or bottom side has its name. A chip with a label in its middle has that room only without top and bottom pins.
+- The end point of a chip is not drawn. While a chip is placed, it goes at most one cell past the right side: farther out it would widen the bounds of the circuit (centring, image export).
+
 ## 02. Contracts  {#SP_ECH_02}
 
 ### 02_01. Per-element Stamping Contract  {#SP_ECH_02_01}
@@ -208,3 +213,4 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 | 2026-12-24 | The load guard lasts until the circuit has settled and covers latches, shift registers, monostables and custom logic with state |
 | 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |
+| 2026-12-24 | §01_06 added: room of the pin names, the end point stays at the chip |
