@@ -5,7 +5,7 @@ The project's living **architectural spine**: core abstractions, layers, extensi
 > Created 2026-06-21 by `/dev-flow audit code`; updated 2026-09-30 by the full-lens run (code-audit_20260930_173830), distilled from `.dev_flow/onboard/{layers,dependency_graph,project_structure}.md` (authoritative) + `CLAUDE.md`. The "Risk boundaries" section records what the defects audit surfaced. Maintained by [onboard](../.claude/skills/dev-flow/phases/onboard.md) and the [audit code scope](../.claude/skills/dev-flow/references/code-audit.md) — not hand-authored per feature.
 
 ## What this is
-Offline analog/digital circuit simulator. **Java** → **JavaScript (GWT 2.12)** → desktop app via **NW.js** (Node-backed Chromium). A layered, multi-document refactor of Falstad/Sharp's monolithic `CirSim`. Toolchain: JDK 17+, Maven, Node/npm. ~275 Java files, ~68k LOC.
+Offline analog/digital circuit simulator. **Java** → **JavaScript (GWT 2.13)** → desktop app via **NW.js** (Node-backed Chromium). A layered, multi-document refactor of Falstad/Sharp's monolithic `CirSim`. Toolchain: JDK 17+, Maven, Node/npm. ~275 Java files, ~68k LOC.
 
 ## Core abstractions
 | Abstraction | Role | Detail in |

@@ -23,7 +23,7 @@ PerfMonitor duplicate-sibling bug.
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Language | Java 17 source | project-wide |
-| Client compile target | GWT 2.12 | compiles Java to JS |
+| Client compile target | GWT 2.13 | compiles Java to JS |
 | i18n | static HashMap + external load | simplicity, GWT-friendly |
 | Profiling clock | GWT JSNI `window.performance.now()` | sub-ms resolution in browser |
 | Logging sink | `CirSim.console` (current) | temporary; flagged for inversion |

@@ -46,13 +46,10 @@ GWT DevMode automatically recompiles Java code when you refresh the page, making
 For production use:
 
 ```bash
-# Option A: compile via Maven
-mvn gwt:compile
-
-# Option B: npm wrapper (runs a full Maven clean+install and copies output to target/site)
+# GWT compile and the static files of war/ (mvn prepare-package -DskipTests)
 npm run buildgwt
 
-# The compiled application is in target/circuitjs1mod-*/circuitjs1/
+# The compiled application is in target/site/
 ```
 
 ## Using with Chrome DevTools MCP
@@ -753,11 +750,9 @@ const errors = logs.filter(l => /UNHANDLED_ERROR|UNHANDLED_REJECTION|API_LOG/i.t
 console.log('Recent errors:', errors);
 ```
 
-If the optional `scripts/debug-logger.js` is loaded, an on-page debug panel is available as `window.debugConsole` and logs are also written into that panel. The debug logger also queues API logs when `CircuitJS1.addLog` is not yet available and flushes them when the API becomes ready (exposed via `window.debugConsole._flushPendingApiLogs()`).
-
 Notes:
 - Use `CircuitJS1.getLogCount()` and `CircuitJS1.getLastLogs()` to programmatically collect error logs for reporting or telemetry.
-- The error dialog is intended for interactive desktop/dev use; if you need to suppress UI in automated or production runs, add a small wrapper to disable the debug UI or load a production configuration that omits `debug-logger.js`.
+- The error dialog is intended for interactive desktop/dev use.
 
 ### clearLogs(): void
 Clear all log entries.

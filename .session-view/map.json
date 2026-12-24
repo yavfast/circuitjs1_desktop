@@ -277,8 +277,7 @@
       "kind": "document",
       "about": "Tasks, deferred work, project rules and collected know-how",
       "bind": [
-        ".dev_flow/**",
-        "ai_memory/**"
+        ".dev_flow/**"
       ]
     },
     {
@@ -340,9 +339,6 @@
         "*.md",
         "LICENSE",
         ".git*",
-        ".classpath",
-        "ai_mem.sh",
-        "ai_skills",
         "screenshot.png"
       ]
     },

@@ -1,15 +1,13 @@
-#GWT cache
-gwt-unitCache/
+# Module output of gwt:devmode
 war/circuitjs1/
-war/circuitjs1/circuits/
-#war/WEB-INF/
+# Compiler cache of a devmode run with an older pom.xml (now under target/gwt/)
+gwt-unitCache/
 
 # Maven target
 target/
 
 # Node modules
 node_modules/
-package-lock.json
 
 # NW.js cache
 nwjs_cache/

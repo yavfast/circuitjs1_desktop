@@ -2,7 +2,7 @@
 
 **Metadata**
 - Scope: line-level style — Java level, GWT constraints, i18n, formatting, comments, string comparison, colors.
-- Config scanned: `pom.xml` declares Java 17 (`pom.xml:25-26,57-58,125`). No `.editorconfig`, no `checkstyle.xml`, no `.idea/codeStyles/`. `.gitattributes` normalises line endings (`text=auto`).
+- Config scanned: `pom.xml` declares Java 17 (the properties `maven.compiler.source` and `maven.compiler.target`). No `.editorconfig`, no `checkstyle.xml`, no `.idea/codeStyles/`. `.gitattributes` normalises line endings (`text=auto`).
 - Evidence source: `.dev_flow/onboard/analysis/util.md`, `domain-core__element-base.md`, `root-widgets.md`, `layer3__cross-cutting-managers.md`, `domain-core__dialog-base.md`.
 
 ---
@@ -14,7 +14,7 @@
 **Applies to:** all Java sources
 
 ### Description
-Project compiles against **Java 17** source and target (`pom.xml:25-26,57-58`; GWT plugin `sourceLevel=17` at `pom.xml:125`). You may use records, pattern matching, `var`, switch expressions, text blocks — whatever Java 17 permits — subject to GWT's supported subset. Running GWT 2.12.2 (`pom.xml:15`), which supports the Java 17 syntactic surface at JRE emulation level ≈ Java 11; avoid `java.util.concurrent`, `java.nio` file APIs, reflection.
+Project compiles against **Java 17** source and target (the properties `maven.compiler.source` / `maven.compiler.target` of `pom.xml`; the GWT plugin takes its source level from them). You may use records, pattern matching, `var`, switch expressions, text blocks — whatever Java 17 permits — subject to GWT's supported subset. Running GWT 2.13.1 (the `org.gwtproject:gwt` BOM in `pom.xml`), which supports the Java 17 syntactic surface at JRE emulation level ≈ Java 11; avoid `java.util.concurrent`, `java.nio` file APIs, reflection.
 
 ### Rationale
 Java version is the one objective configuration present in the repo. Enforced by the Maven compiler and the GWT compile step.

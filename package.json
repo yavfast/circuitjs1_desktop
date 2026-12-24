@@ -1,11 +1,11 @@
 {
-
 "scripts": {
     "dev": "node scripts/dev_n_build.js",
     "check": "node scripts/dev_n_build.js --checksteps",
     "devmode": "node scripts/dev_n_build.js --devmode",
     "start": "node scripts/dev_n_build.js --rungwt",
     "buildgwt": "node scripts/dev_n_build.js --buildgwt",
+    "package": "node scripts/dev_n_build.js --package",
     "build": "node scripts/dev_n_build.js --buildall",
     "full": "node scripts/dev_n_build.js --fullrebuild",
     "test:live": "node tests/live/harness.mjs",
@@ -16,7 +16,6 @@
     },
 
 "devDependencies": {
-    "maven":"^5.0.0",
     "nw-builder": "4.28.1",
     "nw": "0.123.0-sdk",
     "@modelcontextprotocol/sdk": "1.32.3",

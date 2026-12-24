@@ -66,9 +66,8 @@ echo -e "${YELLOW}Code Server will be at: http://127.0.0.1:9876/${NC}"
 echo ""
 
 # Run GWT DevMode
-# -Dgwt.codeserver.port=9876 - Code server port for Super Dev Mode
 # The startupUrl is configured in pom.xml
-mvn gwt:devmode -Dgwt.codeserver.port=9876 &
+mvn gwt:devmode &
 mvn_pid=$!
 
 # Browser/agent settings (can be overriden via env)

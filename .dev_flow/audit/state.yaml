@@ -44,7 +44,7 @@ findings:
   source_verified: [CF-01, CF-02, CF-03, CF-04, CF-06]
   harvested_rules: [RULE_ARCH_010, RULE_STYLE_009]
 
-proposed_decisions: [PL_AUDIT_20260930_173830_DEC_01, PL_AUDIT_20260930_173830_DEC_02, PL_AUDIT_20260930_173830_DEC_03]
+proposed_decisions: [PL_AUDIT_20260930_173830_DEC_02, PL_AUDIT_20260930_173830_DEC_03]
 
 carried_decisions:
   - PL_AUDIT_20260621_104235_DEC_01   # remote-debug eval is intentional, localhost-only — cite, never reverse

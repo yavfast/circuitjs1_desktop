@@ -26,7 +26,7 @@ Large circuits must analyse and step with a cost that follows their non-zeros, s
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Language | Java 17 language level, GWT 2.12-compatible (RULE_STYLE_001, RULE_STYLE_002) | Engine language; the solver runs in the page |
+| Language | Java 17 language level, GWT 2.13-compatible (RULE_STYLE_001, RULE_STYLE_002) | Engine language; the solver runs in the page |
 | Package | new `com.lushprojects.circuitjs1.client.solver` (leaf layer: imports `java.*` and `CircuitMath` only; no `CircuitSimulator`, GWT or document types) | Keeps the client root from growing; the solver holds per-stamp state, so it is not a stateless helper and RULE_STRUCT_007's `util/` placement does not apply; a leaf so the engine (L3) may use it and JUnit can run it without GWT (`CircuitMath` has no imports); the layer decision is recorded in `.dev_flow/rules/architecture.md` in P2 (RULE_ARCH_001) |
 | Arrays | `int[]` / `double[]` growable by doubling; no boxed collections in the factor, refactor or solve loops | Plain JS arrays under GWT; boxing would multiply the 1.5–2× plain-array penalty the spike measured |
 | Slot lookup during assembly | open-addressing hash table keyed by the (row, col) `int` pair (the hash mixes the two ints; keys stored in two `int[]`) → slot index; no `long` keys, no boxed `HashMap` | GWT emulates `long` and boxes map keys, both slow in the stamp loop ([js-api-surface](../.dev_flow/skills/automation/js-api-surface.md) GWT costs) |

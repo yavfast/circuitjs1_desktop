@@ -23,7 +23,7 @@ backlog (God-class split, `fillOval` π constant, `Font.==`, etc.).
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Language | Java 17 source | project-wide |
-| Client compile target | GWT 2.12 | AWT unavailable |
+| Client compile target | GWT 2.13 | AWT unavailable |
 | Canvas API | GWT `Context2d` | only cross-browser option |
 | Font representation | prebuilt CSS short-form string | direct pass-through to canvas `font` |
 | Color blend | linear RGB mix constructor | used for animation/gradient effects |

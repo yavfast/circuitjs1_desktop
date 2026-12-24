@@ -2,7 +2,7 @@
 
 **Metadata**
 - Scope: new Java code under `src/main/java/com/lushprojects/circuitjs1/`.
-- Config scanned: no `.editorconfig`, no `checkstyle.xml`, no `.idea/codeStyles/`. Java source/target = 17 (`pom.xml:25-26,57-58`). GWT module `com.lushprojects.circuitjs1.circuitjs1` (`pom.xml:120`). Naming conventions are therefore convention-driven, not enforced by tooling.
+- Config scanned: no `.editorconfig`, no `checkstyle.xml`, no `.idea/codeStyles/`. Java source/target = 17 (`pom.xml`, the properties `maven.compiler.source` and `maven.compiler.target`). GWT module `com.lushprojects.circuitjs1.circuitjs1` (`pom.xml`, `<moduleName>`). Naming conventions are therefore convention-driven, not enforced by tooling.
 - Evidence source: `.dev_flow/onboard/analysis/*.md` (37 files).
 
 ---
@@ -183,7 +183,7 @@ Standard Java convention; consistent across all 135+ element classes and the sim
 **Applies to:** the `EntryPoint` class only
 
 ### Description
-The GWT `EntryPoint` class is named `circuitjs1` (all lowercase) — a deliberate exception matching the GWT module short name (`pom.xml:121`: `<moduleShortName>circuitjs1</moduleShortName>`). Do not propagate this convention to other classes.
+The GWT `EntryPoint` class is named `circuitjs1` (all lowercase) — a deliberate exception matching the GWT module short name (`pom.xml`: `<moduleShortName>circuitjs1</moduleShortName>`). Do not propagate this convention to other classes.
 
 ### Examples
 **Correct:**

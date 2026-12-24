@@ -23,7 +23,7 @@ record modernization backlog items (AWT-compatibility quirks, missing
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Language | Java 17 source | project-wide |
-| Client compile target | GWT 2.12 | AWT unavailable under GWT — types are hand-ported |
+| Client compile target | GWT 2.13 | AWT unavailable under GWT — types are hand-ported |
 | Integer plane | `int` coordinates | screen-space pixels; matches AWT idiom |
 | Source of Rectangle/Polygon | OpenJDK 6 ports | preserve AWT semantics with zero code-rewrite risk |
 

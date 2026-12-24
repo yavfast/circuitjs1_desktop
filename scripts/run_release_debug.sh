@@ -79,8 +79,8 @@ echo "================================================="
 if [ ! -f "$EXECUTABLE" ]; then
     echo "Error: Release executable not found at: $EXECUTABLE"
     echo "Please build the release version first using:"
-    echo "  node scripts/dev_n_build.js --buildall"
-    echo "  or: node scripts/dev_n_build.js (then select option 6 or 8)"
+    echo "  npm run build      (compile and package)"
+    echo "  or: npm run package  (package the existing target/site)"
     exit 1
 fi
 

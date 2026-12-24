@@ -8,7 +8,7 @@
 
 - **Interactive Circuit Design:** Drag-and-drop interface for creating and editing circuits.
 - **Real-Time Simulation:** Simulate circuit behavior with real-time updates.
-- **Cross-Platform Compatibility:** Runs on Windows, macOS, and Linux.
+- **Two build variants:** a web application and a desktop application for Linux x64.
 - **Extensive Component Library:** Includes resistors, capacitors, transistors, diodes, and more.
 - **Customizable:** Supports custom components and localization.
 - **Offline Mode:** Fully functional without internet access.
@@ -20,7 +20,6 @@
 - **JavaScript/HTML/CSS** (web interface, GWT-based frontend)
 - **Maven** (build automation)
 - **Node.js** (scripts for development and packaging)
-- **Inno Setup** (Windows installer creation)
 
 ## Project Structure
 
@@ -40,10 +39,9 @@
 
 - **Java JDK 17+**
 - **Node.js 22.12+** (for development scripts)
-- **Maven** (for building Java components)
-- (Optional) **Inno Setup** (for building Windows installers)
+- **Maven 3.9+** (for building Java components)
 
-The application runs on NW.js 0.123.0 (Chromium 160, Node 26). The supported target is Linux x64; packages for Windows and macOS can be built but are not tested. The version is set in `package.json` ([SP_PLT §02_06](./platform-bridge.sp.md#SP_PLT_02_06)).
+The application runs on NW.js 0.123.0 (Chromium 160, Node 26). Linux x64 is the only desktop target. The version is set in `package.json` ([SP_PLT §02_06](./platform-bridge.sp.md#SP_PLT_02_06)); the build variants and the GWT version are described in [SP_PLT §02_07](./platform-bridge.sp.md#SP_PLT_02_07).
 
 ### Build and Run
 
@@ -75,15 +73,19 @@ The application runs on NW.js 0.123.0 (Chromium 160, Node 26). The supported tar
      ```
 
 3. **Full desktop build (packaging):**
-   - Build a desktop release (currently packages Linux x64 by default):
+   - Build the web app and package it for Linux x64:
      ```sh
      npm run build
+     ```
+   - Package the web app that is already built, without a compile:
+     ```sh
+     npm run package
      ```
    - Full rebuild (complete cleanup, then package Linux x64):
      ```sh
      npm run full
      ```
-   Output: `./out/`
+   Output: `./out/linux-x64/`
 
 4. **GWT DevMode (for UI/Java iteration):**
    ```sh
@@ -97,8 +99,7 @@ The application runs on NW.js 0.123.0 (Chromium 160, Node 26). The supported tar
 
 ## Debugging Methods
 
-- **Debug scripts:** Use `scripts/debug_runner.js` or `scripts/debug-logger.js` for enhanced logging and debugging.
-- **Shell scripts:** `scripts/run_dev_web.sh` and `scripts/run_dev_app.sh` are available for quick local workflows.
+- **Shell scripts:** `scripts/run_dev_web.sh` and `scripts/run_dev_app.sh` are available for quick local workflows; `scripts/run_release_debug.sh` starts the packaged application with a log file.
 - **Logs:** Check `debug.log` for runtime logs and errors.
 - **Maven:** Use `mvnDebug` for remote debugging with IDEs.
 
@@ -126,13 +127,9 @@ Every running desktop instance starts an [MCP](https://modelcontextprotocol.io) 
 
 The `templates/` directory contains language templates for translation. To add a new language, create a new template file and update the `update_languages.sh` script.
 
-### Installer Creation
-
-Use the `Inno Setup/` scripts to build Windows installers. Customize the `.iss` files for specific configurations.
-
 ### Web Version
 
-The `site/` and `war/` directories contain resources for the web version of CircuitJS1. These can be deployed to a web server for online use.
+`npm run buildgwt` builds the web version into `target/site/`: static files that can be deployed to a web server for online use.
 
 ### Licensing
 
@@ -146,7 +143,6 @@ Contributions are welcome. Please follow the existing code style and submit pull
 
 - [CircuitJS1 Original Project](https://github.com/sharpie7/circuitjs1)
 - [GWT (Google Web Toolkit)](http://www.gwtproject.org/)
-- [Inno Setup](http://www.jrsoftware.org/isinfo.php)
 
 ---
 

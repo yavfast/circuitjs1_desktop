@@ -3,7 +3,7 @@
 > **Code:** SP_PLT
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_PLT](./platform-bridge.concept.md)
 > **Depends on specs:** — (Layer 0)
@@ -11,7 +11,8 @@
 > **Plan:** [platform-bridge.plan.md](./platform-bridge.plan.md)
 >
 > URL opening + browser/NW.js probing (`PlatformUtils`) and CSS-on-Widget
-> helpers (`GWTUtils`); desktop runtime and packaging (§02_06).
+> helpers (`GWTUtils`); desktop runtime and packaging (§02_06); build variants
+> and compiler settings (§02_07).
 >
 > Backing analysis: [.dev_flow/onboard/analysis/root-utils.md](../.dev_flow/onboard/analysis/root-utils.md)
 
@@ -74,7 +75,7 @@ Logic: iterate `pairs` two at a time, delegate to `setStyle`.
 
 **Finding the binary.** Scripts and tests ask the `nw` package (`findpath()`, asynchronous). They do not spell out the folder inside `node_modules/nw`: its name contains version, platform and flavour.
 
-**Release targets.** Linux x64 is the supported target: `npm run build` packages it, and it is the one that is tested (developer's decision, 2026-12-23). The menu of `npm run dev` can still package Windows (x64, ia32) and macOS (x64, arm64); these packages are untested with the present version, and the runtime needs Windows 10 or macOS 13 at least. There is no 32-bit Linux build of NW.js.
+**Release targets.** Linux x64 is the only desktop target: `npm run build` packages it, and it is the one that is tested (developer's decisions, 2026-12-23 and 2026-12-24). The build script carries no other target; a new one is one more call of the packaging step with its platform and architecture. There is no 32-bit Linux build of NW.js.
 
 **Packaging.** `nw-builder` downloads the normal flavour from `dl.nwjs.io` into `out/nwjs_cache`, checks it against the published SHA-256 list, and writes `out/<platform>-<arch>/CircuitJS1 Desktop Mod/` with the executable `CircuitSimulator` and the application in `package.nw/` (macOS: inside the app bundle). The archive and the checksum list stay in the cache; the version list is fetched on every build, so packaging needs a network connection.
 
@@ -85,6 +86,42 @@ Logic: iterate `pairs` two at a time, delegate to `setStyle`.
 **Remote debugging.** The release (normal flavour) opens no `--remote-debugging-port`; use the SDK flavour (`npx nw --remote-debugging-port=<port> --user-data-dir=<dir> target/site`).
 
 **Errors.** A failed download, checksum or packaging step ends `npm run build` with a non-zero exit code. An interrupted download can leave a damaged file in the cache, which the next build would use again; the error message names the files to delete.
+
+### 02_07. Build variants and compiler settings  {#SP_PLT_02_07}
+
+> Implements: [C_PLT_03_04](./platform-bridge.concept.md#C_PLT_03_04). Code: `pom.xml`, `circuitjs1.gwt.xml`, `scripts/dev_n_build.js`, `package.json`.
+
+**Variants.**
+
+| Variant | Command | Output | Notes |
+|---------|---------|--------|-------|
+| Web | `npm run buildgwt` | `target/site/` | Static files. `npm start`, the live tests and the MCP tests run this folder. In a browser the NW.js manifest `package.json` and the MCP server script are inert. |
+| Linux x64 desktop | `npm run build` | `out/linux-x64/CircuitJS1 Desktop Mod/` | Builds the web variant, then packages it ([§02_06](#SP_PLT_02_06)). |
+
+`npm run package` packages the existing `target/site/` without a compile, so a folder that was just tested is shipped as it is; when the folder is absent it builds the web variant first, as `npm start` does. `npm run full` deletes `target/` and builds both variants.
+
+**Versions.** `pom.xml` is the only place that names the GWT version (the `org.gwtproject:gwt` BOM) and the version of `gwt-maven-plugin`. Present values: GWT 2.13.1, plugin 1.4.0; the plugin needs Maven 3.9 or newer. The build runs on JDK 17, on a Linux host.
+
+**Maven run.** The build script deletes `target/site/` and runs `mvn prepare-package -DskipTests`:
+
+1. `javac` compiles the sources — a fast check before the long step.
+2. The GWT compiler writes the module into `target/site/circuitjs1/`.
+3. The static files of `war/` are copied into `target/site/`, without the files only development uses (the exclusion list is in `pom.xml`).
+
+The run makes no WAR and no sources archive, and installs nothing into the local Maven repository. `target/site/` is deleted first because every compile gives its script a new name, and an old one would stay in the output.
+
+**Compiler settings.** `pom.xml` sets them as properties, so a `-D` on the command line overrides one for a single run:
+
+| Property | Value | Meaning |
+|----------|-------|---------|
+| `gwt.style` | `DETAILED` | readable names in the script |
+| `gwt.draftCompile` | `true` | a fast compile without optimisation |
+
+The module produces one script for all browsers (`collapse-all-properties`) and takes stack traces from the browser (`compiler.stackMode` = `native`) ([PL_PLT_DEC_01](./platform-bridge.plan.md#PL_PLT_DEC_01)).
+
+**Development mode.** `npm run devmode` runs `mvn gwt:devmode`: it serves `war/` as static files on port 8888 and recompiles the module when the page is reloaded; the NW.js SDK opens that address. No servlet container is involved. The code server answers on port 9876; the compiler's unit cache of development mode lies in `target/gwt/gwt-unitCache/` (`pom.xml`, the `default-cli` execution), not in the project root.
+
+**Errors.** A failed Maven run ends the npm script with a non-zero exit code, and packaging does not start.
 
 ## 03. Validation Rules  {#SP_PLT_03}
 
@@ -108,6 +145,10 @@ N/A — stateless utilities.
 | setStyles | even pairs | `"color","red","font-size","12px"` | both properties set |
 | packaging | `npm run build` on Linux | version of `package.json` | the packaged application starts, `process.versions.nw` equals that version, the MCP server answers |
 | packaging | wrong checksum or no network | — | exit code is not 0; no "completed" message |
+| build | `npm run buildgwt` | clean or used `target/` | `target/site/circuitjs1/` holds one `*.cache.js`; the run makes no new `*.war` (files of an older build stay in `target/` until `npm run full` or `npm run clean`); nothing changes under `~/.m2/repository/com/lushprojects` |
+| build | `npm run buildgwt`, then the live tests | — | the results equal those of the run before the compiler change |
+| build | a Java error in the sources | — | exit code is not 0; `npm run build` does not package |
+| development mode | `npm run devmode` | — | `http://127.0.0.1:8888/circuitjs.html` is served and the page loads the module |
 | setStyles | odd pairs | `"color"` alone | IllegalArgumentException |
 
 ### 05_02. Invariant Checks  {#SP_PLT_05_02}
@@ -137,3 +178,4 @@ N/A — stateless utilities.
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
 | 2026-10-01 | `PlatformUtils` contracts removed (dead code, BL-A01). |
 | 2026-12-23 | §02_06: desktop runtime and packaging (NW.js 0.123.0, official build). |
+| 2026-12-24 | §02_07: build variants (web, Linux x64 desktop), GWT 2.13.1, Maven run without WAR and install, compiler settings; §02_06: Linux x64 is the only desktop target. |

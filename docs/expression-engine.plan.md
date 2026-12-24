@@ -24,7 +24,7 @@ opcode-layout fragility).
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Language | Java 17 source | project-wide |
-| Client compile target | GWT 2.12 | browser target |
+| Client compile target | GWT 2.13 | browser target |
 | Parser style | recursive descent, one method per precedence | simple to extend |
 | Identifier case | lowercased at construction | case-insensitive without extra lookups |
 | AST node | single `Expr` class with opcode + children | trades type safety for code size |

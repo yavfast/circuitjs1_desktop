@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-CircuitJS1 Desktop Mod — an offline analog/digital circuit simulator. The simulation engine and UI are written in **Java**, cross-compiled to JavaScript by **GWT 2.12**, and packaged as a desktop app via **NW.js**. It is a fork of Paul Falstad / Iain Sharp's CircuitJS1, refactored from the original monolithic `CirSim` into a layered, multi-document architecture.
+CircuitJS1 Desktop Mod — an offline analog/digital circuit simulator. The simulation engine and UI are written in **Java**, cross-compiled to JavaScript by **GWT 2.13**, and packaged as a desktop app via **NW.js**. It is a fork of Paul Falstad / Iain Sharp's CircuitJS1, refactored from the original monolithic `CirSim` into a layered, multi-document architecture.
 
-Toolchain: JDK 17+, Maven 3+, Node.js + npm.
+Toolchain: JDK 17+, Maven 3.9+, Node.js + npm.
 
 ## Build & run commands
 
@@ -15,17 +15,18 @@ All npm scripts delegate to `scripts/dev_n_build.js` (an interactive menu when r
 | Command | What it does | Output |
 |---|---|---|
 | `npm install` | Install Node deps (NW.js, nw-builder) | `node_modules/` |
-| `npm run buildgwt` | GWT compile only (`mvn ... gwt:compile`) | `target/site/` |
+| `npm run buildgwt` | Web variant: GWT compile + static files of `war/` (`mvn prepare-package`) | `target/site/` |
 | `npm start` | Launch NW.js SDK against `target/site/` (detached; returns immediately) | — |
 | `npm run devmode` | `mvn gwt:devmode` + NW.js dev UI. Long-running. Serves/recompiles from the `war/` dir (separate from `target/site/`) | `war/` |
-| `npm run build` | Full desktop package (Linux x64 by default) | `out/` |
-| `npm run full` | Clean + full rebuild + package | `out/` |
-| `npm run check` | Validate build steps | — |
+| `npm run build` | Web variant + Linux x64 desktop package | `out/linux-x64/` |
+| `npm run package` | Package the existing `target/site/` without a compile | `out/linux-x64/` |
+| `npm run full` | Delete `target/`, then build + package | `out/linux-x64/` |
+| `npm run check` | Show which build steps have run, and when | — |
 | `npm run dev` | Interactive build/dev/package menu | — |
 
-GWT compiles in `-draftCompile` / `DETAILED` style (fast, unobfuscated) per `pom.xml`. The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
+There are two build variants, web and Linux x64 desktop; `pom.xml` names the GWT version and builds no WAR (`docs/platform-bridge.sp.md` §02_07). GWT compiles in `-draftCompile` / `DETAILED` style (fast, unobfuscated) into one script for all browsers. The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
 
-There is **no JUnit suite** wired into the build. Functional testing is done in-browser against the JS API — see "Testing" below.
+The build runs no tests. `npm run test:unit` runs the plain-JVM JUnit tests of the solver kernel and the model catalogue (`src/test/`); functional testing is done in-browser against the JS API — see "Testing" below.
 
 ## Architecture
 

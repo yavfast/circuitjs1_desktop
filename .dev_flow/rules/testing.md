@@ -2,10 +2,10 @@
 
 **Metadata**
 - Scope: verification procedures for circuit-simulator changes.
-- Config scanned: no JUnit/TestNG dependency in `pom.xml`; `<goal>test</goal>` on the GWT plugin is present but no test sources under `src/test/java/`. `package.json` supplies `npm run check` (build verification) and `npm run devmode` (interactive dev server). There is a `tests/` directory at the project root but it is not wired into Maven.
-- Evidence source: `.dev_flow/onboard/project_structure.md`, `pom.xml:107-143`, `package.json` scripts, `layer3__simulator-core.md`.
+- Config scanned: `pom.xml` has JUnit 5 (`junit-jupiter`, test scope) run by `maven-surefire-plugin` over `src/test/java/`; the GWT plugin runs no tests (no `gwt:test` goal). `package.json` supplies `npm run test:unit` (`mvn -q test`), `npm run check` (which build steps have run) and `npm run devmode` (interactive dev server). The `tests/` directory at the project root is not wired into Maven.
+- Evidence source: `.dev_flow/onboard/project_structure.md`, `pom.xml`, `package.json` scripts, `layer3__simulator-core.md`.
 
-**Status:** CircuitJS1 has no JUnit suite. Automated verification is browser-driven: `npm run test:live` (headless Chromium over the JS APIs, `tests/live/`), `npm run test:mcp` (NW.js end-to-end for the MCP server and path-based files, `tests/mcp/`) and `npm run test:mcp-unit` (node tests of the MCP server modules); the rest is build checks, manual devmode exercises and round-trip circuits. Rules in this document are therefore mostly `should`, and the file documents the verification procedure as much as prescriptive rules. It is expected to expand as automated tests are introduced.
+**Status:** CircuitJS1 has a small plain-JVM JUnit suite (`npm run test:unit`: the solver kernel, the model catalogue and other code that needs no browser). The rest of the automated verification is browser-driven: `npm run test:live` (headless Chromium over the JS APIs, `tests/live/`), `npm run test:mcp` (NW.js end-to-end for the MCP server and path-based files, `tests/mcp/`) and `npm run test:mcp-unit` (node tests of the MCP server modules); the rest is build checks, manual devmode exercises and round-trip circuits. Rules in this document are therefore mostly `should`, and the file documents the verification procedure as much as prescriptive rules. It is expected to expand as automated tests are introduced.
 
 ---
 

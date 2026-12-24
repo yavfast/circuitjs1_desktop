@@ -54,7 +54,7 @@ Settings apply at the next start of the app. They are stored as the preferences 
 The tools you will need to build the project are:
 
 * JDK 17+
-* Maven 3+
+* Maven 3.9+
 * Node.js 22.12+ with npm
 
 Install the dependencies in the local `node_modules` folder:
@@ -62,21 +62,9 @@ Install the dependencies in the local `node_modules` folder:
 npm install
 ```
 
-For desktop packaging (currently builds a Linux x64 release by default):
-```
-npm run build
-```
+There are two build variants: the web application and the desktop package for Linux x64 (the only desktop target at the moment).
 
-For a full rebuild with complete cleanup (then package a Linux x64 release):
-```
-npm run full
-```
-
-*Output folder:* `./out/`
-
-The supported target is Linux x64. Packages for Windows and macOS can be built from the menu of `npm run dev`, but they are not tested at the moment.
-
-Also you can build only the GWT application:
+Build the web application (static files; GWT 2.13):
 ```
 npm run buildgwt
 ```
@@ -89,6 +77,23 @@ npm start
 `npm start` launches NW.js in detached mode (the terminal command returns immediately).
 
 *Output folder:* `./target/site/`
+
+Build the web application and package it for Linux x64:
+```
+npm run build
+```
+
+Package the web application that is already built, without a compile:
+```
+npm run package
+```
+
+For a full rebuild with complete cleanup (then package):
+```
+npm run full
+```
+
+*Output folder:* `./out/linux-x64/`
 
 ## Development
 

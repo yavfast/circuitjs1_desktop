@@ -6,7 +6,10 @@
     <inherits name='com.google.gwt.user.theme.clean.Clean'/>
     <entry-point class="com.lushprojects.circuitjs1.client.circuitjs1" />
     <stylesheet src='style.css' />
-    
-    <!-- Enable better stack traces for debugging -->
-    <set-property name="compiler.stackMode" value="emulated" />
+
+    <!-- [SP_PLT_02_07] One script for all browsers instead of one per browser engine -->
+    <collapse-all-properties />
+
+    <!-- [SP_PLT_02_07] Stack traces come from the browser; "emulated" instruments every statement -->
+    <set-property name="compiler.stackMode" value="native" />
 </module>

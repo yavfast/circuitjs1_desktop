@@ -24,7 +24,7 @@ handling, `getRand` bugs, dead fields, `CircuitConst` modernization).
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Language | Java 17 source | project-wide |
-| Client compile target | GWT 2.12 | browser target |
+| Client compile target | GWT 2.13 | browser target |
 | LU method | Crout with partial pivoting | standard for dense small matrices |
 | FFT algorithm | radix-2 DIT | classic; Douglas L. Jones / MEAPsoft reference |
 | StringTokenizer source | GNU Classpath port | AWT/JDK class available but behavior differences avoided |

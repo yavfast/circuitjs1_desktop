@@ -26,7 +26,7 @@ When this plan is complete:
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Language / level | Java 17 under GWT 2.12 emulation | Project standard (RULE_STYLE_001, RULE_STYLE_002: no reflection, `java.io`, threads) |
+| Language / level | Java 17 under GWT 2.13 emulation | Project standard (RULE_STYLE_001, RULE_STYLE_002: no reflection, `java.io`, threads) |
 | Package | `com.lushprojects.circuitjs1.client.agent` (layer L3) | The Agent API orchestrates documents, undo and the simulator, so it is app-shell code; it must not be imported by L0–L2 (RULE_ARCH_001) |
 | Document-scoped state | Fields on `CircuitDocument`: the element ID registry (a core class at client root, used by user paths too), plus agent-package objects (transaction, open marks, solver event list, busy flag, handle) | RULE_ARCH_006: per-document state lives on `CircuitDocument` |
 | Layering of shared types | `ElementIdRegistry` at client root behind `CircuitDocument` methods (`nextElementId`, `raiseIdCounter`, `resetElementIds`); the import report collector `io/ImportReport.java` in `io/`; `agent/` only consumes them | RULE_ARCH_001/002: `io/` (L2) and user paths must not import `agent/` (L3) |

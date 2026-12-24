@@ -3,7 +3,7 @@
 > **Code:** C_PLT
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-24
 > **Author:** onboard
 >
 > **Depends on:** none (Layer 0 leaf)
@@ -97,10 +97,29 @@ the conditions for moving to Electron are in the
   had one release and no security updates.
 - **What this costs.** The Linux download is about three times larger, and there
   is no build for 32-bit Linux.
-- **Linux x64 first.** It is the supported and tested target; Windows and
-  macOS packages can be built but are not checked for now.
+- **Linux x64 only.** It is the one desktop target that is built and tested
+  ([§3.4](#C_PLT_03_04)).
 - **Keeping up.** The version is a plain dependency: raise it, run the
   end-to-end tests, look at the packaged application.
+
+### 3.4. Build Variants  {#C_PLT_03_04}
+
+Two variants are built, and both hold the same compiled page (developer's
+decision, 2026-12-24):
+
+- **Web** — a folder of static files that any web server can serve and a
+  current browser opens.
+- **Linux x64 desktop** — that folder inside NW.js ([§3.3](#C_PLT_03_03)).
+
+Other targets (Windows, macOS, other architectures) are added when they are
+needed; until then the build scripts carry nothing for them.
+
+- **What is tested is what is shipped.** The tests run the web variant, and
+  the desktop package is made from the same folder.
+- **Only what a variant needs.** A build makes no archive, report or copy that
+  no variant uses, and writes nothing outside the project folder.
+- **One place per version.** The compiler version is named in `pom.xml` only,
+  the runtime version in `package.json` only.
 
 ## 4. Integration Points  {#C_PLT_04}
 
@@ -125,3 +144,4 @@ the conditions for moving to Electron are in the
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
 | 2026-10-01 | `PlatformUtils` deleted (dead code, BL-A01); concept now covers `GWTUtils` only. |
 | 2026-12-23 | §3.3: desktop runtime — official NW.js, one version for development, tests and releases. |
+| 2026-12-24 | §3.4: two build variants, web and Linux x64 desktop; other targets leave the build scripts. |

@@ -25,6 +25,7 @@ A todo is *deferred*, not committed work. Execution happens later via `/dev-flow
 | [TD_20261223_153334_save-to-open-file](#td_20261223_153334_save-to-open-file--save-writes-to-the-open-file) | **Data loss:** Save of an opened file does not write to it: it starts a download and marks the document saved at once | Standard | fix | next; independent of the runtime update | promoted — task_20261223_160427_save-to-open-file (was candidate) |
 | [TD_20261223_160427_agent-json-old-led](#td_20261223_160427_agent-json-old-led--agent-import-rejects-exported-old-leds) | The agent's `importCircuit` rejects the app's own JSON export of circuits with the model `old-default-led` | Trivial–Standard | fix | the next change to agent import or model names | candidate |
 | [TD_20261224_084500_history-gaps](#td_20261224_084500_history-gaps--edits-without-a-history-step) | A slider, a switch and scope properties change the circuit without a history step; a cancelled dialog leaves an empty one; scope properties do not set the modified mark | Trivial–Standard | improve | a user report, or the next change to the editor history | candidate |
+| [TD_20261224_145600_history-marks-order](#td_20261224_145600_history-marks-order--a-live-scenario-depends-on-the-ones-before-it) | The live scenario `history_marks` fails its check `emptyUndoNotModified` in a full run and passes alone: it undoes 20 steps at most, earlier scenarios leave more | Trivial | fix | the next change to `tests/live/harness.mjs` near the history scenarios | candidate |
 | [TD_20261223_225629_mcp-sdk-advisories](#td_20261223_225629_mcp-sdk-advisories--update-the-mcp-sdk) | `npm audit` reports advisories for `@modelcontextprotocol/sdk` 1.31.0 and `zod` 4.6.5, both bundled into the in-app MCP server | Trivial–Standard | fix | the next change to `mcp/`, or before the next packaged release | promoted — task_20261224_083700_history-and-modified (was candidate) |
 | [TD_20261223_231700_edit-history-and-modified](#td_20261223_231700_edit-history-and-modified--undo-and-the-modified-mark) | After drawing an element the first Undo changes nothing; a value changed by a slider does not mark the circuit as modified; an unsaved circuit without a file is restored as unmodified | Trivial–Standard | fix | next; before the next packaged release | promoted — task_20261224_083700_history-and-modified (was candidate) |
 | [TD_20261223_193746_panel-positions](#td_20261223_193746_panel-positions--panels-open-over-the-menu) | After a restart the "Adjustable Sliders" panel covers the menu, the toolbar and the tabs; "Run for..." opens there too; the window title loses the circuit name; the progress line can be cut off | Trivial–Standard | fix | next; before the next packaged release | promoted — task_20261223_195200_print-and-panels (was candidate) |
@@ -96,6 +97,7 @@ Functions of pfalstad/circuitjs1 that are missing here. Details, sources and dep
 | [TD_20261224_093025_buses](upstream-features.md#td_20261224_093025_buses--buses) | One wire that carries several bits, chips with bus pins, splitter, bus input, transceiver, instruction display | Architectural · L | concept → spec → plan → implement | a large digital circuit that needs them, or the TD4 examples | candidate |
 | [TD_20261224_093025_routed-wires](upstream-features.md#td_20261224_093025_routed-wires--routed-wires) | Wires that go around elements and re-route when something moves | Architectural · L | concept → spec → plan → implement | after TD_20261224_093025_wire-auto-split, or developer picks it | candidate |
 | [TD_20261224_093025_upstream-refresh](upstream-features.md#td_20261224_093025_upstream-refresh--look-at-upstream-again) | Repeat the comparison when upstream releases what is only in its development branch: dark theme, IGBT, scope dragging, 74259 / 74194 / 7485 | Standard · S | adopt | upstream merges `dev-ts` into `master`, or 2027-03-31 | candidate |
+| [TD_20261224_130735_gwt-update](#td_20261224_130735_gwt-update--update-gwt) | Update GWT from 2.12.2 to the current release (2.13.1 on 2026-12-24) | Standard · S | plan → implement → verify | after the state-after-load fix is committed; before the next packaged release | promoted — task_20261224_140547_build-settings (was candidate) |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
 
@@ -201,6 +203,15 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Relevant docs:** [SP_UND §02_01](../../docs/commands-undo.sp.md#SP_UND_02_01), [SP_EDI §02_02](../../docs/canvas-editor.sp.md#SP_EDI_02_02).
 - **Return trigger:** a user report, or the next change to the editor history.
 
+### TD_20261224_145600_history-marks-order — A live scenario depends on the ones before it
+
+> **Status:** candidate — **Created:** 2026-12-24 14:56 — agent-initiated, from the full live run of [task_20261224_140547_build-settings](../tasks/task_20261224_140547_build-settings.md)
+
+- **Observation:** in the full run of `npm run test:live` the scenario `history_marks` fails `emptyUndoNotModified` with an undo depth of 65 left by the scenarios before it; run alone, or after a few scenarios, it passes (20 checks). The same on the GWT 2.12 and 2.13.1 builds.
+- **Cause (read, not fixed):** the loop before the check undoes 20 steps at most (`tests/live/harness.mjs`, "Undo with nothing left does not mark the circuit modified").
+- **Scope:** empty the history without a fixed limit, or start the scenario from a new document.
+- **Return trigger:** the next change to `tests/live/harness.mjs` near the history scenarios.
+
 ### TD_20261223_225629_mcp-sdk-advisories — Update the MCP SDK
 
 > **Status:** promoted — [task_20261224_083700_history-and-modified](../tasks/task_20261224_083700_history-and-modified.md) (was candidate) — **Created:** 2026-12-23 22:56 — agent-initiated, from `npm audit`
@@ -218,6 +229,24 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Restored session.** `DocumentManager.saveSession` stores `modified` only for a document with a file path. A changed circuit that was never saved comes back unmodified, and closing its tab would then not ask (not tried).
 - **Relevant docs:** [SP_DOC §02_04](../../docs/document-model.sp.md#SP_DOC_02_04), [SP_FBR](../../docs/browser-file-bridge.sp.md).
 - **Return trigger:** next; before the next packaged release.
+
+### TD_20261224_130735_gwt-update — Update GWT
+
+> **Status:** promoted — task_20261224_140547_build-settings (was candidate) — **Created:** 2026-12-24 13:07 — developer request, after a check of the framework's state
+
+- **What.** `pom.xml` imports the `org.gwtproject:gwt` BOM at 2.12.2 (2025-03-03). The current release is 2.13.1 (2026-06-19); 2.13.0 came out on 2026-02-11. If 2.14 is out at pickup, take it instead and read its notes.
+- **Why.** Compiler fixes and more JRE emulation; the project stays one step from the supported line. GWT lives in 2.x only, about one minor release a year.
+- **What 2.13 changes for this project (from the release notes, not tried):**
+  - DevMode ships with its Jetty servlet support off by default and will lose it. `npm run devmode` runs `mvn gwt:devmode` with `startupUrl` `circuitjs.html` — check that the page is still served, or move to `gwt:codeserver` with a static server.
+  - Old polyfills and IE workarounds are removed — look at the compiled output in NW.js (Chromium) and in the headless Chromium of the live harness.
+  - Known CodeServer issue in 2.13: [gwtproject/gwt#10272](https://github.com/gwtproject/gwt/issues/10272).
+  - Java 11 will stop being a supported runtime for the compiler after 2.13; the project builds on JDK 17, so nothing to do.
+  - `gwt-maven-plugin` (`net.ltgt.gwt.maven`) is at 1.2.0 — check for a newer one in the same change.
+- **Feasibility (at capture):** feasible; a version change in `pom.xml` plus the devmode check.
+- **Checks at pickup:** `npm run buildgwt && npm run test:live`, `npm run test:unit`, `npm run devmode` by hand, the packaged app. A compile is minutes on this machine — one build.
+- **Documents to update:** `CLAUDE.md` ("GWT 2.12"), [build-pipeline skill](../skills/gwt/build-pipeline.md), the "GWT 2.12" rows of the technology tables in `docs/*.plan.md`, [element-base.plan.md](../../docs/element-base.plan.md) (the `getDumpType()` workaround is to be revisited when the GWT version changes).
+- **Not in scope:** a move to J2CL — no widgets, no JSNI, no maintained Maven plugin; 134 of 350 Java files import `com.google.gwt.*`.
+- **Return trigger:** after [task_20261224_121000_state-after-load](../tasks/task_20261224_121000_state-after-load.md) is committed (its diff and the compiler change must not mix in one test run); before the next packaged release.
 
 ---
 
