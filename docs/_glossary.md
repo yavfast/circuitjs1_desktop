@@ -106,6 +106,110 @@ _Avoid_: regression test, golden test
 The definitions a user keeps between sessions.
 _Avoid_: catalogue (that is the list of all types and models available now)
 
+**Qualified type name**
+The one string that names a defined type wherever a type is named: `def:` followed by the definition name ([SP_EDF_01_02](./element-definitions.sp.md#SP_EDF_01_02)).
+_Avoid_: custom type, definition id
+
+**Placeholder**
+A placed element whose definition is missing, refused or not allowed: kept with its record, drawn as a marked box, without posts and outside the simulation.
+_Avoid_: broken element, ghost element
+
+**Refused entry**
+The text of a definition that failed its check, kept by a circuit only to be written back.
+_Avoid_: invalid model, bad definition
+
+**Layout**
+The rule by which the posts and the symbol of a defined element follow its two points: `axis` or `box`.
+_Avoid_: geometry (that is the catalogue's kind of post placement), frame (one coordinate system of a layout)
+
+**Interface expression**
+A formula over the parameters of one element that places pins and shapes, repeats them or makes them present.
+_Avoid_: formula field, script (a script is part of a behaviour)
+
+**Conformance**
+The agreement of a built-in type's shipped definition with what its code reports; checked for every built-in type in the test harness.
+_Avoid_: reference comparison (that compares simulation results)
+
+**Structural expression**
+An expression of a behaviour text whose value is known once the parameter values are known: literals, parameters and repetition variables ([SP_EBL_01_03](./behaviour-language.sp.md#SP_EBL_01_03)). It decides which pins, repetitions and array sizes an element has.
+_Avoid_: constant expression, compile-time expression
+
+**Repetition**
+A `for` outside the script of a behaviour text, written out once for each value of its variable when the element is built. Nothing loops while the circuit runs.
+_Avoid_: loop (a loop exists only in a script), generate block
+
+**State array**
+A declared array of numbers an element keeps between time steps; the memory block of [C_EBL](./behaviour-language.concept.md).
+_Avoid_: buffer, memory (alone)
+
+**Step attempt**
+One try of the simulator at a time step. A repeated step is a new attempt from the same moment, and the element first restores its state.
+_Avoid_: iteration (one solution inside an attempt), tick
+
+**Values-only evaluation**
+One evaluation of the equations at the accepted voltages, without slopes and with limiters passing their argument; it gives the currents, the readings and the operator memory of the step.
+_Avoid_: final iteration, post-step
+
+**Consent store**
+The list of scripted definitions the user allowed, by the digest of their content; kept by the application, never in a circuit.
+_Avoid_: whitelist, trusted list
+
+**Reference comparison**
+Running the same circuits with the code version and the equations version of a built-in type and comparing the results within a stated tolerance ([SP_EBL_02_12](./behaviour-language.sp.md#SP_EBL_02_12)).
+_Avoid_: conformance (that compares the interface, not results)
+
+**Draft**
+The definition being edited in the definition editor. It may be wrong; it replaces a stored definition only when it is saved ([SP_DED_01_02](./definition-editor.sp.md#SP_DED_01_02)).
+_Avoid_: working copy, unsaved definition
+
+**Editor document**
+A document that carries a draft; its circuit is the trial circuit of that draft.
+_Avoid_: editor tab (the tab shows it), definition document (that is the file form of a definition)
+
+**Trial circuit**
+The circuit of an editor document, where the author tries the element. It is never what the editor saves.
+_Avoid_: test circuit (a check case is one), sandbox
+
+**Trial definition**
+The newest version of a draft that passed the check, held as the editor document's own definition and used by its trial circuit.
+_Avoid_: preview definition
+
+**Preview values**
+The parameter values, readings, state and pin voltages the Symbol view of the definition editor draws with; never saved in a definition.
+_Avoid_: test values
+
+**Locked coordinate**
+A coordinate of a pin or shape given by an expression; it does not follow a drag and is edited as text.
+_Avoid_: frozen, pinned
+
+**Foreign item**
+One model, subcircuit or module found in a file of another simulator's format ([SP_MXC_01_02](./model-exchange.sp.md#SP_MXC_01_02)).
+_Avoid_: entry, external model
+
+**Device template**
+One of the definitions shipped for the model exchange (`spice-diode`, `spice-bjt`, `spice-mos1`, `spice-jfet`); an imported device model that the built-in model cannot hold becomes a copy of it with the model's values.
+_Avoid_: generic model, base model
+
+**Source part**
+The internal definition that holds the controlled and behavioural sources of one imported subcircuit as equations.
+_Avoid_: helper, glue
+
+**Internal definition**
+A definition that is only a part of other definitions; it is listed nowhere and travels with its users.
+_Avoid_: hidden definition, private definition
+
+**Simplified model**
+An imported model in which a parameter that has an effect was not applied; it is stored only after the user, or the agent by name, accepts it.
+_Avoid_: approximate model, partial import
+
+**Neutral value**
+A value of a foreign model parameter at which the parameter has no effect, so leaving it out changes nothing.
+_Avoid_: default (the default of a parameter may have an effect)
+
+**Dialect**
+The simulator whose meaning of expressions an import follows, or an export writes: `ngspice`, `ltspice`, or `auto` for the forms that mean the same in both.
+_Avoid_: flavour, variant
+
 ### Component models
 
 **Session model**

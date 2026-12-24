@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_SHM](./shared-models.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_EIC](./edit-info-contract.sp.md)
-> **Used by specs:** — (will be filled by higher layers)
+> **Used by specs:** [SP_EDF](./element-definitions.sp.md), [SP_DED](./definition-editor.sp.md), [SP_MXC](./model-exchange.sp.md)
 > **Plan:** [shared-models.plan.md](./shared-models.plan.md)
 >
 > Backing analysis: `.dev_flow/onboard/analysis/domain-core__shared-models.md`.

@@ -6,7 +6,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Started | Contributors | Next |
 |------|-------|---------|--------------|------|
-| [task_E_EAD](tasks/task_E_EAD.md) — circuit elements as data | specification | 2026-12-24 | main | concepts approved; specification of C_EDF |
+| [task_E_EAD](tasks/task_E_EAD.md) — circuit elements as data | specification | 2026-12-24 | main | SP_EDF, SP_EBL, SP_DED and SP_MXC drafted and reviewed; wait for the developer's reading and the answers to five proposed concept decisions |
 
 ## Recently Completed
 

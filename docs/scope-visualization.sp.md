@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_SCP](./scope-visualization.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), SP_RND, SP_MDS, SP_UTL, SP_DOC
-> **Used by specs:** [SP_EDI](./canvas-editor.sp.md), [SP_MEN](./menus-actions.sp.md), SP_DSP
+> **Used by specs:** [SP_EDI](./canvas-editor.sp.md), [SP_MEN](./menus-actions.sp.md), SP_DSP, [SP_EDF](./element-definitions.sp.md)
 > **Plan:** [scope-visualization.plan.md](./scope-visualization.plan.md)
 
 ## 01. Data Structures  {#SP_SCP_01}

@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_IOF](./io-framework.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_MDS](./math-dsp.sp.md)
-> **Used by specs:** simulator-persistence, dialog-export, dialog-import
+> **Used by specs:** simulator-persistence, dialog-export, dialog-import, [SP_EDF](./element-definitions.sp.md)
 > **Plan:** [io-framework.plan.md](./io-framework.plan.md)
 >
 > Defines the contract for circuit serialisation: the `CircuitFormat` plugin interface, the static registry, the two concrete dialects (Falstad text, JSON v2.0), the element-creation factory, and the SI-aware `UnitParser`. Cross-references [EXPORT_OLD.md](./EXPORT_OLD.md) (text grammar) and [EXPORT_CJS.md](./EXPORT_CJS.md) (JSON v2.0 schema).

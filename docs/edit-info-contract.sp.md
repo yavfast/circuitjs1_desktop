@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_EIC](./edit-info-contract.concept.md)
 > **Depends on specs:** [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_LUW](./legacy-ui-wrappers.sp.md), [SP_ELB](./element-base.sp.md)
-> **Used by specs:** — (will be filled by higher layers)
+> **Used by specs:** [SP_EDF](./element-definitions.sp.md)
 > **Plan:** [edit-info-contract.plan.md](./edit-info-contract.plan.md)
 >
 > Backing analyses: `.dev_flow/onboard/analysis/domain-core__dialog-base.md` + `domain-core__dialog-edit.md`.

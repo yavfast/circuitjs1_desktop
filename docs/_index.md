@@ -116,10 +116,10 @@
 
 | ID | Title | Status | Summary | Files |
 |---|---|---|---|---|
-| C_EDF | Element Definitions | approved | One definition per element type: pins, parameters, symbol, behaviour, check; built-in set, user library, circuit; rule for moving built-in types out of the code | [concept](element-definitions.concept.md) |
-| C_EBL | Element Behaviour Language | approved | Equations in the style of Verilog-A with derived solver entries, state, limiters; an isolated script with a limited set of actions; both translated into code of the page | [concept](behaviour-language.concept.md) |
-| C_DED | Definition Editor | approved | Visual editing of symbol, pins and parameters, text for the behaviour, trial circuit | [concept](definition-editor.concept.md) |
-| C_MXC | Model Exchange | approved | Import and export: SPICE first, then a subset of Verilog-A; a report of everything not translated | [concept](model-exchange.concept.md) |
+| C_EDF | Element Definitions | approved | One definition per element type: pins, parameters, symbol, behaviour, check; built-in set, user library, circuit; rule for moving built-in types out of the code | [concept](element-definitions.concept.md) · [spec](element-definitions.sp.md) |
+| C_EBL | Element Behaviour Language | approved | Equations in the style of Verilog-A with derived solver entries, state, limiters; an isolated script with a limited set of actions; both translated into code of the page | [concept](behaviour-language.concept.md) · [spec](behaviour-language.sp.md) |
+| C_DED | Definition Editor | approved | Visual editing of symbol, pins and parameters, text for the behaviour, trial circuit | [concept](definition-editor.concept.md) · [spec](definition-editor.sp.md) |
+| C_MXC | Model Exchange | approved | Import and export: SPICE first, then a subset of Verilog-A; a report of everything not translated | [concept](model-exchange.concept.md) · [spec](model-exchange.sp.md) |
 
 ## Epics
 

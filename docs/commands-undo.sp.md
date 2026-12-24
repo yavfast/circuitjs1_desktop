@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_UND](./commands-undo.concept.md)
 > **Depends on specs:** SP_IOF, SP_DOC
-> **Used by specs:** [SP_EDI](./canvas-editor.sp.md), [SP_MEN](./menus-actions.sp.md), [SP_CLP](./clipboard.sp.md), [SP_FBR](./browser-file-bridge.sp.md)
+> **Used by specs:** [SP_EDI](./canvas-editor.sp.md), [SP_MEN](./menus-actions.sp.md), [SP_CLP](./clipboard.sp.md), [SP_FBR](./browser-file-bridge.sp.md), [SP_EDF](./element-definitions.sp.md), [SP_DED](./definition-editor.sp.md)
 > **Plan:** [commands-undo.plan.md](./commands-undo.plan.md)
 
 ## 01. Data Structures  {#SP_UND_01}

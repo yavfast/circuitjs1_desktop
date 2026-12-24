@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_EDI](./canvas-editor.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), SP_RND, SP_GEO, SP_UTL, SP_SIM, SP_DOC
-> **Used by specs:** —
+> **Used by specs:** [SP_DED](./definition-editor.sp.md)
 > **Plan:** [canvas-editor.plan.md](./canvas-editor.plan.md)
 >
 > Specification of the interactive editor shell: data structures, operation contracts, mode state-machine rules, verification scenarios.

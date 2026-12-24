@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_TAB](./ui-tabs.concept.md)
 > **Depends on specs:** [SP_RND](./rendering-primitives.sp.md), [SP_UTL](./util-locale-log.sp.md)
-> **Used by specs:** — (consumed by application-level `CirSim`, not a spec yet)
+> **Used by specs:** [SP_DED](./definition-editor.sp.md) (also consumed by application-level `CirSim`, not a spec yet)
 > **Plan:** [ui-tabs.plan.md](./ui-tabs.plan.md)
 >
 > Analysis source: [.dev_flow/onboard/analysis/ui-tabs.md](../.dev_flow/onboard/analysis/ui-tabs.md)

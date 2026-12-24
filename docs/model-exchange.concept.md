@@ -12,7 +12,7 @@
 > **Depends on:** [C_EDF](./element-definitions.concept.md) (definitions), [C_EBL](./behaviour-language.concept.md) (equations), [C_DED](./definition-editor.concept.md) (placing pins), [C_SHM](./shared-models.concept.md) (diode and transistor parameters)
 > **Used by:** —
 > **Spike:** [element-definition-format.spike.md](./element-definition-format.spike.md)
-> **Specification:** to be created
+> **Specification:** [SP_MXC](./model-exchange.sp.md)
 > **Plan:** to be created
 >
 > Import and export of element models in the formats other simulators read: SPICE first, then a subset of Verilog-A. This concept says what is translated into what, what cannot be translated, and how the user learns about it. Read it before adding a foreign model format.

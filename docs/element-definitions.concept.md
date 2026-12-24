@@ -12,7 +12,7 @@
 > **Depends on:** [C_ELB](./element-base.concept.md) (element contract), [C_SHM](./shared-models.concept.md) (scope of named models), [C_IOF](./io-framework.concept.md) (circuit files), [C_EIC](./edit-info-contract.concept.md) (parameter dialog), [C_UND](./commands-undo.concept.md) (history), [C_AGA](./agent-api.concept.md) (element catalogue)
 > **Used by:** [C_EBL](./behaviour-language.concept.md), [C_DED](./definition-editor.concept.md), [C_MXC](./model-exchange.concept.md)
 > **Spike:** [element-definition-format.spike.md](./element-definition-format.spike.md)
-> **Specification:** to be created
+> **Specification:** [SP_EDF](./element-definitions.sp.md)
 > **Plan:** to be created
 >
 > An element definition describes one type of circuit element as data: identity, pins, parameters, symbol, behaviour and a check. This concept says what a definition holds, where definitions live, how circuits and files carry them, and how built-in types move out of the code. Read it before any change to how elements are declared, saved or loaded. The language of the behaviour itself is in [C_EBL](./behaviour-language.concept.md).
@@ -23,7 +23,7 @@
 - [2. Domain Model](#C_EDF_02) — the parts of a definition and the three places it can live
 - [3. Mechanisms](#C_EDF_03) — loading, saving, one source for the interface, moving a built-in type, edge cases
 - [4. Integration Points](#C_EDF_04) — what it needs from other concepts and what it offers
-- [5. Design Decisions](#C_EDF_DEC) — goal, moved types, foreign definitions, editing
+- [5. Design Decisions](#C_EDF_DEC) — goal, moved types, foreign definitions, editing; two proposed records from the specification
 
 ## 1. Philosophy  {#C_EDF_01}
 
@@ -119,7 +119,7 @@ The first definitions of built-in types are produced by the application itself. 
 1. **Read.** The format version is compared first. A newer major version is refused with a message.
 2. **Check the interface.** Pin and parameter names are unique, defaults lie in their ranges, and the symbol places every pin.
 3. **Check the behaviour.** Equations are read and prepared ([C_EBL_03_01](./behaviour-language.concept.md#C_EBL_03_01)). For a circuit, every type and definition it uses must exist, and it must not contain itself.
-4. **Accept or refuse as a whole.** Nothing is stored from a refused definition.
+4. **Accept or refuse as a whole.** Nothing of a refused definition is used, and it never enters the user library. A circuit keeps the text of its refused definition only to write it back, so that saving loses nothing.
 
 Unknown fields are kept and written back, so a file from a newer minor version survives a round trip.
 
@@ -247,3 +247,39 @@ The spike shows that both outcomes occur: eight circuits agreed within 0.02 % of
 **Decision:** C
 **Rationale:** The developer chose the most convenient way to make an element over the smaller text editor that was recommended. The editor is a concept of its own: [C_DED](./definition-editor.concept.md).
 **Rejected because:** A leaves the symbol to be written as text; B needs another program and a new import for each correction.
+
+### DEC_05 — Does a circuit keep a definition that was refused?  {#C_EDF_DEC_05}
+
+> **Status:** proposed
+> **Date:** 2026-12-24
+> **Decision owner:** developer
+> **Level:** concept
+> **Proposed by:** agent (SpecAuthor), while the specification was written
+
+**Question:** [§3.2](#C_EDF_03_02) step 4 said that nothing is stored from a refused definition. A circuit that is loaded and saved again would then lose the definition and every element of it for good.
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — The circuit keeps the text of its refused definition, only to write it back. Nothing of it is used, and it never enters the user library | Saving loses nothing; a newer version of the application, or a corrected file, can use it |
+| B — Nothing is kept | The concept stays as approved; a save after a load removes the definition from the file |
+
+**Recommendation:** A. Step 4 of [§3.2](#C_EDF_03_02) already reads as A ([SP_EDF_02_02](./element-definitions.sp.md#SP_EDF_02_02)); with B it is taken back.
+
+### DEC_06 — What does an element without a definition keep of its connections?  {#C_EDF_DEC_06}
+
+> **Status:** proposed
+> **Date:** 2026-12-24
+> **Decision owner:** developer
+> **Level:** concept
+> **Proposed by:** agent (SpecAuthor), while the specification was written
+
+**Question:** [§3.5](#C_EDF_03_05) says that an element whose definition is absent is kept with its position, connections and parameter values. Without the definition its posts cannot be computed.
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — The element has no posts while its definition is absent. The wires around it keep their own ends and connect again when the definition returns | Records stay as they are; the circuit is open at that place meanwhile, and the connectivity report says so |
+| B — The places of the posts are written in every record of a defined element | Connections are shown without the definition; every record grows, and stored places can disagree with the layout |
+
+**Recommendation:** A, as [SP_EDF_DEC_05](./element-definitions.sp.md#SP_EDF_DEC_05) has it: "connections" then means the wires, which stay where they are.

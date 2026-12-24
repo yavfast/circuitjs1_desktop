@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_ADJ](./adjustable-sliders.concept.md)
 > **Depends on specs:** SP_LUW, [SP_ELB](./element-base.sp.md), SP_EIC, SP_IOF
-> **Used by specs:** [SP_EDI](./canvas-editor.sp.md), [SP_MEN](./menus-actions.sp.md)
+> **Used by specs:** [SP_EDI](./canvas-editor.sp.md), [SP_MEN](./menus-actions.sp.md), [SP_EDF](./element-definitions.sp.md)
 > **Plan:** [adjustable-sliders.plan.md](./adjustable-sliders.plan.md)
 
 ## 01. Data Structures  {#SP_ADJ_01}

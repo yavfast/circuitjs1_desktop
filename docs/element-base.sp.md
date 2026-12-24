@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_ELB](./element-base.concept.md)
 > **Depends on specs:** [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_MDS](./shared-models.sp.md), [SP_EIC](./edit-info-contract.sp.md)
-> **Used by specs:** — (will be filled by higher layers)
+> **Used by specs:** [SP_EDF](./element-definitions.sp.md), [SP_EBL](./behaviour-language.sp.md)
 > **Plan:** [element-base.plan.md](./element-base.plan.md)
 >
 > Backing analysis: `.dev_flow/onboard/analysis/domain-core__element-base.md`.

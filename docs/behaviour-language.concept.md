@@ -12,7 +12,7 @@
 > **Depends on:** [C_EDF](./element-definitions.concept.md) (the definition that holds the text), [C_ELB](./element-base.concept.md) (element contract), [C_SIM](./simulator-engine.concept.md) (time steps, iterations, recovery), [C_SLV](./linear-solver.concept.md) (system of equations), [C_NET](./netlist-graph.concept.md) (connections between nodes)
 > **Used by:** [C_DED](./definition-editor.concept.md), [C_MXC](./model-exchange.concept.md)
 > **Spike:** [element-definition-format.spike.md](./element-definition-format.spike.md)
-> **Specification:** to be created
+> **Specification:** [SP_EBL](./behaviour-language.sp.md)
 > **Plan:** to be created
 >
 > A small language in the style of Verilog-A for the logic of a circuit element. The author writes currents and voltages between pins; the application works out everything the solver needs. Logic that equations cannot express goes into an isolated script. This concept says what can be expressed, when each part runs, and how a definition stays safe and convergent. Read it before changing how defined elements are simulated.
@@ -23,7 +23,7 @@
 - [2. Domain Model](#C_EBL_02) — contributions, operators with memory, state, limiters, sections, script
 - [3. Mechanisms](#C_EBL_03) — preparation, one time step, convergence, the isolated script, edge cases
 - [4. Integration Points](#C_EBL_04) — what it needs from the simulator and what it offers
-- [5. Design Decisions](#C_EBL_DEC) — syntax, scripts, clocked logic, how a script runs
+- [5. Design Decisions](#C_EBL_DEC) — syntax, scripts, clocked logic, how a script runs; three proposed records from the specification
 
 ## 1. Philosophy  {#C_EBL_01}
 
@@ -43,7 +43,7 @@ The spike described twelve elements this way, among them transistors, a 555 time
 
 ### 1.2. Design Constraints  {#C_EBL_01_02}
 
-**Equations are:** expressions, named intermediate values, conditions, contributions, operators with memory, state variables and limiters. They have no loops and no recursion, so the time one evaluation takes is known from the size of the text. Equations from someone else's circuit can do nothing except simulate badly, and they run without a question.
+**Equations are:** expressions, named intermediate values, conditions, contributions, operators with memory, state variables and limiters. They have no loops and no recursion, so the time one evaluation takes is known from the size of the text. A statement may be repeated over the instances of a repeated pin; the repetition is written out when the element is built, and nothing loops while the circuit runs. Equations from someone else's circuit can do nothing except simulate badly, and they run without a question.
 
 **A script is:** an optional part for logic with memory, such as a memory chip, a delay or a display. It decides values once per time step, and the equations turn them into currents and voltages. It runs in isolation, with a short list of allowed actions and a limit on work and memory.
 
@@ -73,7 +73,7 @@ The spike described twelve elements this way, among them transistors, a 555 time
 | **Limiter** | a hint that a voltage may move only so far in one iteration |
 | **Reading** | a named value shown in the scope and the information panel |
 | **Script** | a program that computes state values; optional |
-| **Memory block** | a declared array of values owned by the script, of a stated size |
+| **Memory block** | a declared array of values of a stated size; equations reach an element whose place is known when the element is built, a script reaches any |
 
 **Three sections**, each with its own moment:
 
@@ -136,7 +136,7 @@ When the simulator repeats a step with a smaller time step, the element returns 
 | read the last accepted pin voltages, parameters, simulated time and time step | address lines of a memory chip |
 | read and write its declared state values and memory blocks | contents of the memory |
 | set values the symbol shows, including a grid of points | a display |
-| ask for a time step to end at a given moment | a delay |
+| ask for a time step to end at a given moment; the request acts from the next step | a delay |
 
 **Isolation.** The script is written in the behaviour language, extended with loops, arrays and functions of its own. The translator knows only the allowed actions and the script's own names, so anything else is an error in preparation and never reaches the page.
 
@@ -151,7 +151,7 @@ When the simulator repeats a step with a smaller time step, the element returns 
 - **A script exceeds a limit or fails.** It is switched off until the next reset. Its state values keep their last accepted values, and the element is named in the diagnostics with the reason.
 - **The user does not confirm.** The element is treated as one with a missing definition ([C_EDF_03_05](./element-definitions.concept.md#C_EDF_03_05)), and the rest of the circuit runs.
 - **Not a number or infinite result.** The contribution is replaced by zero, and the step does not converge. After repeated failures the element is named in the diagnostics.
-- **Operating point at rest.** Rate operators give zero, and the input of an integral operator is held at zero, so a capacitor is open and an inductor is a short circuit.
+- **Start from rest.** After a reset every voltage is zero. A rate operator starts from the value its argument has there, or from a stated initial value; an integral operator starts from zero or from a stated value. The simulator has no separate search for an operating point.
 - **A pin with no contribution.** It is reported by the check as an input that draws no current, which is normal for logic inputs.
 - **Two voltages held on the same pair of points.** An error in preparation.
 - **Too large a definition.** Size limits apply to the text and to the derived form; exceeding them is an error in preparation.
@@ -252,3 +252,65 @@ When the simulator repeats a step with a smaller time step, the element returns 
 **Rationale:** The spike on devices already showed generated code as fast as hand-written code. Equations take the same way, so there is one language and one translator.
 **Rejected because:** B was tried and froze for 24 s on one line of a script; C costs speed without giving more.
 **Consequence:** The planned content security policy of the window (audit ITEM-15) must permit generated code.
+
+### DEC_05 — May a statement of the equations be repeated?  {#C_EBL_DEC_05}
+
+> **Status:** proposed
+> **Date:** 2026-12-24
+> **Decision owner:** developer
+> **Level:** concept
+> **Proposed by:** agent (SpecAuthor), while the specification was written
+
+**Question:** A definition may repeat a pin by a parameter, for example the inputs of a gate. [§1.2](#C_EBL_01_02) gave equations no loops. How do equations reach every instance of such a pin?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — A statement may be repeated over the instances; the repetition is written out when the element is built | Nothing loops while the circuit runs, so the time of one evaluation is still known from the text; a gate with any number of inputs needs no script |
+| B — No repetition; each instance is written by hand | The concept stays as approved; a definition with a variable number of pins cannot have equations |
+| C — Repeated pins only in a script | Every such element needs the user's confirmation |
+
+**Recommendation:** A. The text of [§1.2](#C_EBL_01_02) and the memory block row of [§2.1](#C_EBL_02_01) already read as A, and [SP_EBL_DEC_02](./behaviour-language.sp.md#SP_EBL_DEC_02) gives its form; with B or C both are taken back.
+
+### DEC_06 — When does a script run or get consent without the question?  {#C_EBL_DEC_06}
+
+> **Status:** proposed
+> **Date:** 2026-12-24
+> **Decision owner:** developer
+> **Level:** concept
+> **Proposed by:** agent (SpecAuthor), while the specification was written
+
+**Question:** [DEC_02](#C_EBL_DEC_02) lets a script run only after the user confirms, and [§3.4](#C_EBL_03_04) exempts a definition the user wrote. A draft in the definition editor changes with every key, and saving it is the moment a script of the user's own gets its consent. Which cases need no question?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — Two cases: the trial of an editor tab, for the author's own script and, after one answer in that tab, for a script that came from elsewhere; and Save, for a script the user wrote or has allowed for the trial. A script that came with a definition or a loaded file is always asked about first | The author can try a script while writing it; a foreign script never runs and never gets consent without an explicit answer |
+| B — Every changed text is asked about again, and Save always asks | The rule has no exemption; the trial cannot be used while a script is being written |
+| C — A script never runs in the trial | No exemption; a script cannot be tried before it is saved |
+
+**Recommendation:** A, as written in [SP_DED_DEC_06](./definition-editor.sp.md#SP_DED_DEC_06), [SP_DED_02_10](./definition-editor.sp.md#SP_DED_02_10) and [SP_EBL_02_09](./behaviour-language.sp.md#SP_EBL_02_09).
+
+### DEC_07 — Three statements changed with the specification  {#C_EBL_DEC_07}
+
+> **Status:** proposed
+> **Date:** 2026-12-24
+> **Decision owner:** developer
+> **Level:** concept
+> **Proposed by:** agent (SpecAuthor), while the specification was written
+
+**Question:** Three statements of this concept were changed while the specification was written. Are the changes accepted?
+
+| Place | Was | Is | Why |
+|-------|-----|----|-----|
+| [§2.1](#C_EBL_02_01), memory block | owned by the script | equations reach an element whose place is known when the element is built; a script reaches any | a memory element with equations only, without the user's confirmation |
+| [§3.4](#C_EBL_03_04), ending a time step at a given moment | no time stated | the request acts from the next step | the step that is running has its length already; changing it would repeat the step |
+| [§3.5](#C_EBL_03_05), "Operating point at rest" | rate operators give zero, a capacitor is open | "Start from rest": every voltage is zero after a reset, operators start from the value there or a stated one | the simulator has no search for an operating point (read in the code of the step loop) |
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — Accept the three changes | The concept agrees with the specification and with what the simulator does |
+| B — Take them back | The specification is changed to the earlier text; the third one then describes an analysis the simulator does not have |
+
+**Recommendation:** A.

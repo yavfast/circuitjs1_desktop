@@ -12,7 +12,7 @@
 > **Depends on:** [C_EDF](./element-definitions.concept.md) (what is edited), [C_EBL](./behaviour-language.concept.md) (check of the behaviour text), [C_EDI](./canvas-editor.concept.md) (drawing area and its gestures), [C_DOC](./document-model.concept.md) (tabs), [C_UND](./commands-undo.concept.md) (history)
 > **Used by:** [C_MXC](./model-exchange.concept.md) (placing the pins of an imported model)
 > **Spike:** —
-> **Specification:** to be created
+> **Specification:** [SP_DED](./definition-editor.sp.md)
 > **Plan:** to be created
 >
 > A visual editor for element definitions: the symbol and pins are drawn, the parameters are filled in a table, and the behaviour is written as text with a live check. This concept says what the editor covers and how the author tries the element while writing it. Read it before designing the screens of the editor.

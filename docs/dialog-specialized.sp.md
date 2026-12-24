@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_DSP](./dialog-specialized.concept.md)
 > **Depends on specs:** [SP_EIC](./edit-info-contract.sp.md), SP_SHM (shared-models), SP_ADJ (adjustable-sliders, pending), SP_SCP (scope-viz, pending)
-> **Used by specs:** — (will be filled by higher layers)
+> **Used by specs:** [SP_DED](./definition-editor.sp.md), [SP_MXC](./model-exchange.sp.md)
 > **Plan:** [dialog-specialized.plan.md](./dialog-specialized.plan.md)
 >
 > Backing analysis: `.dev_flow/onboard/analysis/domain-core__dialog-specialized.md`.

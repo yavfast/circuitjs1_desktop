@@ -10,7 +10,7 @@ updated: 2026-12-24
 
 ## Context
 
-**When to use:** designing or writing element definitions outside Java, importing component models, or checking an element's equations against the native class. Evidence and options: [element-definition-format.spike.md](../../../docs/element-definition-format.spike.md). Nothing of this is built into the application yet.
+**When to use:** designing or writing element definitions outside Java, importing component models, or checking an element's equations against the native class. Evidence and options: [element-definition-format.spike.md](../../../docs/element-definition-format.spike.md). The form of a definition is specified in [element-definitions.sp.md](../../../docs/element-definitions.sp.md) (SP_EDF). Nothing of this is built into the application yet.
 
 ## Key concepts
 
@@ -24,6 +24,11 @@ updated: 2026-12-24
 
 - **Export what the application knows:** Agent API `listTypes` + `describeType` for pins and parameters, `render {format: "svg"}` on a one-element circuit for a draft symbol. `Optocoupler` is not in the catalogue.
 - **Compare with a native element without drawing a circuit:** put each element 20 cells apart and a `LabeledNode` with the net name on every post (`Ground` for `gnd`); post offsets come from `derivedPostsAtDefault`. Then `simControl configure` with `autoTimeStep: false` and `run {reset: true}` with net probes. Kit: `.dev_flow/cache/element-def-spike/`.
+
+- **Frames of a symbol.** The Agent API's cell frame has `y` down (`ANDGate` `in1` is at (0, 1)); `interpPoint(a, b, f, g)` with positive `g` goes up for an element pointing right. SP_EDF's `axis` frame follows the cell frame, so `y` = −`g`/16.
+- **Pin names of built-in types are not identifiers** (`A+`, `C-`, `Q0`, `O_2`; 186 names in the catalogue), while all 196 property keys are lower-case identifiers. A definition therefore has a pin `name` and a separate `id` for expressions.
+- **SPICE dialects disagree on powers** (read from the manuals, 2026-12): in ngspice B sources `x^y`, `x**y` and `pow(x,y)` are `pow(|x|, y)` and `pwr` keeps the sign; in LTspice `x^y` is a logic XOR, `x**y` is the power, `pwr` is `|x|^y` and `pwrs` keeps the sign. `log` is the natural logarithm in both. An importer must ask for the dialect instead of guessing ([SP_MXC_DEC_03](../../../docs/model-exchange.sp.md#SP_MXC_DEC_03)).
+- **What the built-in models keep.** Diode: `IS`, `RS`, `N`, `BV`. Transistor: twelve Gummel–Poon values without capacitances and resistances; the gain `BF` is the element's `beta`, not a model value. MOSFET and JFET have no models: `ids = beta/2·(vgs − vt)²` in saturation, so SPICE `KP·W/L` = `beta` and JFET `BETA` = `beta`/2.
 
 ## Pitfalls
 
