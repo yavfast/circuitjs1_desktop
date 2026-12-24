@@ -45,7 +45,7 @@ without modelling physical two-terminal devices. Three sub-roles coexist:
   `isWireEquivalent()==true`, the 0-V source row must survive analysis —
   the row's current **is** the measurement.
 - **Document-level mutation is concentrated in `StopTriggerElm`** — the
-  only probe/meter that calls `setSimRunning(false)`.
+  only probe/meter that stops the simulation (`stopTriggerFired`).
 - **Scope embedding** is an outlier: `ScopeElm` wraps a full `Scope`
   manager inside a zero-post graphic element with its own coordinate
   escape in `draw()` (screen coords via inverse transform).
@@ -94,8 +94,10 @@ DataRecorder (ring buffer):
 
 StopTrigger:
 
-    stepFinished: if V crosses threshold → triggered=true; triggerTime=t;
-        after delay → circuitDocument.setSimRunning(false)
+    stepFinished: V goes beyond the threshold for the required duration, the
+        required number of times → triggered=true; triggerTime=t;
+        after delay → circuitDocument.stopTriggerFired(this)
+    a level that holds since the load, Reset or the last stop is no crossing
 
 ## 3. Mechanisms  {#C_EIO_03}
 
@@ -142,7 +144,7 @@ threshold protocol into an unsigned integer; `ScopeElm` hosts an embedded
 - [C_RND](./rendering-primitives.concept.md) — Graphics, Font for labels.
 - `Scope` / `ScopeManager` / `ActionManager` — ScopeElm coupling.
 - `CircuitEditor.plotXElm` / `plotYElm` — OutputElm / ProbeElm markers.
-- `CircuitDocument.setSimRunning` — StopTriggerElm only.
+- `CircuitDocument.stopTriggerFired` — StopTriggerElm only.
 - IO framework (`FileUpload`, Blob URL, JSNI) — DataInputElm,
   DataRecorderElm, TestPointElm alert.
 

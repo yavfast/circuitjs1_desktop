@@ -29,11 +29,21 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
+/** Stops the simulation when its voltage crosses a level, contract SP_EIO_02_04. */
 public class StopTriggerElm extends CircuitElm {
     double triggerVoltage;
     boolean triggered, stopped;
     double delay, triggerTime;
     int type;
+    /** How long the voltage must stay beyond the level to count, and how many such times stop the simulation. */
+    double requiredDuration;
+    int requiredCount = 1;
+    /** The voltage was on the near side since the watch began or since it was counted last: the next crossing counts. */
+    private boolean armed;
+    /** The voltage is beyond the level since {@link #crossingTime}, and not counted yet. */
+    private boolean crossed;
+    private double crossingTime;
+    private int crossings;
 
     public StopTriggerElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -46,14 +56,33 @@ public class StopTriggerElm extends CircuitElm {
         triggerVoltage = Double.parseDouble(st.nextToken());
         type = Integer.parseInt(st.nextToken());
         delay = Double.parseDouble(st.nextToken());
+        if (st.hasMoreTokens())
+            requiredDuration = Math.max(0, Double.parseDouble(st.nextToken()));
+        if (st.hasMoreTokens())
+            requiredCount = Math.max(1, (int) Double.parseDouble(st.nextToken()));
     }
 
     public String dump() {
-        return dumpValues(super.dump(), triggerVoltage, type, delay);
+        String s = dumpValues(super.dump(), triggerVoltage, type, delay);
+        // older versions ignore these
+        return requiredDuration == 0 && requiredCount == 1 ? s : dumpValues(s, requiredDuration, requiredCount);
     }
 
     public void reset() {
-        triggered = false;
+        super.reset();
+        stopped = false;
+        restartWatch();
+    }
+
+    /** Forgets what was seen: a voltage that is beyond the level now has to leave it first. */
+    private void restartWatch() {
+        triggered = armed = crossed = false;
+        crossings = 0;
+    }
+
+    private boolean isBeyondLevel() {
+        double v = getNodeVoltage(0);
+        return type == 0 ? v >= triggerVoltage : v <= triggerVoltage;
     }
 
     int getDumpType() {
@@ -103,13 +132,27 @@ public class StopTriggerElm extends CircuitElm {
 
     public void stepFinished() {
         stopped = false;
-        double v = getNodeVoltage(0);
-        if (!triggered && ((type == 0 && v >= triggerVoltage) || (type == 1 && v <= triggerVoltage))) {
-            triggered = true;
-            triggerTime = simulator().t;
+        double t = simulator().t;
+        if (!isBeyondLevel()) {
+            armed = true;
+            crossed = false;
+        } else if (armed) {
+            if (!crossed) {
+                crossed = true;
+                crossingTime = t;
+            }
+            if (t - crossingTime >= requiredDuration) {
+                armed = crossed = false;
+                crossings++;
+                if (!triggered && crossings >= requiredCount) {
+                    triggered = true;
+                    triggerTime = t;
+                }
+            }
         }
-        if (triggered && simulator().t >= triggerTime + delay) {
+        if (triggered && t >= triggerTime + delay) {
             triggered = false;
+            crossings = 0;
             stopped = true;
             // clears the running flag; an agent run of the document ends with stop_trigger
             circuitDocument.stopTriggerFired(this);
@@ -125,7 +168,9 @@ public class StopTriggerElm extends CircuitElm {
         arr[1] = "V = " + getVoltageText(getNodeVoltage(0));
         arr[2] = "Vtrigger = " + getVoltageText(triggerVoltage);
         arr[3] = (triggered) ? ("stopping in " + getUnitText(triggerTime + delay - simulator().t, "s"))
-                : (stopped) ? "stopped" : "waiting";
+                : (stopped) ? "stopped" : armed || !isBeyondLevel() ? "waiting" : "waiting for the next crossing";
+        if (!triggered && !stopped && requiredCount > 1)
+            arr[3] += " (" + crossings + "/" + requiredCount + ")";
     }
 
     public EditInfo getEditInfo(int n) {
@@ -145,16 +190,39 @@ public class StopTriggerElm extends CircuitElm {
             EditInfo ei = new EditInfo("Delay (s)", delay);
             return ei;
         }
+        if (n == 3)
+            return new EditInfo("Required Duration (s)", requiredDuration);
+        if (n == 4)
+            return new EditInfo("Required Count", requiredCount, -1, -1).setDimensionless();
         return null;
     }
 
     public void setEditValue(int n, EditInfo ei) {
         if (n == 0)
-            triggerVoltage = ei.value;
+            setCondition(ei.value, type, requiredDuration, requiredCount);
         if (n == 1)
-            type = ei.choice.getSelectedIndex();
+            setCondition(triggerVoltage, ei.choice.getSelectedIndex(), requiredDuration, requiredCount);
         if (n == 2)
             delay = ei.value;
+        if (n == 3)
+            setCondition(triggerVoltage, type, ei.value, requiredCount);
+        if (n == 4)
+            setCondition(triggerVoltage, type, requiredDuration, (int) ei.value);
+    }
+
+    /** A new condition starts a new watch: moving the level across a steady voltage is no crossing. */
+    private void setCondition(double voltage, int newType, double duration, int count) {
+        if (duration < 0)
+            duration = requiredDuration;
+        if (count < 1)
+            count = requiredCount;
+        if (voltage == triggerVoltage && newType == type && duration == requiredDuration && count == requiredCount)
+            return;
+        triggerVoltage = voltage;
+        type = newType;
+        requiredDuration = duration;
+        requiredCount = count;
+        restartWatch();
     }
 
     @Override
@@ -168,18 +236,19 @@ public class StopTriggerElm extends CircuitElm {
         props.put("trigger_voltage", getJsonUnitText(triggerVoltage, "V"));
         props.put("trigger_type", type == 0 ? ">=" : "<=");
         props.put("delay", getJsonUnitText(delay, "s"));
+        props.put("required_duration", getJsonUnitText(requiredDuration, "s"));
+        props.put("required_count", requiredCount);
         return props;
     }
 
     @Override
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
-        triggerVoltage = getJsonDouble(properties, "trigger_voltage", triggerVoltage);
         String t = getJsonString(properties, "trigger_type", null);
-        if (">=".equals(t))
-            type = 0;
-        else if ("<=".equals(t))
-            type = 1;
+        setCondition(getJsonDouble(properties, "trigger_voltage", triggerVoltage),
+                ">=".equals(t) ? 0 : "<=".equals(t) ? 1 : type,
+                getJsonDouble(properties, "required_duration", requiredDuration),
+                getJsonInt(properties, "required_count", requiredCount));
         delay = getJsonDouble(properties, "delay", delay);
     }
 

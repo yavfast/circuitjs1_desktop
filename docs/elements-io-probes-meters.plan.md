@@ -91,7 +91,7 @@ Items deferred (from analysis Issues):
    (Issue #5).
 6. Reconcile `DataRecorderElm.getInfo` count vs buffer occupancy
    (Issue #6).
-7. Add edge-sensitivity / hysteresis / notification to `StopTriggerElm`
+7. (edge-sensitivity done 2026-12-24, with a required duration and count) Add hysteresis / notification to `StopTriggerElm`
    (Issue #7).
 8. Reduce duplication in OutputElm scale serialization (Issue #8).
 9. Rename `FLAG_PULLDOWN` / "Current Required" label for clarity

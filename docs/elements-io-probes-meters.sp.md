@@ -119,14 +119,35 @@ Processing logic:
 
 ### 02_04. StopTrigger  {#SP_EIO_02_04}
 
-Processing logic (stepFinished):
+Stops the simulation at a **crossing** of `triggerVoltage`, never because the voltage is beyond the level already
+(`>=` or `<=` by `type`). A crossing needs a finished step with the voltage on the near side before it; the watch for
+one begins at the load, at Reset, after each counted crossing, and when the level, the type, the duration or the
+count is changed to another value.
 
-    v = getNodeVoltage(0)
-    IF not triggered AND comparison(v, triggerVoltage, type):
-        triggered = true; triggerTime = simulator.t
+Processing logic (stepFinished), `beyond = comparison(getNodeVoltage(0), triggerVoltage, type)`:
+
+    IF not beyond:            armed = true; crossed = false
+    ELSE IF armed:
+        IF not crossed:       crossed = true; crossingTime = simulator.t
+        IF simulator.t - crossingTime >= requiredDuration:
+            armed = crossed = false; crossings++
+            IF not triggered AND crossings >= requiredCount:
+                triggered = true; triggerTime = simulator.t
     IF triggered AND simulator.t >= triggerTime + delay:
-        triggered = false; stopped = true
-        circuitDocument.setSimRunning(false)
+        triggered = false; crossings = 0; stopped = true
+        circuitDocument.stopTriggerFired(this)        # clears the running flag, ends an agent run
+
+- `requiredDuration` (s, default 0): a time beyond the level that is shorter is no crossing.
+- `requiredCount` (default 1): the crossing with this number stops; the count starts again after the stop.
+- Run after a stop goes on to the next crossing.
+- What the watch has seen is not saved: a loaded circuit and an undone edit start a new watch.
+- Text line: `… triggerVoltage type delay [requiredDuration requiredCount]`; the last two only when one differs from
+  its default (older versions ignore them). JSON: `required_duration`, `required_count`.
+- The info box shows `waiting for the next crossing` while the voltage is beyond the level and was not on the near side
+  yet, and `(crossings/requiredCount)` for a count over 1.
+
+Known limit: a gate whose stored output is not the settled one gets its level a step late: after a JSON import or in a
+newly built circuit the output starts low. That is a crossing, and a trigger on it stops there once.
 
 ## 03. Validation Rules  {#SP_EIO_03}
 
@@ -143,7 +164,7 @@ Processing logic (stepFinished):
 - `DataInputElm`: `sampleLength > 0`, another value is refused.
 - `DataInputElm.fileNumCounter` / `dataFileMap` persist across delete —
   `clearCache()` only release path.
-- `StopTriggerElm.reset()` clears `triggered` but not `stopped` (benign).
+- `StopTriggerElm`: a negative required duration and a required count below 1 are refused, the old value stays.
 
 ## 04. State Transitions  {#SP_EIO_04}
 
@@ -154,8 +175,10 @@ Processing logic (stepFinished):
 
 ### 04_02. StopTrigger  {#SP_EIO_04_02}
 
-    [idle] --V crosses threshold--> [armed(triggerTime)]
-    [armed(t0)] --t-t0>=delay--> [stopped → idle]
+    [new watch]     --V on the near side--> [armed]
+    [armed]         --V beyond the level for requiredDuration--> crossings++ → [new watch]
+    crossings == requiredCount → [triggered(t0)] --t-t0>=delay--> [stopped], crossings = 0
+    [*] --Reset, another condition--> [new watch], crossings = 0
 
 ## 05. Verification Criteria  {#SP_EIO_05}
 
@@ -169,7 +192,9 @@ Processing logic (stepFinished):
 | VoltageReadings | 5 V constant, then 3 V | — | RMS, average, max 5 V, then 3 V; 0 Hz |
 | WattmeterElm | 5 V × 1 A load | — | getPower()=5 W |
 | OhmMeterElm | 100 Ω resistor | — | R=100 Ω ±1% |
-| StopTriggerElm | V crosses 2.5 V rising | delay=0 | sim stops within 1 timestep |
+| StopTriggerElm | V crosses 2.5 V rising | delay=0 | sim stops within 1 timestep; Run goes on to the next crossing |
+| StopTriggerElm | V is 5 V from the start | level 1 V, `>=` | does not stop, after a load and Reset too |
+| StopTriggerElm | 1 kHz square wave, required duration 0.3 ms | duty 0.2, then 0.5 | stops only with duty 0.5 |
 | DataRecorderElm | 1000 samples, capacity 512 | — | dataFull=true, oldest overwritten |
 | DataInputElm | 3-sample file, FLAG_REPEAT | t>file duration | wraps to sample 0 |
 | DecimalDisplayElm | input 0b1010, bitCount=4 | — | renders "10" |
@@ -208,3 +233,4 @@ Processing logic (stepFinished):
 | 2026-04-19 | Initial version |
 | 2026-12-24 | Readings of the voltmeter, test point and ammeter by simulated time over whole periods; mode `average` |
 | 2026-12-24 | DataInputElm: a file without numbers, sample length; DecimalDisplayElm: wide numbers |
+| 2026-12-24 | §02_04, §04_02: the stop trigger stops at a crossing, not at a level that holds; required duration and count |

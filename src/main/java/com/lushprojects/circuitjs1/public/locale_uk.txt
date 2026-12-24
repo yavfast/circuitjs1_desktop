@@ -1061,6 +1061,8 @@
 "Click on the link below to save your image"="Натисніть на посилання нижче, щоб зберегти зображення"
 "optocoupler"="оптрон"
 "Trigger Type"="Тип тригера"
+"Required Duration (s)"="Потрібна тривалість [с]"
+"Required Count"="Потрібна кількість"
 "Brent-Kung Adder"="Суматор Brent-Kung"
 "QAM-256 Modulator/Demodulator"="QAM-256 Модулятор/Демодулятор"
 "DIAC/TRIAC Dimmer"="Діак/тріак дімер"

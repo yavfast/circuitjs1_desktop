@@ -825,10 +825,12 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Stop Trigger (StopTriggerElm)
 ```
-408 <x> <y> <x2> <y2> <flags> <mode> <level>
+408 <x> <y> <x2> <y2> <flags> <level> <type> <delay> [<duration> <count>]
 ```
-- `mode`: Trigger mode.
 - `level`: Trigger voltage level.
+- `type`: 0 stops when the voltage rises to the level, 1 when it falls to it.
+- `delay`: Time from the crossing to the stop, in seconds.
+- `duration`, `count`: How long the voltage must stay beyond the level, and which crossing stops; 0 and 1 when absent.
 
 ### Ideal Op-Amp (OpAmpRealElm)
 ```

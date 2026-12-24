@@ -192,6 +192,7 @@
 - **Return trigger:** after the first wave of fixes, or a user report.
 - **Relevant docs:** [C_EIO](../../docs/elements-io-probes-meters.concept.md)
 - **Notes:** Upstream added options in the same code: a required count (d79243dc) and a minimum duration (dbe055e3). Take them in the same task. Agent runs end with `stop_trigger`: keep that contract.
+- **Status note:** done on 2026-12-24 in [task_20261224_174300_stop-trigger](../tasks/task_20261224_174300_stop-trigger.md) ([SP_EIO_02_04](../../docs/elements-io-probes-meters.sp.md#SP_EIO_02_04)).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

@@ -623,7 +623,7 @@ Result rules:
 - `issues` carries the solver events present when the run started (for a run with `reset`: after the reset) plus those raised during it ([§03_06](#SP_AGA_03_06)), each code once.
 - `solver_stop` adds the stop issue (severity `error`).
 - `budget_exhausted`, `settle_timeout` and `cancelled` add a `warning` with the same code as the reason.
-- **Stop trigger.** A stop-trigger element that fires during a run ends it after that timestep with `reason = stop_trigger` and a `warning` issue `stop_trigger` naming the element; as in free-running, the document's running flag is cleared ([SP_AGA_DEC_05](#SP_AGA_DEC_05)).
+- **Stop trigger.** A stop-trigger element that fires during a run ends it after that timestep with `reason = stop_trigger` and a `warning` issue `stop_trigger` naming the element; as in free-running, the document's running flag is cleared ([SP_AGA_DEC_05](#SP_AGA_DEC_05)). When it fires: [SP_EIO_02_04](./elements-io-probes-meters.sp.md#SP_EIO_02_04), at a crossing, not at a level that holds from the start.
 - **First sample.** Probes record only solved states: when the run starts on a circuit that is not yet solved (no timestep finished since the last analysis — after an import, an edit, a reset or an option change), the first sample is taken after the first timestep, never from unsolved node voltages; `stats.tStart` is then one step after `data.tStart`, and `samples = steps`, else `steps + 1`.
 - **Determinism.** With `reset: true`, the same circuit and arguments give the same result, except for circuits whose elements draw random numbers (noise sources), which use the session's unseeded generator.
 - An exception inside a slice ends the run with `reason = solver_stop` and stops the document as a free-running exception does (the stop issue plus an `internal_error` issue); the document needs a reset before it runs again.
@@ -1623,3 +1623,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-24 | §04_02: the canvas press named in the cancel requests is independent of the undo push; the presses that do not cancel are named. No contract change |
 | 2026-12-24 | §03_01 Replaced end: the end of a potentiometer, SCR or triac beside the axis is kept and places the third pin (SP_ELB_01_05) |
 | 2026-12-24 | §01_13 Subcircuit source: labels with different texts on one node are separate pins, no longer an error (task_20261224_144800_subcircuit-inner) |
+| 2026-12-24 | Stop trigger of a run: fires at a crossing ([SP_EIO_02_04](./elements-io-probes-meters.sp.md#SP_EIO_02_04)) |
