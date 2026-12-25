@@ -56,7 +56,7 @@ Delivered: single 500×400 iframe; `closeOnEnter` default; `Locale.LS`-wrapped t
 
 **Implements:** [SP_DIN_02_03](./dialog-info.sp.md#SP_DIN_02_03)
 
-Delivered: FlexTable of (menu name, 1-char TextBox); `mainMenuItems` enumeration with early-break on multi-char shortcut; `enterPressed` commits via `menuManager.shortcuts[c] = item + saveShortcuts`; array `boxForShortcut[127]`.
+Delivered: FlexTable of (menu name, 1-char TextBox); `mainMenuItems` enumeration with early-break on multi-char shortcut; `enterPressed` commits via `menuManager.shortcuts[c] = item + saveShortcuts`. Since 2026-12-25 a row takes the pressed key, see [SP_MEN_02_02](./menus-actions.sp.md#SP_MEN_02_02).
 
 ### Phase 5 — ShowLogDialog [DONE]
 
@@ -83,7 +83,6 @@ Items deferred from current cycle (from `dialog-info.md` §Issues):
 - **Unused fields in HelpDialog (#3).** `HorizontalPanel hp`, `VerticalPanel vpPL/vpDE/vpDA` declared but never assigned after the commented blocks.
 - **ShowLogDialog comment/code drift (#4).** Comment says "every 2 seconds"; actual poll is 500 ms.
 - **ShowLogDialog JSNI copy (#5).** `document.execCommand('copy')` deprecated; migrate to `navigator.clipboard`.
-- **ShortcutsDialog bounds check bug (#6).** `if (c > boxForShortcut.length)` should be `>=`; char 127 would pass the `>` test then AIOOBE at `boxForShortcut[c] = box`.
 - **ShortcutsDialog enumeration stop (#7).** `break` on first multi-char shortcut silently hides every later item.
 - **ModDialog off-by-one + `==` String compare (#8).** Loop `i <= getItemCount()` + `==` on Strings at `:141-142`. Should be `<` and `.equals()`.
 - **ModDialog mutual-exclusion pair (#9).** Two independent CheckBoxes emulating a radio group; should be `RadioButton`. Also stores typo'd key `"standart"` at `:223`.

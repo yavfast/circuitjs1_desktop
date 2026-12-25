@@ -25,7 +25,7 @@
 | `AboutBox` | `PopupPanel` (not `Dialog`) | iframe `about.html` (400×430) | `war/about.html` + `SessionStorage["versionString"]` | Help > About | `AboutBox.java:30-61` |
 | `HelpDialog` | `Dialog` | `TabPanel` of iframes (EN, RU) | `war/help/{EN,RU}.html` (PL/DE/DA commented out) | Help > User Guide | `HelpDialog.java:32-103` |
 | `LicenseDialog` | `Dialog` | single iframe (500×400) | `war/help/license.html` | Help > License | `LicenseDialog.java:29-54` |
-| `ShortcutsDialog` | `Dialog` | `FlexTable` rows = (menu item name, TextBox[1 char]) | runtime: `sim.menuManager.mainMenuItems` | Options > Shortcuts | `ShortcutsDialog.java:40-153` |
+| `ShortcutsDialog` | `Dialog` | `FlexTable` rows = (menu item name, TextBox that takes the pressed key) | runtime: `sim.menuManager.mainMenuItems` | Options > Shortcuts | `ShortcutsDialog.java:40-153` |
 | `ShowLogDialog` | `Dialog` (`setGlassEnabled(false)`) | `TextArea` tail-100 + status `Label` | runtime: `sim.logManager.logEntries` auto-polled 500 ms | Help > Show Logs | `ShowLogDialog.java:14-193` |
 | `UncaughtExceptionDialog` | `Dialog` (non-modal, singleton) | header `Label` + stack-trace `TextArea` | runtime: `Throwable` + pre-computed stack string | programmatic via `show(Throwable, String)` | `UncaughtExceptionDialog.java:13-79` |
 | `ModDialog` | `Dialog` | GWT widgets: slider, checkboxes, ListBox, TextBox | `OptionsManager.*OptionFromStorage("MOD_*")` + JSNI `getRealScale()` | Options > Modification Setup | `ModDialog.java:42-381` |
@@ -96,15 +96,12 @@ copyToClipboardButton → execCommand('copy')   # deprecated
 ### 02_03. ShortcutsDialog commit  {#SP_DIN_02_03}
 
 ```
-FOR each (item, textBox) row where item.shortcut.length <= 1:
-    IF textBox.text changed:
-        c = textBox.text[0]
-        IF c < boxForShortcut.length:                # BUG: should be <= ... fence error
-            item.setShortcut(c)
-            menuManager.shortcuts[c] = item
-            ...
-menuManager.saveShortcuts()
-closeDialog()
+ON KEYDOWN / KEYPRESS in a row: its shortcut = the pressed key ([SP_MEN_02_02]); Backspace, Delete clear it
+    a key given twice or a key of the program: red, OK is disabled
+ON OK:
+    menuManager.shortcuts = the rows
+    menuManager.saveShortcuts()
+    closeDialog()
 ```
 
 ### 02_04. UncaughtExceptionDialog.show  {#SP_DIN_02_04}
@@ -133,7 +130,6 @@ pauseOnBlur → OptionsManager.setBooleanOptionInStorage("MOD_setPauseWhenWinUnf
 
 ### 03_01. Input Validation  {#SP_DIN_03_01}
 
-- `ShortcutsDialog` bounds check is off-by-one (`>` should be `>=`); chars with ASCII > 126 may AIOOBE.
 - `ShortcutsDialog` silently stops enumerating at first multi-char shortcut (heuristic for top-level boundary).
 - `ModDialog.getSpeedCurveSBIndex` off-by-one (`i <= getItemCount()` should be `<`) and uses `==` String compare (should be `.equals()`).
 - `ModDialog` hard-codes localisation-bypassed strings; typo `"standart"` is persisted as-is.
@@ -190,7 +186,7 @@ menu click ──▶ new ShowLogDialog(cirSim).show()
 | Contract | Scenario | Input | Expected |
 |----------|----------|-------|----------|
 | Error handler | uncaught Throwable thrown anywhere | — | dialog visible with type + stack; no blocking alert |
-| ShortcutsDialog | user types 'a' into row | — | `menuManager.shortcuts['a']` set; `saveShortcuts()` persists |
+| ShortcutsDialog | 'a' pressed in a row | — | `menuManager.shortcuts['a']` set; `saveShortcuts()` persists |
 | ShowLogDialog | logs grow | `logManager.logEntries.add(...)` | TextArea re-rendered within 500 ms |
 | AboutBox | open | Help > About | iframe loads `about.html` displaying version from SessionStorage |
 | HelpDialog | Russian tab | select RU | iframe `help/RU.html` visible |
@@ -213,7 +209,7 @@ menu click ──▶ new ShowLogDialog(cirSim).show()
 |----------|---------------|-------|----------|
 | Deliberate NPE in element draw | dev-mode active | crash during draw | error dialog opens; app keeps running (non-modal) |
 | Log file paging | `logManager` writes to disk queue | watch ShowLogDialog | status line updates with queue size + write-in-progress |
-| Shortcut conflict | two menu items claiming same char | try second | second overwrites first entry in `menuManager.shortcuts[]` |
+| Shortcut conflict | two menu items claiming same char | try second | both rows are red, OK waits |
 | Sidebar animation | Mod toggles | enable anim + duration 500 | `CirSim.setSidebarAnimation(500, curve)` invoked; sidebar slides |
 
 ### 05_04. Edge Cases  {#SP_DIN_05_04}
@@ -230,7 +226,6 @@ menu click ──▶ new ShowLogDialog(cirSim).show()
 
 - `ShowLogDialog` tail size: 100.
 - `ShowLogDialog` poll interval: 500 ms (comment says "2 seconds" — drift).
-- `ShortcutsDialog.boxForShortcut[].length = 127`.
 - `AboutBox` iframe dims: 400×430; iframe src: `about.html`.
 - `LicenseDialog` iframe dims: 500×400.
 - `OptionsManager` key prefix for Mod: `"MOD_"`.

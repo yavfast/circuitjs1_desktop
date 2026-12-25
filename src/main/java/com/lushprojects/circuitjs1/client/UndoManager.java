@@ -89,7 +89,12 @@ public class UndoManager extends BaseCirSimDelegate {
          */
         UndoItem() {
             CircuitDocument document = getActiveDocument();
-            dump = CircuitFormatRegistry.getDefault().createExporter().export(document);
+            java.util.Vector<Integer> held = document.circuitEditor.restSwitches();
+            try {
+                dump = CircuitFormatRegistry.getDefault().createExporter().export(document);
+            } finally {
+                document.circuitEditor.holdSwitches(held);
+            }
             elementIds = document.getDumpedElementIds();
             openMarks = document.getOpenMarks();
             models = document.getModels().snapshot();

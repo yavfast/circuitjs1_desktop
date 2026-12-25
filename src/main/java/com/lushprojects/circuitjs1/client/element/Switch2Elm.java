@@ -57,6 +57,7 @@ public class Switch2Elm extends SwitchElm {
             throwCount = Math.max(2, parseInt(st.nextToken(), 2));
         } catch (Exception e) {
         }
+        readKey(st);
         noDiagonal = true;
     }
 
@@ -65,7 +66,7 @@ public class Switch2Elm extends SwitchElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), link, throwCount);
+        return dumpKey(dumpValues(dumpSwitch(), link, throwCount));
     }
 
     final int openhs = 16;
@@ -167,6 +168,11 @@ public class Switch2Elm extends SwitchElm {
         return (position == 2 && hasCenterOff()) ? 0 : 1;
     }
 
+    @Override
+    public boolean isLinkedWith(SwitchElm other) {
+        return super.isLinkedWith(other) || (link != 0 && other instanceof Switch2Elm && ((Switch2Elm) other).link == link);
+    }
+
     public void toggle() {
         super.toggle();
         if (link != 0) {
@@ -216,6 +222,8 @@ public class Switch2Elm extends SwitchElm {
             return new EditInfo("Switch Group", link, 0, 100).setDimensionless().disallowSliders();
         if (n == 2)
             return new EditInfo("# of Throws", throwCount, 2, 10).setDimensionless().disallowSliders();
+        if (n == 3)
+            return getKeyEditInfo();
         return super.getEditInfo(n);
     }
 

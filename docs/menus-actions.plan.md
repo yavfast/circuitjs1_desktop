@@ -21,7 +21,7 @@ Provide the single command funnel — menu bar, popup menus, toolbar, keyboard s
 | Command token | `MyCommand(menu, item)` | single GWT Command token plugs into every widget |
 | Dispatch | giant `if/else` on interned strings | keeps all actions visible in one file |
 | i18n | `Locale.LS` wraps every label | single point for translation |
-| Shortcut table | `String[] shortcuts[127]` | ASCII-indexed for speed |
+| Shortcut table | `TreeMap<Integer, String>` | by the code of the key (`KeyNames`) |
 | Keyboard priority | GWT `Event.addNativePreviewHandler` | app-wide capture |
 
 ## Progress
@@ -43,7 +43,6 @@ From `.dev_flow/onboard/analysis/layer3__editor-interaction.md` §Issues:
 
 - **String identity (`==`) on menu/item constants** — fragile if any caller constructs strings dynamically.
 - **300-line `if` chain** in `menuPerformed` — no central registry, easy to miss branches.
-- **`shortcuts[]` ASCII-127 sized** — non-ASCII shortcuts unreachable.
 - **`Ctrl+Shift+T` registered twice** — unreachable second branch.
 - **`Toolbar.createIconButton` duplicated** for ClickHandler vs MyCommand.
 - **Toolbar Run/Stop bypasses funnel** — direct ClickHandler.

@@ -36,7 +36,9 @@ import com.lushprojects.circuitjs1.client.element.TextElm;
 import com.lushprojects.circuitjs1.client.element.WireElm;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Vector;
 import java.util.function.Predicate;
 
 public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandler, MouseMoveHandler, MouseUpHandler,
@@ -138,6 +140,8 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     public int gridRound;
 
     SwitchElm heldSwitchElm;
+    /** Switches toggled by the keys that are down now, by key code. */
+    private final HashMap<Integer, Vector<SwitchElm>> pressedSwitches = new HashMap<>();
 
     int menuX = 0;
     int menuY = 0;
@@ -1100,6 +1104,129 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
         cirSim.setUnsavedChanges(true);
         return true;
+    }
+
+    /**
+     * [SP_ESW_02_04] A key was pressed over the circuit: toggles the switches that have it. A key held
+     * down repeats without an effect until {@link #releaseSwitchKey}.
+     *
+     * @param text what the key types
+     * @return true when the key belongs to a switch
+     */
+    boolean pressSwitchKey(String text, int keyCode) {
+        if (pressedSwitches.containsKey(keyCode))
+            return true;
+        if (text.length() != 1)
+            return false;
+        Vector<SwitchElm> toggled = switchesOfKey(text.toLowerCase());
+        if (toggled.isEmpty())
+            toggled = switchesOfKey(String.valueOf(KeyNames.latin(text.charAt(0), keyCode)).toLowerCase());
+        if (toggled.isEmpty())
+            return false;
+        pressedSwitches.put(keyCode, toggled);
+        boolean analyze = false;
+        for (SwitchElm switchElm : toggled) {
+            switchElm.toggle();
+            analyze |= !(switchElm instanceof LogicInputElm);
+        }
+        switchesToggled(analyze);
+        return true;
+    }
+
+    /**
+     * The switches to toggle for a key. Of those that move together only one: the one that moves the
+     * most of them, and among equals a momentary one, whose release moves them all back.
+     */
+    private Vector<SwitchElm> switchesOfKey(String key) {
+        Vector<SwitchElm> left = new Vector<>();
+        for (CircuitElm element : simulator().elmList) {
+            if (element instanceof SwitchElm && key.equals(((SwitchElm) element).key))
+                left.add((SwitchElm) element);
+        }
+        Vector<SwitchElm> found = new Vector<>();
+        while (!left.isEmpty()) {
+            SwitchElm best = null;
+            Vector<SwitchElm> bestMoved = null;
+            for (SwitchElm candidate : left) {
+                Vector<SwitchElm> moved = new Vector<>();
+                for (SwitchElm other : left) {
+                    if (other == candidate || candidate.isLinkedWith(other))
+                        moved.add(other);
+                }
+                if (best == null || moved.size() > bestMoved.size() ||
+                        (moved.size() == bestMoved.size() && candidate.momentary && !best.momentary)) {
+                    best = candidate;
+                    bestMoved = moved;
+                }
+            }
+            found.add(best);
+            left.removeAll(bestMoved);
+        }
+        return found;
+    }
+
+    /**
+     * Puts the switches that a key holds back for a snapshot of the circuit, which outlives the press.
+     *
+     * @return the positions of all switches for {@link #holdSwitches}, or null when no key holds one
+     */
+    Vector<Integer> restSwitches() {
+        if (pressedSwitches.isEmpty())
+            return null;
+        Vector<Integer> positions = new Vector<>();
+        for (CircuitElm element : simulator().elmList) {
+            if (element instanceof SwitchElm)
+                positions.add(((SwitchElm) element).getPosition());
+        }
+        for (Vector<SwitchElm> held : pressedSwitches.values()) {
+            for (SwitchElm switchElm : held) {
+                if (simulator().elmList.contains(switchElm))
+                    switchElm.mouseUp();
+            }
+        }
+        return positions;
+    }
+
+    /** The snapshot is taken: the switches are held again. */
+    void holdSwitches(Vector<Integer> positions) {
+        if (positions == null)
+            return;
+        int i = 0;
+        for (CircuitElm element : simulator().elmList) {
+            if (element instanceof SwitchElm)
+                ((SwitchElm) element).setPosition(positions.get(i++));
+        }
+    }
+
+    /** The key went up: the momentary switches it holds go back. */
+    void releaseSwitchKey(int keyCode) {
+        Vector<SwitchElm> held = pressedSwitches.remove(keyCode);
+        if (held == null)
+            return;
+        boolean released = false;
+        for (SwitchElm switchElm : held) {
+            if (!switchElm.momentary || !simulator().elmList.contains(switchElm))
+                continue;
+            if (!released)
+                getActiveDocument().cancelAgentRun();
+            switchElm.mouseUp();
+            released = true;
+        }
+        if (released)
+            switchesToggled(true);
+    }
+
+    /** The window or the tab is left: no key-up will come. */
+    void releaseSwitchKeys() {
+        for (Integer keyCode : new Vector<>(pressedSwitches.keySet()))
+            releaseSwitchKey(keyCode);
+    }
+
+    private void switchesToggled(boolean analyze) {
+        if (analyze)
+            cirSim.needAnalyze();
+        cirSim.setUnsavedChanges(true);
+        cirSim.repaint();
     }
 
     boolean onlyGraphicsElmsSelected() {

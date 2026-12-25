@@ -210,6 +210,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         if (getActiveDocument() != null && stateListener != null) {
             getActiveDocument().removeStateListener(stateListener);
         }
+        if (getActiveDocument() != null) {
+            getActiveDocument().getCircuitEditor().releaseSwitchKeys();
+        }
         super.bindDocument(document);
         if (getActiveDocument() != null && stateListener != null) {
             getActiveDocument().addStateListener(stateListener);
@@ -441,8 +444,18 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     private native void releaseKeysOnBlur() /*-{
 	var sim = this;
 	$wnd.addEventListener("blur", $entry(function() {
-	    sim.@com.lushprojects.circuitjs1.client.BaseCirSim::setNetKey(Z)(false);
+	    sim.@com.lushprojects.circuitjs1.client.CirSim::releaseKeys()();
 	}));
+    }-*/;
+
+    private void releaseKeys() {
+        setNetKey(false);
+        getActiveDocument().getCircuitEditor().releaseSwitchKeys();
+    }
+
+    /** @return the character that a pressed key types, or the name of the key ("F1", "Shift") */
+    static native String keyText(NativeEvent event) /*-{
+	return event.key || "";
     }-*/;
 
     // install touch handlers

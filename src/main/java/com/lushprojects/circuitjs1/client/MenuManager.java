@@ -13,6 +13,8 @@ import com.lushprojects.circuitjs1.client.element.ScopeElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.HashMap;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.Vector;
 
 public class MenuManager extends BaseCirSimDelegate {
@@ -89,7 +91,8 @@ public class MenuManager extends BaseCirSimDelegate {
     boolean isMac;
     String ctrlMetaKey;
 
-    public String[] shortcuts = new String[127];
+    /** Class names of the elements by the code of their key ({@link KeyNames}). */
+    public final TreeMap<Integer, String> shortcuts = new TreeMap<>();
 
     int menuPlot = -1;
 
@@ -605,11 +608,10 @@ public class MenuManager extends BaseCirSimDelegate {
             if (elm.needsShortcut()) {
                 int sc = elm.getShortcut();
                 shortcut += (char) sc;
-                String[] shortcuts = this.shortcuts;
-                if (shortcuts[sc] != null && !shortcuts[sc].equals(t)) {
+                if (shortcuts.get(sc) != null && !shortcuts.get(sc).equals(t)) {
                     CirSim.console("already have shortcut for " + (char) sc + " " + elm);
                 }
-                shortcuts[sc] = t;
+                shortcuts.put(sc, t);
             }
             elm.delete();
         }
@@ -992,14 +994,9 @@ public class MenuManager extends BaseCirSimDelegate {
     // save shortcuts to local storage
     public void saveShortcuts() {
         String str = "1";
-        int i;
         // format: version;code1=ClassName;code2=ClassName;etc
-        for (i = 0; i != shortcuts.length; i++) {
-            String sh = shortcuts[i];
-            if (sh == null)
-                continue;
-            str += ";" + i + "=" + sh;
-        }
+        for (Map.Entry<Integer, String> shortcut : shortcuts.entrySet())
+            str += ";" + shortcut.getKey() + "=" + shortcut.getValue();
         OptionsManager.setOptionInStorage("shortcuts", str);
     }
 
@@ -1012,8 +1009,7 @@ public class MenuManager extends BaseCirSimDelegate {
 
         // clear existing shortcuts
         int i;
-        for (i = 0; i != shortcuts.length; i++)
-            shortcuts[i] = null;
+        shortcuts.clear();
 
         clearShortcuts();
 
@@ -1024,7 +1020,7 @@ public class MenuManager extends BaseCirSimDelegate {
                 continue;
             int c = Integer.parseInt(arr[0]);
             String className = arr[1];
-            shortcuts[c] = className;
+            shortcuts.put(c, className);
 
             setShortcut(className, c);
         }

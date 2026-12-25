@@ -25,7 +25,7 @@
 
 `CheckboxMenuItem`s (all public): `dotsCheckItem, voltsCheckItem, powerCheckItem, smallGridCheckItem, crossHairCheckItem, showValuesCheckItem, conductanceCheckItem, euroResistorCheckItem, euroGatesCheckItem, printableCheckItem, conventionCheckItem, noEditCheckItem, mouseWheelEditCheckItem, toolbarCheckItem, mouseModeCheckItem`.
 
-Arrays / maps: `String[] shortcuts = new String[127]`, `HashMap<String,String> classToLabelMap`, `Vector<CheckboxMenuItem> mainMenuItems`, parallel `Vector<String> mainMenuItemNames`.
+Arrays / maps: `TreeMap<Integer, String> shortcuts` (class name by the code of the key, `KeyNames`), `HashMap<String,String> classToLabelMap`, `Vector<CheckboxMenuItem> mainMenuItems`, parallel `Vector<String> mainMenuItemNames`.
 
 ### 01_03. Toolbar state  {#SP_MEN_01_03}
 
@@ -67,15 +67,28 @@ Processing logic:
 ### 02_02. onPreviewNativeEvent  {#SP_MEN_02_02}
 
     FUNCTION onPreviewNativeEvent(e):
+        ON KEYUP: circuitEditor.releaseSwitchKey(code)       # [SP_ESW_02_04]
         IF dialogManager.dialogIsShowing():
             route Enter/Escape to ScrollValuePopup or active Dialog
             RETURN
+        ON KEYDOWN without Ctrl/Alt/Meta: IF circuitEditor.pressSwitchKey(..): cancel, RETURN
+        ON KEYPRESS of a key that no element has, or of any with editing disabled: dispatch + - 0 /
         IF noEditCheckItem.getState(): RETURN
-        dispatch Delete/Backspace/Escape/+-/0
-        dispatch Ctrl/Meta + C/X/V/Z/Y/D/A/P/N/T/S/O
-        FOR lowercase key `cc`:
-            cls = menuManager.shortcuts[cc]
+        ON KEYDOWN:
+            cls = menuManager.shortcuts[KeyNames.codeOf(code, modifiers)]
+            IF cls != null: circuitEditor.setMouseMode(cls), cancel, RETURN
+            dispatch Delete/Backspace/Escape
+            dispatch Ctrl/Meta + C/X/V/Z/Y/D/A/P/N/T/S/O
+        ON KEYPRESS:
+            cls = menuManager.shortcuts[KeyNames.latin(cc, code)]
             IF cls != null: circuitEditor.setMouseMode(cls)
+            ELSE IF space: Select
+
+**Codes of shortcuts** (`KeyNames`). A character (space to `~`) is its own code. F1–F12, Home, End, Page Up, Page Down and Insert, alone or with modifiers, and the letters, digits and signs with Ctrl, Alt or Meta have the code `300 + key code + modifiers << 8` (Shift 1, Ctrl 2, Alt 4, Meta 8), as in Falstad's program. The storage key `shortcuts` holds `1;code=Class;…`: records of older versions are read as they are.
+
+**Layouts.** A letter of another alphabet counts as the Latin letter of its key in the same case, so shortcuts work with a Cyrillic layout too. An accented Latin letter (Polish AltGr+C) is no shortcut.
+
+**Reserved.** The combinations of the program itself (Ctrl or Cmd with C/X/V/Z/Y/D/A/P/N/T/S/O, Ctrl+Shift+T) cannot be given to an element: the dialog marks them red as it does a key given twice, and OK waits. A combination with a further modifier (Ctrl+Shift+C) can be given, and the element comes first. Escape, Enter, Tab, Delete and Backspace are no shortcuts; the last two clear a field of the dialog.
 
 ### 02_03. dumpOptions  {#SP_MEN_02_03}
 
@@ -99,7 +112,7 @@ Rules for an example:
 ## 03. Validation Rules  {#SP_MEN_03}
 
 - Menu + item values must be interned string literals (enforced by convention; breaks silently otherwise).
-- `shortcuts[code]` accessed only for `code < 127`.
+- A shortcut is one char, a character or a code of `KeyNames`; it is shown by `KeyNames.displayText`.
 - Toolbar variant-button `MyCommand.setItemName` must match a `mainMenuItems` class name.
 
 ## 04. State Transitions  {#SP_MEN_04}
@@ -119,6 +132,8 @@ Rules for an example:
 | menuPerformed | "main","Resistor" | — | `setMouseMode("Resistor")`; cursor=cross |
 | onPreviewNativeEvent | Ctrl+Z | no dialog | `doUndo` |
 | onPreviewNativeEvent | r key | no dialog, shortcuts[r]="Resistor" | enters ADD_ELM Resistor |
+| onPreviewNativeEvent | the same key, Ukrainian layout («к») | as above | enters ADD_ELM Resistor |
+| onPreviewNativeEvent | F3, Ctrl+Alt+K, Space, 0 given to an element | no dialog | enters ADD_ELM; 0 does not zoom |
 
 ### 05_02. Invariants  {#SP_MEN_05_02}
 
@@ -133,7 +148,7 @@ Rules for an example:
 |------|-------|----------|
 | dynamic string | `String.valueOf("save")` | silently misses branch (known smell) |
 | Ctrl+Shift+T duplicate | — | second branch unreachable |
-| shortcut code ≥ 127 | accented letter | ignored |
+| other alphabet | é, ß on a key that is no Latin letter | ignored |
 | run/stop button | click | bypasses funnel, direct handler |
 
 ## Changelog
@@ -144,4 +159,5 @@ Rules for an example:
 | 2026-12-23 | §02_01: printing waits for the picture. |
 | 2026-12-24 | §02_04: a context menu is moved into the window. |
 | 2026-12-25 | §02_05: the Circuits menu and what an example must meet; 53 examples of Falstad's program added |
+| 2026-12-25 | §02_02: F1–F12, Home and combinations with Ctrl, Alt or Meta as shortcuts; other alphabets; keys of switches |
 | 2026-12-25 | §02_05: when an example follows Falstad's program and what is renewed with it; 24 examples updated |

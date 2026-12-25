@@ -56,6 +56,7 @@ public class DPDTSwitchElm extends SwitchElm {
             poleCount = n >= 1 ? n : 2;
         } catch (Exception e) {
         }
+        readKey(st);
         noDiagonal = true;
         allocPoles();
     }
@@ -65,7 +66,7 @@ public class DPDTSwitchElm extends SwitchElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), poleCount);
+        return dumpKey(dumpValues(dumpSwitch(), poleCount));
     }
 
     final int openhs = 16;
@@ -245,6 +246,8 @@ public class DPDTSwitchElm extends SwitchElm {
             return new EditInfo("# of Poles", poleCount, 2, 10).setDimensionless();
         if (n == 1)
             return EditInfo.createCheckbox("IEC Symbol", useIECSymbol());
+        if (n == 2)
+            return getKeyEditInfo();
         return null;
     }
 
@@ -258,6 +261,8 @@ public class DPDTSwitchElm extends SwitchElm {
             flags = ei.changeFlag(flags, FLAG_IEC);
             setPoints();
         }
+        if (n == 2)
+            setKey(ei.textf.getText());
     }
 
     public int getShortcut() {

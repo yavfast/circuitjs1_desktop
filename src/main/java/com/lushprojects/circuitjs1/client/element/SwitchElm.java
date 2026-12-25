@@ -23,6 +23,7 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.lushprojects.circuitjs1.client.Checkbox;
 import com.lushprojects.circuitjs1.client.Graphics;
+import com.lushprojects.circuitjs1.client.KeyNames;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
@@ -37,7 +38,11 @@ public class SwitchElm extends CircuitElm {
     final int FLAG_LABEL = 4;
     /** A throw switch was mirrored: its throws are numbered from the other side than those of its group. */
     static final int FLAG_FLIPPED = 8;
+    /** [SP_ESW_02_04] The line ends with the key of the switch. */
+    static final int FLAG_KEY = 16;
     String label;
+    /** [SP_ESW_02_04] The key that toggles the switch: one lower-case character, or null. */
+    public String key;
 
     public SwitchElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -69,6 +74,38 @@ public class SwitchElm extends CircuitElm {
         label = null;
         if ((flags & FLAG_LABEL) != 0)
             label = unescape(st.nextToken());
+        if (getClass() == SwitchElm.class)
+            readKey(st);
+    }
+
+    /** Reads the key, the last token: a constructor of a subclass calls it after its own tokens. */
+    final void readKey(StringTokenizer st) {
+        if ((flags & FLAG_KEY) != 0)
+            setKey(st.hasMoreTokens() ? unescape(st.nextToken()) : null);
+    }
+
+    /** @return a line with the key as its last token, which older versions skip */
+    final String dumpKey(String line) {
+        return key == null ? line : line + " " + escape(key);
+    }
+
+    /** @param text a character, "Space", or nothing for no key */
+    final void setKey(String text) {
+        if (text != null && !text.equals(" "))
+            text = text.trim();
+        if (text == null || text.isEmpty())
+            key = null;
+        else
+            key = text.equalsIgnoreCase("Space") ? " " : text.substring(0, 1).toLowerCase();
+        flags = key == null ? flags & ~FLAG_KEY : flags | FLAG_KEY;
+    }
+
+    private String getKeyText() {
+        return key == null ? "" : KeyNames.displayText(key);
+    }
+
+    final EditInfo getKeyEditInfo() {
+        return new EditInfo("Key that toggles the switch", getKeyText());
     }
 
     @Override
@@ -81,6 +118,11 @@ public class SwitchElm extends CircuitElm {
     }
 
     public String dump() {
+        return dumpKey(dumpSwitch());
+    }
+
+    /** @return the part of the line that all switches have in common */
+    final String dumpSwitch() {
         // "true"/"false" as in the original format (upstream reads it with Boolean.parseBoolean)
         String s = dumpValues(super.dump(), position, String.valueOf(momentary));
         if ((flags & FLAG_LABEL) != 0) {
@@ -228,6 +270,20 @@ public class SwitchElm extends CircuitElm {
         setEndpoints(getX() - mx, getY() - my, getX2() - mx, getY2() - my);
     }
 
+    /** @return true when a toggle of this switch moves the other one too */
+    public boolean isLinkedWith(SwitchElm other) {
+        return label != null && label.equals(other.label);
+    }
+
+    public int getPosition() {
+        return position;
+    }
+
+    /** Moves this switch alone, not those linked with it. */
+    public void setPosition(int position) {
+        this.position = position;
+    }
+
     void simpleToggle() {
         position++;
         if (position >= posCount)
@@ -287,6 +343,8 @@ public class SwitchElm extends CircuitElm {
             return EditInfo.createCheckbox("IEC Symbol", useIECSymbol());
         if (n == 2)
             return new EditInfo("Label (for linking)", label == null ? "" : label);
+        if (n == 3)
+            return getKeyEditInfo();
         return null;
     }
 
@@ -305,6 +363,8 @@ public class SwitchElm extends CircuitElm {
             } else
                 flags |= FLAG_LABEL;
         }
+        if (n == 3)
+            setKey(ei.textf.getText());
     }
 
     public int getShortcut() {
@@ -323,6 +383,9 @@ public class SwitchElm extends CircuitElm {
         props.put("momentary", momentary);
         if (label != null && !label.isEmpty()) {
             props.put("label", label);
+        }
+        if (key != null) {
+            props.put("key", getKeyText());
         }
         if (useIECSymbol()) {
             props.put("iec_symbol", true);
@@ -348,6 +411,7 @@ public class SwitchElm extends CircuitElm {
     public java.util.Map<String, Object> getJsonConditionalProperties() {
         java.util.Map<String, Object> props = super.getJsonConditionalProperties();
         props.put("label", "");
+        props.put("key", "");
         props.put("iec_symbol", false);
         return props;
     }
@@ -376,6 +440,10 @@ public class SwitchElm extends CircuitElm {
             flags &= ~FLAG_LABEL;
         }
         
+        if (props != null && props.containsKey("key")) {
+            setKey(getJsonString(props, "key", null));
+        }
+
         // Parse IEC symbol (a present false clears the bit)
         applyJsonFlagProperty(props, "iec_symbol", FLAG_IEC);
     }

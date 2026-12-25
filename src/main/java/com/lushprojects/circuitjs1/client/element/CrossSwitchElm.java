@@ -46,6 +46,7 @@ public class CrossSwitchElm extends SwitchElm {
     public CrossSwitchElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
+        readKey(st);
         noDiagonal = true;
         allocPoles();
     }
@@ -274,6 +275,8 @@ public class CrossSwitchElm extends SwitchElm {
     public EditInfo getEditInfo(int n) {
         if (n == 0)
             return EditInfo.createCheckbox("IEC Symbol", useIECSymbol());
+        if (n == 1)
+            return getKeyEditInfo();
         return null;
     }
 
@@ -282,6 +285,8 @@ public class CrossSwitchElm extends SwitchElm {
             flags = ei.changeFlag(flags, FLAG_IEC);
             setPoints();
         }
+        if (n == 1)
+            setKey(ei.textf.getText());
     }
 
     public void flipX(int c2, int count) {

@@ -193,10 +193,12 @@ p <x> <y> <x2> <y2> <flags> <meter> <scale> <resistance> [label]
 
 ### Switch (SwitchElm)
 ```
-s <x> <y> <x2> <y2> <flags> <position> <momentary>
+s <x> <y> <x2> <y2> <flags> <position> <momentary> [<label>] [<key>]
 ```
 - `position`: 0=closed, 1=open (or 2 for multi-position)
 - `momentary`: true/false
+- `label`: with flag 4, escaped; switches with one label move together
+- `key`: with flag 16, escaped; the key that toggles the switch. In the lines of the other switches and of the logic input too, always the last token
 
 ### Voltage-Controlled Oscillator (VCO) (VCOElm)
 ```

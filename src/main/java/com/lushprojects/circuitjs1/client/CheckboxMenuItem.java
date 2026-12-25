@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client;
 
+import com.google.gwt.safehtml.shared.SafeHtmlUtils;
 import com.google.gwt.user.client.Command;
 import com.google.gwt.user.client.ui.MenuItem;
 
@@ -87,13 +88,14 @@ public class CheckboxMenuItem extends MenuItem implements Command {
         else
 //        	super.setHTML("&emsp;&nbsp;"+name);
         	s = checkBoxHtml+"&nbsp;</div>"+name;
-        if (shortcut!="")
-        	if (shortcut.length()==1) {
-        	    s = s + "<div style=\"display:inline-block;width:20px;right:10px;text-align:center;position:absolute;\">"+shortcut+"</div>";
+        String key = KeyNames.displayText(shortcut);
+        if (!key.isEmpty())
+        	if (key.length()==1) {
+        	    s = s + "<div style=\"display:inline-block;width:20px;right:10px;text-align:center;position:absolute;\">"+SafeHtmlUtils.htmlEscape(key)+"</div>";
         	} else {
         	    // add some space so menu text doesn't overlap shortcut
         	    s = s+ "<span style=\"display:inline-block; width: 60px;\"></span>";
-        	    s = s + "<div style=\"display:inline-block;right:10px;text-align:right;position:absolute;\">"+shortcut+"</div>";
+        	    s = s + "<div style=\"display:inline-block;right:10px;text-align:right;position:absolute;\">"+SafeHtmlUtils.htmlEscape(key)+"</div>";
         	}
         setHTML(s);
 	}

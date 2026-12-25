@@ -289,4 +289,5 @@ Grouped per-dialog in §01_04. Additional:
 | Date | Change |
 |------|--------|
 | 2026-12-24 | §02_01, §03_01, §05_03: names in use ask (SP_SHM_02_08); unnamed transistor models get a name |
+| 2026-12-25 | `ShortcutsDialog`: a field takes the key pressed in it ([SP_MEN_02_02](./menus-actions.sp.md#SP_MEN_02_02)) |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |

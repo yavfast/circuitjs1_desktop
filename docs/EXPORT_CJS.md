@@ -1151,7 +1151,7 @@ B --|                     |-- B
 | TransistorNPN/PNP | `model`, `beta` |
 | NMOSFET/PMOSFET | `model`, `threshold_voltage` |
 | OpAmp | `model` |
-| Switch | `state`, `momentary` |
+| Switch | `state`, `momentary`; `key` — клавіша, що перемикає вимикач (`"a"`, `"Space"`), лише коли задана, також в інших вимикачів і логічного входу |
 | Potentiometer | `resistance`, `wiper_position` |
 | Transformer | `primary_inductance`, `turns_ratio` |
 | TappedTransformer | `primary_inductance`, `ratio`, `coupling_coefficient`, `spacing`, `tap_position` (пікселі редактора: первинна й уся вторинна мають довжину 2 × `spacing`, відвід — `tap_position` від `sec1`; без ключів форма береться з позицій пінів) |

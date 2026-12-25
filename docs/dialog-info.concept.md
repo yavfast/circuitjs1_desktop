@@ -41,7 +41,7 @@ dialog/
   AboutBox                  — PopupPanel (iframe war/about.html + SessionStorage version)
   HelpDialog                — Dialog; TabPanel of iframes (EN/RU active; PL/DE/DA commented out)
   LicenseDialog             — Dialog; single iframe war/help/license.html
-  ShortcutsDialog           — Dialog; FlexTable of (menu name, shortcut TextBox)
+  ShortcutsDialog           — Dialog; FlexTable of (menu name, TextBox that takes the pressed key)
   ShowLogDialog             — non-modal Dialog; auto-polling TextArea (500 ms)
   UncaughtExceptionDialog   — non-modal singleton Dialog; stack-trace TextArea
   ModDialog                 — Dialog; hand-rolled GWT widgets + OptionsManager MOD_* keys
@@ -61,8 +61,8 @@ LicenseDialog: iframe war/help/license.html (500×400)
 **Runtime aggregation:**
 ```
 ShortcutsDialog:
-  sim.menuManager.mainMenuItems → FlexTable of (name, TextBox[1 char])
-  user types → enterPressed() → item.setShortcut + menuManager.shortcuts[c] + saveShortcuts
+  sim.menuManager.mainMenuItems → FlexTable of (name, TextBox)
+  key pressed in a row → its shortcut; OK → menuManager.shortcuts + saveShortcuts
 
 ShowLogDialog:
   Timer.scheduleRepeating(500 ms) → logManager.logEntries tail-100 → TextArea + auto-scroll
@@ -98,7 +98,7 @@ Static hooks: CirSim.MENU_BAR_HEIGHT, CirSim.getDefaultScale, CirSim.setSidebarA
 
 **ShowLogDialog polling** (`ShowLogDialog.java:102-155`): scheduled repeating 500 ms; each tick compares `logManager.logEntries.size()` to `lastLogSize` and rebuilds TextArea tail-100 only on change; always updates status line (queue size, write-in-progress, log file path). `onDetach` cancels timer.
 
-**ShortcutsDialog enumeration** walks `mainMenuItems` but breaks on the first item whose shortcut length > 1 (heuristic for "top-level vs submenu boundary"); key-handling maps ASCII char → `boxForShortcut[c]` (array size 127 — off-by-one bound check).
+**ShortcutsDialog enumeration** walks `mainMenuItems` but breaks on the first item whose shortcut length > 1 (heuristic for "top-level vs submenu boundary"). A row takes the pressed key ([SP_MEN_02_02](./menus-actions.sp.md#SP_MEN_02_02)).
 
 ### 3.2. Edge Cases  {#C_DIN_03_02}
 
@@ -106,7 +106,6 @@ Static hooks: CirSim.MENU_BAR_HEIGHT, CirSim.getDefaultScale, CirSim.setSidebarA
 - **HelpDialog PL/DE/DA locales are dead code** — iframes commented out, fields declared but unassigned.
 - **ShowLogDialog comment/code drift** — comment says "every 2 seconds"; actual `scheduleRepeating(500)` polls every 0.5 s.
 - **ShowLogDialog clipboard uses deprecated `execCommand('copy')`** (`:190-192`).
-- **ShortcutsDialog bounds bug** — `if (c > boxForShortcut.length)` should be `>=`; char 127 would pass then AIOOBE at `boxForShortcut[c] = box`.
 - **ShortcutsDialog enumeration stop on multi-char shortcut** — `break` at `:66-67` silently hides every later item.
 - **ModDialog off-by-one in speed-curve loop** (`i <= getItemCount()`) + `==` String compare (`:141-142`).
 - **ModDialog hard-coded strings** — not localised; contrast with siblings.

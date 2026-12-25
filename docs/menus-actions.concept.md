@@ -26,7 +26,7 @@ All user intent — Menu click, toolbar button, popup menu selection, keyboard s
 
 - **`MyCommand(menu, item)` is the sole command token.** Not undoable by itself (see C_UND).
 - **String-literal `==` comparisons** are used throughout `menuPerformed` and `Scope.handleMenu`; both sides are interned, so identity matches equality. Fragile if any caller constructs strings dynamically.
-- **`Locale.LS(...)` wraps every user-visible label.** Shortcuts are parsed from labels and stored in `MenuManager.shortcuts[]` (ASCII-127 sized).
+- **`Locale.LS(...)` wraps every user-visible label.** Shortcuts are parsed from labels and stored in `MenuManager.shortcuts` by the code of the key (`KeyNames`).
 - **Check items are the source of truth** for display flags (`dotsCheckItem`, `voltsCheckItem`, etc.); `DisplaySettings` exposes read-only views.
 - **`key` menu is the shortcut facade.** When a shortcut fires over a hovered element, the menu name is promoted `"key"` → `"elm"` so keyboard shortcuts act as contextual commands.
 
@@ -57,7 +57,7 @@ MenuManager extends BaseCirSimDelegate
           mouseWheelEditCheckItem, toolbarCheckItem, mouseModeCheckItem
   ScopePopupMenu scopePopupMenu
   PopupPanel contextPanel
-  String[] shortcuts = new String[127]              -- ASCII-indexed
+  TreeMap<Integer, String> shortcuts               -- by key code (KeyNames)
   HashMap<String,String> classToLabelMap
   boolean isMac; String ctrlMetaKey
 
@@ -94,7 +94,7 @@ scopepop items      -- MyCommand("scopepop", ...) ──────────
 
 ### 3.1. Core Algorithm  {#C_MEN_03_01}
 
-**Keyboard preview.** `onPreviewNativeEvent` runs on GWT native preview priority. It guards `dialogIsShowing` (Escape/Enter go to ScrollValuePopup or active Dialog), handles zoom/search (`+`, `-`, `0`, `/`), Delete/Backspace, Escape, Ctrl/Meta combos (C/X/V/Z/Y/D/A/P/N/T/S/O), and forwards lowercase letters through `menuManager.shortcuts[code]` → `setMouseMode`.
+**Keyboard preview.** `onPreviewNativeEvent` runs on GWT native preview priority. It guards `dialogIsShowing` (Escape/Enter go to ScrollValuePopup or active Dialog), handles zoom/search (`+`, `-`, `0`, `/`), Delete/Backspace, Escape, Ctrl/Meta combos (C/X/V/Z/Y/D/A/P/N/T/S/O), and sends the keys that the user gave to elements through `menuManager.shortcuts` → `setMouseMode`. A key that a switch of the circuit has toggles the switch before all that ([SP_MEN_02_02](./menus-actions.sp.md#SP_MEN_02_02)).
 
 **Menu build.** `MenuManager` constructor detects Mac (`navigator.platform`), picks `ctrlMetaKey` prefix for shortcut labels. Each menu is built by an `init*MenuBar` method that adds entries via `menuItemWithShortcut(icon, text, shortcut, MyCommand)` or `iconMenuItem(icon, text, Command)`, injecting a CSS icon class and piping labels through `Locale.LS`. Add-element trees are composed twice (main + draw) via `composeMainMenu(bar, num)` so per-variant check items are independent.
 
@@ -105,7 +105,6 @@ scopepop items      -- MyCommand("scopepop", ...) ──────────
 ### 3.2. Edge Cases  {#C_MEN_03_02}
 
 - String identity on menu/item constants — any caller passing a `String.valueOf(...)` would silently miss a branch.
-- `shortcuts[]` is ASCII-127 sized — non-ASCII shortcuts are unreachable.
 - `Ctrl+Shift+T` shortcut registered twice — second branch unreachable but harmless.
 - `Toolbar.createIconButton` has ClickHandler and MyCommand variants that duplicate ~20 lines of style/hover logic.
 - Toolbar's Run/Stop button bypasses the funnel with a direct `ClickHandler`.

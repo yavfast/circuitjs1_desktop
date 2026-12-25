@@ -34,6 +34,9 @@ import com.lushprojects.circuitjs1.client.util.Locale;
 
 public class ActionManager extends BaseCirSimDelegate {
 
+    /** The key of the last key press: a keypress event tells only the character. */
+    private int downKeyCode;
+
     protected ActionManager(BaseCirSim cirSim) {
         super(cirSim);
     }
@@ -42,12 +45,20 @@ public class ActionManager extends BaseCirSimDelegate {
         int cc = e.getNativeEvent().getCharCode();
         int t = e.getTypeInt();
         int code = e.getNativeEvent().getKeyCode();
+        boolean shift = e.getNativeEvent().getShiftKey();
+        boolean alt = e.getNativeEvent().getAltKey();
+        boolean ctrl = e.getNativeEvent().getCtrlKey();
+        boolean meta = e.getNativeEvent().getMetaKey();
 
         CirSim cirSim = (CirSim) this.cirSim;
 
         if (code == KEY_SHIFT && (t & (Event.ONKEYDOWN | Event.ONKEYUP)) != 0) {
             cirSim.setNetKey((t & Event.ONKEYDOWN) != 0 && !cirSim.dialogIsShowing());
         }
+
+        // a push button held by its key goes back even when a dialog has opened since
+        if ((t & Event.ONKEYUP) != 0)
+            circuitEditor().releaseSwitchKey(code);
 
         if (cirSim.dialogIsShowing()) {
             ScrollValuePopup scrollValuePopup = circuitEditor().scrollValuePopup;
@@ -71,7 +82,16 @@ public class ActionManager extends BaseCirSimDelegate {
             return;
         }
 
-        if ((t & Event.ONKEYPRESS) != 0) {
+        if ((t & Event.ONKEYDOWN) != 0) {
+            downKeyCode = code;
+            if (!ctrl && !alt && !meta && circuitEditor().pressSwitchKey(CirSim.keyText(e.getNativeEvent()), code)) {
+                e.cancel();
+                return;
+            }
+        }
+
+        // a key given to an element does not zoom or search, unless editing is disabled
+        if ((t & Event.ONKEYPRESS) != 0 && (menuManager().noEditCheckItem.getState() || !menuManager().shortcuts.containsKey(cc))) {
             if (cc == '-') {
                 menuPerformed("key", "zoomout");
                 e.cancel();
@@ -84,7 +104,7 @@ public class ActionManager extends BaseCirSimDelegate {
                 menuPerformed("key", "zoom100");
                 e.cancel();
             }
-            if (cc == '/' && menuManager().shortcuts['/'] == null) {
+            if (cc == '/') {
                 menuPerformed("key", "search");
                 e.cancel();
             }
@@ -95,6 +115,14 @@ public class ActionManager extends BaseCirSimDelegate {
             return;
 
         if ((t & Event.ONKEYDOWN) != 0) {
+            String element = menuManager().shortcuts.get(KeyNames.codeOf(code, shift, ctrl, alt, meta));
+            if (element != null) {
+                circuitEditor().setMouseMode(element);
+                cirSim.updateToolbar();
+                e.cancel();
+                return;
+            }
+
             if (code == KEY_BACKSPACE || code == KEY_DELETE) {
                 ScopeManager scopeManager = scopeManager();
                 if (scopeManager.scopeSelected != -1) {
@@ -114,7 +142,7 @@ public class ActionManager extends BaseCirSimDelegate {
                 e.cancel();
             }
 
-            if (e.getNativeEvent().getCtrlKey() || e.getNativeEvent().getMetaKey()) {
+            if (ctrl || meta) {
                 if (code == KEY_C) {
                     menuPerformed("key", "copy");
                     e.cancel();
@@ -175,15 +203,14 @@ public class ActionManager extends BaseCirSimDelegate {
             }
         }
         if ((t & Event.ONKEYPRESS) != 0) {
-            if (cc > 32 && cc < 127) {
-                String c = menuManager().shortcuts[cc];
+            String c = menuManager().shortcuts.get((int) KeyNames.latin((char) cc, downKeyCode));
+            if (cc > 32 && cc < 127)
                 e.cancel();
-                if (c == null)
-                    return;
+            if (c != null) {
                 circuitEditor().setMouseMode(c);
                 cirSim.updateToolbar();
-            }
-            if (cc == 32) {
+                e.cancel();
+            } else if (cc == 32) {
                 circuitEditor().setMouseMode("Select");
                 cirSim.updateToolbar();
                 e.cancel();

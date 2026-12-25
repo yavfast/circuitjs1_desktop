@@ -142,6 +142,8 @@ any phase `heat > i2t`, set `blown = true` (one-way until reset); stamp
   `threshold`, `FLAG_INVERT`, `FLAG_PULLDOWN`.
 - `MotorProtectionSwitchElm.setSwitchPositions()` is the label-broadcast
   entry point; `reset()` clears heats and blown.
+- `CircuitEditor.pressSwitchKey` / `releaseSwitchKey`: the switches that have the
+  pressed key toggle, momentary ones go back on release.
 - Shortcuts: `s` (`SwitchElm`), `S` (`Switch2Elm`); others via menu.
 
 ## Changelog
@@ -149,3 +151,4 @@ any phase `heat > i2t`, set `blown = true` (one-way until reset); stamp
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-25 | A key toggles a switch ([SP_ESW_02_04](./elements-switches.sp.md#SP_ESW_02_04)) |

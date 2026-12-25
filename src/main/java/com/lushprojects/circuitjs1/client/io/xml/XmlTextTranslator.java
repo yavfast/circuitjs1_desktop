@@ -910,6 +910,9 @@ public final class XmlTextTranslator {
         if (label != null) {
             out.add(escape(string(node, "lab", "")));
         }
+        used.add("key");
+        String key = node.attribute("key") == null ? "" : string(node, "key", "");
+        out.flags = key.isEmpty() ? out.flags & ~16 : out.flags | 16;
         used.add("r");
         if (!isNeutral(node.attribute("r"), "0")) {
             ignored.add("Switch: the resistance is ignored");
@@ -931,6 +934,10 @@ public final class XmlTextTranslator {
                 break;
             default:
                 break;
+        }
+        // [SP_ESW_02_04] the last token of the line
+        if (!key.isEmpty()) {
+            out.add(escape(key));
         }
     }
 

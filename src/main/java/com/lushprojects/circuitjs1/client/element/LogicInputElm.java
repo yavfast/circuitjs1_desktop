@@ -51,6 +51,7 @@ public class LogicInputElm extends SwitchElm {
             hiV = 5;
             loV = 0;
         }
+        readKey(st);
         if (isTernary())
             posCount = 3;
     }
@@ -68,7 +69,7 @@ public class LogicInputElm extends SwitchElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), hiV, loV);
+        return dumpKey(dumpValues(dumpSwitch(), hiV, loV));
     }
 
     public int getPostCount() {
@@ -183,6 +184,8 @@ public class LogicInputElm extends SwitchElm {
             ei.checkbox = new Checkbox("Ternary", isTernary());
             return ei;
         }
+        if (n == 5)
+            return getKeyEditInfo();
         return null;
     }
 
@@ -206,6 +209,8 @@ public class LogicInputElm extends SwitchElm {
                 flags &= ~FLAG_TERNARY;
             posCount = (isTernary()) ? 3 : 2;
         }
+        if (n == 5)
+            setKey(ei.textf.getText());
     }
 
     public int getShortcut() {

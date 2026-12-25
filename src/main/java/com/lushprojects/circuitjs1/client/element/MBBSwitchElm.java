@@ -51,6 +51,7 @@ public class MBBSwitchElm extends SwitchElm {
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
         link = parseInt(st.nextToken());
+        readKey(st);
         setup();
     }
 
@@ -59,7 +60,7 @@ public class MBBSwitchElm extends SwitchElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), link);
+        return dumpKey(dumpValues(dumpSwitch(), link));
     }
 
     final int openhs = 16;
@@ -178,6 +179,11 @@ public class MBBSwitchElm extends SwitchElm {
     public int getVoltageSourceCount() {
         both = (position == 1 || position == 3);
         return (both) ? 2 : 1;
+    }
+
+    @Override
+    public boolean isLinkedWith(SwitchElm other) {
+        return super.isLinkedWith(other) || (link != 0 && other instanceof MBBSwitchElm && ((MBBSwitchElm) other).link == link);
     }
 
     public void toggle() {

@@ -88,6 +88,16 @@ other side. `DPDTSwitchElm` and `CrossSwitchElm` move their axis instead
 JSON: `state` is `closed` (position 0) or `open` (any other); a position above
 1 is written as `position` too and counts for the state `open`.
 
+### 02_04. Key of a switch  {#SP_ESW_02_04}
+
+Every `SwitchElm` (the logic input too) can have a key: one character without regard to case, or the space bar; row "Key that toggles the switch" of its dialog.
+
+- Pressing the key toggles every switch of the open circuit that has it, as a click does: no history step, the circuit counts as changed, it works with editing disabled and with the simulation stopped. Of switches that move together (one label or one group, `isLinkedWith`) only one is toggled, so that the group moves once: the one that moves the most of them, and among equals a momentary one. When the one that moves the most is not momentary, the group stays as toggled, as after a click on it.
+- A momentary switch goes back when the key goes up, also when a dialog has opened since, and when the window or the tab is left. A key held down does not repeat. A step of the history or a closed tab keeps the switch as it is without the key.
+- The key of a switch comes before the shortcut of an element, zoom and search ([SP_MEN_02_02](./menus-actions.sp.md#SP_MEN_02_02)). With Ctrl, Alt or Meta, or while a dialog is open, it does nothing.
+- With a layout of another alphabet the letter it types counts first, then the Latin letter of the key ([SP_MEN_02_02](./menus-actions.sp.md#SP_MEN_02_02)).
+- Text: flag 16 and the key, escaped, as the last token of the line; older versions skip both. JSON: `key` (`"a"`, `"Space"`), written only when there is one. XML: `key`.
+
 ### 02_02. MotorProtectionSwitchElm I²t latch  {#SP_ESW_02_02}
 
 Processing logic (startIteration):
@@ -159,6 +169,8 @@ Before the first `doStep()` there is no resistance yet, and the current is 0.
 | MotorProtectionSwitchElm | i above i2t for full integration | 3 s | blown=true; contacts updated |
 | MBBSwitchElm | position 1 or 3 | — | 2 VS stamped (both throws live) |
 | Switch2Elm.link=5 | click peer | — | all link=5 switches mirror position |
+| key of a switch | key down, up | latching; momentary | position toggles once; toggles and goes back |
+| key of two switches | key down | separate; one label; one group | both toggle; the group moves once |
 
 ### 05_02. Invariant Checks  {#SP_ESW_05_02}
 
@@ -190,5 +202,6 @@ Before the first `doStep()` there is no resistance yet, and the current is 0.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-25 | §02_04: a key toggles a switch |
 | 2026-12-24 | §02_03: current before the first step |
 | 2026-12-24 | §02_01: mirrored switches in a group; mirroring of every switch keeps the closed contacts |
