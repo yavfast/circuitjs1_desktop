@@ -33,6 +33,8 @@ import com.lushprojects.circuitjs1.client.element.TransistorElm;
 import com.lushprojects.circuitjs1.client.element.WireElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Vector;
 
 public class Scope extends BaseCirSimDelegate {
@@ -130,6 +132,8 @@ public class Scope extends BaseCirSimDelegate {
     // therefore look the same on the next frame as without the offscreen draw.
     private static java.util.List<Scope> offscreenTouched;
     private DrawState offscreenSaved;
+    /** An exported picture is drawn: without the settings wheel, the cursor and marks of the pointer. */
+    private static boolean drawingPicture;
 
     /** The scope fields a draw writes (a draw never writes its plots' sample buffers). */
     private static final class DrawState {
@@ -220,6 +224,7 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     // Trigger/timebase (time-domain only)
+    private static final int NO_TRIGGER = Integer.MIN_VALUE;
     private boolean triggerEnabled = false;
     private int triggerMode = TRIG_MODE_AUTO;
     private int triggerSlope = TRIG_SLOPE_RISING;
@@ -268,16 +273,14 @@ public class Scope extends BaseCirSimDelegate {
     // Triggered display frame (time-domain only). Used for stable display in NORMAL/SINGLE modes.
     static class TriggerFrame {
         final int width;
-        final int plotCount;
-        final ScopePlot.Columns[] columns;
+        final Map<ScopePlot, ScopePlot.Columns> columns;
         final int startIndex;
         final double rightEdgeTime;
         final double triggerTime;
 
-        TriggerFrame(int width, int plotCount, ScopePlot.Columns[] columns,
+        TriggerFrame(int width, Map<ScopePlot, ScopePlot.Columns> columns,
                      int startIndex, double rightEdgeTime, double triggerTime) {
             this.width = width;
-            this.plotCount = plotCount;
             this.columns = columns;
             this.startIndex = startIndex;
             this.rightEdgeTime = rightEdgeTime;
@@ -294,16 +297,12 @@ public class Scope extends BaseCirSimDelegate {
         if (triggerMode != TRIG_MODE_NORMAL && triggerMode != TRIG_MODE_SINGLE) {
             return false;
         }
-        return triggerFrame != null && triggerFrame.width == rect.width && triggerFrame.plotCount == plots.size();
+        return hasFittingFrame();
     }
 
-    private int getPlotIndex(ScopePlot plot) {
-        for (int i = 0; i < plots.size(); i++) {
-            if (plots.get(i) == plot) {
-                return i;
-            }
-        }
-        return -1;
+    /** The frame held has the width of the scope and all its plots; it may have more, removed since. */
+    private boolean hasFittingFrame() {
+        return triggerFrame != null && triggerFrame.width == rect.width && triggerFrame.columns.keySet().containsAll(plots);
     }
 
     private void captureTriggerFrame(int startIndex, double rightEdgeTime, double triggerTime) {
@@ -313,13 +312,12 @@ public class Scope extends BaseCirSimDelegate {
             return;
         }
 
-        int plotCount = plots.size();
-        ScopePlot.Columns[] columns = new ScopePlot.Columns[plotCount];
-        for (int pi = 0; pi < plotCount; pi++) {
-            columns[pi] = plots.get(pi).getColumns(startIndex, width);
+        Map<ScopePlot, ScopePlot.Columns> columns = new HashMap<>();
+        for (ScopePlot plot : plots) {
+            columns.put(plot, plot.getColumns(startIndex, width));
         }
 
-        triggerFrame = new TriggerFrame(width, plotCount, columns, startIndex, rightEdgeTime, triggerTime);
+        triggerFrame = new TriggerFrame(width, columns, startIndex, rightEdgeTime, triggerTime);
     }
 
     public Scope(BaseCirSim s, CircuitDocument circuitDocument) {
@@ -393,7 +391,8 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     public void resetGraph(boolean full) {
-        scopePointCount = 1;
+        // before the first layout the scope has no width: room for the columns of a run without a frame
+        scopePointCount = rect.width > 1 ? 1 : 512;
         while (scopePointCount <= rect.width) {
             scopePointCount *= 2;
         }
@@ -407,6 +406,7 @@ public class Scope extends BaseCirSimDelegate {
         }
         clearHistory();
         triggerFrame = null;
+        timeBaseStartIndexOverride = null;
         rearmSingleTrigger();
         lastDisplayedStartIndex = 0;
         calcVisiblePlots();
@@ -580,15 +580,21 @@ public class Scope extends BaseCirSimDelegate {
         return visiblePlots.get(idx);
     }
 
+    /** The time base is set by a trigger or held, not rolling. An X/Y picture or a spectrum has none. */
+    private boolean hasTriggerTimeBase() {
+        return triggerEnabled && isTriggerAvailable() && timeBaseStartIndexOverride != null;
+    }
+
+    /** @return the number of the first column shown ({@link ScopePlot#head}) */
     private int getPlotStartIndex(ScopePlot plot) {
-        if (timeBaseStartIndexOverride != null) {
+        if (hasTriggerTimeBase()) {
             return timeBaseStartIndexOverride;
         }
         return plot.startIndex(rect.width);
     }
 
     private double getTimeBaseRightEdgeTime() {
-        if (timeBaseStartIndexOverride != null) {
+        if (hasTriggerTimeBase()) {
             return timeBaseRightEdgeTime;
         }
         return simulator().t;
@@ -609,13 +615,14 @@ public class Scope extends BaseCirSimDelegate {
         return timeBaseTriggerTime;
     }
 
+    /** @return the number of the column the trigger found, or {@link #NO_TRIGGER} */
     private int findTriggerIndex(ScopePlot plot, int pre, int post) {
         if (plot == null || plot.sampleValues == null) {
-            return -1;
+            return NO_TRIGGER;
         }
         int width = rect.width;
         if (width < 4) {
-            return -1;
+            return NO_TRIGGER;
         }
         int mask = scopePointCount - 1;
         int ptr = plot.ptr;
@@ -641,9 +648,9 @@ public class Scope extends BaseCirSimDelegate {
                 continue;
             }
             lastTriggerTime = triggerTime;
-            return cur;
+            return plot.head - stepsBack;
         }
-        return -1;
+        return NO_TRIGGER;
     }
 
     private void updateTimeBaseForDraw() {
@@ -668,7 +675,6 @@ public class Scope extends BaseCirSimDelegate {
         if (plot != null) {
             int pre = getTriggerPixelX();
             int post = width - pre;
-            int mask = scopePointCount - 1;
 
             double dt = simulator().maxTimeStep * speed;
 
@@ -685,17 +691,18 @@ public class Scope extends BaseCirSimDelegate {
                 }
             } else {
                 int triggerIndex = findTriggerIndex(plot, pre, post);
-                if (triggerIndex >= 0) {
-                    int startIndex = (triggerIndex - pre) & mask;
+                if (triggerIndex != NO_TRIGGER) {
+                    int startIndex = triggerIndex - pre;
                     timeBaseStartIndexOverride = startIndex;
                     lastTriggeredStartIndex = startIndex;
 
-                    int endIndex = (startIndex + width - 1) & mask;
-                    int stepsBackEnd = (plot.ptr - endIndex) & mask;
+                    int stepsBackEnd = plot.head - (startIndex + width - 1);
                     timeBaseRightEdgeTime = simulator().t - stepsBackEnd * dt;
                     timeBaseTriggerTime = timeBaseRightEdgeTime - post * dt;
 
-                    if (triggerMode == TRIG_MODE_NORMAL || triggerMode == TRIG_MODE_SINGLE) {
+                    boolean overwritten = plot.head - startIndex >= scopePointCount;
+                    if ((triggerMode == TRIG_MODE_NORMAL || triggerMode == TRIG_MODE_SINGLE)
+                            && !(overwritten && hasFittingFrame() && triggerFrame.startIndex == startIndex)) {
                         // Capture a stable display frame so the ring buffer overwrites don't change the display.
                         captureTriggerFrame(startIndex, timeBaseRightEdgeTime, timeBaseTriggerTime);
                     }
@@ -717,7 +724,7 @@ public class Scope extends BaseCirSimDelegate {
                     // no trigger found
                     // NORMAL: hold the last displayed frame until a trigger is found.
                     // SINGLE (armed): also hold the last displayed frame until the first trigger.
-                    if (triggerFrame == null || triggerFrame.width != rect.width || triggerFrame.plotCount != plots.size()) {
+                    if (!hasFittingFrame()) {
                         // Initialize a stable frame from the current rolling window.
                         int startIndex = plot.startIndex(width);
                         double rightEdgeTime = simulator().t;
@@ -1288,7 +1295,7 @@ public class Scope extends BaseCirSimDelegate {
         final int inR = 5;
         final int inR45 = 4;
         final int outR45 = 6;
-        if (showSettingsWheel()) {
+        if (showSettingsWheel() && !drawingPicture) {
             graphics.save();
             if (cursorInSettingsWheel()) {
                 graphics.setColor(ColorSettings.get().getSelectColor());
@@ -1368,7 +1375,7 @@ public class Scope extends BaseCirSimDelegate {
         graphics.restore();
         drawSettingsWheel(graphics);
         CircuitEditor circuitEditor = circuitEditor();
-        if (!cirSim.dialogIsShowing() && rect.contains(circuitEditor().mouseCursorX, circuitEditor().mouseCursorY) && plots.size() >= 2) {
+        if (!drawingPicture && !cirSim.dialogIsShowing() && rect.contains(circuitEditor().mouseCursorX, circuitEditor().mouseCursorY) && plots.size() >= 2) {
             double gridPx = calc2dGridPx(rect.width, rect.height, manDivisions);
             String[] info = new String[2];
             ScopePlot px = plots.get(0);
@@ -1476,13 +1483,13 @@ public class Scope extends BaseCirSimDelegate {
 
         for (ScopePlot plot : visiblePlots) {
             calcPlotScale(plot);
-            if (scopeManager.scopeSelected == -1 && plot.elm != null && plot.elm.isMouseElm()) {
+            if (isUnderPointer(plot)) {
                 somethingSelected = true;
             }
             reduceRange[plot.units] = true;
         }
 
-        boolean sel = scopeManager.scopeMenuIsSelected(this);
+        boolean sel = !drawingPicture && scopeManager.scopeMenuIsSelected(this);
 
         checkForSelectionElsewhere();
         if (selectedPlot >= 0) {
@@ -1547,11 +1554,67 @@ public class Scope extends BaseCirSimDelegate {
     }
 
 
+    /** The pointer is on the element of the plot in the circuit. */
+    private boolean isUnderPointer(ScopePlot plot) {
+        return !drawingPicture && scopeManager().scopeSelected == -1 && plot.elm != null && plot.elm.isMouseElm();
+    }
+
+    /** [SP_SCP_02_10] The picture of the scope as it looks now, in the colours of the screen, with its corner at 0, 0. */
+    private void drawPicture(Context2d context) {
+        Graphics g = new Graphics(context);
+        g.setColor(ColorSettings.get().isPrintable() ? Color.white : Color.black);
+        g.fillRect(0, 0, rect.width, rect.height);
+        g.setFont(renderer().getUnitsFont());
+        g.setLineCap(Context2d.LineCap.ROUND);
+        g.translate(-rect.x, -rect.y);
+        Scope pointedAt = cursorScope;
+        beginOffscreenDraw();
+        drawingPicture = true;
+        cursorScope = null; // no trace is selected
+        try {
+            draw(g);
+        } finally {
+            cursorScope = pointedAt;
+            drawingPicture = false;
+            endOffscreenDraw();
+        }
+    }
+
+    /** @return the picture at twice its size, as Export As Image makes that of the circuit */
+    Canvas getPicture() {
+        Canvas canvas = Canvas.createIfSupported();
+        canvas.setCoordinateSpaceWidth(2 * rect.width);
+        canvas.setCoordinateSpaceHeight(2 * rect.height);
+        canvas.getContext2d().scale(2, 2);
+        drawPicture(canvas.getContext2d());
+        return canvas;
+    }
+
+    /** @return the picture as SVG; canvas2svg must be loaded */
+    String getPictureAsSvg() {
+        Context2d context = CirSim.createSVGContext(rect.width, rect.height);
+        drawPicture(context);
+        return CirSim.getSerializedSVG(context);
+    }
+
+    /** [SP_SCP_02_10] The visible traces as a table; all of them when the scope shows none, only the spectrum. */
+    String getTracesAsCsv() {
+        ScopeExport export = new ScopeExport();
+        Vector<ScopePlot> traces = visiblePlots.isEmpty() ? plots : visiblePlots;
+        for (ScopePlot plot : traces) {
+            if (plot.elm != null) {
+                // the label of the scope names its only trace
+                String name = text != null && traces.size() == 1 ? text : Locale.LS(plot.elm.getScopeText(plot.value));
+                export.add(name + " (" + getScaleUnitsText(plot.units) + ")", getDisplayedColumns(plot));
+            }
+        }
+        return export.toCsv();
+    }
+
     /** What the scope shows of a plot: the frame held by the trigger, or the ring. */
     private ScopePlot.Columns getDisplayedColumns(ScopePlot plot) {
-        int pi = getPlotIndex(plot);
-        if (shouldUseTriggerFrameForDisplay() && pi >= 0) {
-            return triggerFrame.columns[pi];
+        if (shouldUseTriggerFrameForDisplay()) {
+            return triggerFrame.columns.get(plot);
         }
         return plot.getColumns(getPlotStartIndex(plot), rect.width);
     }
@@ -1585,12 +1648,8 @@ public class Scope extends BaseCirSimDelegate {
         double[] maxV;
         double[] minV;
         if (useFrame) {
-            int pi = getPlotIndex(plot);
-            if (pi < 0) {
-                return;
-            }
-            maxV = triggerFrame.columns[pi].max;
-            minV = triggerFrame.columns[pi].min;
+            maxV = triggerFrame.columns.get(plot).max;
+            minV = triggerFrame.columns.get(plot).min;
         } else {
             ipa = getPlotStartIndex(plot);
             maxV = plot.maxValues;
@@ -1601,7 +1660,7 @@ public class Scope extends BaseCirSimDelegate {
         if (!(gridMax > 0)) {
             gridMax = 1e-4; // a damaged file: doubling zero would never end
         }
-        for (int i = 0; i != rect.width; i++) {
+        for (int i = useFrame ? 0 : plot.firstFilled(ipa, rect.width); i < rect.width; i++) {
             if (useFrame) {
                 if (maxV[i] > max) {
                     max = maxV[i];
@@ -1670,7 +1729,7 @@ public class Scope extends BaseCirSimDelegate {
         final int maxy = (rect.height - 1) / 2;
 
         String color = (somethingSelected) ? "#A0A0A0" : plot.color;
-        if (allSelected || (scopeManager().scopeSelected == -1 && plot.elm.isMouseElm())) {
+        if (allSelected || isUnderPointer(plot)) {
             color = ColorSettings.get().getSelectColor().getHexValue();
         } else if (selected) {
             color = plot.color;
@@ -1680,19 +1739,15 @@ public class Scope extends BaseCirSimDelegate {
         double[] maxV;
         double[] minV;
         if (useFrame) {
-            int pi = getPlotIndex(plot);
-            if (pi < 0) {
-                return;
-            }
-            maxV = triggerFrame.columns[pi].max;
-            minV = triggerFrame.columns[pi].min;
+            maxV = triggerFrame.columns.get(plot).max;
+            minV = triggerFrame.columns.get(plot).min;
         } else {
             ipa = getPlotStartIndex(plot);
             maxV = plot.maxValues;
             minV = plot.minValues;
         }
         // nothing is drawn where there were no samples yet
-        int first = useFrame ? triggerFrame.columns[getPlotIndex(plot)].first : plot.firstFilled(ipa, rect.width);
+        int first = useFrame ? triggerFrame.columns.get(plot).first : plot.firstFilled(ipa, rect.width);
         double gridMax;
         double gridMid;
         double positionOffset;
@@ -1801,7 +1856,7 @@ public class Scope extends BaseCirSimDelegate {
             }
 
             // Trigger marker (time-domain only)
-            if (triggerEnabled && isTriggerAvailable() && timeBaseStartIndexOverride != null) {
+            if (hasTriggerTimeBase()) {
                 int trigX = getTriggerPixelX();
                 g.save();
                 g.setAlpha(0.6);
@@ -1920,15 +1975,18 @@ public class Scope extends BaseCirSimDelegate {
             selectedPlot = -1;
             return;
         }
-        int ipa = getPlotStartIndex(plots.get(0));
-        int ip = (mouseX - rect.x + ipa) & (scopePointCount - 1);
+        int column = mouseX - rect.x;
         int maxy = (rect.height - 1) / 2;
         int y = maxy;
         int bestdist = 10000;
         int best = -1;
         for (int i = 0; i != visiblePlots.size(); i++) {
             ScopePlot plot = visiblePlots.get(i);
-            int maxvy = toPixels(plot.gridMult * (plot.maxValues[ip] + plot.plotOffset));
+            ScopePlot.Columns c = getDisplayedColumns(plot);
+            if (column >= c.max.length) {
+                continue;
+            }
+            int maxvy = toPixels(plot.gridMult * (c.max[column] + plot.plotOffset));
             int dist = Math.abs(mouseY - (rect.y + y - maxvy));
             if (dist < bestdist) {
                 bestdist = dist;
@@ -1954,14 +2012,15 @@ public class Scope extends BaseCirSimDelegate {
         if (cursorTime >= 0) {
             cursorX = -(int) ((getTimeBaseRightEdgeTime() - cursorTime) / (simulator().maxTimeStep * speed) - rect.x - rect.width);
             if (cursorX >= rect.x) {
-                int ipa = getPlotStartIndex(plots.get(0));
-                int ip = (cursorX - rect.x + ipa) & (scopePointCount - 1);
+                int column = cursorX - rect.x;
                 int maxy = (rect.height - 1) / 2;
                 int y = maxy;
-                if (!visiblePlots.isEmpty()) {
-                    ScopePlot plot = visiblePlots.get(Math.max(selectedPlot, 0));
-                    info[ct++] = plot.getUnitText(plot.maxValues[ip]);
-                    int maxvy = toPixels(plot.gridMult * (plot.maxValues[ip] + plot.plotOffset));
+                ScopePlot plot = visiblePlots.isEmpty() ? null : visiblePlots.get(Math.max(selectedPlot, 0));
+                ScopePlot.Columns c = plot == null ? null : getDisplayedColumns(plot);
+                // no value where the trace is empty
+                if (c != null && column >= c.first && column < c.max.length) {
+                    info[ct++] = plot.getUnitText(c.max[column]);
+                    int maxvy = toPixels(plot.gridMult * (c.max[column] + plot.plotOffset));
                     int dotY = rect.y + y - maxvy;
                     if (dotY >= rect.y && dotY < rect.y + rect.height) { // a manual scale may not show the value
                         g.setColor(plot.color);
@@ -1983,7 +2042,7 @@ public class Scope extends BaseCirSimDelegate {
         }
 
         if (!visiblePlots.isEmpty()) {
-            if (triggerEnabled && isTriggerAvailable() && timeBaseStartIndexOverride != null && cursorScope == this) {
+            if (hasTriggerTimeBase() && cursorScope == this) {
                 double dt = cursorTime - getTimeBaseTriggerTime();
                 info[ct++] = "dt=" + CircuitElm.getTimeText(dt);
             } else {
@@ -2050,7 +2109,7 @@ public class Scope extends BaseCirSimDelegate {
                 }
                 String vScaleText = sameUnits ? " V=" + plot.getUnitText(gridStepY) + "/div" : "";
                 String h = "H=" + CircuitElm.getUnitText(gridStepX, "s") + "/div";
-                if (triggerEnabled && isTriggerAvailable() && timeBaseStartIndexOverride != null) {
+                if (hasTriggerTimeBase()) {
                     double dt = simulator().maxTimeStep * speed;
                     int pre = getTriggerPixelX();
                     double preT = pre * dt;

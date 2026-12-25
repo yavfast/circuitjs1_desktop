@@ -418,6 +418,10 @@ public class ActionManager extends BaseCirSimDelegate {
             if (item == "dock" && scopeManager().menuScope == -1
                     && scopeManager().getScopeCount() >= scopeManager().getMaxScopes())
                 return;
+            if (item == "scopecsv" || item == "scopepng" || item == "scopesvg") {
+                exportScope(s, item);
+                return;
+            }
             // the dialog pushes its own step, a reset of the curves is none
             if (item != "properties" && item != "reset")
                 circuitEditor().pushUndo();
@@ -615,6 +619,19 @@ public class ActionManager extends BaseCirSimDelegate {
         if (reason != null) {
             cirSim.log("Save failed: " + reason);
             Window.alert(Locale.LS("The file was not saved:") + " " + reason);
+        }
+    }
+
+    /** [SP_SCP_02_10] Saves what the scope shows as a file; the circuit does not change. */
+    private void exportScope(Scope s, String item) {
+        if (item == "scopecsv") {
+            CirSim.downloadFile(ScopeExport.fileName(".csv"), "text/csv", s.getTracesAsCsv());
+        } else if (item == "scopepng") {
+            CirSim.downloadImage(ScopeExport.fileName(".png"), s.getPicture().getCanvasElement());
+        } else {
+            ((CirSim) cirSim).loadCanvas2Svg(
+                    () -> CirSim.downloadFile(ScopeExport.fileName(".svg"), "image/svg+xml", s.getPictureAsSvg()),
+                    () -> Window.alert("Can't load canvas2svg.js."));
         }
     }
 

@@ -19,6 +19,10 @@ public class ScopePlot {
     private int filled;
     int scopePointCount;
     int ptr; // ptr is pointer to the current sample
+    /** Number of the present column since the last reset; {@link #ptr} is its place in the ring. */
+    int head;
+    /** The time step the columns were made with. */
+    private double stepTime;
     int value; // Value - the property being shown - e.g. VAL_CURRENT
     // scopePlotSpeed is in sim timestep units per pixel
     public int scopePlotSpeed, units;
@@ -84,8 +88,9 @@ public class ScopePlot {
         manVPosition = vPosition;
     }
 
+    /** @return the number of the first of the newest {@code w} complete columns */
     int startIndex(int w) {
-        return ptr + scopePointCount - w;
+        return head - w;
     }
 
     void reset(int spc, int sp, boolean full) {
@@ -97,7 +102,8 @@ public class ScopePlot {
         // Adjust the time constant of the AC coupled filter in proportion to the number of samples
         // we are seeing on the scope (if my maths is right). The constant is empirically determined
         acAlpha = 1.0 - 1.0 / (1.15 * scopePlotSpeed * scopePointCount);
-        boolean keep = minValues != null && !full;
+        // columns of another time step have another length
+        boolean keep = minValues != null && !full && stepTime == circuitDocument.simulator.maxTimeStep;
         if (!keep) {
             lastUpdateTime = circuitDocument.simulator.t;
             oldSpc = 0;
@@ -114,7 +120,7 @@ public class ScopePlot {
             lastStepTime = circuitDocument.simulator.t;
             acStarting = true;
         }
-        ptr = 0;
+        ptr = head = 0;
     }
 
     /** A new ring with the newest of the {@code oldSpc} old values, the present one at index 0. */
@@ -133,6 +139,8 @@ public class ScopePlot {
         final double[] last;
         /** The columns before this one were never written. */
         int first;
+        /** The simulated time the first column begins at, and the length of a column. */
+        double startTime, step;
 
         Columns(int width) {
             min = new double[width];
@@ -143,7 +151,7 @@ public class ScopePlot {
         }
     }
 
-    /** A copy of {@code width} columns from the ring index {@code start} on. */
+    /** A copy of {@code width} columns from the one with the number {@code start} on. */
     Columns getColumns(int start, int width) {
         Columns c = new Columns(width);
         int mask = scopePointCount - 1;
@@ -156,13 +164,18 @@ public class ScopePlot {
             c.last[i] = sampleValues[ip];
         }
         c.first = firstFilled(start, width);
+        c.step = stepTime * scopePlotSpeed;
+        c.startTime = lastUpdateTime - (head - start) * c.step;
         return c;
     }
 
-    /** The first of {@code width} columns from the ring index {@code start} on that holds samples; {@code width} without one. */
+    /**
+     * The first of {@code width} columns from the one with the number {@code start} on that holds samples, {@code width}
+     * without one. Columns the ring has overwritten since hold none.
+     */
     int firstFilled(int start, int width) {
         int first = 0;
-        while (first < width && ((ptr - start - first) & (scopePointCount - 1)) >= filled) {
+        while (first < width && head - start - first >= filled) {
             first++;
         }
         return first;
@@ -171,6 +184,15 @@ public class ScopePlot {
     void timeStep() {
         if (elm == null)
             return;
+        double step = circuitDocument.simulator.maxTimeStep;
+        if (filled == 0) {
+            stepTime = step;
+        } else if (stepTime != step) {
+            // the time step has changed since the last draw: start anew before this one
+            reset(scopePointCount, scopePlotSpeed, true);
+            lastUpdateTime -= step;
+            stepTime = step;
+        }
         double v = elm.getScopeValue(value);
         lastValue = v;
         // AC coupling filter. 1st order IIR high pass: the output is x[i] - dc[i], where
@@ -200,7 +222,8 @@ public class ScopePlot {
         if (v > maxValues[ptr])
             maxValues[ptr] = v;
         if (t - lastUpdateTime >= circuitDocument.simulator.maxTimeStep * scopePlotSpeed) {
-            ptr = (ptr + 1) & (scopePointCount - 1);
+            head++;
+            ptr = head & (scopePointCount - 1);
             filled = Math.min(filled + 1, scopePointCount);
             minValues[ptr] = maxValues[ptr] = meanValues[ptr] = v;
             squareValues[ptr] = v * v;

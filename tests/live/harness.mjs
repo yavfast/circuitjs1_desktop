@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -11795,6 +11795,149 @@ async function scenarioMeterReadings(s) {
   report('EIO.meter_readings', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- scope_export
+// scope_export: the menu of a scope saves its traces as CSV and its picture as PNG and SVG; the times of the rows
+// are right, the picture has no marks of the pointer, and neither the circuit nor the scope changes (SP_SCP_02_10)
+async function scenarioScopeExport(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})()`);
+  await s.eval(`(() => { const C = window.CircuitJS1, I = window.__I, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const field = I.field = (o, name) => { for (const k in o) if (k.endsWith('_' + name)) return o[k]; };
+    I.num = (o, k) => (o[k] !== undefined ? o[k] : field(o, k));
+    I.scope = (inCircuit) => (inCircuit ? field(Array.from(C.getElements()).find((e) => field(e, 'elmScope')), 'elmScope') : field(field(I.call(C.getElements()[0], 'getCircuitDocument'), 'scopeManager'), 'scopes')[0]);
+    I.canvas = () => Array.from(document.querySelectorAll('canvas')).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    I.rect = (sc) => { const r = field(sc, 'rect'), c = I.canvas().getBoundingClientRect(); return { x: c.left + I.num(r, 'x'), y: c.top + I.num(r, 'y'), width: I.num(r, 'width'), height: I.num(r, 'height') }; };
+    I.frame = async () => { window.dispatchEvent(new Event('resize')); await sleep(200); };
+    I.steps = (n) => { for (let i = 0; i < n; i++) C.stepSimulation(); };
+    // a download is kept instead of saved
+    const blobs = {}, make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click; I.files = [];
+    URL.createObjectURL = function (b) { const u = make.call(URL, b); blobs[u] = b; return u; };
+    HTMLAnchorElement.prototype.click = function () { if (this.download) I.files.push({ name: this.download, blob: blobs[this.href] }); else click.call(this); };
+    I.restore = () => { URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click; };
+    I.items = () => Array.from(document.querySelectorAll('.gwt-MenuItem')).filter((e) => e.getClientRects().length);
+  })()`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); try { ${body} } catch (x) { return { exc: 'EXC ' + x }; } })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const mouse = (type, x, y, button = 'none') => s.cdp.send('Input.dispatchMouseEvent', { type, x, y, button, clickCount: button === 'none' ? 0 : 1 });
+  const texts = { csv: menuTexts('Export As CSV...'), png: menuTexts('Export As Image...'), svg: menuTexts('Export As SVG...') };
+  // opens the menu of the scope with the right button and picks an item with the left one
+  const save = async (kind, inCircuit = false) => {
+    const r = await E(`return I.rect(I.scope(${inCircuit}));`);
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    await mouse('mouseMoved', x, y); await sleep(100);
+    await mouse('mousePressed', x, y, 'right'); await mouse('mouseReleased', x, y, 'right'); await sleep(200);
+    const at = await E(`I.files.length = 0; const e = I.items().find((e) => ${JSON.stringify(texts[kind])}.some((t) => e.textContent.trim().endsWith(t))); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];`);
+    if (!Array.isArray(at)) return { noItem: at };
+    await mouse('mouseMoved', ...at); await mouse('mousePressed', ...at, 'left'); await mouse('mouseReleased', ...at, 'left');
+    return E(`for (let i = 0; i < 40 && !I.files.length; i++) await sleep(50); const f = I.files[0]; if (!f) return { noFile: true };
+      const o = { count: I.files.length, name: f.name, type: f.blob.type, rect: I.rect(I.scope(${inCircuit})) };
+      if (f.name.endsWith('.png')) { const b = await createImageBitmap(f.blob), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d'); g.drawImage(b, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data, n = {}; for (let i = 0; i < d.length; i += 4) { const k = [d[i], d[i + 1], d[i + 2]].map((v) => v >> 6).join(''); n[k] = (n[k] || 0) + 1; }
+        return Object.assign(o, { width: b.width, height: b.height, colours: n, data: c.toDataURL().split(',')[1] }); }
+      const u = new Uint8Array(await f.blob.arrayBuffer()); return Object.assign(o, { bom: u[0] === 0xEF && u[1] === 0xBB && u[2] === 0xBF, text: await f.blob.text() });`);
+  };
+  const table = (f) => { const l = (f.text || '').trim().split('\r\n'); return { head: l[0], rows: l.slice(1).map((r) => r.split(',').map((v) => (v === '' ? null : +v))) }; };
+  const VOLT = 2 | 4096, STEP = 16 * 5e-6;
+  const source = (x, hz, amp, bias) => [`R ${x} 200 ${x - 32} 200 0 1 ${hz} ${amp} ${bias} 0 0.5`, `r ${x} 200 ${x} 296 0 1000`, `g ${x} 296 ${x} 312 0 0`];
+  const scope = (flags, more = '1') => `o 0 16 0 ${flags} 20 0.1 0 ${more}`;
+  const load = (lines) => `I.load(${JSON.stringify(lines)}); C.setSimRunning(false); await I.frame();`;
+  // the average of a column of the first source, from the time of its row
+  const sine = (t) => 5 * Math.sin(2 * Math.PI * 160 * (t + STEP / 2));
+  const right = (rows) => rows.length > 0 && rows.every((r, i) => Math.abs(r[1] - sine(r[0])) < .03 && r[2] <= r[1] && r[1] <= r[3] && (!i || Math.abs(r[0] - rows[i - 1][0] - STEP) < 1e-9));
+
+  // two traces, a partly filled scope: rows for the columns with samples only
+  await E(`${load([...source(200, 160, 5, 0), ...source(300, 320, 1, 10), scope(VOLT, '2 3 0')])} I.steps(1600); await I.frame();`);
+  const few = await save('csv'), fewT = table(few);
+  ck('csvFile', few.count === 1 && /^scope-\d{8}-\d{6}\.csv$/.test(few.name || '') && few.type.startsWith('text/csv') && few.bom, { ...few, text: undefined });
+  ck('csvPartlyFilled', Math.abs(fewT.rows.length - 100) <= 1 && Math.abs(fewT.rows[0][0]) < 1e-5 && right(fewT.rows), [fewT.rows.length, fewT.rows.slice(0, 3)]);
+  // (the elements differ in nothing but the place, so the second name has a number)
+  ck('csvNames', fewT.head.split('","').length === 6 && /^time \(s\),"/.test(fewT.head) && / \(V\) average"/.test(fewT.head) && / \(V\) #2 average"/.test(fewT.head), fewT.head);
+  await E('I.steps(20000); await I.frame();');
+  const full = await save('csv'), fullT = table(full);
+  ck('csvRight', fullT.rows.length === full.rect.width && right(fullT.rows), [fullT.rows.length, full.rect, fullT.rows.slice(0, 3)]);
+  ck('csvSecondTrace', fullT.rows.every((r) => r.length === 7 && r[4] > 8.9 && r[4] < 11.1), fullT.rows.slice(0, 2));
+  ck('csvShortTimes', (full.text || '').split('\r\n').slice(1, -1).every((l) => l.split(',')[0].length <= 9), fullT.rows.slice(0, 3));
+
+  // pictures; the state of the scope and of the circuit stays
+  const still = 'await I.frame(); return [C.exportCircuit(), document.title, JSON.stringify(["scale", "selectedPlot", "gridStepX", "gridStepY", "maxValue", "minValue"].map((f) => I.field(I.scope(), f))), I.call(I.field(I.call(C.getElements()[0], "getCircuitDocument"), "undoManager"), "getUndoDepth")];';
+  const away = async () => { await mouse('mouseMoved', 400, 150); await sleep(100); };
+  await away();
+  const s0 = await E(still);
+  const png = await save('png');
+  ck('png', png.type === 'image/png' && /^scope-.*\.png$/.test(png.name) && png.width === 2 * png.rect.width && png.height === 2 * png.rect.height, png);
+  const svg = await save('svg'), svg2 = await save('svg');
+  await away();
+  const s1 = await E(still);
+  ck('nothingChanged', JSON.stringify(s0) === JSON.stringify(s1) && !/^\*/.test(s1[1]), [s0, s1]);
+  ck('svg', svg.type && svg.type.startsWith('image/svg+xml') && /^<svg/.test(svg.text) && svg.text.includes(`width="${svg.rect.width}"`) && (svg.text.match(/<path/g) || []).length > 50, { ...svg, text: (svg.text || '').slice(0, 300) });
+  const plain = (t) => (t || '').replace(/(id="|url\(#)\w+/g, '$1'); // the names of the clips are random
+  ck('svgTwice', plain(svg.text) === plain(svg2.text), 'two pictures of one state differ');
+  // the settings wheel stands at 18, height - 18; the lines of the cursor have the colour of a selection
+  ck('noPointerMarks', !/#00ffff/i.test(svg.text) && !svg.text.includes(`translate(18,${svg.rect.height - 18})`), (svg.text || '').match(/.{0,80}(#00ffff|translate\(18,).{0,80}/i));
+
+  // the frame a trigger holds while the ring goes on
+  await E(`${load([...source(200, 160, 5, 0), scope(VOLT | (1 << 22), '1 1 2 0 0 0 0.25 0')])} I.steps(20000); await I.frame(); I.open(0); I.type({ 0: '1' }); I.press('OK'); I.steps(20000); await I.frame();`);
+  const heldT = table(await save('csv'));
+  ck('csvHeldFrame', heldT.rows.length > 100 && right(heldT.rows) && heldT.rows[heldT.rows.length - 1][0] < .12, [heldT.rows.length, heldT.rows.slice(0, 2)]);
+
+  // only the spectrum is shown: the traces it can show
+  await E(`${load([...source(200, 160, 5, 0), scope(1024 | 4096, '1')])} I.steps(20000); await I.frame();`);
+  const specT = table(await save('csv'));
+  ck('csvSpectrum', specT.rows.length > 100 && right(specT.rows), specT.rows.slice(0, 2));
+
+  // an X/Y scope and one in the circuit
+  await E(`${load([...source(200, 160, 5, 0), ...source(300, 320, 1, 10), scope(VOLT | 64, '2 3 0')])} I.steps(5000); await I.frame();`);
+  const xy = await save('png'), xySvg = await save('svg');
+  ck('pictureXY', xy.width === 2 * xy.rect.width && (xy.colours['333'] || 0) > 300 && /<image|<path/.test(xySvg.text || ''), [xy.colours, (xySvg.text || '').slice(0, 200)]);
+  await E(`I.load(${JSON.stringify([...source(200, 160, 5, 0), '403 320 100 520 220 0 0_16_0_4098_20_0.1_0_1'])}); C.setSimRunning(false); await I.frame(); I.steps(20000); await I.frame();`);
+  const inner = table(await save('csv', true)), innerPng = await save('png', true);
+  ck('inCircuit', right(inner.rows) && innerPng.width === 2 * innerPng.rect.width && Object.keys(innerPng.colours).length > 1, [inner.rows.length, innerPng]);
+
+  // the times of the rows where columns are lost or stale: read from the scope itself, no menu
+  const rows = (then) => `(() => { const l = I.call(I.scope(), 'getTracesAsCsv').trim().split('\\r\\n').slice(1).map((r) => r.split(',').map(Number)); return ${then}; })()`;
+  const TRIG = 1 << 22, far = 'l.filter((r) => Math.abs(r[1] - 5 * Math.sin(2 * Math.PI * 160 * (r[0] + STEP / 2))) > .1).length';
+  // the X/Y figure of a scope that had a trigger
+  const xyTrig = await E(`const STEP = ${STEP}, r = []; ${load([...source(200, 160, 5, 0), scope(VOLT | 1 | TRIG, '2 0 3 1 0 0 0 0 0.25 0')])} I.steps(20000); await I.frame(); I.call(I.scope(), 'handleMenu', 'plotxy', true);
+    for (let i = 0; i < 3; i++) { I.steps(8000); await I.frame(); r.push(${rows(`[l.length, ${far}, l[l.length - 1][0] <= C.getTime()]`)}); } return r;`);
+  ck('timesXYAfterTrigger', Array.isArray(xyTrig) && xyTrig.every(([n, bad, past]) => n > 100 && bad === 0 && past), xyTrig);
+  // a trigger event that grows older than the ring: 10 Hz square, its edge at 0.1 s
+  const edge = await E(`const r = []; for (const mode of [0, 1, 2]) { ${load(['R 200 200 168 200 0 2 10 2.5 2.5 0 0.5', ...source(200, 160, 5, 0).slice(1), `o 0 4 0 ${VOLT | TRIG} 20 0.1 0 1 1 MODE 0 1 0 0.25 0`]).replace('MODE', '" + mode + "')}
+    I.steps(20000); await I.frame(); for (let i = 0; i < 22; i++) { I.steps(400); await I.frame(); r.push(${rows(`[mode, +C.getTime().toFixed(4), l.length, l.filter((r) => { const p = (r[0] * 10) % 1; return Math.min(p, 1 - p, Math.abs(p - .5)) > .001 && Math.abs(r[1] - (p < .5 ? 5 : 0)) > .1; }).length, l.length ? l[l.length - 1][0] <= C.getTime() : true, l.some((r, j) => j && l[j - 1][1] < 1 && r[1] > 4)]`)}); } } return r;`);
+  ck('timesOldTrigger', Array.isArray(edge) && edge.length === 66 && edge.every(([, , , bad, past]) => bad === 0 && past), Array.isArray(edge) ? edge.filter(([, , , bad, past]) => bad || !past) : edge);
+  // a frame held in the modes Normal and Single, whole 862 columns after the edge, keeps all its columns
+  ck('heldFrameWhole', Array.isArray(edge) && edge.slice(22).filter(([, t]) => t > .1175).every(([, , n, , , has]) => n > 1000 && has), Array.isArray(edge) ? edge.slice(22) : edge);
+  // Remove Plot on an event whose first columns the ring has lost: what is left of it stays held
+  const less = await E(`${load(['R 200 200 168 200 0 2 10 2.5 2.5 0 0.5', ...source(200, 160, 5, 0).slice(1), `o 0 4 0 ${VOLT | 1 | TRIG} 20 0.1 0 2 0 3 1 1 0 1 0 0.25 0`])} I.steps(20000); await I.frame(); for (let i = 0; i < 18; i++) { I.steps(400); await I.frame(); }
+    I.call(I.scope(), 'removePlot', 1); const r = []; for (let i = 0; i < 6; i++) { I.steps(1000); await I.frame(); r.push(${rows('[l.length, l.some((r, j) => j && l[j - 1][1] < 1 && r[1] > 4)]')}); } return r;`);
+  ck('heldAfterRemovePlot', Array.isArray(less) && less.every(([n, has]) => n > 800 && has), less);
+  // the value at the cursor is that of the frame shown, not of the ring behind it
+  await E(`${load(['R 200 200 168 200 0 2 10 2.5 2.5 0 0.5', ...source(200, 160, 5, 0).slice(1), `o 0 4 0 ${VOLT | TRIG} 20 0.1 0 1 1 1 0 1 0 0.25 0`])} I.steps(20000); await I.frame(); for (let i = 0; i < 30; i++) { I.steps(400); await I.frame(); }`);
+  const heldAt = await E('return I.rect(I.scope());');
+  await mouse('mouseMoved', heldAt.x + 100, heldAt.y + heldAt.height / 2); await sleep(200);
+  const under = await E(`const seen = [], P = CanvasRenderingContext2D.prototype, f = P.fillText; P.fillText = function (t) { seen.push(String(t)); return f.apply(this, arguments); }; I.steps(1); await I.frame(); P.fillText = f; return seen.filter((t) => / ?[mμn]?V$/.test(t) && !t.includes('='));`);
+  ck('cursorOnHeldFrame', Array.isArray(under) && under.length === 1 && parseFloat(under[0]) === 0, under);
+  await away();
+  const step = await E(`const STEP = 2 * ${STEP}; ${load([...source(200, 160, 5, 0), scope(VOLT)])} I.steps(20000); await I.frame(); const r = []; for (const atOnce of [true, false]) { C.setMaxTimeStep(5e-6); if (!atOnce) { await I.frame(); I.steps(4000); await I.frame(); }
+    C.setMaxTimeStep(1e-5); if (!atOnce) await I.frame(); I.steps(1600); await I.frame(); r.push(${rows(`[l.length, l.filter((r) => Math.abs(r[1] - 5 * Math.sin(2 * Math.PI * 160 * (r[0] + STEP / 2))) > .1).length]`)}); } return r;`);
+  ck('timesAfterStepChange', Array.isArray(step) && step.every(([n, bad]) => Math.abs(n - 100) <= 2 && bad === 0), step);
+  // AC coupling settles in a run no frame has seen
+  const acRun = await E(`I.load(${JSON.stringify([...source(200, 160, 5, 0), scope(VOLT | (1 << 18), '1 1')])}); C.setSimRunning(false); I.steps(20000); await I.frame(); I.steps(1); return ${rows('l.slice(-390).reduce((a, r) => a + r[1], 0) / 390')};`);
+  ck('acBeforeFirstFrame', Math.abs(acRun) < .06, acRun);
+  // the only trace has the label of the scope, or the text of its element in the language of the program
+  const label = await E(`${load([...source(200, 160, 5, 0), 'w 200 296 264 296 0', scope(VOLT, '1 0 My_label')])} const a = I.call(I.scope(), 'getTracesAsCsv').split('\\r\\n')[0]; I.call(I.scope(), 'setText', null); return [a, I.call(I.scope(), 'getScopeLabelOrText'), I.call(I.scope(), 'getTracesAsCsv').split('\\r\\n')[0]];`);
+  ck('csvLabel', Array.isArray(label) && label[1].length > 0 && label[2].includes(`"${label[1]} (V) average"`), label);
+
+  ck('noExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark, exMark + 3));
+  await E('I.restore(); delete window.__I;');
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  [png, xy, innerPng].forEach((f, i) => { if (f.data) fs.writeFileSync(path.join(OUT_DIR, `scope_export_${i}.png`), Buffer.from(f.data, 'base64')); delete f.data; });
+  fs.writeFileSync(path.join(OUT_DIR, 'scope_export.svg'), svg.text || '');
+  fs.writeFileSync(path.join(OUT_DIR, 'scope_export.json'), JSON.stringify(out, null, 2));
+  report('SCP.scope_export', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- scope_readings
 // scope_readings: the readings of a scope describe one trace over its whole periods, the spectrum has no
 // false low frequencies, AC coupling starts settled, relays and SCRs have a current (SP_SCP_02_01, 02_04, 02_05).
@@ -13387,7 +13530,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -13432,7 +13575,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

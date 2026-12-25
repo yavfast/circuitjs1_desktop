@@ -138,9 +138,11 @@ Render (per frame)
 - `ScopePlot`: `reset/timeStep/setAcCoupled/applyManualScale/assignColor/startIndex(w)`.
 - `ScopeCheckBox`: field `menuCmd`.
 - `ScopePopupMenu`: `doScopePopupChecks(floating, canstack, cancombine, canunstack, scope)`.
+- `ScopeExport`: `add(name, columns)/toCsv()`; the menu saves the traces and the picture of a scope ([SP_SCP_02_10](./scope-visualization.sp.md#SP_SCP_02_10)).
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-25 | §4.2: export of a scope as CSV, PNG and SVG. |

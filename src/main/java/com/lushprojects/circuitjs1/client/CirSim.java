@@ -662,6 +662,31 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 		}
     }-*/;
 
+    /** Offers a text as a file to save; the desktop program asks where. */
+    static native void downloadFile(String fileName, String type, String text) /*-{
+		@com.lushprojects.circuitjs1.client.CirSim::downloadBlob(Ljava/lang/String;Lcom/google/gwt/core/client/JavaScriptObject;)(
+			fileName, new Blob([text], {type: type + ';charset=utf-8'}));
+    }-*/;
+
+    /** Offers the picture of a canvas as a PNG file to save. */
+    static native void downloadImage(String fileName, CanvasElement canvas) /*-{
+		canvas.toBlob(function(blob) {
+			@com.lushprojects.circuitjs1.client.CirSim::downloadBlob(Ljava/lang/String;Lcom/google/gwt/core/client/JavaScriptObject;)(fileName, blob);
+		}, 'image/png');
+    }-*/;
+
+    private static native void downloadBlob(String fileName, JavaScriptObject blob) /*-{
+		var url = $wnd.URL.createObjectURL(blob);
+		var link = $doc.createElement('a');
+		link.href = url;
+		link.download = fileName;
+		link.style.display = 'none';
+		$doc.body.appendChild(link);
+		link.click();
+		$doc.body.removeChild(link);
+		$wnd.URL.revokeObjectURL(url);
+    }-*/;
+
     // JSInterface
     static void electronSaveAsCallback(String s) {
         s = s.substring(s.lastIndexOf('/') + 1);

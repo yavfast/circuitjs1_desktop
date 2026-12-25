@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [scope-export](task_20261225_205853_scope-export.md) | review | done | main | 2026-12-25 |
 | [scope-buffers](task_20261225_205000_scope-buffers.md) | review | done | main | 2026-12-25 |
 | [scr-triac-v2](task_20261225_202000_scr-triac-v2.md) | review | done | main | 2026-12-25 |
 | [E_EAD](task_E_EAD.md) | specification | in-progress | main | 2026-12-24 |

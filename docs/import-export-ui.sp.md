@@ -27,6 +27,8 @@
 | `ExportAsUrlDialog` | `https://www.falstad.com/circuit/circuitjs.html?ctz=<LZ>` | TextArea 400×300 + OK + Copy + optional Short URL | `ActionManager.dumpCircuit()` + `LZString.compressToEncodedURIComponent` | `copyToClipboard()`, `compress(String)`, `shortrelay.php` via GWT `RequestBuilder` | `ExportAsUrlDialog.java:91-150` |
 | `ExportAsImageDialog` | PNG (`CAC_IMAGE`) or SVG (`CAC_SVG`) | Anchor Download="circuit-yyyyMMdd-HHmm.{png,svg}" | `CircuitRenderer.getCircuitAsCanvas(type)` (PNG) / `getCircuitAsSVG()` (SVG) | `b64encode(String)` (Unicode-safe btoa) | `ExportAsImageDialog.java:44-75` |
 
+The data and the picture of one scope are saved from its own menu, without a dialog: [SP_SCP_02_10](./scope-visualization.sp.md#SP_SCP_02_10).
+
 ### 01_02. Import-dialog catalog  {#SP_IEU_01_02}
 
 | Dialog | Acquisition channel | Data sink | JSNI bridges | File:lines |

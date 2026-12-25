@@ -35,6 +35,7 @@ Key fields: `scopePointCount` (pow2, default 128; grown to `nextPow2(rect.width)
 | minValues[], maxValues[], sampleValues[] | double[scopePointCount] | Ring buffer: extremes and last sample of each column. |
 | meanValues[], squareValues[] | double[scopePointCount] | Average of the value and of its square over the time of each column. |
 | filled | int | Columns with samples, the present one included. |
+| head | int | Number of the present column since the last reset; `ptr` is its place in the ring. |
 | ptr | int | Write head; masked on advance. |
 | scopePlotSpeed | int | Sim-steps per pixel column. |
 | acAlpha | double | High-pass coefficient (`1 − 1/(1.15·speed·spc)`). |
@@ -130,6 +131,7 @@ The input of the FFT is `meanValues` of the first visible plot. The average over
 - Traces, history, grid lines, the zero mark and the dot of the cursor are at the pixel nearest to the value. The dot is not drawn when the value is outside the scope.
 - "Show Scale" always shows the time per division. With an automatic scale the vertical one is shown when all visible traces have one unit; traces of different units have no common grid.
 - No trace is selected while the splitter above the scopes is dragged.
+- The value at the cursor is that of the column shown, also in a frame held by the trigger; over an empty part of a trace there is none.
 
 ### 02_09. Default settings  {#SP_SCP_02_09}
 
@@ -137,9 +139,19 @@ The input of the FFT is `meanValues` of the first visible plot. The average over
 - A new scope takes them, also one added with a chosen value; the scale and position of a trace only with a manual scale, and never the X/Y mode.
 - A scope read from a file (text or JSON) does **not** depend on them: what the file leaves out has the value of the program. The scopes made by "Separate" have the settings of the one they come from.
 
+### 02_10. Export of a scope  {#SP_SCP_02_10}
+
+The menu of a scope, docked or in the circuit, saves what it shows as a file: Export As CSV, Export As Image (PNG), Export As SVG. The file is named `scope-yyyyMMdd-HHmmss`; the browser downloads it, the desktop program asks where to save it. An export is no history step and does not mark the circuit as changed; the scope looks the same after it.
+
+- **CSV** (`ScopeExport`). UTF-8 with a byte order mark, commas, a point in numbers. One row for each pixel column that holds samples, of the frame held by the trigger, else of the ring. The first field is the simulated time in seconds at which the column begins (`Columns.startTime`, `step`), rounded to a ten-thousandth of a column. Three fields follow for each visible trace: average, min and max over the column. The name of a trace is the text of its element in a scope, or the label of the scope when it has only this trace, with the unit; a repeated name gets a number. A trace without samples in a column has empty fields. When only the spectrum is shown, the rows hold all traces of the scope, not the spectrum. An X/Y scope gives the two values over time.
+- **Picture.** The scope in the colours of the screen, on black, or on white with Printable (an X/Y figure keeps its own background). It has no settings wheel, no cursor and no marks of the pointer, and no trace is selected. PNG has twice the size of the scope, SVG its size. The drawing is an offscreen one ([SP_AGA_02_08](./agent-api.sp.md#SP_AGA_02_08)): scale, time base and trigger stay as they are. The figure of an X/Y scope is a raster image in the SVG too.
+
 ## 03. Validation Rules  {#SP_SCP_03}
 
-- `scopePointCount` is always a power of two.
+- `scopePointCount` is always a power of two; 512 before the first layout.
+- All columns of a ring have one length. After a change of the time step the scope starts anew: with the next frame, or with the next step when that comes first.
+- Columns are numbered from the last reset on (`ScopePlot.head`). A column the ring has overwritten counts as empty: a trigger event that is almost a ring old is shown, and exported, without the columns before it that are gone. A frame held by the trigger is not taken again once columns of it are gone, and stays when a trace is removed.
+- An X/Y scope and a spectrum do not use the time base of a trigger.
 - `ptr < scopePointCount` always holds post-advance (mask enforces).
 - `scopes.length == 20` invariant.
 - `triggerEnabled` implies `!showFFT && !plot2d && !plotXY`.
@@ -197,3 +209,6 @@ Trigger lifecycle:
 | 2026-12-24 | §02_04–02_06 new: readings of one trace over whole periods, the spectrum from column averages, currents of SCRs and relays. §02_01: column averages, `filled`, AC coupling that starts settled. |
 | 2026-12-24 | §02_07–02_09 new: the scale and the picture of X/Y scopes, positions to the nearest pixel, "Show Scale" with several units, all settings in "Save as Default". |
 | 2026-12-25 | §05_03: a scope read from a text line has its buffers at once. |
+| 2026-12-25 | §03: columns of one length, numbered columns, no trigger time base for X/Y. |
+| 2026-12-25 | §02_08: the value at the cursor. |
+| 2026-12-25 | §02_10 new: a scope is saved as CSV, PNG or SVG from its menu. |

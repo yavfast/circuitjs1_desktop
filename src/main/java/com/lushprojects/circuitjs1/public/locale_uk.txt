@@ -1189,6 +1189,7 @@
 "Editing disabled.  Re-enable from the Options menu."="Редагування відключено.  Повторно увімкніть в меню 'Опції'."
 "Exception in stampCircuit()"="Виняток в stampCircuit()"
 "Export As SVG..."="Експорт у SVG..."
+"Export As CSV..."="Експорт у CSV..."
 "Export as Image"="Експорт у зображення"
 "Export as Local File"="Експорт у файл"
 "File Error Response"="Помилка файлу"

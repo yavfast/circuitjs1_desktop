@@ -49,6 +49,9 @@ public class ScopePopupMenu {
         m.addItem(combineItem = new CheckboxAlignedMenuItem(Locale.LS("Combine"), new MyCommand("scopepop", "combine")));
         m.addItem(removePlotItem = new CheckboxAlignedMenuItem(Locale.LS("Remove Plot"), new MyCommand("scopepop", "removeplot")));
         m.addItem(resetItem = new CheckboxAlignedMenuItem(Locale.LS("Reset"), new MyCommand("scopepop", "reset")));
+        m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Export As CSV..."), new MyCommand("scopepop", "scopecsv")));
+        m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Export As Image..."), new MyCommand("scopepop", "scopepng")));
+        m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Export As SVG..."), new MyCommand("scopepop", "scopesvg")));
         m.addItem(propertiesItem = new CheckboxAlignedMenuItem(Locale.LS("Properties..."), new MyCommand("scopepop", "properties")));
     }
 

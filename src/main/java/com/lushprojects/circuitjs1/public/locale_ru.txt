@@ -1175,6 +1175,7 @@
 "Editing disabled.  Re-enable from the Options menu."="Редактирование отключено.  Повторно включите в меню 'Опции'."
 "Exception in stampCircuit()"="Исключение в stampCircuit()"
 "Export As SVG..."="Экспорт в SVG..."
+"Export As CSV..."="Экспорт в CSV..."
 "Export as Image"="Экспорт в изображение"
 "Export as Local File"="Экспорт в файл"
 "File Error Response"="Ошибка файла"
