@@ -31,6 +31,8 @@ import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.PopupPanel;
 import com.google.gwt.user.client.ui.VerticalPanel;
 import com.lushprojects.circuitjs1.client.CirSim;
+import com.lushprojects.circuitjs1.client.CircuitEditor;
+import com.lushprojects.circuitjs1.client.UndoManager;
 import com.lushprojects.circuitjs1.client.element.CapacitorElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.InductorElm;
@@ -54,6 +56,8 @@ public class ScrollValuePopup extends PopupPanel implements MouseOutHandler, Mou
     String name;
     EditInfo inf;
     CirSim sim;
+    private final CircuitEditor editor;
+    private final UndoManager.EditStep step = new UndoManager.EditStep();
 
 
     public ScrollValuePopup(final int x, final int y, double dy, CircuitElm e, CirSim s) {
@@ -61,7 +65,7 @@ public class ScrollValuePopup extends PopupPanel implements MouseOutHandler, Mou
         myElm = e;
         deltaY = 0;
         sim = s;
-        sim.getActiveDocument().circuitEditor.pushUndo();
+        editor = sim.getActiveDocument().circuitEditor;
         vp = new VerticalPanel();
         setWidget(vp);
         setupValues();
@@ -161,6 +165,7 @@ public class ScrollValuePopup extends PopupPanel implements MouseOutHandler, Mou
     public void close(boolean keepChanges) {
         if (!keepChanges) {
             setElmValue(currentidx);
+            editor.dropStep(step);
         } else {
             setElmValue();
         }
@@ -207,7 +212,7 @@ public class ScrollValuePopup extends PopupPanel implements MouseOutHandler, Mou
         if (i != lastidx) {
             lastidx = i;
             inf.value = values[i];
-            myElm.setEditValue(0, inf);
+            editor.edit(step, () -> myElm.setEditValue(0, inf));
             sim.needAnalyze();
         }
     }

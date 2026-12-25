@@ -168,6 +168,36 @@ Purpose: an undo or a redo goes on from the moment of its entry. The dump has th
 
 Decision (2026-12-25): a file and the clipboard do not get the time. A file opens as a circuit at zero, as in the original program; its sources start at their phase at zero, and a circuit saved in the middle of a period settles again. The step of an undo is different: the person sees the same circuit go on.
 
+### 02_07. Steps beside a gesture  {#SP_UND_02_07}
+
+Purpose: every edit is a history step and sets the modified mark; an action that changes nothing does neither.
+
+    FUNCTION edit(step, action):               -- CircuitEditor.edit adds the modified mark when it returns true
+        IF agent origin OR inside another edit(): action(); RETURN false
+        cancelAgentRun(); resolveTentativePush()
+        before = new UndoItem(); action()      -- also when action throws, then the rest:
+        changed = NOT before.sameContent(new UndoItem())
+        IF changed AND NOT isNewest(step): push before as in §02_01; step.entry = undoStack.last()
+        RETURN changed
+
+- The two states are taken right before and right after the action. A running simulation changes the text of the circuit as well, but not in between.
+- `isNewest(step)`: its entry is on top of the undo stack, there is nothing to redo and no agent transaction is open. Later actions of the same `EditStep` then belong to it.
+
+| Edit | One step is |
+|------|-------------|
+| Properties, Sliders, Other Options, Scope Properties, Edit Subcircuit Pin Layout | everything done in the dialog until it closes. Cancel, or OK without a change: none |
+| Bar of a slider, bar of the time step (`BarStep`) | a drag; clicks and wheel notches less than a second apart |
+| Values offered by the wheel over a resistor, capacitor or inductor | what is chosen until the list closes; a right click takes it back, and the step goes |
+| Stack All, Unstack All, Combine All, Separate All | the command |
+| File of an audio or data input | the choice of the file (it is read later: `CircuitEditor.pushLateEdit`) |
+
+No step and no modified mark:
+
+- A click on a switch: it operates the circuit, as the running simulation does. The next Undo of an edit takes it back too. It does set the modified mark, since a save writes it.
+- The view: zoom, the time per division of a scope by the wheel, the display items of the Options menu, the bars of simulation speed, current speed and power brightness. Looking at a circuit must not ask to save it.
+
+Decision (2026-12-25): the dialogs pushed the state when they opened, so a cancelled one left an empty step; sliders, the time step and Scope Properties pushed nothing, so Undo took their change back together with the edit before.
+
 ## 03. Validation Rules  {#SP_UND_03}
 
 - `pushUndo` never pushes on an empty circuit during boot before `resetAndSeedFromCurrentCircuit`.
@@ -217,6 +247,8 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 | Switch click | toggle, or press and release of a momentary switch | no entry; a drag that starts on the switch is one entry |
 | Key while the button is held | Ctrl+Z or Delete while drawing an element | the element placed at mouse-up has its own entry |
 | doUndo / doRedo with an empty stack | Ctrl+Z | nothing changes, the modified mark included |
+| Dialog cancelled or closed without a change | circuit running | no entry, redo kept, not modified |
+| Checkbox in a dialog, then Cancel | the row acted at once | one entry, modified |
 | Undo of a non-visible document | agent undo via `DocumentScope` | restores the manager's own document, never the visible tab |
 | Undo while a source with a waveform runs | edit, run, Ctrl+Z | time and voltages of the entry; the circuit goes on as it would have without the edit |
 | Transformer endpoints | undo after editing an axis-aligned transformer | endpoints the text reload rewrote are re-applied |
@@ -234,4 +266,5 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 | 2026-10-02 | PL_AGA Phase 10 propagate: UndoItem fields (viewTransform, elementIds, openMarks, endpoints, labels) and invariants; manager state (transaction, tentative, gestureActive, 150 cap); pushUndo / gesture / doUndo / undo(n) / loadUndoItem pseudo-code; seed seals first; agent-transaction transitions (ref SP_AGA_04_01); edge cases (conditional two entries, own document, transformer endpoints, ids_regenerated, load rollback). |
 | 2026-12-24 | §01_02, §02_01, §04, §05_03: a gesture gives one entry, and only when it changed something (`noteGestureChange`); the push at mouse-up removed; `doUndo`/`doRedo` report whether they did anything. |
 | 2026-12-24 | §02_05 added: which steps restore the view; §01 `viewStep`, `contentLifetime`; §02_02, §05_03 follow. |
+| 2026-12-25 | §02_07 added: dialogs, sliders, the time step and scope properties are steps when they change something; §05_03 follows. |
 | 2026-12-25 | §02_06 added: an entry keeps the time of the circuit and the phases of its sources; §01_01, §02_02, §05_03 follow. |

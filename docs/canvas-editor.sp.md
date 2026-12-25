@@ -90,7 +90,7 @@ Processing logic:
 
 ### 02_02. pushUndo  {#SP_EDI_02_02}
 
-Forwards to `undoManager.pushUndo()`. Every mutating edit path must call this *before* mutating `simulator().elmList`. See [SP_UND_02_01](./commands-undo.sp.md#SP_UND_02_01). A mouse gesture uses `pushUndoForGesture` and `noteGestureChange` instead. Every such path also sets the modified mark (`setUnsavedChanges(true)`), the flips, the wire split and the scope commands included.
+Forwards to `undoManager.pushUndo()`. Every mutating edit path must call this *before* mutating `simulator().elmList`. See [SP_UND_02_01](./commands-undo.sp.md#SP_UND_02_01). A mouse gesture uses `pushUndoForGesture` and `noteGestureChange` instead, a dialog or a bar `edit(step, action)` ([SP_UND_02_07](./commands-undo.sp.md#SP_UND_02_07)). Every such path also sets the modified mark (`setUnsavedChanges(true)`), the flips, the wire split and the scope commands included.
 
 ### 02_03. doPaste(text)  {#SP_EDI_02_03}
 

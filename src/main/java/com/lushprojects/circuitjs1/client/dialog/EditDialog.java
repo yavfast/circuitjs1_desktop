@@ -40,6 +40,7 @@ import com.lushprojects.circuitjs1.client.Adjustable;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.SimulationContextAware;
+import com.lushprojects.circuitjs1.client.UndoManager;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 import com.lushprojects.circuitjs1.client.util.UnitValues;
@@ -59,6 +60,8 @@ public class EditDialog extends Dialog {
     static NumberFormat noCommaFormat = NumberFormat.getFormat("####.##########");
     /** The document the dialog was opened in; another tab may be visible when it is applied. */
     private final CircuitDocument document;
+    /** What the dialog changes is one history step. */
+    private final UndoManager.EditStep step = new UndoManager.EditStep();
 
     public EditDialog(Editable ce, CirSim f) {
 //		super(f, "Edit Component", false);
@@ -337,7 +340,6 @@ public class EditDialog extends Dialog {
                     adj.setSliderValue(ei.value);
             }
         }
-        cframe.setUnsavedChanges(true);
         cframe.needAnalyze();
         return problems;
     }
@@ -356,7 +358,7 @@ public class EditDialog extends Dialog {
     }
 
     private void inDocument(Runnable edit) {
-        inDocument(cframe, document, edit);
+        inDocument(cframe, document, () -> document.circuitEditor.edit(step, edit));
     }
 
     public void itemStateChanged(GwtEvent<?> e) {

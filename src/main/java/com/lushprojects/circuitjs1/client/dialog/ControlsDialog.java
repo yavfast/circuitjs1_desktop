@@ -4,6 +4,7 @@ import com.google.gwt.user.client.Command;
 import com.google.gwt.user.client.ui.HasHorizontalAlignment;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.VerticalPanel;
+import com.lushprojects.circuitjs1.client.BarStep;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.Scrollbar;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
@@ -29,6 +30,7 @@ public class ControlsDialog extends Dialog {
     private static final int TIME_STEP_RANGE = TIME_STEP_VALUES.length - 1;  // 21
     
     public Label timeStepLabel;
+    private final BarStep timeStepStep = new BarStep();
 
     public ControlsDialog(CirSim cs) {
         super(false, false); // autoHide, modal
@@ -46,8 +48,10 @@ public class ControlsDialog extends Dialog {
                     public void execute() {
                         double ts = positionToTimeStep(cirSim.timeStepBar.getValue());
                         boolean changed = ts != cirSim.getActiveDocument().simulator.maxTimeStep;
-                        cirSim.getActiveDocument().simulator.maxTimeStep = ts;
-                        cirSim.getActiveDocument().simulator.timeStep = ts;
+                        timeStepStep.run(cirSim.getActiveDocument().circuitEditor, cirSim.timeStepBar, () -> {
+                            cirSim.getActiveDocument().simulator.maxTimeStep = ts;
+                            cirSim.getActiveDocument().simulator.timeStep = ts;
+                        });
                         updateTimeStepLabel();
                         cirSim.needAnalyze();
                         if (changed) {

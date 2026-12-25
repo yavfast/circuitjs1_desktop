@@ -1166,7 +1166,7 @@ Transition rules:
 **Agent calls while busy.** Served or rejected (`busy`) as the contract class table of [§02](#SP_AGA_02) states.
 
 **Cancel requests.** These raise a cancel request before they take effect:
-- a user edit (any press on the circuit counts, also when it changes nothing, except a press that toggles a latching switch, on the scope splitter or on a scope's settings wheel; a slider change counts), user undo/redo, or a user run/stop/reset of the busy document, also through the legacy `CircuitJS1` scripting calls (`stepSimulation`, `resetSimulation`, `setSimRunning`);
+- a user edit (any press on the circuit counts, also when it changes nothing, except a press that toggles a latching switch, on the scope splitter or on a scope's settings wheel; a slider change counts, and so do Apply, OK and a changed row of a dialog that edits the circuit and the closing of Scope Properties, also when nothing changed), user undo/redo, or a user run/stop/reset of the busy document, also through the legacy `CircuitJS1` scripting calls (`stepSimulation`, `resetSimulation`, `setSimRunning`);
 - `closeDocument(discardChanges: true)`;
 - closing the tab.
 

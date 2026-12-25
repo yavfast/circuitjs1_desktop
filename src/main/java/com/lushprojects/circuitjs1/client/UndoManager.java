@@ -288,6 +288,62 @@ public class UndoManager extends BaseCirSimDelegate {
     }
 
     /**
+     * The history step of an edit made in several actions: a dialog, a slider. The first action that
+     * changes the circuit pushes the step, the later ones belong to it ({@link UndoManager#edit}).
+     */
+    public static class EditStep {
+        private UndoItem entry;
+    }
+
+    /** True while an action of {@link #edit} runs. */
+    private boolean editing;
+
+    /**
+     * [SP_UND_02_07] Runs an action that may change the circuit and pushes the state before it when it
+     * did. The circuit is compared right before and after the action: a running simulation changes
+     * the text too, but not in between.
+     *
+     * @return true when the action changed the circuit
+     */
+    boolean edit(EditStep step, Runnable action) {
+        CircuitDocument document = getActiveDocument();
+        if (editing || (document != null && document.isAgentOrigin())) {
+            action.run();
+            return false;
+        }
+        cancelAgentRun();
+        resolveTentativePush();
+        gestureInterrupted = gestureActive;
+        UndoItem before = new UndoItem();
+        boolean changed = false;
+        editing = true;
+        try {
+            action.run();
+        } finally {
+            editing = false;
+            changed = !before.sameContent(new UndoItem());
+            if (changed && !isNewest(step)) {
+                pushUserEntry(before);
+                step.entry = undoStack.lastElement();
+            }
+        }
+        return changed;
+    }
+
+    /** True when what follows still belongs to {@code step}: nothing was edited or undone after it. */
+    boolean isNewest(EditStep step) {
+        return step.entry != null && !transactionOpen && redoStack.isEmpty() && !undoStack.isEmpty()
+                && undoStack.lastElement() == step.entry;
+    }
+
+    /** The edit was taken back by its own Cancel: its step goes. */
+    void dropStep(EditStep step) {
+        if (isNewest(step)) {
+            undoStack.remove(undoStack.size() - 1);
+        }
+    }
+
+    /**
      * [SP_AGA_04_02] Cancel request of a user action: an agent run that owns this undo manager's
      * document ends (reason {@code cancelled}) before the action takes effect.
      */

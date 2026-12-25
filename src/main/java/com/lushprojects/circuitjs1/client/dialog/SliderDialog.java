@@ -39,6 +39,8 @@ import com.lushprojects.circuitjs1.client.AdjustableManager;
 import com.lushprojects.circuitjs1.client.Checkbox;
 import com.lushprojects.circuitjs1.client.Choice;
 import com.lushprojects.circuitjs1.client.CirSim;
+import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.UndoManager;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
@@ -197,7 +199,6 @@ public class SliderDialog extends Dialog {
                 CirSim.console(e.toString());
             }
         }
-        sim.setUnsavedChanges(true);
         return showProblems(problems);
     }
 
@@ -220,8 +221,12 @@ public class SliderDialog extends Dialog {
         inDocument(super::enterPressed);
     }
 
+    /** What the dialog changes is one history step. */
+    private final UndoManager.EditStep step = new UndoManager.EditStep();
+
     private void inDocument(Runnable edit) {
-        inDocument(sim, elm.getCircuitDocument(), edit);
+        CircuitDocument document = elm.getCircuitDocument();
+        inDocument(sim, document, () -> document.circuitEditor.edit(step, edit));
     }
 
     public void itemStateChanged(GwtEvent<?> e) {

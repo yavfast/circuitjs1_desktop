@@ -70,6 +70,8 @@ public class Scrollbar extends Composite implements
     int max;
     int val;
     boolean dragging = false;
+    /** Counts the drags of the thumb: tells a drag from the one before. */
+    int dragCount;
     boolean enabled = true;
     Command command = null;
     CircuitElm attachedElm = null;
@@ -199,6 +201,7 @@ public class Scrollbar extends Composite implements
                 } else {
                     val = calcValueFromPos(x);
                     dragging = true;
+                    dragCount++;
 
                     // setCapture doesn't work on touch for some reason; touchend/touchmoved events
                     // don't get sent

@@ -55,7 +55,7 @@ Uniqueness key: `(elmIndex, editItem, sharedIndex)`.
         renderer().needsAnalysis()
         elm.setEditValue(editItem, ei)
         updateValueLabel()
-        IF changed: setUnsavedChanges(true)    -- no history step of its own
+        IF changed: setUnsavedChanges(true)    -- a history step: SP_UND_02_07
         cirSim.repaint()
 
 ### 02_02. execute (fan-out)  {#SP_ADJ_02_02}

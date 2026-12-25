@@ -26,7 +26,9 @@ import com.google.gwt.user.client.ui.TextBox;
 import com.google.gwt.user.client.ui.VerticalPanel;
 import com.google.gwt.user.client.ui.Widget;
 import com.lushprojects.circuitjs1.client.CirSim;
+import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.ColorSettings;
+import com.lushprojects.circuitjs1.client.UndoManager;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.Color;
 import com.lushprojects.circuitjs1.client.Scope;
@@ -66,6 +68,9 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
     TextBox historyDepthBox;
     Button historyCaptureButton, historyClearButton;
     Scope scope;
+    private final CircuitDocument document;
+    /** What the dialog changes is one history step. */
+    private final UndoManager.EditStep step = new UndoManager.EditStep();
     Grid grid, vScaleGrid, hScaleGrid;
     int nx, ny;
     Label scopeSpeedLabel, manualScaleLabel, vScaleList, manualScaleId, positionLabel, divisionsLabel;
@@ -96,8 +101,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
     class manualScaleTextHandler implements ValueChangeHandler<String> {
 
         public void onValueChange(ValueChangeEvent<String> event) {
-            apply();
-            updateUi();
+            edit(() -> {
+                apply();
+                updateUi();
+            });
         }
 
     }
@@ -107,21 +114,23 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         }
 
         public void onClick(ClickEvent event) {
-            double lasts, s;
-            if (!scope.isManualScale() || plotSelection > scope.visiblePlots.size())
-                return;
-            double d = getManualScaleValue();
-            if (d == 0)
-                return;
-            d = d * 0.999; // Go just below last check point
-            s = Scope.MIN_MAN_SCALE;
-            lasts = s;
-            for (int a = 0; s < d; a++) { // Iterate until we go over the target and then use the last value
+            edit(() -> {
+                double lasts, s;
+                if (!scope.isManualScale() || plotSelection > scope.visiblePlots.size())
+                    return;
+                double d = getManualScaleValue();
+                if (d == 0)
+                    return;
+                d = d * 0.999; // Go just below last check point
+                s = Scope.MIN_MAN_SCALE;
                 lasts = s;
-                s *= Scope.multa[a % 3];
-            }
-            scope.setManualScaleValue(plotSelection, lasts);
-            updateUi();
+                for (int a = 0; s < d; a++) { // Iterate until we go over the target and then use the last value
+                    lasts = s;
+                    s *= Scope.multa[a % 3];
+                }
+                scope.setManualScaleValue(plotSelection, lasts);
+                updateUi();
+            });
         }
 
     }
@@ -132,15 +141,17 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         }
 
         public void onClick(ClickEvent event) {
-            double s;
-            if (!scope.isManualScale() || plotSelection > scope.visiblePlots.size())
-                return;
-            double d = getManualScaleValue();
-            if (d == 0)
-                return;
-            s = nextHighestScale(d);
-            scope.setManualScaleValue(plotSelection, s);
-            updateUi();
+            edit(() -> {
+                double s;
+                if (!scope.isManualScale() || plotSelection > scope.visiblePlots.size())
+                    return;
+                double d = getManualScaleValue();
+                if (d == 0)
+                    return;
+                s = nextHighestScale(d);
+                scope.setManualScaleValue(plotSelection, s);
+                updateUi();
+            });
         }
 
     }
@@ -159,7 +170,9 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         if (!scope.isManualScale() || plotSelection > scope.visiblePlots.size())
             return;
         int p = positionBar.getValue();
-        scope.setPlotPosition(plotSelection, p);
+        // the bar also runs this when the dialog shows the present position
+        if (plotSelection < scope.visiblePlots.size() && scope.visiblePlots.get(plotSelection).manVPosition != p)
+            edit(() -> scope.setPlotPosition(plotSelection, p));
     }
 
     String getChannelButtonLabel(int i) {
@@ -248,6 +261,7 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         boolean displayScales = allowedHeight > 470; // We can display the scales and any one other section. So expand scales and collapse rest
         sim = asim;
         scope = s;
+        document = asim.getActiveDocument();
         Button okButton, applyButton2;
         fp = new FlowPanel();
         setWidget(fp);
@@ -264,24 +278,30 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         autoButton = new RadioButton("vMode", Locale.LS("Auto"));
         autoButton.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             public void onValueChange(ValueChangeEvent<Boolean> e) {
-                scope.setManualScale(false, false);
-                scope.setMaxScale(false);
-                updateUi();
+                edit(() -> {
+                    scope.setManualScale(false, false);
+                    scope.setMaxScale(false);
+                    updateUi();
+                });
             }
         });
         maxButton = new RadioButton("vMode", Locale.LS("Auto (Max Scale)"));
         maxButton.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             public void onValueChange(ValueChangeEvent<Boolean> e) {
-                scope.setManualScale(false, false);
-                scope.setMaxScale(true);
-                updateUi();
+                edit(() -> {
+                    scope.setManualScale(false, false);
+                    scope.setMaxScale(true);
+                    updateUi();
+                });
             }
         });
         manualButton = new RadioButton("vMode", Locale.LS("Manual"));
         manualButton.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             public void onValueChange(ValueChangeEvent<Boolean> e) {
-                scope.setManualScale(true, true);
-                updateUi();
+                edit(() -> {
+                    scope.setManualScale(true, true);
+                    updateUi();
+                });
             }
         });
         vModep.add(autoButton);
@@ -298,18 +318,22 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         dcButton = new RadioButton("acdc", Locale.LS("DC Coupled"));
         dcButton.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             public void onValueChange(ValueChangeEvent<Boolean> e) {
-                if (plotSelection < scope.visiblePlots.size())
-                    scope.visiblePlots.get(plotSelection).setAcCoupled(false);
-                updateUi();
+                edit(() -> {
+                    if (plotSelection < scope.visiblePlots.size())
+                        scope.visiblePlots.get(plotSelection).setAcCoupled(false);
+                    updateUi();
+                });
             }
         });
         vScaleGrid.setWidget(0, 0, dcButton);
         acButton = new RadioButton("acdc", Locale.LS("AC Coupled"));
         acButton.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             public void onValueChange(ValueChangeEvent<Boolean> e) {
-                if (plotSelection < scope.visiblePlots.size())
-                    scope.visiblePlots.get(plotSelection).setAcCoupled(true);
-                updateUi();
+                edit(() -> {
+                    if (plotSelection < scope.visiblePlots.size())
+                        scope.visiblePlots.get(plotSelection).setAcCoupled(true);
+                    updateUi();
+                });
             }
         });
         vScaleGrid.setWidget(0, 1, acButton);
@@ -357,14 +381,14 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         vScaleGrid.setWidget(3, 1, divisionsTextBox);
         applyButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                apply();
+                edit(ScopePropertiesDialog.this::apply);
             }
         });
         Button applyButtonDiv;
         vScaleGrid.setWidget(3, 4, applyButtonDiv = new Button(Locale.LS("Apply")));
         applyButtonDiv.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                apply();
+                edit(ScopePropertiesDialog.this::apply);
             }
         });
 
@@ -444,8 +468,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addItemToGrid(grid, triggerEnableBox = new CheckBox(Locale.LS("Enable Trigger")));
         triggerEnableBox.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             public void onValueChange(ValueChangeEvent<Boolean> event) {
-                scope.setTriggerEnabled(triggerEnableBox.getValue());
-                updateUi();
+                edit(() -> {
+                    scope.setTriggerEnabled(triggerEnableBox.getValue());
+                    updateUi();
+                });
             }
         });
 
@@ -456,8 +482,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         triggerModeBox.addItem(Locale.LS("Single"), String.valueOf(Scope.TRIG_MODE_SINGLE));
         triggerModeBox.addChangeHandler(new ChangeHandler() {
             public void onChange(ChangeEvent event) {
-                scope.setTriggerMode(Integer.parseInt(triggerModeBox.getValue(triggerModeBox.getSelectedIndex())));
-                updateUi();
+                edit(() -> {
+                    scope.setTriggerMode(Integer.parseInt(triggerModeBox.getValue(triggerModeBox.getSelectedIndex())));
+                    updateUi();
+                });
             }
         });
 
@@ -467,8 +495,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         triggerSlopeBox.addItem(Locale.LS("Falling"), String.valueOf(Scope.TRIG_SLOPE_FALLING));
         triggerSlopeBox.addChangeHandler(new ChangeHandler() {
             public void onChange(ChangeEvent event) {
-                scope.setTriggerSlope(Integer.parseInt(triggerSlopeBox.getValue(triggerSlopeBox.getSelectedIndex())));
-                updateUi();
+                edit(() -> {
+                    scope.setTriggerSlope(Integer.parseInt(triggerSlopeBox.getValue(triggerSlopeBox.getSelectedIndex())));
+                    updateUi();
+                });
             }
         });
 
@@ -476,8 +506,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addWidgetToGrid(grid, triggerLevelBox = new TextBox());
         triggerLevelBox.addValueChangeHandler(new ValueChangeHandler<String>() {
             public void onValueChange(ValueChangeEvent<String> event) {
-                applyTriggerHistory();
-                updateUi();
+                edit(() -> {
+                    applyTriggerHistory();
+                    updateUi();
+                });
             }
         });
 
@@ -485,8 +517,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addWidgetToGrid(grid, triggerHoldoffBox = new TextBox());
         triggerHoldoffBox.addValueChangeHandler(new ValueChangeHandler<String>() {
             public void onValueChange(ValueChangeEvent<String> event) {
-                applyTriggerHistory();
-                updateUi();
+                edit(() -> {
+                    applyTriggerHistory();
+                    updateUi();
+                });
             }
         });
 
@@ -494,8 +528,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addWidgetToGrid(grid, triggerPositionBox = new TextBox());
         triggerPositionBox.addValueChangeHandler(new ValueChangeHandler<String>() {
             public void onValueChange(ValueChangeEvent<String> event) {
-                applyTriggerHistory();
-                updateUi();
+                edit(() -> {
+                    applyTriggerHistory();
+                    updateUi();
+                });
             }
         });
 
@@ -503,16 +539,20 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addWidgetToGrid(grid, triggerSourceBox = new ListBox());
         triggerSourceBox.addChangeHandler(new ChangeHandler() {
             public void onChange(ChangeEvent event) {
-                scope.setTriggerSource(triggerSourceBox.getSelectedIndex());
-                updateUi();
+                edit(() -> {
+                    scope.setTriggerSource(triggerSourceBox.getSelectedIndex());
+                    updateUi();
+                });
             }
         });
 
         addItemToGrid(grid, triggerRearmButton = new Button(Locale.LS("Re-arm")));
         triggerRearmButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                scope.rearmSingleTrigger();
-                updateUi();
+                edit(() -> {
+                    scope.rearmSingleTrigger();
+                    updateUi();
+                });
             }
         });
 
@@ -521,8 +561,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addItemToGrid(grid, historyEnableBox = new CheckBox(Locale.LS("Enable History")));
         historyEnableBox.addValueChangeHandler(new ValueChangeHandler<Boolean>() {
             public void onValueChange(ValueChangeEvent<Boolean> event) {
-                scope.setHistoryEnabled(historyEnableBox.getValue());
-                updateUi();
+                edit(() -> {
+                    scope.setHistoryEnabled(historyEnableBox.getValue());
+                    updateUi();
+                });
             }
         });
 
@@ -530,8 +572,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addWidgetToGrid(grid, historyDepthBox = new TextBox());
         historyDepthBox.addValueChangeHandler(new ValueChangeHandler<String>() {
             public void onValueChange(ValueChangeEvent<String> event) {
-                applyTriggerHistory();
-                updateUi();
+                edit(() -> {
+                    applyTriggerHistory();
+                    updateUi();
+                });
             }
         });
 
@@ -541,8 +585,10 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         historyModeBox.addItem(Locale.LS("On Trigger"), String.valueOf(Scope.HISTORY_CAPTURE_ON_TRIGGER));
         historyModeBox.addChangeHandler(new ChangeHandler() {
             public void onChange(ChangeEvent event) {
-                scope.setHistoryCaptureMode(Integer.parseInt(historyModeBox.getValue(historyModeBox.getSelectedIndex())));
-                updateUi();
+                edit(() -> {
+                    scope.setHistoryCaptureMode(Integer.parseInt(historyModeBox.getValue(historyModeBox.getSelectedIndex())));
+                    updateUi();
+                });
             }
         });
 
@@ -550,24 +596,30 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addWidgetToGrid(grid, historySourceBox = new ListBox());
         historySourceBox.addChangeHandler(new ChangeHandler() {
             public void onChange(ChangeEvent event) {
-                scope.setHistorySource(historySourceBox.getSelectedIndex());
-                updateUi();
+                edit(() -> {
+                    scope.setHistorySource(historySourceBox.getSelectedIndex());
+                    updateUi();
+                });
             }
         });
 
         addItemToGrid(grid, historyCaptureButton = new Button(Locale.LS("Capture")));
         historyCaptureButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                scope.captureHistoryNow();
-                updateUi();
+                edit(() -> {
+                    scope.captureHistoryNow();
+                    updateUi();
+                });
             }
         });
 
         addItemToGrid(grid, historyClearButton = new Button(Locale.LS("Clear")));
         historyClearButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                scope.clearHistory();
-                updateUi();
+                edit(() -> {
+                    scope.clearHistory();
+                    updateUi();
+                });
             }
         });
 
@@ -599,7 +651,7 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         addItemToGrid(grid, applyButton2 = new Button(Locale.LS("Apply")));
         applyButton2.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                apply();
+                edit(ScopePropertiesDialog.this::apply);
             }
         });
 
@@ -694,7 +746,7 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         int newsp = (int) Math.pow(2, 10 - speedBar.getValue());
         CirSim.console("changed " + scope.speed + " " + newsp + " " + speedBar.getValue());
         if (scope.speed != newsp)
-            scope.setSpeed(newsp);
+            edit(() -> scope.setSpeed(newsp));
         setScopeSpeedLabel();
     }
 
@@ -890,7 +942,18 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
 
     public void closeDialog() {
         super.closeDialog();
-        apply();
+        if (sim.documentManager.getDocuments().contains(document))
+            edit(this::apply);
+    }
+
+    @Override
+    public void enterPressed() {
+        closeDialog(); // takes over what was typed
+    }
+
+    /** [SP_UND_02_07] Runs what may change the scope in the document of the dialog, as a part of its step. */
+    private void edit(Runnable change) {
+        inDocument(sim, document, () -> document.circuitEditor.edit(step, change));
     }
 
     double getManualScaleValue() {
@@ -961,9 +1024,11 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
     }
 
     public void onValueChange(ValueChangeEvent<Boolean> event) {
-        ScopeCheckBox cb = (ScopeCheckBox) event.getSource();
-        scope.handleMenu(cb.menuCmd, cb.getValue());
-        updateUi();
+        edit(() -> {
+            ScopeCheckBox cb = (ScopeCheckBox) event.getSource();
+            scope.handleMenu(cb.menuCmd, cb.getValue());
+            updateUi();
+        });
     }
 
 

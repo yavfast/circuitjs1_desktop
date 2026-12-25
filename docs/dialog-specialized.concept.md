@@ -27,7 +27,7 @@ When a dialog's data source, widget topology, or commit semantics are incompatib
 - **Three integration patterns, one concept.** Model-catalog subclasses (Diode/Transistor) add a `pickName + newModelCreated` post-apply; bespoke `Dialog` subclasses (Composite, Scope, Controls, Sliders(Dialog), Subcircuit, Search) own their widget tree; `ScrollValuePopup` escapes to `PopupPanel` for inline mouse-wheel editing without position/collapse persistence.
 - **Reuse of `EditDialog` utilities.** `parseUnits` / `unitString` are module-public and used across Scope/Slider/Composite dialogs; the SI codec is the canonical parser for the whole dialog subsystem.
 - **Persistence targets split four ways.** Element field (via `Editable`), `Scope` display state, `AdjustableManager` list + `Adjustable` fields, `CustomCompositeModel` + browser local-storage, `simulator.maxTimeStep` direct field writes, and `MenuManager.mainMenuItems` commands.
-- **Non-undo-tracked by default.** Only `ScrollValuePopup` pushes undo; model-edit and composite dialogs do not — a latent Cancel-isn't-undo footgun.
+- **One dialog, one history step.** What a dialog changes until it closes is one undo step, pushed with the first change; a dialog that changed nothing leaves none ([SP_UND_02_07](./commands-undo.sp.md#SP_UND_02_07)). Cancel does not take back what a row did at once: Undo does.
 
 ## 2. Domain Model  {#C_DSP_02}
 
@@ -93,7 +93,7 @@ scope → populate Grid (25-27 × 3) with ScopeCheckBox (wraps menu cmd string)
 **ScrollValuePopup:**
 ```
 right-click R/L/C → ScrollValuePopup(elm)
-  → pushUndo (on open)
+  → a history step with the first other value, dropped by close(false)
   → e12[]×decades + current value → sorted values[]
   → 5-slot rolling label strip; mouse-wheel moves selection
   → setElmValue: ei.value = values[i]; setEditValue(0, ei); needAnalyze

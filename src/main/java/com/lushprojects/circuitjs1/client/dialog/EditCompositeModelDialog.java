@@ -51,6 +51,7 @@ import com.lushprojects.circuitjs1.client.ExtListEntry;
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.ModelNaming;
 import com.lushprojects.circuitjs1.client.Rectangle;
+import com.lushprojects.circuitjs1.client.UndoManager;
 import com.lushprojects.circuitjs1.client.element.ChipElm;
 import com.lushprojects.circuitjs1.client.element.ChipElm.Pin;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeChipElm;
@@ -141,26 +142,26 @@ public class EditCompositeModelDialog extends Dialog
         hp.add(b = new Button("+"));
         b.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                adjustChipSize(1, 0);
+                edit(() -> adjustChipSize(1, 0));
             }
         });
         hp.add(b = new Button("-"));
         b.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                adjustChipSize(-1, 0);
+                edit(() -> adjustChipSize(-1, 0));
             }
         });
         hp.add(new Label(Locale.LS("Height")));
         hp.add(b = new Button("+"));
         b.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                adjustChipSize(0, 1);
+                edit(() -> adjustChipSize(0, 1));
             }
         });
         hp.add(b = new Button("-"));
         b.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                adjustChipSize(0, -1);
+                edit(() -> adjustChipSize(0, -1));
             }
         });
         vp.add(hp);
@@ -169,7 +170,7 @@ public class EditCompositeModelDialog extends Dialog
         labelCheck.setState(model.showLabel());
         labelCheck.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                model.setShowLabel(labelCheck.getValue());
+                edit(() -> model.setShowLabel(labelCheck.getValue()));
                 drawChip();
             }
         });
@@ -222,7 +223,14 @@ public class EditCompositeModelDialog extends Dialog
     }
 
     public void enterPressed() {
-        inDocument(cirSim, document, this::accept);
+        edit(this::accept);
+    }
+
+    /** What the dialog changes is one history step; the layout changes at once, before OK. */
+    private final UndoManager.EditStep step = new UndoManager.EditStep();
+
+    private void edit(Runnable change) {
+        inDocument(cirSim, document, () -> document.circuitEditor.edit(step, change));
     }
 
     private void accept() {
@@ -343,15 +351,19 @@ public class EditCompositeModelDialog extends Dialog
             if (!chip.getPinPos((int) (x * scale), (int) (y * scale), selectedPin, pos))
                 return;
             ExtListEntry p = model.extList.get(selectedPin);
-            int pn = chip.getOverlappingPin(pos[0], pos[1], selectedPin);
-            if (pn != -1) {
-                // swap positions with overlapping pin
-                ExtListEntry p2 = model.extList.get(pn);
-                p2.pos = p.pos;
-                p2.side = p.side;
-            }
-            p.pos = pos[0];
-            p.side = pos[1];
+            if (p.pos == pos[0] && p.side == pos[1])
+                return;
+            edit(() -> {
+                int pn = chip.getOverlappingPin(pos[0], pos[1], selectedPin);
+                if (pn != -1) {
+                    // swap positions with overlapping pin
+                    ExtListEntry p2 = model.extList.get(pn);
+                    p2.pos = p.pos;
+                    p2.side = p.side;
+                }
+                p.pos = pos[0];
+                p.side = pos[1];
+            });
             createPinsFromModel();
             drawChip();
         } else {

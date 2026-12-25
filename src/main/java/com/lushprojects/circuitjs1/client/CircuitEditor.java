@@ -1005,7 +1005,6 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                     || mouseElm instanceof InductorElm) {
                 CirSim cirSim = (CirSim) this.cirSim;
                 scrollValuePopup = new ScrollValuePopup(x, y, deltay, mouseElm, cirSim);
-                cirSim.setUnsavedChanges(true);
             }
         }
     }
@@ -1166,6 +1165,34 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.enableUndoRedo();
     }
 
+    /** [SP_UND_02_07] Runs an action that may change the circuit: a history step and the modified mark when it did. */
+    public void edit(UndoManager.EditStep step, Runnable action) {
+        if (undoManager().edit(step, action)) {
+            cirSim.setUnsavedChanges(true);
+        }
+        cirSim.enableUndoRedo();
+    }
+
+    /** The step and the modified mark of an edit whose data come later (a file that is still read). */
+    public void pushLateEdit() {
+        CirSim session = (CirSim) cirSim;
+        if (session.documentManager.getDocuments().contains(getActiveDocument())) {
+            DocumentScope.run(session, getActiveDocument(), () -> {
+                pushUndo();
+                session.setUnsavedChanges(true);
+            });
+        }
+    }
+
+    boolean isNewestStep(UndoManager.EditStep step) {
+        return undoManager().isNewest(step);
+    }
+
+    public void dropStep(UndoManager.EditStep step) {
+        undoManager().dropStep(step);
+        cirSim.enableUndoRedo();
+    }
+
     /** The undo step of a command that changes only the view. */
     void pushViewUndo() {
         undoManager().pushViewUndo();
@@ -1196,9 +1223,6 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     }
 
     void doDelete(boolean pushUndoFlag) {
-        if (pushUndoFlag) {
-            pushUndo();
-        }
         boolean hasDeleted = false;
         CircuitSimulator simulator = simulator();
 
@@ -1215,6 +1239,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             } else if (mouseElm != null) {
                 singleTarget = mouseElm;
             }
+        }
+        if (pushUndoFlag && (anySelected || singleTarget != null)) {
+            pushUndo();
         }
 
         for (int i = simulator.elmList.size() - 1; i >= 0; i--) {
@@ -1404,19 +1431,16 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     void doEditOptions() {
         clearSelection();
-        pushUndo();
         cirSim.dialogManager.showEditOptionsDialog();
     }
 
     void doEditElementOptions(CircuitElm elm) {
         clearSelection();
-        pushUndo();
         cirSim.dialogManager.showEditElementDialog(elm);
     }
 
     void doSliders(CircuitElm ce) {
         clearSelection();
-        pushUndo();
         cirSim.dialogManager.showSliderDialog(ce);
     }
 }

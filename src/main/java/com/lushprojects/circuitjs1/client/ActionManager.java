@@ -351,13 +351,13 @@ public class ActionManager extends BaseCirSimDelegate {
             circuitEditor().flipXY();
         }
         if (item == "stackAll")
-            scopeManager().stackAll();
+            circuitEditor().edit(new UndoManager.EditStep(), scopeManager()::stackAll);
         if (item == "unstackAll")
-            scopeManager().unstackAll();
+            circuitEditor().edit(new UndoManager.EditStep(), scopeManager()::unstackAll);
         if (item == "combineAll")
-            scopeManager().combineAll();
+            circuitEditor().edit(new UndoManager.EditStep(), scopeManager()::combineAll);
         if (item == "separateAll")
-            scopeManager().separateAll();
+            circuitEditor().edit(new UndoManager.EditStep(), scopeManager()::separateAll);
         if (item == "zoomin")
             renderer().zoomCircuit(20, true);
         if (item == "zoomout")
@@ -418,7 +418,9 @@ public class ActionManager extends BaseCirSimDelegate {
             if (item == "dock" && scopeManager().menuScope == -1
                     && scopeManager().getScopeCount() >= scopeManager().getMaxScopes())
                 return;
-            circuitEditor().pushUndo();
+            // the dialog pushes its own step, a reset of the curves is none
+            if (item != "properties" && item != "reset")
+                circuitEditor().pushUndo();
 
             if (item == "dock" && scopeManager().menuScope == -1) {
                 scopeManager().dockScope(menuElm);

@@ -154,6 +154,8 @@ public class AudioInputElm extends RailElm {
             ei.widget = file;
             file.addChangeHandler(new ChangeHandler() {
                 public void onChange(ChangeEvent event) {
+                    // the file is read later, outside the dialog's own history step
+                    getCircuitDocument().circuitEditor.pushLateEdit();
                     fileName = file.getFilename().replaceAll("^.*\\\\", "").replaceAll("\\.[^.]*$", "");
                     AudioInputElm.fetchLoadFileData(thisElm, file.getElement());
                 }
