@@ -9713,6 +9713,45 @@ async function historyStepsPage() {
   a = await step(async () => { (await popup(12, 12))(2); });
   ck('wheelValuesCancelled', a[0] === 0 && R() === '1000', [a, R()]);
 
+  // the display settings are no part of the history (SP_UND_02_08); the voltage range, the time step and the small grid are
+  {
+  await load(); C.setSimRunning(false);
+  const sim = field(ed(), 'cirSim'), menu = field(sim, 'menuManager');
+  const opts = () => C.exportCircuit().split('\n')[0].split(' '), view = () => { const o = opts(); return [o[1] & 29, Math.round(o[3] * 1000), o[4], o[6]].join(); };
+  const look = (on, bar) => { for (const i of ['dotsCheckItem', 'voltsCheckItem', 'powerCheckItem', 'showValuesCheckItem']) call(field(menu, i), 'setState', on); for (const b of ['speedBar', 'currentBar', 'powerBar']) call(field(sim, b), 'setValue', bar); };
+  const edit = async (v) => { open(1); I.type({ 0: v }); I.press('OK'); await sleep(60); };
+  look(true, 40); const look1 = view(); await edit('2k');
+  look(false, 70); const look2 = view(); await undo(); const lookU = view(), rU = R(); call(ed(), 'doRedo'); await sleep(60);
+  ck('undoKeepsDisplay', look1 !== look2 && lookU === look2 && rU === '1000' && view() === look2 && R() === '2000', [look1, look2, lookU, rU, view(), R()]);
+  // the bar of the power brightness is on with Show Power
+  const barOn = () => !!field(field(sim, 'powerBar'), 'enabled'), power = async (on) => { call(field(menu, 'powerCheckItem'), 'setState', on); call(sim, 'setPowerBarEnable'); };
+  await power(false); await edit('3k'); await power(true); await undo(); const b1 = barOn();
+  await edit('4k'); await power(false); await undo(); const b2 = barOn();
+  ck('powerBarFollows', b1 && !b2, [b1, b2]);
+  // the small grid places the gate of a thyristor: an entry has the grid of its elements
+  await load(['177 100 400 200 400 0 0 0 0.01 0.0082 50']); C.setSimRunning(false); look(false, 70);
+  const scr = () => { const e = C.getElements()[5], p = call(e, 'getPost', 2); return [field(p, 'x'), field(p, 'y'), field(ed(), 'gridSize')].join(); };
+  const grid = (on) => { call(field(menu, 'smallGridCheckItem'), 'setState', on); call(ed(), 'setGrid'); };
+  const g0 = scr(); await edit('2k'); grid(true); await undo(); const g1 = scr(); call(ed(), 'doRedo'); await sleep(60); await undo(); const g2 = scr();
+  call(ed(), 'pushUndo'); const n0 = undoes(); grid(true); call(ed(), 'pushUndo'); const n1 = undoes();
+  ck('gridOfTheEntry', g0.endsWith(',16') && g1 === g0 && g2 === g0 && n1 === n0 + 1, [g0, g1, g2, n0, n1]);
+  await load(); C.setSimRunning(false); look(false, 70);
+  // a command that pushes before it knows whether it changes anything: a switch of the display between two adds nothing
+  call(ed(), 'pushUndo'); const d0 = undoes(); look(true, 40); call(ed(), 'pushUndo'); const d1 = undoes();
+  ck('displayNoStep', d1 === d0, [d0, d1]);
+  // the voltage range goes back
+  const vr0 = opts()[5]; action('options', 'other'); await sleep(60); I.type({ 0: '1u' }); I.press('OK'); await sleep(60);
+  const vr1 = opts()[5]; look(false, 70); await undo();
+  ck('optionsUndone', vr1 !== vr0 && opts()[5] === vr0 && view() === look2, [vr0, vr1, opts()]);
+  // another circuit has a look of its own
+  look(true, 40); const other = window.__H.agentCall('importCircuit', { circuit: '$ 0 0.000005 10 50 5 50 5e-11\nr 100 100 200 100 0 1000\n' }); const lookI = view(); call(ed(), 'doUndo'); await sleep(60);
+  ck('loadBringsItsDisplay', other.ok !== false && lookI !== look1 && view() === look1, [other, lookI, look1, view()]);
+  // the agent's undo follows the same rule, its time step goes back
+  const A = (op, args) => window.__H.agentCall(op, args);
+  await load(); C.setSimRunning(false); look(true, 40); const ts2 = opts()[2]; const cf = A('simControl', { action: 'configure', settings: { maxTimeStep: '2u' } }); const ts3 = opts()[2]; look(false, 70); const au = A('undo', {});
+  ck('agentUndo', ts3 !== ts2 && opts()[2] === ts2 && view() === look2, [cf, ts2, ts3, au, opts()]);
+  }
+
   await load(['38 1 0 1000 11000 Resistance']);
   return out;
 }
@@ -12304,13 +12343,13 @@ async function scenarioWheelZoom(s) {
   ck('undoAfterAPan', l3 !== l4 && (await lines()) === l3 && same(n4, await view()), { l3, l4, l5: await lines(), n1, n4, n5: await view() });
   await undo();
   ck('panBeforeAnEdit', (await lines()) === l3 && same(n0, await view()), { n0, n6: await view() });
-  // a dialog closed without a change does not use up the pan
+  // a dialog closed without a change is no step (SP_UND_02_07): the next undo is that of the pan
   await drag(c, [c[0] + 60, c[1] + 30], { button: 'middle', buttons: 4 }); await place();
   const r1 = at(208, 160); await hover(r1);
   for (const clickCount of [1, 2]) { await m('mousePressed', r1, { clickCount, buttons: 1 }); await m('mouseReleased', r1, { clickCount }); }
   await sleep(200);
   const opened = await E(`const o = !!I.dlg(); I.press('Cancel'); return o;`);
-  await s.call('focus'); await undo(); await undo();
+  await s.call('focus'); await undo();
   ck('panBeforeADialog', opened === true && same(n0, await view()), { opened, n0, n7: await view() });
   // Center Circuit too
   await hover(p); await wheel(p, -40, 6);

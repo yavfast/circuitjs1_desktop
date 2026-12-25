@@ -942,16 +942,25 @@ public class CircuitDocument {
      * Used on tab activation and when dumping an inactive document.
      */
     void applyOptionWidgets(MenuManager menuManager, CirSim cirSim) {
+        applyDisplayWidgets(menuManager, cirSim);
+        menuManager.smallGridCheckItem.setState(smallGrid);
+        ColorSettings.get().setVoltageRange(voltageRange);
+    }
+
+    /**
+     * The part of {@link #applyOptionWidgets} an undo leaves alone ([SP_UND_02_08]): the display items
+     * of the Options menu and the bars. Not the small grid, which places the pins of some elements,
+     * nor the voltage range, which is changed in a dialog, a step.
+     */
+    void applyDisplayWidgets(MenuManager menuManager, CirSim cirSim) {
         menuManager.dotsCheckItem.setState(dots);
         menuManager.voltsCheckItem.setState(volts);
         menuManager.powerCheckItem.setState(power);
         menuManager.showValuesCheckItem.setState(showValues);
-        menuManager.smallGridCheckItem.setState(smallGrid);
 
         cirSim.speedBar.setValue(speedValue);
         cirSim.currentBar.setValue(currentValue);
         cirSim.powerBar.setValue(powerValue);
-        ColorSettings.get().setVoltageRange(voltageRange);
     }
 
     void restoreUIState(MenuManager menuManager, CirSim cirSim) {

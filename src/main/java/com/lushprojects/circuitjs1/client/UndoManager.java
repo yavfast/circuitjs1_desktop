@@ -131,10 +131,24 @@ public class UndoManager extends BaseCirSimDelegate {
             viewStep = labels.viewStep;
         }
 
-        /** True when restoring this entry would recreate {@code other}'s circuit, own models, IDs and open marks. */
+        /**
+         * True when restoring this entry would recreate {@code other}'s circuit, own models, IDs and
+         * open marks. Within one content lifetime the display settings do not count: a restore leaves
+         * the present ones ([SP_UND_02_08]).
+         */
         public boolean sameContent(UndoItem other) {
-            return dump.equals(other.dump) && Arrays.equals(elementIds, other.elementIds)
+            return sameDump(other) && Arrays.equals(elementIds, other.elementIds)
                     && Arrays.equals(openMarks, other.openMarks) && models.sameModels(other.models);
+        }
+
+        private boolean sameDump(UndoItem other) {
+            if (dump.equals(other.dump)) {
+                return true;
+            }
+            int end = dump.indexOf('\n'), otherEnd = other.dump.indexOf('\n');
+            return contentLifetime == other.contentLifetime && end > 0 && otherEnd > 0
+                    && circuitOptions(dump.substring(0, end)).equals(circuitOptions(other.dump.substring(0, otherEnd)))
+                    && dump.substring(end).equals(other.dump.substring(otherEnd));
         }
 
         public String getComment() {
@@ -148,6 +162,19 @@ public class UndoManager extends BaseCirSimDelegate {
         public boolean isAuto() {
             return auto;
         }
+    }
+
+    /**
+     * The options line of a dump without its display settings ([SP_UND_02_08]):
+     * {@code $ flags maxTimeStep simulationSpeed currentSpeed voltageRange powerBrightness minTimeStep}.
+     */
+    private static String circuitOptions(String line) {
+        String[] fields = line.split(" ");
+        if (fields.length < 8 || !fields[0].equals("$")) {
+            return line;
+        }
+        int flags = CircuitElm.parseInt(fields[1]) & ~29; // dots, volts, power, values
+        return flags + " " + fields[2] + " " + fields[5] + " " + fields[7];
     }
 
     /**
@@ -258,7 +285,7 @@ public class UndoManager extends BaseCirSimDelegate {
      * touched.
      */
     public void restoreState(UndoItem item) {
-        loadUndoItem(item, item.viewTransform);
+        loadUndoItem(item, item.viewTransform, false);
     }
 
     void pushUndo() {
@@ -619,7 +646,8 @@ public class UndoManager extends BaseCirSimDelegate {
             to.add(new UndoItem(leaving, target));
             leaving = target;
         }
-        if (target.contentLifetime != current.contentLifetime) {
+        boolean sameCircuit = target.contentLifetime == current.contentLifetime;
+        if (!sameCircuit) {
             view = target.viewTransform; // another circuit, which has a view of its own
         }
         if (trimTo) {
@@ -628,17 +656,17 @@ public class UndoManager extends BaseCirSimDelegate {
         try {
             if (failNextLoad) {
                 failNextLoad = false;
-                loadUndoItem(target, view);
+                loadUndoItem(target, view, sameCircuit);
                 throw new IllegalStateException("debugFailNextUndoLoad: forced failure after the undo/redo load");
             }
-            return loadUndoItem(target, view);
+            return loadUndoItem(target, view, sameCircuit);
         } catch (RuntimeException e) {
             from.clear();
             from.addAll(fromBefore);
             to.clear();
             to.addAll(toBefore);
             try {
-                loadUndoItem(current, current.viewTransform);
+                loadUndoItem(current, current.viewTransform, false);
             } catch (RuntimeException rollbackFailure) {
                 // the original failure propagates; the failed reload is logged and attached to it
                 cirSim.logManager.logError("Undo/redo rollback: reloading the state before the move failed: "
@@ -670,14 +698,19 @@ public class UndoManager extends BaseCirSimDelegate {
 
     /**
      * @param view the view {@code {scale, tx, ty}} to set, or null to leave the present one
+     * @param keepDisplay leave the present display settings, not those of the entry ([SP_UND_02_08])
      * @return the {@code ids_regenerated} warning of the restore, or null
      */
-    private String loadUndoItem(UndoItem ui, double[] view) {
+    private String loadUndoItem(UndoItem ui, double[] view, boolean keepDisplay) {
         // [SP_AGA_03_02] "Undo/redo restore": the import keeps the content lifetime (no counter
         // reset) and gives element i the snapshot's elementIds[i], raising the counters; a count
         // mismatch regenerates the IDs in order with an ids_regenerated warning in the session
         // log, returned here for the issues of the agent undo/redo contract.
         CircuitDocument document = getActiveDocument();
+        keepDisplay = keepDisplay && cirSim.getActiveDocument() == document;
+        if (keepDisplay) {
+            document.saveUIState(cirSim.menuManager, (CirSim) cirSim);
+        }
         document.beginElementIdRestore(ui.elementIds);
         try {
             ui.models.restore();
@@ -690,6 +723,10 @@ public class UndoManager extends BaseCirSimDelegate {
         document.contentLifetime = ui.contentLifetime;
         document.setOpenMarks(ui.openMarks);
         restoreElements(document, ui);
+        if (keepDisplay) {
+            document.applyDisplayWidgets(cirSim.menuManager, (CirSim) cirSim);
+            ((CirSim) cirSim).setPowerBarEnable(); // the load set it by the entry's Show Power
+        }
         if (cirSim.getActiveDocument() == document) {
             renderer().resetTimers(); // the time jumped: the shown speed is measured anew
         }

@@ -105,10 +105,10 @@ Purpose: Record current state before a mutation.
         leaving = current
         REPEAT steps: target = from.pop(); to.push(copy of leaving's content with target's labels); leaving = target
         IF redo: trimToMaxDepth(to)
-        TRY: RETURN loadUndoItem(target, view)       -- ids_regenerated warning or null
-        CATCH e: restore both stacks; loadUndoItem(current, current.viewTransform) (a failure is logged, attached as suppressed); RETHROW e
+        TRY: RETURN loadUndoItem(target, view, target.contentLifetime == current.contentLifetime)       -- ids_regenerated warning or null
+        CATCH e: restore both stacks; loadUndoItem(current, current.viewTransform, false) (a failure is logged, attached as suppressed); RETHROW e
 
-    FUNCTION loadUndoItem(item, view):         -- view: §02_05; always the manager's own document
+    FUNCTION loadUndoItem(item, view, keepDisplay):   -- view: §02_05, keepDisplay: §02_08; always the manager's own document
         document.beginElementIdRestore(item.elementIds)
         document.simulator.t = item.time     -- §02_06
         TRY: circuitLoader.readCircuit(item.dump, RC_NO_CENTER)
@@ -116,12 +116,13 @@ Purpose: Record current state before a mutation.
         document.setOpenMarks(item.openMarks)
         re-apply item.endpoints that differ and item.unsavedStates (only when count and IDs match one to one)
         document.contentLifetime = item.contentLifetime
+        IF keepDisplay: put back the display settings from before the load
         IF view != null AND view.scale != 0:
             t = renderer.transform IF document is bound ELSE document.transform
             t[0] = t[3] = scale; t[4] = tx; t[5] = ty
         RETURN document.takeIdRestoreWarning()
 
-During the restore the import keeps the ID counters and gives element i `elementIds[i]`; a count mismatch regenerates the IDs in order with an `ids_regenerated` warning ([SP_AGA_03_02](./agent-api.sp.md#SP_AGA_03_02)). `captureState()` returns an unpushed `UndoItem`; `restoreState(item)` is `loadUndoItem(item, item.viewTransform)` without touching the stacks ([SP_AGA_03_04](./agent-api.sp.md#SP_AGA_03_04)). The menu shows `Undo: <comment>` / `Redo: <comment>` when `getUndoComment()` / `getRedoComment()` is non-null.
+During the restore the import keeps the ID counters and gives element i `elementIds[i]`; a count mismatch regenerates the IDs in order with an `ids_regenerated` warning ([SP_AGA_03_02](./agent-api.sp.md#SP_AGA_03_02)). `captureState()` returns an unpushed `UndoItem`; `restoreState(item)` is `loadUndoItem(item, item.viewTransform, false)` without touching the stacks ([SP_AGA_03_04](./agent-api.sp.md#SP_AGA_03_04)). The menu shows `Undo: <comment>` / `Redo: <comment>` when `getUndoComment()` / `getRedoComment()` is non-null.
 
 ### 02_03. Recovery slot (removed)  {#SP_UND_02_03}
 
@@ -197,6 +198,18 @@ No step and no modified mark:
 - The view: zoom, the time per division of a scope by the wheel, the display items of the Options menu, the bars of simulation speed, current speed and power brightness. Looking at a circuit must not ask to save it.
 
 Decision (2026-12-25): the dialogs pushed the state when they opened, so a cancelled one left an empty step; sliders, the time step and Scope Properties pushed nothing, so Undo took their change back together with the edit before.
+
+### 02_08. Display settings in the history  {#SP_UND_02_08}
+
+Purpose: undo reverts the circuit, not the way the user looks at it. The options line of a dump has the display settings, so an entry carries them too.
+
+- The display settings: the items Show Current, Show Voltage, Show Power and Show Values of the Options menu, the bars of simulation speed, current speed and power brightness.
+- `move` leaves the present ones when the target has the content lifetime of the document. The undo or redo of a load brings those of the other circuit, as its view (§02_05). `restoreState` and the rollback of a failed load put back those of the entry.
+- `sameContent` does not count them within one content lifetime: a switch of the dots between two commands makes no step that changes nothing.
+- The time step and the voltage range are not among them: they are changed as steps of their own (§02_07, the agent's `configure`), and an undo takes them back.
+- Small Grid is not among them: the third pin of a potentiometer, an SCR and a triac stands where the grid puts it, so an entry goes back with the grid of its elements.
+
+Decision (2026-12-25): before, an undo after switching the current dots off switched them on again.
 
 ## 03. Validation Rules  {#SP_UND_03}
 
