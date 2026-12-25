@@ -302,7 +302,7 @@ public final class ModelSpecCodec {
         return false;
     }
 
-    /** @return true for an internal entry (never listed, never accepted as a value or base) */
+    /** @return true for an internal entry (never listed, never accepted as a base; as a value only in the content of an import) */
     public static boolean isInternal(Object entry) {
         if (entry instanceof DiodeModel) {
             return ((DiodeModel) entry).isInternal();

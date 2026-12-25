@@ -28,6 +28,7 @@ import com.google.gwt.user.client.ui.TextArea;
 import com.google.gwt.user.client.ui.VerticalPanel;
 import com.lushprojects.circuitjs1.client.Checkbox;
 import com.lushprojects.circuitjs1.client.CirSim;
+import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 public class ImportFromTextDialog extends Dialog {
@@ -56,10 +57,15 @@ public class ImportFromTextDialog extends Dialog {
         hp = new HorizontalPanel();
         vp.add(hp);
         hp.add(okButton = new Button(Locale.LS("OK")));
+        final CircuitDocument document = sim.getActiveDocument();
         okButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
+                inDocument(sim, document, this::importText);
+            }
+
+            private void importText() {
                 String s;
-                sim.getActiveDocument().circuitEditor.pushUndo();
+                document.circuitEditor.pushUndo();
                 closeDialog();
 //				s=textBox.getHTML();
 //				s=s.replace("<br>", "\r");

@@ -65,9 +65,9 @@ public class ExportAsTextDialog extends Dialog {
 
         okButton.addClickHandler(event -> closeDialog());
 
-        importButton.addClickHandler(event -> {
+        CircuitDocument circuitDocument = sim.getActiveDocument();
+        importButton.addClickHandler(event -> inDocument(sim, circuitDocument, () -> {
             String s1;
-            CircuitDocument circuitDocument = sim.getActiveDocument();
             circuitDocument.circuitEditor.pushUndo();
             closeDialog();
 
@@ -76,7 +76,7 @@ public class ExportAsTextDialog extends Dialog {
                 circuitDocument.circuitLoader.readCircuit(s1);
                 sim.detachFile();
             }
-        });
+        }));
 
         copyButton.addClickHandler(event -> {
             textArea.setFocus(true);

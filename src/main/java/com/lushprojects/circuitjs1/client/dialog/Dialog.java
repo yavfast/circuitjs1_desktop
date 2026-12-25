@@ -12,6 +12,9 @@ import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.DialogBox;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.Widget;
+import com.lushprojects.circuitjs1.client.CirSim;
+import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.DocumentScope;
 import com.lushprojects.circuitjs1.client.OptionsManager;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
@@ -122,6 +125,19 @@ public class Dialog extends DialogBox {
 
     public void enterPressed() {
         if (closeOnEnter && apply()) {
+            closeDialog();
+        }
+    }
+
+    /**
+     * [SP_EIC_02_08] Runs an edit in the document the dialog was opened in, also when another tab is
+     * visible: the modified flag, the analysis, sliders and model names are that document's. When it
+     * was closed there is nothing to edit, and the dialog closes.
+     */
+    void inDocument(CirSim sim, CircuitDocument document, Runnable edit) {
+        if (sim.documentManager.getDocuments().contains(document)) {
+            DocumentScope.run(sim, document, edit);
+        } else {
             closeDialog();
         }
     }

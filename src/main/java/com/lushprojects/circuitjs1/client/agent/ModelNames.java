@@ -12,14 +12,17 @@ import java.util.List;
  * [SP_AGA_03_03] "Model names": the session model catalogues a text property can name
  * ({@code CircuitElm.getJsonModelCatalogue}: {@code diode}, {@code zener}, {@code transistor},
  * {@code logic}, {@code subcircuit}). Agent paths accept a name only when the catalogue lists it
- * (or an earlier {@code defineModel} / {@code models} entry of the same call defines it), so a
- * typo is rejected instead of simulating with a fallback model and registering a new
+ * (or an earlier {@code defineModel} / {@code models} entry of the same call defines it), or the content of an
+ * import names an internal one), so a typo is rejected instead of simulating with a fallback model and registering a new
  * session-wide entry (the element's own fallback, kept for user loads).
  */
 final class ModelNames {
 
     /** Definitions of the call being validated (session ∪ batch), or null outside a validation. */
     private static ModelOps.Scope pending;
+
+    /** Whether the values checked are the content of an import, which may hold internal names. */
+    private static boolean content;
 
     private ModelNames() {
     }
@@ -32,8 +35,18 @@ final class ModelNames {
         pending = scope;
     }
 
+    /**
+     * As {@link #beginScope}, for the content of an import: internal entries exist too, since the
+     * program's own exports and {@code getCircuit} name them ([SP_AGA_01_13] "Internal").
+     */
+    static void beginContent(ModelOps.Scope scope) {
+        pending = scope;
+        content = true;
+    }
+
     static void endScope() {
         pending = null;
+        content = false;
     }
 
     /**
@@ -83,7 +96,8 @@ final class ModelNames {
 
     /**
      * @return true when {@code name} is one of {@link #list} now, or a new model of the call being
-     *         validated (a zener takes only models with a breakdown voltage)
+     *         validated, or an internal entry named by the content of an import (a zener takes
+     *         only models with a breakdown voltage)
      */
     static boolean exists(String catalogue, String name) {
         if (name == null || name.isEmpty()) {
@@ -92,6 +106,12 @@ final class ModelNames {
         String kind = kindOf(catalogue);
         if (kind == null) {
             return true;
+        }
+        if (content) {
+            Object e = ModelSpecCodec.entry(kind, name);
+            if (e != null && ModelSpecCodec.isInternal(e)) {
+                return !"zener".equals(catalogue) || ((DiodeModel) e).breakdownVoltage > 0;
+            }
         }
         if (pending != null) {
             ModelSpecCodec.Definition d = pending.pending(kind, name);

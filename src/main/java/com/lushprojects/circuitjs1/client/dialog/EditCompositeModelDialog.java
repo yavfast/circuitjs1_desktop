@@ -222,6 +222,10 @@ public class EditCompositeModelDialog extends Dialog
     }
 
     public void enterPressed() {
+        inDocument(cirSim, document, this::accept);
+    }
+
+    private void accept() {
         if (modelNameTextBox != null) {
             String name = modelNameTextBox.getText();
             if (name.length() == 0) {

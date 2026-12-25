@@ -256,6 +256,12 @@ IF changed:
 
 The scope properties dialog applies on closing and still ignores what it cannot read.
 
+### 02_08. Document of a dialog  {#SP_EIC_02_08}
+
+`Dialog.inDocument(sim, document, edit)`: an edit belongs to the document the dialog was opened in, although another tab may be visible by then (an agent call can switch tabs under a modal dialog). The edit runs in a [DocumentScope](./agent-api.sp.md#SP_AGA_03_08), so the modified flag, the analysis, the sliders, the options of `EditOptions` and the model names are that document's, and the visible tab stays as it was. When the document was closed, nothing is edited and the dialog closes.
+
+`EditDialog` with its subclasses and `SliderDialog` (the document of its element) run Apply, OK, Enter and every change of a checkbox, list or button this way; `EditCompositeModelDialog` runs OK and Enter (its layout controls change the model at once); the import from text and Re-Import of the text and JSON exports run the whole import.
+
 ## 03. Validation Rules  {#SP_EIC_03}
 
 ### 03_01. Input Validation  {#SP_EIC_03_01}
@@ -371,3 +377,4 @@ The scope properties dialog applies on closing and still ignores what it cannot 
 | 2026-12-24 | `fromSlider`; an element may write the value it keeps back into `EditInfo.value`, and the dialog shows it after Apply; a value in Hz is not shown as "rms". |
 | 2026-12-24 | §02_02–02_04, new §02_07: numbers in every usual form (small `e`, decimal comma, unit); unreadable, refused and changed values are told and keep the dialog open; rows nobody touched give no message and an untouched list is not handed over; after a checkbox or list that changes the rows nothing goes to a row that was another one; "rms" by the waveform (`rmsFactor`). |
 | 2026-12-24 | §01: `unreadable`, how an element refuses a part of a text area. |
+| 2026-12-25 | New §02_08: a dialog edits the document it was opened in, also when another tab is visible (task_20261225_100000_dialog-tab-and-old-led). |

@@ -76,14 +76,13 @@ public class SliderDialog extends Dialog {
         hp.add(applyButton = new Button(Locale.LS("Apply")));
         applyButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                apply();
+                inDocument(SliderDialog.this::apply);
             }
         });
         hp.add(okButton = new Button(Locale.LS("OK")));
         okButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
-                if (apply())
-                    closeDialog();
+                enterPressed();
             }
         });
         hp.setHorizontalAlignment(HasHorizontalAlignment.ALIGN_RIGHT);
@@ -216,8 +215,20 @@ public class SliderDialog extends Dialog {
         }
     }
 
+    @Override
+    public void enterPressed() {
+        inDocument(super::enterPressed);
+    }
+
+    private void inDocument(Runnable edit) {
+        inDocument(sim, elm.getCircuitDocument(), edit);
+    }
+
     public void itemStateChanged(GwtEvent<?> e) {
-        Object src = e.getSource();
+        inDocument(() -> changeItem(e.getSource()));
+    }
+
+    private void changeItem(Object src) {
         int i;
         boolean changed = false;
         AdjustableManager adjustableManager = elm.getCircuitDocument().adjustableManager;

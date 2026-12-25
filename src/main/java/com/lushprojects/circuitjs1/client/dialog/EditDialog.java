@@ -39,7 +39,6 @@ import com.google.gwt.user.client.ui.VerticalPanel;
 import com.lushprojects.circuitjs1.client.Adjustable;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
-import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.SimulationContextAware;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
@@ -356,14 +355,8 @@ public class EditDialog extends Dialog {
         inDocument(super::enterPressed);
     }
 
-    /** Runs an edit with the model names of the dialog's document ([SP_SHM_01_05]). */
     private void inDocument(Runnable edit) {
-        CircuitModels bound = CircuitModels.bind(document.getModels());
-        try {
-            edit.run();
-        } finally {
-            CircuitModels.bind(bound);
-        }
+        inDocument(cframe, document, edit);
     }
 
     public void itemStateChanged(GwtEvent<?> e) {

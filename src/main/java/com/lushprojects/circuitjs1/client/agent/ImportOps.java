@@ -71,7 +71,7 @@ final class ImportOps {
         if (circuit.isObject() != null) {
             // [SP_AGA_02_03] models are validated with the elements (names = session ∪ models)
             ModelOps.Scope scope = new ModelOps.Scope(call.sim, call.doc);
-            ModelNames.beginScope(scope);
+            ModelNames.beginContent(scope);
             try {
                 planned = ModelOps.validateList(circuit.isObject().get("models"), "circuit.models", scope, issues);
                 agent = AgentCircuitConverter.convertCircuit(circuit.isObject(), cat, issues);
@@ -96,7 +96,7 @@ final class ImportOps {
                 // before any change (create-only; files carry full definitions) and defined
                 // before the elements; its names are valid model values of the content
                 ModelOps.Scope scope = new ModelOps.Scope(call.sim, call.doc);
-                ModelNames.beginScope(scope);
+                ModelNames.beginContent(scope);
                 try {
                     JSONValue models = jsonModels(text);
                     planned = models == null ? planned

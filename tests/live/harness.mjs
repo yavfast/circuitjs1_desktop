@@ -4496,6 +4496,22 @@ async function scenarioAgentModels(s) {
     await rejects('taken_user', D, () => define(D, { kind: 'diode', name: 'led-green-2v1', parameters: { forward_voltage: '2.2 V', forward_current: '20 mA' } }), 'name_taken');
     await rejects('taken_internal', D, () => define(D, { kind: 'diode', name: 'old-default-led', parameters: {} }), 'name_taken');
     ck('taken_internalNotListed', !(await A('listModels', { kind: 'diode' })).data.models.some((m) => m.name === 'old-default-led'));
+    // the content of an import may name an internal model: the program's own export does (add and set may not)
+    {
+      const I2 = (await A('createDocument', { title: 'Old LEDs' })).data.doc, imported = {};
+      for (const name of ['ledflasher', 'relayctr', 'joule-thief', 'traffic']) {
+        const text = await s.eval(`fetch('/circuitjs1/circuits/${name}.txt').then((r) => r.text())`);
+        const a = await A('importCircuit', { doc: I2, circuit: text });
+        const form = (await A('exportCircuit', { doc: I2, format: 'json' })).data.content, gc = (await A('getCircuit', { doc: I2, detail: 'full' })).data;
+        const b = await A('importCircuit', { doc: I2, circuit: form }), again = (await A('exportCircuit', { doc: I2, format: 'json' })).data.content;
+        const c = await A('importCircuit', { doc: I2, circuit: { elements: gc.elements, simulation: gc.simulation, models: gc.models } });
+        imported[name] = [a.ok, b.ok, c.ok, form.includes('"old-default-led"'), form === again, codes(a), codes(b), codes(c)];
+      }
+      out.notes.oldLeds = imported;
+      ck('internal_ownExport', Object.values(imported).every((r) => r[0] && r[1] && r[2] && r[3]));
+      await rejects('internal_add', I2, () => A('applyEdits', { doc: I2, edits: [{ op: 'add', element: { type: 'LED', start: { x: 0, y: 200 }, end: { x: 0, y: 204 }, properties: { model: 'old-default-led' } } }] }), 'invalid_value', /'old-default-led'/);
+      await A('closeDocument', { doc: I2, discardChanges: true });
+    }
     await rejects('taken_logicDefault', D, () => define(D, { kind: 'logic', name: 'default', inputs: ['A', 'B'], outputs: ['Y'], rules: ['11=1'] }), 'name_taken');
     const recBefore = await record('diode', 'led-green-2v1');
     const again = await define(D, ledSpec, [{ op: 'add', element: { id: 'LED2', type: 'LED', start: { x: 8, y: 0 }, end: { x: 8, y: 4 }, properties: { model: 'led-green-2v1' } } }]);
@@ -10933,6 +10949,32 @@ async function scenarioDialogInput(s) {
     I.open(); a.push(/zzA/.test(I.dlg().querySelector('select').innerText)); b()[0].click(); I.type({ 0: 'zzB', [inf]: '100' }); I.press('OK'); a.push(I.line()); const last = () => b()[b().length - 4]; last().click(); a.push(I.boxes()[inf].value); I.type({ [inf]: '\u221e' }); I.press('OK'); a.push(I.problem()); while (I.dlg()) I.press('Cancel'); a.push(C.exportCircuit()); return a;`);
   ck('modelDialog', model[0] === 13 && model[1] > 0 && model[2].includes('bad') && model[3] && !model[4] && /^32 zzB 0 1e-13 0 0 1.5 0 0 2 1 1 0.01 0 1$/.test(model[5]) && model[6] === '100' && model[7] === '' && /\n32 \S+ 0 1e-13 0 0 1.5 0 0 2 1 1 0 0 1\n/.test(model[8]), model);
   ck('slider', slider[1] && slider[2].includes('x9') && / 1 5000 /.test(slider[3]) && !slider[4] && / 10 2500 /.test(slider[5]), slider);
+  // another tab is shown by an agent call while a dialog is open: the edit stays in the dialog's tab
+  const tabs = await E(`const call = I.call, A = (op, a) => window.__H.agentCall(op, a || {}), list = () => A('listDocuments').data.documents, now = (id) => { const d = list().find((x) => x.doc === id); return d && [d.active, d.modified, d.elementCount]; };
+    const circuit = (r, slider) => '$ 0 0.000005 10 50 5 50\\nv 200 296 200 200 0 0 40 5 0 0 0.5\\nr 200 200 296 200 0 ' + r + '\\nw 296 200 296 296 0\\nw 296 296 200 296 0\\n' + slider;
+    const line = (id, start) => A('exportCircuit', { doc: id, format: 'text' }).data.content.split('\\n').find((l) => l.startsWith(start)) || '';
+    const first = A('createDocument', { title: 'First', activate: true }).data.doc, other = A('createDocument', { title: 'Other', activate: true }).data.doc;
+    C.setSimRunning(false); C.importCircuit(circuit(470, ''), false); C.setSimRunning(false);
+    A('activateDocument', { doc: first }); C.setSimRunning(false); C.importCircuit(circuit(1000, '38 1 F1 0 1 5000 -1 Resistance\\n'), false); C.setSimRunning(false);
+    const a = { before: [now(first), now(other)] };
+    I.open(1); A('activateDocument', { doc: other }); a.switched = [now(first), now(other)]; I.type({ 0: '2k' }); I.press('OK');
+    a.edited = [now(first), now(other), !!I.dlg(), line(first, 'r '), line(other, 'r '), document.title];
+    A('activateDocument', { doc: first });
+    I.sliders(C.getElements()[1]); A('activateDocument', { doc: other }); I.type({ 1: '7k' }); I.press('OK'); while (I.dlg()) I.press('Cancel');
+    a.limits = [line(first, '38 '), line(other, '38 '), now(other)];
+    a.imports = [];
+    for (const [show, arg] of [['showExportAsTextDialog', 1], ['showExportAsJsonDialog', 1], ['showImportFromTextDialog', 0]]) {
+      A('activateDocument', { doc: first }); const dm = call(call(C.getElements()[0], 'getCircuitDocument'), 'getDialogManager'); call(dm, show, ...(arg ? [''] : []));
+      const d = Array.from(document.querySelectorAll('.gwt-DialogBox')).filter((x) => x.offsetWidth > 0 && x.querySelector('textarea')).pop(), b = Array.from(d.querySelectorAll('button')), n = a.imports.length + 1;
+      A('activateDocument', { doc: other }); d.querySelector('textarea').value = circuit(3000 + n, ''); (arg ? b[b.length - 1] : b[0]).click();
+      a.imports.push([line(first, 'r '), line(other, 'r '), now(first), now(other), d.isConnected]);
+    }
+    A('activateDocument', { doc: other }); I.open(1); A('activateDocument', { doc: first }); I.type({ 0: '9k' }); A('closeDocument', { doc: other, discardChanges: true }); I.press('OK');
+    a.closed = [now(other), !!I.dlg(), line(first, 'r ')]; return a;`);
+  out.tabs = tabs;
+  ck('otherTab', !tabs.switched[0][0] && tabs.switched[1][0] && !tabs.switched[0][1] && tabs.edited[0][1] && tabs.edited[1][0] && tabs.edited[1][1] === tabs.switched[1][1] && !tabs.edited[2] && /^r .* 2000$/.test(tabs.edited[3]) && /^r .* 470$/.test(tabs.edited[4]), tabs);
+  ck('otherTabSliders', / 7000 -1 Resistance$/.test(tabs.limits[0]) && tabs.limits[1] === '' && !tabs.closed[0] && !tabs.closed[1] && /^r .* 3003$/.test(tabs.closed[2]), tabs);
+  ck('otherTabImport', tabs.imports.length === 3 && tabs.imports.every((r, i) => r[0].endsWith(' ' + (3001 + i)) && r[1].endsWith(' 470') && !r[2][0] && r[3][0] && !r[3][1] && !r[4]), tabs);
   // context menus stay in the window, with their submenus
   out.menus = {};
   const win = await E('return [innerWidth, innerHeight];');
