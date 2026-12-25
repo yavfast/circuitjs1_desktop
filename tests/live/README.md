@@ -28,7 +28,7 @@ Each scenario prints one line, `PASS <name> {json}` or `FAIL <name> {json}`. Exi
 | Variable | Default | Meaning |
 |---|---|---|
 | `SITE_DIR` | `target/site` | Site root containing `circuitjs.html` |
-| `OUT_DIR` | `<os tmpdir>/circuitjs-live-harness` | Artifacts (overwritten on each run) |
+| `OUT_DIR` | `<os tmpdir>/circuitjs-live-harness` | Artifacts (overwritten on each run); the browser profile in it is removed when the run ends |
 | `CIRCUITS` | built-in list of 44 | Comma-separated example file names, or `all` |
 | `JSON_STATE` | unset | Use `exportAsJsonWithState` for the JSON legs |
 | `UNDO_CIRCUIT`, `PASTE_CIRCUIT` | `lrc.txt` | Circuits for the undo and paste scenarios |

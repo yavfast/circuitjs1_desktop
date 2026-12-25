@@ -77,7 +77,15 @@ function killChildren() {
     try { if (c.exitCode === null) process.kill(-c.pid, 'SIGKILL'); } catch { try { c.kill('SIGKILL'); } catch {} }
   }
 }
-process.on('exit', killChildren);
+// The browser profile of a run (about 30 MB) is not an artifact: it goes when the run ends, however it ends
+let runProfile = null;
+function removeProfile() {
+  if (!runProfile) return;
+  try { fs.rmSync(runProfile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+  catch (e) { console.error(`browser profile left in ${runProfile}: ${e.message}`); }
+  runProfile = null;
+}
+process.on('exit', () => { killChildren(); removeProfile(); });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { killChildren(); process.exit(130); });
 
 function startChild(cmd, args, name) {
@@ -12213,6 +12221,7 @@ async function main() {
   startChild('python3', ['-m', 'http.server', String(httpPort), '--directory', SITE_DIR, '--bind', '127.0.0.1'], 'http');
   const profile = path.join(OUT_DIR, 'profile');
   fs.rmSync(profile, { recursive: true, force: true });
+  runProfile = profile;
   // --disable-extensions: a fresh profile would auto-install system-provided external extensions
   // (e.g. KDE Plasma Integration, whose native host then reports a lost connection after each run)
   startChild(CHROMIUM, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${profile}`,
