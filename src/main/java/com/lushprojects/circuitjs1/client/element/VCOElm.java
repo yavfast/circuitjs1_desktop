@@ -33,6 +33,34 @@ public class VCOElm extends ChipElm {
     public VCOElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                   StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
+        double[] saved = readSavedState(st, 1);
+        startsHigh = saved != null && saved[0] != 0;
+    }
+
+    // [SP_ELC_02_06] loaded with a high output: the first step has no voltage of the capacitor to judge by
+    private boolean startsHigh;
+
+    /** The output of the step that follows the present voltages. */
+    private boolean goesHigh() {
+        double vc = getNodeVoltage(3) - getNodeVoltage(2);
+        return startsHigh || (getNodeVoltage(1) < 2.5 ? vc > 4.5 : vc >= .5);
+    }
+
+    @Override
+    public String dump() {
+        return goesHigh() ? dumpValues(super.dump(), 1) : super.dump();
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        startsHigh = false;
+    }
+
+    @Override
+    public void stepFinished() {
+        super.stepFinished();
+        startsHigh = false;
     }
 
     String getChipName() {
@@ -79,14 +107,15 @@ public class VCOElm extends ChipElm {
 
     public void doStep() {
         double vc = getNodeVoltage(3) - getNodeVoltage(2);
-        double vo = getNodeVoltage(1);
+        boolean loaded = startsHigh && simulator().subIterations == 0;
+        double vo = loaded ? 5 : getNodeVoltage(1);
         int dir = (vo < 2.5) ? 1 : -1;
         // switch direction of current through cap as we oscillate
         if (vo < 2.5 && vc > 4.5) {
             vo = 5;
             dir = -1;
         }
-        if (vo > 2.5 && vc < .5) {
+        if (vo > 2.5 && vc < .5 && !loaded) {
             vo = 0;
             dir = 1;
         }

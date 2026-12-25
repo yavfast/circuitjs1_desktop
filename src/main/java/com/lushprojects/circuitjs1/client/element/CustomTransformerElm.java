@@ -224,7 +224,7 @@ public class CustomTransformerElm extends CircuitElm {
         // A line that ends after its coil currents is from the original program (or from this one before 2025-12-18):
         // coils 32 wide whatever the end point says, with wider gaps, drawn below the start when the
         // end is to the right of it. This version draws them above it, in both directions.
-        if (savedCoilCount > 0 && !st.hasMoreTokens()) {
+        if (savedCoilCount > 0 && !hasMoreValues(st)) {
             savedThickness = 0;
             nodeGap = ORIGINAL_NODE_GAP;
             if (xb > xa)
@@ -234,12 +234,12 @@ public class CustomTransformerElm extends CircuitElm {
 
         // Optional extra geometry fields (backward-compatible): tap overrides.
         // Format: <tapOverrideCount> [<nodeIndex> <offset> ...]
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             int cnt = parseInt(st.nextToken());
             if (cnt > 0) {
-                for (int i = 0; i < cnt && st.hasMoreTokens(); i++) {
+                for (int i = 0; i < cnt && hasMoreValues(st); i++) {
                     int ni = parseInt(st.nextToken());
-                    if (!st.hasMoreTokens())
+                    if (!hasMoreValues(st))
                         break;
                     int off = parseInt(st.nextToken());
                     if (ni >= 0 && ni < nodeCount) {
@@ -250,14 +250,15 @@ public class CustomTransformerElm extends CircuitElm {
         }
 
         // Optional winding resistance (backward-compatible): appended after tap overrides.
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             windingResistance = parseDouble(st.nextToken(), windingResistance);
             if (windingResistance < 0)
                 windingResistance = 0.1;
         }
         // Optional gap between two coils, when it is not the usual one.
-        if (st.hasMoreTokens())
+        if (hasMoreValues(st))
             nodeGap = max(0, parseInt(st.nextToken()));
+        coilMemory.read(st, coilCount);
 
         // Apply saved thickness (if any) by deriving the shared per-coil width.
         if (savedThickness > 0) {
@@ -454,9 +455,41 @@ public class CustomTransformerElm extends CircuitElm {
         }
         // Optional winding resistance (Ohms)
         s += dumpValue(windingResistance) + " ";
-        if (nodeGap != NODE_GAP)
+        double[] last = lastVoltages();
+        boolean saveLast = isTrapezoidal() && CoilMemory.areKnown(last);
+        if (nodeGap != NODE_GAP || saveLast)
             s += dumpValue(nodeGap) + " ";
-        return s;
+        return saveLast ? s.trim() + CoilMemory.dump(last) : s;
+    }
+
+    private final CoilMemory coilMemory = new CoilMemory();
+
+    /** Voltage of each coil, from its internal node to its end. */
+    private double[] lastVoltages() {
+        double[] v = new double[coilCount];
+        for (int i = 0; i != coilCount; i++)
+            v[i] = getNodeVoltage(nodeCount + i) - getNodeVoltage(windings[i].startNode + 1);
+        return coilMemory.orElse(v);
+    }
+
+    @Override
+    public void stepFinished() {
+        coilMemory.stepFinished();
+    }
+
+    @Override
+    public void stepFailed() {
+        double[] currents = coilCurrents();
+        coilMemory.stepFailed(currents);
+        for (int i = 0; i != coilCount; i++)
+            windings[i].current = currents[i];
+    }
+
+    private double[] coilCurrents() {
+        double[] currents = new double[coilCount];
+        for (int i = 0; i != coilCount; i++)
+            currents[i] = windings[i].current;
+        return currents;
     }
 
     void parseDescription() {
@@ -912,6 +945,7 @@ public class CustomTransformerElm extends CircuitElm {
     }
 
     public void reset() {
+        coilMemory.restart();
         for (int i = 0; i != coilCount; i++) {
             windings[i].current = 0;
             windings[i].curSourceValue = 0;
@@ -1005,17 +1039,15 @@ public class CustomTransformerElm extends CircuitElm {
     }
 
     public void startIteration() {
+        coilMemory.startStep(coilCurrents());
+        double[] last = lastVoltages();
         int i;
         for (i = 0; i != coilCount; i++) {
             double val = windings[i].current;
             if (isTrapezoidal()) {
                 int j;
-                for (j = 0; j != coilCount; j++) {
-                    int n = windings[j].startNode;
-                    // voltage across inductor is internal node -> end node
-                    double voltdiff = getNodeVoltage(nodeCount + j) - getNodeVoltage(n + 1);
-                    val += voltdiff * xformMatrix[i][j];
-                }
+                for (j = 0; j != coilCount; j++)
+                    val += last[j] * xformMatrix[i][j];
             }
             windings[i].curSourceValue = val;
         }
@@ -1030,6 +1062,8 @@ public class CustomTransformerElm extends CircuitElm {
     }
 
     void calculateCurrent() {
+        if (!coilMemory.hasStepped())
+            return;
         int i;
         for (i = 0; i != nodeCount; i++)
             nodeData[i].current = 0;
@@ -1273,6 +1307,8 @@ public class CustomTransformerElm extends CircuitElm {
         java.util.Map<String, Object> state = super.getJsonState();
         for (int i = 0; i < coilCount; i++)
             state.put("coilCurrent" + i, windings[i].current);
+        if (isTrapezoidal())
+            CoilMemory.addJsonState(state, lastVoltages());
         return state;
     }
 
@@ -1283,5 +1319,6 @@ public class CustomTransformerElm extends CircuitElm {
             if (state.containsKey("coilCurrent" + i))
                 windings[i].current = ((Number) state.get("coilCurrent" + i)).doubleValue();
         }
+        coilMemory.applyJsonState(state, coilCount);
     }
 }

@@ -1549,6 +1549,14 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     public void stepFinished() {
     }
 
+    /**
+     * An attempt of a step did not converge: the nodes have the voltages of the last finished step
+     * again, and {@link #startIteration()} follows with a smaller time step, or the step is given up.
+     * An element that changed its state in startIteration() or with the node voltages puts it back.
+     */
+    public void stepFailed() {
+    }
+
     // get current flowing into node n out of this element
     public double getCurrentIntoNode(int n) {
         // if we take out the getPostCount() == 2 it gives the wrong value for rails
@@ -2096,6 +2104,12 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         }
     }
 
+    /** Whether the line goes on with a value: a '#' description at its end is not one. */
+    static boolean hasMoreValues(StringTokenizer st) {
+        String token = st.peekToken();
+        return token != null && !token.startsWith("#");
+    }
+
     /**
      * [SP_ELC_02_06] State at the end of a text line, which older files do not have.
      *
@@ -2104,8 +2118,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     static double[] readSavedState(StringTokenizer st, int count) {
         double[] v = new double[count];
         for (int i = 0; i != count; i++) {
-            String token = st.peekToken();
-            if (token == null || token.startsWith("#"))
+            if (!hasMoreValues(st))
                 return null;
             v[i] = parseDouble(st.nextToken(), Double.NaN);
             if (!Double.isFinite(v[i]))

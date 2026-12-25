@@ -32,6 +32,7 @@ public class Inductor {
     double inductance;
     double compResistance, current;
     double curSourceValue;
+    private final CoilMemory memory = new CoilMemory();
 
     public Inductor(CircuitSimulator s) {
         simulator = s;
@@ -56,10 +57,8 @@ public class Inductor {
     }
 
     public void resetTo(double c) {
-        // need to set curSourceValue here in case one of inductor nodes is node 0.  In that case
-        // calculateCurrent() may get called (from setNodeVoltage()) when analyzing circuit, before
-        // startIteration() gets called
         curSourceValue = current = c;
+        memory.restart();
     }
 
     public void stamp(int n0, int n1) {
@@ -84,17 +83,22 @@ public class Inductor {
     }
 
     public void startIteration(double voltdiff) {
+        memory.startStep(new double[] { current });
         if (isTrapezoidal())
             curSourceValue = voltdiff / compResistance + current;
         else // backward euler
             curSourceValue = current;
     }
 
+    /** @return the current from before the attempt */
+    public double stepFailed() {
+        double[] start = { current };
+        memory.stepFailed(start);
+        return current = start[0];
+    }
+
     public double calculateCurrent(double voltdiff) {
-        // we check compResistance because this might get called
-        // before stamp(), which sets compResistance, causing
-        // infinite current
-        if (compResistance > 0)
+        if (memory.hasStepped())
             current = voltdiff / compResistance + curSourceValue;
         return current;
     }

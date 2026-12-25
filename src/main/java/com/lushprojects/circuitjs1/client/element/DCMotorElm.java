@@ -153,7 +153,17 @@ public class DCMotorElm extends CircuitElm {
         // System.out.println("doing stamp voltage "+voltSource);
     }
 
+    private double startAngle;
+
+    @Override
+    public void stepFailed() {
+        coilCurrent = ind.stepFailed();
+        speed = inertiaCurrent = indInertia.stepFailed();
+        angle = startAngle;
+    }
+
     public void startIteration() {
+        startAngle = angle;
         ind.startIteration(getNodeVoltage(0) - getNodeVoltage(2));
         indInertia.startIteration(getNodeVoltage(4) - getNodeVoltage(5));
         // update angle:
@@ -284,7 +294,7 @@ public class DCMotorElm extends CircuitElm {
 
         if (ei.value > 0 & n == 0) {
             inductance = ei.value;
-            ind.setup(inductance, current, Inductor.FLAG_BACK_EULER);
+            ind.setup(inductance, coilCurrent, Inductor.FLAG_BACK_EULER);
         }
         if (ei.value > 0 & n == 1)
             resistance = ei.value;
@@ -352,9 +362,9 @@ public class DCMotorElm extends CircuitElm {
         v = getJsonDouble(properties, "gear_ratio", gearRatio);
         if (v > 0)
             gearRatio = v;
-        // Re-setup the internal inductors exactly like the text ctor.
-        ind.setup(inductance, 0, Inductor.FLAG_BACK_EULER);
-        indInertia.setup(J, 0, Inductor.FLAG_BACK_EULER);
+        // an edit of a property keeps the currents
+        ind.setup(inductance, coilCurrent, Inductor.FLAG_BACK_EULER);
+        indInertia.setup(J, inertiaCurrent, Inductor.FLAG_BACK_EULER);
     }
 
     @Override

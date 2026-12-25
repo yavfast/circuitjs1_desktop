@@ -58,11 +58,13 @@ b <x> <y> <x2> <y2> <flags>
 
 ### Capacitor (CapacitorElm)
 ```
-c <x> <y> <x2> <y2> <flags> <capacitance> <voltageDiff> [initialVoltage]
+c <x> <y> <x2> <y2> <flags> <capacitance> <voltageDiff> [<initialVoltage> [<seriesResistance> [<current>]]]
 ```
 - `capacitance`: Capacitance in Farads
 - `voltageDiff`: The present voltage difference across the capacitor.
 - `initialVoltage`: Initial voltage to be set on simulation reset (optional).
+- `seriesResistance`: Series resistance in Ohms, present with flag 4.
+- `current`: The present current; written with trapezoidal integration (no flag 2) when it is not zero.
 
 ### Transistor (TransistorElm)
 ```
@@ -139,11 +141,12 @@ j <x> <y> <x2> <y2> <flags> <pnp>
 
 ### Inductor (InductorElm)
 ```
-l <x> <y> <x2> <y2> <flags> <inductance> <current> [initialCurrent]
+l <x> <y> <x2> <y2> <flags> <inductance> <current> [<initialCurrent> [<voltage>]]
 ```
 - `inductance`: Inductance value in Henries
 - `current`: The present current value through the inductor.
 - `initialCurrent`: Initial current to be set on simulation reset (optional).
+- `voltage`: The present voltage across the inductor; written with trapezoidal integration (no flag 2) when it is not zero.
 
 ### Noise Source (NoiseElm)
 ```
@@ -197,11 +200,9 @@ s <x> <y> <x2> <y2> <flags> <position> <momentary>
 
 ### Voltage-Controlled Oscillator (VCO) (VCOElm)
 ```
-158 <x> <y> <x2> <y2> <flags> <min_freq> <max_freq> <waveshape>
+158 <x> <y> <x2> <y2> <flags> [1]
 ```
-- `min_freq`: Minimum frequency.
-- `max_freq`: Maximum frequency.
-- `waveshape`: Output waveform type.
+- `1`: only when the output is high in the next step.
 
 ### Analog Switch (SPDT) (AnalogSwitch2Elm)
 ```
@@ -247,13 +248,17 @@ s <x> <y> <x2> <y2> <flags> <position> <momentary>
 
 ### Relay (RelayElm)
 ```
-178 <x> <y> <x2> <y2> <flags> <inductance> <onCurrent> <coilCurrent> <poleCount> <contactResistance>
+178 <x> <y> <x2> <y2> <flags> <poleCount> <inductance> <coilCurrent> <r_on> <r_off> <onCurrent> <coilR> [<offCurrent> <switchingTime> <position> [<travel> <on>]]
 ```
-- `inductance`: Coil inductance.
-- `onCurrent`: Current required to activate the relay.
-- `coilCurrent`: Current through the coil.
 - `poleCount`: Number of poles.
-- `contactResistance`: Resistance of the contacts when closed.
+- `inductance`: Coil inductance.
+- `coilCurrent`: The present current of the coil.
+- `r_on`, `r_off`: Resistance of a closed and of an open contact.
+- `onCurrent`, `offCurrent`: Currents at which the relay switches on and off.
+- `coilR`: Resistance of the coil.
+- `switchingTime`: Time of the travel in seconds, 0 for the old model.
+- `position`: 0 off, 1 on, 2 between.
+- `travel`, `on`: Written for position 2: how far the contact is (0…1), and 1 when it goes to on.
 
 ### Current Conveyor (CCII+) (CC2Elm)
 ```
@@ -460,12 +465,15 @@ M <x> <y> <x2> <y2> <flags> <threshold>
 
 ### Tapped Transformer (TappedTransformerElm)
 ```
-169 <x> <y> <x2> <y2> <flags> <inductance> <ratio> <current0> <current1> <current2> <couplingCoef>
+169 <x> <y> <x2> <y2> <flags> <inductance> <ratio> <current0> <current1> <current2> <couplingCoef> [<spacing> <tapPos> <r0> <r1> <r2> [<voltage0> <voltage1> <voltage2>]]
 ```
 - `inductance`: Inductance value
 - `ratio`: Turns ratio
-- `current0`, `current1`, `current2`: Initial currents
+- `current0`, `current1`, `current2`: The present currents
 - `couplingCoef`: Coupling coefficient
+- `spacing`, `tapPos`: Distances of the drawing
+- `r0`, `r1`, `r2`: Resistance of each winding
+- `voltage0`, `voltage1`, `voltage2`: The present voltage across each winding; written with trapezoidal integration (no flag 2) when one is not zero
 
 ### Potentiometer (PotElm)
 ```
@@ -486,10 +494,12 @@ M <x> <y> <x2> <y2> <flags> <threshold>
 
 ### Varactor Diode (VaractorElm)
 ```
-176 <x> <y> <x2> <y2> <flags> <capvoltdiff> <baseCapacitance>
+176 <x> <y> <x2> <y2> <flags> <modelName> <capvoltdiff> <baseCapacitance> [<capCurrent>]
 ```
+- `modelName`: Diode model name (escaped); a line without flag 2 has the forward voltage in its place
 - `capvoltdiff`: Voltage difference for capacitance
 - `baseCapacitance`: Base capacitance value
+- `capCurrent`: The present current of the capacitance; written when it is not zero
 
 ### ADC (Analog-to-Digital Converter) (ADCElm)
 ```
@@ -524,20 +534,23 @@ v <x> <y> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShi
 
 ### Inductor (InductorElm)
 ```
-l <x> <y> <x2> <y2> <flags> <inductance> <current> [initialCurrent]
+l <x> <y> <x2> <y2> <flags> <inductance> <current> [<initialCurrent> [<voltage>]]
 ```
 - `inductance`: Inductance value in Henries
 - `current`: The present current value through the inductor.
 - `initialCurrent`: Initial current to be set on simulation reset (optional).
+- `voltage`: The present voltage across the inductor; written with trapezoidal integration (no flag 2) when it is not zero.
 
 ### Transformer (TransformerElm)
 ```
-T <x> <y> <x2> <y2> <flags> <inductance> <ratio> <current0> <current1> <couplingCoef>
+T <x> <y> <x2> <y2> <flags> <inductance> <ratio> <current0> <current1> <couplingCoef> [<r0> <r1> [<voltage0> <voltage1>]]
 ```
 - `inductance`: Primary inductance
 - `ratio`: Turns ratio
-- `current0`, `current1`: Initial currents
+- `current0`, `current1`: The present currents
 - `couplingCoef`: Coupling coefficient
+- `r0`, `r1`: Resistance of each winding
+- `voltage0`, `voltage1`: The present voltage across each winding; written with trapezoidal integration (no flag 2) when one is not zero
 
 ### MOSFET (MosfetElm)
 ```
@@ -830,16 +843,17 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Custom Transformer (CustomTransformerElm)
 ```
-406 <x> <y> <x2> <y2> <flags> <inductance> <couplingCoef> <description> <coilCount> [coilCurrents...] [<tapCount> [<node> <offset>]... <windingResistance> [<gap>]]
+406 <x> <y> <x2> <y2> <flags> <inductance> <couplingCoef> <description> <coilCount> [coilCurrents...] [<tapCount> [<node> <offset>]... <windingResistance> [<gap> [<voltages>...]]]
 ```
 - `inductance`: Inductance value
 - `couplingCoef`: Coupling coefficient
 - `description`: Description string (escaped)
 - `coilCount`: Number of coils
-- `coilCurrents...`: Initial current for each coil
+- `coilCurrents...`: The present current of each coil
 - `tapCount`, `node`, `offset`: nodes moved along the winding stack, and their distance from its start. A line without these fields is from the original program: it is drawn on the other side, with wider gaps ([SP_EMG_03_01](./elements-magnetics-transmission.sp.md#SP_EMG_03_01)).
 - `windingResistance`: resistance of each winding
-- `gap`: distance between two coils, when it is not 8
+- `gap`: distance between two coils, when it is not 8 or voltages follow
+- `voltages...`: the present voltage across each coil; written with trapezoidal integration (no flag 2) when one is not zero
 
 ### Optocoupler (OptocouplerElm)
 ```
@@ -965,12 +979,17 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Relay Coil (RelayCoilElm)
 ```
-425 <x> <y> <x2> <y2> <flags> <inductance> <on_current> <off_current> <id>
+425 <x> <y> <x2> <y2> <flags> <label> <inductance> <coilCurrent> <onCurrent> <coilR> <offCurrent> <switchingTime> <type> <state> <switchPosition> [<avgCurrent> <sinceTransition>]
 ```
-- `inductance`: Coil inductance.
-- `on_current`: Current required to activate the relay.
-- `off_current`: Current at which the relay deactivates.
-- `id`: Unique identifier for the coil.
+- `label`: Name that joins the coil with its contacts, escaped.
+- `inductance`, `coilR`: Inductance and resistance of the coil.
+- `coilCurrent`: The present current of the coil.
+- `onCurrent`, `offCurrent`: Currents at which the relay switches on and off.
+- `switchingTime`: Delay in seconds.
+- `type`: 0 normal, 1 on delay, 2 off delay, 3 latching.
+- `state`: 0 off, 1 switching on, 2 on, 3 switching off.
+- `switchPosition`: Position of the contacts.
+- `avgCurrent`, `sinceTransition`: The average current the coil decides by and the time since the last transition; written when the first is not zero.
 
 ### Relay Contact (RelayContactElm)
 ```
@@ -1008,10 +1027,10 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Polarized Capacitor (PolarCapacitorElm)
 ```
-209 <x> <y> <x2> <y2> <flags> <capacitance> <voltageDiff>
+209 <x> <y> <x2> <y2> <flags> <capacitance> <voltageDiff> <initialVoltage> [<seriesResistance>] <maxNegativeVoltage> [<current>]
 ```
-- `capacitance`: Capacitance in Farads.
-- `voltageDiff`: The present voltage difference across the capacitor.
+- `maxNegativeVoltage`: The largest reverse voltage.
+- The others as for the capacitor.
 
 ### Labeled Node (LabeledNodeElm)
 ```

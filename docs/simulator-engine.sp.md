@@ -165,12 +165,12 @@ Processing (abbreviated):
             if linear: break
         if subIter == subIterCount:       // Newton failed
             if adjustTimeStep and timeStep/2 > minTimeStep:
-                timeStep /= 2; nodeVoltages = lastNodeVoltages; restamp; retry
+                timeStep /= 2; undoFailedStep(); restamp; retry
             else if recoveryEnabled:
                 streak++; panic = min(3, panic+1)
                 if panic >= 3 and streak >= 3:
                     force-advance t; skip element updates; continue
-                nodeVoltages = lastNodeVoltages; restamp; continue
+                undoFailedStep(); restamp; continue
             else: stop("Convergence failed!", firstOffender); return
         // successful Newton
         if subIter < 3: goodIterStreak++ else goodIterStreak = 0

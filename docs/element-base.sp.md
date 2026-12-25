@@ -130,6 +130,7 @@ Invariants:
 | `setCurrent(int vn, double c)` | `current = c` | Solver push-back of vsn current. |
 | `calculateCurrent()` | no-op | Recompute current from node voltages. |
 | `stepFinished()` | no-op | Post-convergence hook. |
+| `stepFailed()` | no-op | The attempt is taken back (`CircuitSimulator.undoFailedStep`: also after a stop in `doStep()` and before a frame that ends to add stabilizers); an element puts back what `startIteration()` or the node voltages changed. |
 | `reset()` | clear volts + curcount | Reset user action. |
 | `getCurrent()` | `current` | — |
 | `getCurrentIntoNode(int n)` | ±current for 2-terminal | Multi-port must override. |

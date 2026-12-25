@@ -105,6 +105,17 @@ public abstract class CompositeElm extends CircuitElm {
         }
     }
 
+    /** The line of a part without its type and coordinates; a transformer sets an end point of its own. */
+    private static String withoutPlace(String line) {
+        return line.replaceFirst("^[A-Za-z0-9]+ -?\\d+ -?\\d+ -?\\d+ -?\\d+ ", "");
+    }
+
+    /** Lines saved before the place of a transformer was left out begin with it: "T 0 0 0 32", "406 0 0 0 -32". */
+    private static String partSettings(int type, String entry) {
+        return type == 'T' && entry.startsWith("T 0 0 ") || type == 406 && entry.startsWith("406 0 0 ")
+                ? withoutPlace(entry) : entry;
+    }
+
     public void loadComposite(StringTokenizer stIn, String model, int[] externalNodes) {
         StringTokenizer modelLinet = new StringTokenizer(model, "\r");
         compElmList = new ArrayList<>();
@@ -118,7 +129,7 @@ public abstract class CompositeElm extends CircuitElm {
                 int tint = newce.getDumpType();
                 String dumpedCe = stIn.nextToken();
                 if (useEscape())
-                    dumpedCe = CustomLogicModel.unescape(dumpedCe);
+                    dumpedCe = partSettings(tint, CustomLogicModel.unescape(dumpedCe));
                 StringTokenizer stCe = new StringTokenizer(dumpedCe, useEscape() ? " " : "_");
                 int flags = parseInt(stCe.nextToken());
                 newce = CircuitElmCreator.createCe(circuitDocument, tint, 0, 0, 0, 0, flags, stCe);
@@ -410,7 +421,7 @@ public abstract class CompositeElm extends CircuitElm {
         String dumpStr = "";
         for (int i = 0; i < compElmList.size(); i++) {
             String tstring = compElmList.get(i).dump();
-            tstring = tstring.replaceFirst("[A-Za-z0-9]+ 0 0 0 0 ", ""); // remove unused tint x1 y1 x2 y2 coords for internal components
+            tstring = withoutPlace(tstring);
             dumpStr += " " + CustomLogicModel.escape(tstring);
         }
         return dumpStr;
@@ -439,7 +450,7 @@ public abstract class CompositeElm extends CircuitElm {
             if ((mask & (1 << i)) == 0)
                 continue;
             String tstring = compElmList.get(i).dump();
-            tstring = tstring.replaceFirst("[A-Za-z0-9]+ 0 0 0 0 ", ""); // remove unused tint x1 y1 x2 y2 coords for internal components
+            tstring = withoutPlace(tstring);
             dumpStr += " " + CustomLogicModel.escape(tstring);
         }
         return dumpStr;
@@ -581,6 +592,12 @@ public abstract class CompositeElm extends CircuitElm {
     public void doStep() {
         for (int i = 0; i < compElmList.size(); i++)
             compElmList.get(i).doStep();
+    }
+
+    @Override
+    public void stepFailed() {
+        for (int i = 0; i < compElmList.size(); i++)
+            compElmList.get(i).stepFailed();
     }
 
     public void stepFinished() {

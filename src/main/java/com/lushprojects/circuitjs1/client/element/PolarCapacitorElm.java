@@ -19,14 +19,15 @@ public class PolarCapacitorElm extends CapacitorElm {
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
         maxNegativeVoltage = parseDouble(st.nextToken());
+        readLastCurrent(st);
     }
 
     int getDumpType() {
         return 209;
     }
 
-    public String dump() {
-        return dumpValues(super.dump(), maxNegativeVoltage);
+    String dumpParameters() {
+        return dumpValues(super.dumpParameters(), maxNegativeVoltage);
     }
 
     Point plusPoint;

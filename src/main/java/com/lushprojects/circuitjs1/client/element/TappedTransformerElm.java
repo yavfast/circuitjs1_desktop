@@ -82,9 +82,9 @@ public class TappedTransformerElm extends CircuitElm {
         // current and the coupling coefficient are optional, as in the original reader (the
         // try/catch around them was lost in eb72ca5 and such lines were dropped on load).
         couplingCoef = .99;
-        if (st.hasMoreTokens())
+        if (hasMoreValues(st))
             current[2] = parseDouble(st.nextToken());
-        if (st.hasMoreTokens())
+        if (hasMoreValues(st))
             couplingCoef = parseDouble(st.nextToken(), .99);
         primaryResistance = 0.1;
         secondaryResistance1 = 0.1;
@@ -95,23 +95,24 @@ public class TappedTransformerElm extends CircuitElm {
         a = new double[9];
 
         // Optional extra geometry fields (backward-compatible).
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             spacing = max(8, parseInt(st.nextToken()));
         }
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             tapPos = max(0, parseInt(st.nextToken()));
         }
 
         // Optional winding resistances (backward-compatible).
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             primaryResistance = parseDouble(st.nextToken(), primaryResistance);
         }
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             secondaryResistance1 = parseDouble(st.nextToken(), secondaryResistance1);
         }
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             secondaryResistance2 = parseDouble(st.nextToken(), secondaryResistance2);
         }
+        coilMemory.read(st, 3);
     }
 
     int getDumpType() {
@@ -119,8 +120,27 @@ public class TappedTransformerElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), inductance, ratio, current[0], current[1], current[2], couplingCoef,
+        String line = dumpValues(super.dump(), inductance, ratio, current[0], current[1], current[2], couplingCoef,
                 spacing, tapPos, primaryResistance, secondaryResistance1, secondaryResistance2);
+        double[] last = lastVoltages();
+        return isTrapezoidal() && CoilMemory.areKnown(last) ? line + CoilMemory.dump(last) : line;
+    }
+
+    private final CoilMemory coilMemory = new CoilMemory();
+
+    private double[] lastVoltages() {
+        return coilMemory.orElse(new double[] { getNodeVoltage(5) - getNodeVoltage(1),
+                getNodeVoltage(6) - getNodeVoltage(3), getNodeVoltage(7) - getNodeVoltage(4) });
+    }
+
+    @Override
+    public void stepFinished() {
+        coilMemory.stepFinished();
+    }
+
+    @Override
+    public void stepFailed() {
+        coilMemory.stepFailed(current);
     }
 
     @Override
@@ -497,6 +517,7 @@ public class TappedTransformerElm extends CircuitElm {
 
     public void reset() {
         current[0] = current[1] = current[2] = current[3] = 0;
+        coilMemory.restart();
         setNodeVoltageDirect(0, 0);
         setNodeVoltageDirect(1, 0);
         setNodeVoltageDirect(2, 0);
@@ -601,15 +622,14 @@ public class TappedTransformerElm extends CircuitElm {
     }
 
     public void startIteration() {
-        voltdiff[0] = getNodeVoltage(5) - getNodeVoltage(1);
-        voltdiff[1] = getNodeVoltage(6) - getNodeVoltage(3);
-        voltdiff[2] = getNodeVoltage(7) - getNodeVoltage(4);
+        coilMemory.startStep(current);
+        double[] last = lastVoltages();
         int i, j;
         for (i = 0; i != 3; i++) {
             curSourceValue[i] = current[i];
             if (isTrapezoidal())
                 for (j = 0; j != 3; j++)
-                    curSourceValue[i] += a[i * 3 + j] * voltdiff[j];
+                    curSourceValue[i] += a[i * 3 + j] * last[j];
         }
     }
 
@@ -622,6 +642,8 @@ public class TappedTransformerElm extends CircuitElm {
     }
 
     void calculateCurrent() {
+        if (!coilMemory.hasStepped())
+            return;
         voltdiff[0] = getNodeVoltage(5) - getNodeVoltage(1);
         voltdiff[1] = getNodeVoltage(6) - getNodeVoltage(3);
         voltdiff[2] = getNodeVoltage(7) - getNodeVoltage(4);
@@ -864,6 +886,8 @@ public class TappedTransformerElm extends CircuitElm {
         state.put("current1", current[1]);
         state.put("current2", current[2]);
         state.put("current3", current[3]);
+        if (isTrapezoidal())
+            CoilMemory.addJsonState(state, lastVoltages());
         return state;
     }
 
@@ -878,5 +902,6 @@ public class TappedTransformerElm extends CircuitElm {
             current[2] = ((Number) state.get("current2")).doubleValue();
         if (state.containsKey("current3"))
             current[3] = ((Number) state.get("current3")).doubleValue();
+        coilMemory.applyJsonState(state, 3);
     }
 }

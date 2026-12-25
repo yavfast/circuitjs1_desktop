@@ -241,7 +241,20 @@ public class ThreePhaseMotorElm extends CircuitElm {
 
     double vs1value, vs2value;
 
+    private final CoilMemory coilMemory = new CoilMemory();
+    private double startSpeed, startAngle;
+
+    @Override
+    public void stepFailed() {
+        coilMemory.stepFailed(coilCurrents);
+        speed = startSpeed;
+        angle = startAngle;
+    }
+
     public void startIteration() {
+        coilMemory.startStep(coilCurrents);
+        startSpeed = speed;
+        startAngle = angle;
         int i;
         for (i = 0; i != coilCount; i++) {
             double val = coilCurrents[i];
@@ -274,7 +287,7 @@ public class ThreePhaseMotorElm extends CircuitElm {
     void calculateCurrent() {
         int i;
         // int nodeCount = getPostCount() + getInternalNodeCount();
-        if (nodeCurrents == null)
+        if (nodeCurrents == null || !coilMemory.hasStepped())
             return;
         for (i = 0; i != nodeCurrents.length; i++)
             nodeCurrents[i] = 0;

@@ -127,12 +127,18 @@ false level on its wires, for a step or for good.
   | SeqGenElm, MonostableElm | [SP_ELS_02_05](./elements-logic-sequential.sp.md#SP_ELS_02_05), [SP_ELS_02_06](./elements-logic-sequential.sp.md#SP_ELS_02_06) |
   | PhaseCompElm | its two flip-flops (1/0) |
   | TimeDelayRelayElm | powered (1/0), on (1/0), time since the last transition; only when one of the first two is 1 |
+  | RelayElm | position (0…1), switched on (1/0); only on the way between its positions |
+  | RelayCoilElm | average current, time since the last transition; only when the first is not zero |
   | TimerElm | output (1/0), suppressed trigger (1/0); only when one of them is 1 |
   | SparkGapElm, DiacElm, SCRElm | 1; only while the element conducts (TriacElm has its state among the parameters) |
   | DCMotorElm | angle, coil current, speed |
   | ThreePhaseMotorElm | angle, speed, the five coil currents |
   | MotorProtectionSwitchElm | heat of the three poles |
   | SweepElm | frequency, phase, direction (1/-1) |
+  | CapacitorElm, PolarCapacitorElm | current; only with trapezoidal integration, which needs it beside the voltage |
+  | InductorElm, TransformerElm, TappedTransformerElm, CustomTransformerElm | voltage across each coil; only with trapezoidal integration, which needs it beside the currents |
+  | VaractorElm | current of its capacitance |
+  | VCOElm | 1; only when its output is high in the next step |
   | VCVSElm, VCCSElm, CCVSElm, CCCSElm, ControlledVoltageElm, ControlledCurrentElm | what their expression reads of the last step, [SP_EXP_02_09](./expression-engine.sp.md#SP_EXP_02_09) |
 
 - **Input.** The input level is not saved: until the first step brings the
@@ -150,6 +156,22 @@ false level on its wires, for a step or for good.
   the state they were loaded with for the whole first step (`keepsState`): it
   has no currents and no voltages to judge by. From the second step on they
   decide as always. The same holds for the JSON state.
+- **Coils and capacitors** save nothing when the value is zero, which is what
+  a reset gives and a line without it is read as. The JSON state has the same
+  numbers: `current` of a capacitor, `coil_voltages` of an element with coils.
+  Until the first step a coil keeps the current it was loaded with: the
+  analysis writes the voltage of a grounded node, and the current is not
+  computed from it. A JSON state without `coil_voltages` is of coils at zero;
+  the voltage of an inductor is then that of its pins.
+- **A step that did not converge** is taken back (`CircuitElm.stepFailed`)
+  before it is tried again or given up: coils, relays and motors have the
+  currents, positions and speeds of the last finished step again. A save after
+  it has these too, and a run and a loaded circuit go on alike. Heat, the
+  resistance of a memristor and the phase of a sweep still advance in each
+  attempt.
+- **Parts of a subcircuit** have the same values at the end of their entries.
+  An entry of a transformer that begins with its type and place, as this
+  program wrote it before, is read without them.
 - **First step.** A load drops the node voltages of the circuit before it, so a
   first step that fails and is tried again starts from zero as well.
 - **Not kept in the text:** the waves in a transmission line. They are two

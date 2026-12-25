@@ -9987,6 +9987,96 @@ async function stateAfterLoadProbe() {
     out.machines[name] = again && same && r[0] === run && r[1] === run ? 'ok' : [again, same, run, ...r].join(' | ');
     if (/^(sparkGap|diac|triac|scr)$/.test(name)) { const on = C.getNodeVoltage('Q'); C.resetSimulation(); C.setSimRunning(false); step(50); out.latchedReset[name] = C.getNodeVoltage('Q') > on * 1.5; }
   }
+  // capacitors and coils go on from the voltage and the current of the last step, also after an edit while stopped
+  const coilLoad = (n) => res(n, 'G', 100), reactive = {
+    capacitor: [400, res('V', 'Q', 10000), ['c @ 0 1e-6 0 0', ['Q', 'G']]], polarized: [400, res('V', 'Q', 10000), ['209 @ 4 1e-6 0 0 5 1', ['Q', 'G']]],
+    inductor: [40, res('V', 'Q', 100), ['l @ 0 0.1 0 0', ['Q', 'm']], res('m', 'G', 50)], varactor: [40, res('V', 'Q', 10000), ['176 @ 1 0.6 0 1e-7', ['G', 'Q']]],
+    transformer: [40, res('V', 'p', 100), ['T @ 0 0.1 1 0 0 0.99 0.1 0.1', ['p', 'Q', 'G', 'G']], coilLoad('Q')],
+    tapped: [40, res('V', 'p', 100), ['169 @ 0 0.1 1 0 0 0 0.99', ['p', 'G', 'Q', 'G', 's']], coilLoad('Q'), res('s', 'G', 300)],
+    custom: [40, res('V', 'p', 100), ['406 @ 0 0.1 0.99 1:1 2 0 0 0 0.1', ['p', 'G', 'Q', 'G']], coilLoad('Q')],
+    vco: [90, rail(2.5, 'i'), ['c @ 0 1e-8 0 0', ['c', 'd']], res('e', 'G', 10000), res('f', 'G', 100000), shunt(10000), ['158 @ 0', ['i', 'Q', 'd', 'e', 'f']], ['207 496 1096 528 1064 4 c', []]], // two pins of the name C: the JSON has one of them
+    relayCoil: [60, res('V', 'Q', 20), ['425 @ 0 L 0.2 0 0.02 20 0.015 0.005 0 0 0', ['Q', 'G']]],
+  };
+  out.reactive = {};
+  const fine = () => [1, 1, 1, 20, 100].map((n) => { step(n); return C.getNodeVoltage('Q'); });
+  const near = (x, y) => x.every((v, i) => Math.abs(v - y[i]) <= 1e-6 * Math.abs(y[i]));
+  for (const [name, [steps, ...parts]] of Object.entries(reactive)) {
+    load(build([rail(5, 'V'), gnd, ...parts])); step(steps);
+    const text2 = C.exportCircuit(), json = C.exportAsJsonWithState(), run = fine();
+    load(text2); const again = C.exportCircuit() === text2; load(C.exportCircuit()); const r = [fine()];
+    loadJson(json); const same = C.exportCircuit() === text2; r.push(fine());
+    // a wire put aside while the circuit is stopped: analysed and stamped once more before the first step
+    load(text2); await new Promise((f) => setTimeout(f, 60)); window.__H.agentCall('applyEdits', { edits: [{ op: 'add', element: { type: 'Wire', start: { x: 100, y: 5 }, end: { x: 104, y: 5 } } }] });
+    C.setSimRunning(false); await new Promise((f) => setTimeout(f, 60)); const added = C.exportCircuit().split('\n').length - text2.split('\n').length; r.push(fine());
+    out.reactive[name] = again && same && added === 1 && r.every((v) => near(v, run)) && (Math.abs(run[4] - run[0]) > 0.001 || name === 'vco' && run[0] === 5) ? 'ok' : [again, same, added, run, ...r].join(' | ');
+  }
+  // the same in the cases a single plain circuit does not show: each saved text and JSON goes on as the run
+  const cases = (name, circuit, from, count, edit) => {
+    const bad = [], saves = [], trace = [], N = 4;
+    load(circuit); step(from);
+    for (let i = 0; i < count + N; i++) { if (i < count) saves.push([C.exportCircuit(), C.exportAsJsonWithState()]); step(1); trace.push(C.getNodeVoltage('Q')); }
+    saves.forEach(([text2, json], i) => [[load, text2], [loadJson, json]].forEach(([open, content], k) => {
+      open(content); const r = []; for (let n = 0; n < N; n++) { step(1); r.push(C.getNodeVoltage('Q')); }
+      if (!r.every((v, n) => Math.abs(v - trace[i + n]) < 1e-6 * Math.max(1, Math.abs(v)))) bad.push([i, k ? 'json' : 'text', ...r, 'run', ...trace.slice(i, i + N)].join(' '));
+    }));
+    const moved = Math.max(...trace) - Math.min(...trace);
+    out.reactiveCases[name] = bad.length ? bad.slice(0, 2) : moved > 1e-3 ? 'ok' : 'still';
+  };
+  out.reactiveCases = {};
+  const adaptive = (list) => build(list).replace('$ 1 ', '$ 65 '), hard = [['431 @ 0 v(y)>0.15?(5-v(z)*1000*v(z)*v(z)*v(z)):0', ['G', 'w']], res('w', 'z', 1000), ['c @ 4 1e-9 0 0 0', ['z', 'G']], res('V', 'y', 10000), ['c @ 4 1e-6 0 0 0', ['y', 'G']]];
+  cases('vcoEdges', build([rail(5, 'V'), gnd, ...reactive.vco.slice(1)]), 30, 80);
+  const retried = { inductor: ['l @ 0 0.1 0 0', ['Q', 's']], transformer: ['T @ 0 0.1 1 0 0 0.99 0.1 0.1', ['Q', 's', 'G', 'G']], custom: ['406 @ 0 0.1 0.99 1:1 2 0 0 0 0.1', ['Q', 'G', 's', 'G']], tapped: ['169 @ 0 0.1 1 0 0 0 0.99', ['Q', 'G', 's', 'G', 'x']],
+    'three-phase motor': ['427 @ 0 0.435 0.816 0.0294 0.0297 0.0287 0.05 0.001', ['Q', 's', 'Q', 'G', 'Q', 'G']], 'dc motor': ['415 @ 0 0.5 1 0.15 0.15 0.02 0.05 1 0', ['Q', 's']] };
+  for (const [name, part] of Object.entries(retried)) cases(`retried ${name}`, adaptive([rail(5, 'V'), gnd, res('V', 'Q', 20), part, res('s', 'G', 50), ...hard]), 57, 7);
+  // a relay near its switching current: the attempt that failed does not switch it
+  const relayPart = [res('V', 'Q', 20), ['178 @ 0 1 0.2 0 0.05 1000000 0.007433510474236444 20 0.0001 0.0001', [0, 0, 0, 'Q', 'G']]];
+  const relayState = () => JSON.stringify(Object.values(JSON.parse(C.exportAsJsonWithState()).elements).filter((e) => e.type === 'Relay').map((e) => [e.state.on, e.state.position, e.state.d_position.toFixed(6), e.state.coil_current.toFixed(8)])), relayBad = [], relaySteps = []; // the time step is not saved: only steps of one length compare
+  for (let i = 0; i < 24; i++) { load(adaptive([rail(5, 'V'), gnd, ...relayPart, ...hard])); step(50 + i); const t2 = C.exportCircuit(), t0 = C.getTime(); step(1); const run = relayState(), dt = C.getTime() - t0; load(t2); step(1); const r = relayState(); if (Math.abs(C.getTime() / dt - 1) > 1e-6) continue; relaySteps.push(dt < 4e-6 ? 'short' : 'full'); if (r !== run) relayBad.push([i, run, r]); }
+  out.reactiveCases.relay = relayBad.length || !relaySteps.includes('short') || relaySteps.length < 10 ? [relaySteps.join(), ...relayBad.slice(0, 3)] : 'ok';
+  // a relay coil with a delay, saved while it waits: it switches at the same step
+  const delayed = build([rail(5, 'V'), gnd, res('V', 'c', 20), ['425 @ 0 L 0.02 0 0.02 20 0.015 0.0005 1 0 0', ['c', 'G']], shunt(1000)]);
+  const coilState = () => C.exportCircuit().match(/^425 .*/m)[0].split(' ').slice(14, 16).join(), closesAt = () => { for (let i = 1; i < 400; i++) { step(1); if (coilState() === '2,1') return i; } return -1; };
+  load(delayed); const total = closesAt(), left = [load, loadJson].map((open, k) => { load(delayed); step(total - 40); open(k ? C.exportAsJsonWithState() : C.exportCircuit()); return closesAt(); });
+  out.reactiveCases.coilDelay = total > 60 && left.join() === '40,40' ? 'ok' : [total, ...left];
+  // a step given up at the smallest time step leaves the currents of the last finished one
+  load(build([rail(5, 'V'), gnd, res('V', 'Q', 20), retried.inductor, res('s', 'G', 50), res('V', 'y', 10000), ['c @ 4 1e-6 0 0 0', ['y', 'G']], ['431 @ 0 v(y)>0.15?(v(z)>2.5?0:5):0', ['G', 'z']]]).replace(/^\$ 1 (.*) \S+$/m, '$ 65 $1 0.000005'));
+  const coilNow = () => +C.exportCircuit().split('\n').find((x) => x.startsWith('l ')).split(' ')[7], coils = []; for (let i = 0; i < 75; i++) { step(1); coils.push(coilNow()); }
+  const held = coils.findIndex((x, i) => i > 5 && x === coils[i - 1]);
+  out.reactiveCases.forcedStep = held > 0 && coils.every((x, i) => !i || x - coils[i - 1] < 1.01 * (coils[1] - coils[0])) && coils[held + 1] === coils[held] ? 'ok' : [held, ...coils.slice(50, 70)];
+  // a singular matrix is met anew after a load: the attempt that finds it counts for nothing
+  load(build([rail(5, 'V'), gnd, res('V', 'Q', 20), ['178 @ 0 1 0.2 0 0.05 1000000 0.001 20 0.0005 0.0001', [0, 0, 0, 'Q', 'G']], res('V', 'c', 20), ['425 @ 0 L 0.2 0 0.02 20 0.015 0.005 0 0 0', ['c', 'G']], res('V', 'm', 1), ['415 @ 0 0.5 1 0.15 0.15 0.02 0.05 1 0', ['m', 'G']], ['212 @ 0 1 a', ['x', 'x', 'G']]]));
+  const mechanics = () => ['178', '425', '415'].map((n) => C.exportCircuit().split('\n').find((x) => x.startsWith(n + ' ')).split(' ').map((x) => (+x ? +(+x).toPrecision(9) : x)).join(' ')), mechBad = []; let travels = 0;
+  step(20); for (let i = 0; i < 25; i++) { const t2 = C.exportCircuit(); step(1); const run = mechanics(); C.importCircuit(t2, false); C.setSimRunning(false); for (let k = 0; k < 5 && !C.getTime(); k++) step(1); const r = mechanics(); travels += / 2 \S+ 1$/.test(run[0]); if (r.join() !== run.join()) mechBad.push([i, run, r]); }
+  out.reactiveCases.singular = mechBad.length || !travels ? [mechBad.length, travels, ...mechBad.slice(0, 1)] : 'ok';
+  // coils at zero volts on a net at 5 V
+  load(build([rail(5, 'V'), gnd, ['T @ 0 0.1 1 0 0 0.99 0.1 0.1', ['V', 'Q', 'V', 'G']], shunt(100)])); step(5); loadJson(C.exportAsJsonWithState()); step(1);
+  out.reactiveCases.zeroCoils = Math.abs(C.getNodeVoltage('Q')) < 1e-6 ? 'ok' : C.getNodeVoltage('Q');
+  // an edit of the motor itself before the first step
+  load(build([rail(5, 'V'), gnd, res('V', 'Q', 1), ['415 @ 0 0.5 1 0.15 0.15 0.02 0.05 1 0', ['Q', 'G']]])); step(3000); load(C.exportCircuit());
+  const motorLine = () => C.exportCircuit().split('\n').find((l) => l.startsWith('415 ')).split(' ').slice(-3).join(' '), motorBefore = motorLine();
+  window.__H.agentCall('applyEdits', { edits: [{ op: 'set', id: window.__H.agentCall('getCircuit', {}).data.elements.find((x) => /Motor/.test(x.type)).id, properties: { gear_ratio: 1.5 } }] }); C.setSimRunning(false);
+  out.reactiveCases.motorEdit = motorLine() === motorBefore && +motorBefore.split(' ')[1] > 0.1 ? 'ok' : [motorBefore, motorLine()];
+  // transformers inside a subcircuit, also saved with the type and the place of the part in its entry
+  const esc = (x) => x.replace(/\\/g, '\\\\').replace(/ /g, '\\s').replace(/\r/g, '\\r'), inside = { T: ['TransformerElm 1 2 3 3', '0 0.1 1 0 0 0.99 0.1 0.1', 'T 0 0 0 32'], 406: ['CustomTransformerElm 1 3 2 3', '0 0.1 0.99 1:1 2 0 0 0 0.1', '406 0 0 0 -32'] };
+  for (const [name, [nodes, values, place]] of Object.entries(inside)) {
+    const model = `. PP 0 2 2 3 a 1 0 2 b 2 0 3 c 3 1 2 ${esc(nodes + '\rResistorElm 3 2')} ${esc(esc(values) + ' ' + esc('0 1000000'))}\n`, l = '410 400 1000 464 1000 1 PP';
+    load(HEAD + model + l + '\n'); const at = Object.entries(Object.values(JSON.parse(C.exportAsJson()).elements)[0].pins).filter(([k]) => k[0] !== '_').map(([, p]) => p.position);
+    const circuit = build([rail(5, 'V'), gnd, res('V', 'p', 100), res('Q', 'G', 300)]).replace(HEAD, HEAD + model) + l + '\n' + ['p', 'Q', 'G'].map((n, i) => `207 ${at[i].x} ${at[i].y} ${at[i].x - 32} ${at[i].y - 32} 4 ${n}\n`).join('');
+    cases(`inside ${name}`, circuit, 30, 2);
+    load(circuit); step(30); const saved = C.exportCircuit(), run = fine(); load(saved.replace(/^(410 .* PP )/m, (x) => x + esc(place + ' ')));
+    if (C.exportCircuit() !== saved || !near(fine(), run)) out.reactiveCases[`placed ${name}`] = C.exportCircuit().match(/^410 .*/m)[0];
+  }
+  // a description at the end of a line is not a value
+  const noted = ['T 400 200 464 200 0 4 2 0.1 0.2 0.99 # Note 5 6 7', '169 400 400 464 400 0 4 2 0.1 0.2 0.3 0.99 # 5 6 7', '406 400 600 464 600 1 4 0.99 1,1:1 3 0.1 0.2 0.3 1 1 20 0.5 # 5 6 7 8', 'l 400 800 464 800 0 1 0.3 # 5 6', 'c 600 800 664 800 0 1e-6 1 # 5 6', '178 600 200 664 200 0 1 0.2 0 0.05 1000000 0.02 20 # 5 6 7'];
+  load(HEAD + noted.join('\n') + '\n'); const notes = C.exportCircuit().split('\n').filter((x) => x.includes(' # '));
+  out.reactiveCases.descriptions = noted.every((x) => notes.some((y) => y.endsWith(x.slice(x.indexOf(' # '))))) && !notes.some((y) => /[5-8] #/.test(y.replace('0.5 #', '#'))) ? 'ok' : notes;
+  // an edit of a controlled source keeps what its expression remembers
+  out.sourceEdit = ['212', '431'].map((type) => {
+    load(build([rail(5, 'V'), gnd, res('V', 'c', 10000), cap('c', 1e-6, 0), shunt(10000), type === '212' ? ['212 @ 0 1 dadt*0.01', ['c', 'Q', 'G']] : ['431 @ 0 dvdt(c)*0.01', ['G', 'Q']]])); step(400);
+    const e = window.__H.agentCall('getCircuit', {}).data.elements.find((x) => /dt/.test(x.properties?.expression)), before = C.getNodeVoltage('Q');
+    const done = window.__H.agentCall('applyEdits', { edits: [{ op: 'set', id: e?.id, properties: { expression: type === '212' ? 'dadt*0.02' : 'dvdt(c)*0.02' } }] });
+    C.setSimRunning(false); step(1); return [done.ok, +(C.getNodeVoltage('Q') / before).toFixed(1)].join();
+  });
   // a sweep saved on the step where it turns (one increment out of its range) goes on and is saved as it was
   out.sweepTurns = {};
   for (const [name, flags, time] of [['linear', 2, 0.000503], ['log', 3, 0.0005]]) {
@@ -10107,6 +10197,7 @@ async function scenarioStateAfterLoad(s) {
     logicGoesOn: Object.values(out.goesOn).every((v) => v === 'ok'), chipsGoOn: Object.values(out.chips).every((v) => v === 'ok'),
     hookLoad: out.hookLoad.join('|') === 'true,2.5,|false,0,',
     sweepTurns: Object.values(out.sweepTurns).every((v) => v.length === 0),
+    reactiveGoOn: Object.values(out.reactive).every((v) => v === 'ok'), reactiveCases: Object.values(out.reactiveCases).every((v) => v === 'ok'), sourceEdit: out.sourceEdit.join('|') === 'true,2|true,2',
     sourcesGoOn: [...Object.values(out.sources), ...Object.values(out.openSources)].every((v) => v === 'ok'),
     machinesGoOn: Object.values(out.machines).every((v) => v === 'ok'), latchedReset: Object.values(out.latchedReset).join() === 'true,true,true,true',
     sequence: out.sequence.every((v) => { const [run, text, json] = v.split(','); return text === run && json === run; }) && out.sequence[0].includes('1'),

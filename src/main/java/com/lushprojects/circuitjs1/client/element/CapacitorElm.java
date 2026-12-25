@@ -59,10 +59,24 @@ public class CapacitorElm extends CircuitElm {
         super(circuitDocument, xa, ya, xb, yb, f);
         capacitance = parseDouble(st.nextToken());
         voltDiff = parseDouble(st.nextToken());
-        initialVoltage = parseDouble(st.tryNextToken(), 1e-3);
+        initialVoltage = hasMoreValues(st) ? parseDouble(st.nextToken(), 1e-3) : 1e-3;
         if ((flags & FLAG_RESISTANCE) != 0) {
-            seriesResistance = parseDouble(st.tryNextToken(), 1e-3);
+            seriesResistance = hasMoreValues(st) ? parseDouble(st.nextToken(), 1e-3) : 1e-3;
         }
+        // a polarized capacitor has a parameter of its own before it
+        if (getDumpType() == 'c')
+            readLastCurrent(st);
+    }
+
+    /** [SP_ELC_02_06] The current of the last step, which trapezoidal integration needs beside the voltage. */
+    void readLastCurrent(StringTokenizer st) {
+        double[] saved = readSavedState(st, 1);
+        if (saved != null)
+            current = saved[0];
+    }
+
+    String dumpLastCurrent(String line) {
+        return isTrapezoidal() && current != 0 && Double.isFinite(current) ? dumpValues(line, current) : line;
     }
 
     @Override
@@ -97,6 +111,10 @@ public class CapacitorElm extends CircuitElm {
     }
 
     public String dump() {
+        return dumpLastCurrent(dumpParameters());
+    }
+
+    String dumpParameters() {
         flags = getDumpFlags();
         return dumpValues(super.dump(), capacitance, voltDiff, initialVoltage, seriesResistance);
     }
@@ -399,6 +417,9 @@ public class CapacitorElm extends CircuitElm {
         if (Double.isFinite(voltDiff)) {
             state.put("voltage_diff", voltDiff);
         }
+        if (isTrapezoidal() && Double.isFinite(current)) {
+            state.put("current", current);
+        }
         return state;
     }
 
@@ -407,6 +428,7 @@ public class CapacitorElm extends CircuitElm {
         super.applyJsonState(state);
         if (state != null) {
             voltDiff = getJsonDouble(state, "voltage_diff", initialVoltage);
+            current = getJsonDouble(state, "current", 0);
         }
     }
 }

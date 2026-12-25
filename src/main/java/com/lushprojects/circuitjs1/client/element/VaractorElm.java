@@ -20,6 +20,9 @@ public class VaractorElm extends DiodeElm {
         super(circuitDocument, xa, ya, xb, yb, f, st);
         capvoltdiff = parseDouble(st.nextToken());
         baseCapacitance = parseDouble(st.nextToken());
+        double[] saved = readSavedState(st, 1);
+        if (saved != null)
+            capCurrent = lastCapCurrent = saved[0];
     }
 
     int getDumpType() {
@@ -33,6 +36,8 @@ public class VaractorElm extends DiodeElm {
     }
 
     double capacitance, capCurrent;
+    // the current of the last finished step: each attempt of a step sets capCurrent
+    private double lastCapCurrent;
 
     // DiodeElm.lastvoltdiff = volt diff from last iteration
     // capvoltdiff = volt diff from last timestep
@@ -41,6 +46,7 @@ public class VaractorElm extends DiodeElm {
 
     public void stepFinished() {
         capvoltdiff = getNodeVoltage(0) - getNodeVoltage(1);
+        lastCapCurrent = capCurrent;
     }
 
     void calculateCurrent() {
@@ -50,11 +56,13 @@ public class VaractorElm extends DiodeElm {
 
     public void reset() {
         super.reset();
-        capvoltdiff = 0;
+        capvoltdiff = capCurrent = lastCapCurrent = 0;
     }
 
     public String dump() {
-        return dumpValues(super.dump(), capvoltdiff, baseCapacitance);
+        String line = dumpValues(super.dump(), capvoltdiff, baseCapacitance);
+        // [SP_ELC_02_06] the current of the last step, which trapezoidal integration needs beside the voltage
+        return lastCapCurrent != 0 && Double.isFinite(lastCapCurrent) ? dumpValues(line, lastCapCurrent) : line;
     }
 
     private Point[] pa;
@@ -118,7 +126,7 @@ public class VaractorElm extends DiodeElm {
         else
             capacitance = c0 / Math.pow(1 - capvoltdiff / model.fwdrop, .5);
         compResistance = simulator().timeStep / (2 * capacitance);
-        voltSourceValue = -capvoltdiff - capCurrent * compResistance;
+        voltSourceValue = -capvoltdiff - lastCapCurrent * compResistance;
     }
 
     public void doStep() {
@@ -188,7 +196,7 @@ public class VaractorElm extends DiodeElm {
         java.util.Map<String, Object> state = super.getJsonState();
         state.put("capvoltdiff", capvoltdiff);
         state.put("capacitance", capacitance);
-        state.put("capCurrent", capCurrent);
+        state.put("capCurrent", lastCapCurrent);
         return state;
     }
 
@@ -200,6 +208,6 @@ public class VaractorElm extends DiodeElm {
         if (state.containsKey("capacitance"))
             capacitance = ((Number) state.get("capacitance")).doubleValue();
         if (state.containsKey("capCurrent"))
-            capCurrent = ((Number) state.get("capCurrent")).doubleValue();
+            capCurrent = lastCapCurrent = ((Number) state.get("capCurrent")).doubleValue();
     }
 }

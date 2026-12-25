@@ -109,9 +109,12 @@ public class RelayElm extends CircuitElm {
         try {
             offCurrent = onCurrent;
             switchingTime = 0;
-            offCurrent = parseDouble(st.nextToken());
-            switchingTime = Double.parseDouble(st.nextToken());
-            d_position = i_position = Integer.parseInt(st.nextToken());
+            if (hasMoreValues(st))
+                offCurrent = parseDouble(st.nextToken());
+            if (hasMoreValues(st))
+                switchingTime = Double.parseDouble(st.nextToken());
+            if (hasMoreValues(st))
+                d_position = i_position = Integer.parseInt(st.nextToken());
         } catch (Exception e) {
         }
         if (i_position == 1)
@@ -119,6 +122,11 @@ public class RelayElm extends CircuitElm {
         // intermediate state?
         if (i_position == 2)
             d_position = .5;
+        double[] saved = readSavedState(st, 2);
+        if (saved != null) {
+            d_position = saved[0];
+            onState = saved[1] != 0;
+        }
         noDiagonal = true;
         ind = new Inductor(simulator());
         ind.setup(inductance, coilCurrent, Inductor.FLAG_BACK_EULER);
@@ -146,9 +154,11 @@ public class RelayElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), poleCount,
+        String line = dumpValues(super.dump(), poleCount,
                 inductance, coilCurrent,
                 r_on, r_off, onCurrent, coilR, offCurrent, switchingTime, i_position);
+        // [SP_ELC_02_06] on the way between its positions: how far it is, and where it goes
+        return i_position == 2 ? dumpValues(line, d_position, onState ? 1 : 0) : line;
     }
 
     public void draw(Graphics g) {
@@ -375,7 +385,23 @@ public class RelayElm extends CircuitElm {
         return needsPulldown() && n1 < nCoil1;
     }
 
+    // before the attempt of a step
+    private double startPosition;
+    private int startSwitch;
+    private boolean startOn;
+
+    @Override
+    public void stepFailed() {
+        coilCurrent = ind.stepFailed();
+        d_position = startPosition;
+        i_position = startSwitch;
+        onState = startOn;
+    }
+
     public void startIteration() {
+        startPosition = d_position;
+        startSwitch = i_position;
+        startOn = onState;
         // using old model?
         if (switchingTime == 0) {
             startIterationOld();

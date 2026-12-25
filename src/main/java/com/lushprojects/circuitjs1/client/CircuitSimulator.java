@@ -1596,6 +1596,14 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         setNodeVoltages(nodeVoltages);
     }
 
+    /** Puts the circuit back to the end of the last finished step, after an attempt that did not converge. */
+    private void undoFailedStep() {
+        setNodeVoltages(lastNodeVoltages);
+        for (CircuitElm circuitElm : elmArr) {
+            circuitElm.stepFailed();
+        }
+    }
+
     // set node voltages in each element given an array of node voltages
     void setNodeVoltages(double[] nv) {
         for (int j = 0; j != nv.length; j++) {
@@ -2150,6 +2158,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                 }
 
                 if (stopMessage != null) {
+                    undoFailedStep();
                     return false;
                 }
 
@@ -2171,6 +2180,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                         if (!singularStabilizersActive) {
                             singularStabilizersActive = true;
                             console("Enabling singular-matrix stabilizers and re-stamping circuit");
+                            undoFailedStep(); // the next frame starts this step anew
                             stampCircuit();
                             return false;
                         }
@@ -2193,7 +2203,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                                 setNonConvergencePanicLevel(3);
                             }
                             warn("Singular matrix!", null);
-                            setNodeVoltages(lastNodeVoltages);
+                            undoFailedStep();
                             stampCircuit();
                             // Fall back into the standard recovery path by treating this as a failed iteration.
                             subIter = subIterCount;
@@ -2221,7 +2231,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                     if (traceSteps())
                         console("timestep down to " + timeStep + " at " + t);
                     // we reduced the timestep. reset circuit state to the way it was at start of iteration
-                    setNodeVoltages(lastNodeVoltages);
+                    undoFailedStep();
                     stampCircuit();
                     continue;
                 }
@@ -2256,7 +2266,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                                 ? "Convergence failed! Element: " + firstNonConvergedElm.getElementId()
                                 : "Convergence failed!";
                         recordEvent(key, Locale.LS(key), false, firstNonConvergedElm);
-                        setNodeVoltages(lastNodeVoltages);
+                        undoFailedStep();
                         this.t += timeStep;
                         timeStepAccum += timeStep;
                         if (timeStepAccum >= maxTimeStep) {
@@ -2269,7 +2279,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                     }
 
                     // Try again with extra stabilizers.
-                    setNodeVoltages(lastNodeVoltages);
+                    undoFailedStep();
                     stampCircuit();
                     continue;
                 }

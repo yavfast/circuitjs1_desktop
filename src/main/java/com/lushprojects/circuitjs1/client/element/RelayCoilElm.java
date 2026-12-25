@@ -107,6 +107,11 @@ public class RelayCoilElm extends CircuitElm {
         type = Integer.parseInt(st.nextToken());
         state = Integer.parseInt(st.nextToken());
         switchPosition = Integer.parseInt(st.nextToken());
+        double[] saved = readSavedState(st, 2);
+        if (saved != null) {
+            avgCurrent = saved[0];
+            loadedSinceTransition = saved[1];
+        }
         noDiagonal = true;
         ind = new Inductor(simulator());
         ind.setup(inductance, coilCurrent, Inductor.FLAG_BACK_EULER);
@@ -125,8 +130,17 @@ public class RelayCoilElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), CustomLogicModel.escape(label),
+        String line = dumpValues(super.dump(), CustomLogicModel.escape(label),
                 inductance, coilCurrent, onCurrent, coilR, offCurrent, switchingTime, type, state, switchPosition);
+        // [SP_ELC_02_06] what the coil decides by; the time of the circuit starts anew with a load
+        return avgCurrent != 0 && Double.isFinite(avgCurrent) ? dumpValues(line, avgCurrent, getSinceTransition()) : line;
+    }
+
+    // until the first step after a load, -1 when nothing was loaded
+    private double loadedSinceTransition = -1;
+
+    private double getSinceTransition() {
+        return loadedSinceTransition >= 0 ? loadedSinceTransition : simulator().t - lastTransition;
     }
 
     /** [SP_AGA_03_13] Not covered yet (PL_AGA Phase 16b): this class still draws text outside layoutTexts. */
@@ -266,7 +280,8 @@ public class RelayCoilElm extends CircuitElm {
         ind.reset();
         coilCurrent = coilCurCount = 0;
         d_position = i_position = 0;
-        avgCurrent = 0;
+        avgCurrent = lastTransition = 0;
+        loadedSinceTransition = -1;
 
         // preserve onState because if we don't, Relay Flip-Flop gets left in a weird
         // state on reset.
@@ -293,7 +308,31 @@ public class RelayCoilElm extends CircuitElm {
         setSwitchPositions();
     }
 
+    // before the attempt of a step
+    private double startAverage, startTransition;
+    private int startState, startSwitch;
+
+    @Override
+    public void stepFailed() {
+        coilCurrent = ind.stepFailed();
+        avgCurrent = startAverage;
+        lastTransition = startTransition;
+        state = startState;
+        if (switchPosition != startSwitch) {
+            switchPosition = startSwitch;
+            setSwitchPositions();
+        }
+    }
+
     public void startIteration() {
+        if (loadedSinceTransition >= 0) {
+            lastTransition = simulator().t - loadedSinceTransition;
+            loadedSinceTransition = -1;
+        }
+        startAverage = avgCurrent;
+        startTransition = lastTransition;
+        startState = state;
+        startSwitch = switchPosition;
         CircuitSimulator simulator = simulator();
         ind.startIteration(getNodeVoltage(nCoil1) - getNodeVoltage(nCoil3));
         double absCurrent = Math.abs(coilCurrent);
@@ -502,6 +541,7 @@ public class RelayCoilElm extends CircuitElm {
         state.put("d_position", d_position);
         state.put("i_position", i_position);
         state.put("avgCurrent", avgCurrent);
+        state.put("sinceTransition", getSinceTransition());
         // latched position and coil state, as in the text dump (lost for latching relays)
         state.put("relay_state", this.state);
         state.put("switch_position", switchPosition);
@@ -511,14 +551,17 @@ public class RelayCoilElm extends CircuitElm {
     @Override
     public void applyJsonState(java.util.Map<String, Object> state) {
         super.applyJsonState(state);
-        if (state.containsKey("coilCurrent"))
+        if (state.containsKey("coilCurrent")) {
             coilCurrent = ((Number) state.get("coilCurrent")).doubleValue();
+            ind.resetTo(coilCurrent);
+        }
         if (state.containsKey("d_position"))
             d_position = ((Number) state.get("d_position")).doubleValue();
         if (state.containsKey("i_position"))
             i_position = ((Number) state.get("i_position")).intValue();
         if (state.containsKey("avgCurrent"))
             avgCurrent = ((Number) state.get("avgCurrent")).doubleValue();
+        loadedSinceTransition = getJsonDouble(state, "sinceTransition", -1);
         this.state = getJsonInt(state, "relay_state", this.state);
         switchPosition = getJsonInt(state, "switch_position", switchPosition);
     }

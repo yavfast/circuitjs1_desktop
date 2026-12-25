@@ -135,6 +135,8 @@ restore `values[4] = Math.E`.
 - `ExprState.changeReferences(before, now)`, for an expression changed while the circuit
   runs: a quantity both read keeps its last value; the rate of a new one is 0 for one step.
   Before the first step all last values are 0, however the element got its expression.
+- An edit of a chip source sets its pins again; with the same number of inputs
+  (`SourceFunction.setPinInputs`) the last step stays.
 - Errors: no name, a missing bracket or quote, two names in `i()`.
 
 ### 02_09. Saved state  {#SP_EXP_02_09}

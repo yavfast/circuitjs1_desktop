@@ -30,6 +30,7 @@ public class InductorElm extends CircuitElm {
     Inductor ind;
     public double inductance;
     double initialCurrent;
+    private final CoilMemory coilMemory = new CoilMemory();
 
     public InductorElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -44,9 +45,10 @@ public class InductorElm extends CircuitElm {
         ind = new Inductor(simulator());
         inductance = parseDouble(st.nextToken());
         current = parseDouble(st.nextToken());
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             initialCurrent = parseDouble(st.nextToken());
         }
+        coilMemory.read(st, 1);
         ind.setup(inductance, current, flags);
     }
 
@@ -60,7 +62,13 @@ public class InductorElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), inductance, current, initialCurrent);
+        String line = dumpValues(super.dump(), inductance, current, initialCurrent);
+        double[] last = lastVoltages();
+        return ind.isTrapezoidal() && CoilMemory.areKnown(last) ? line + CoilMemory.dump(last) : line;
+    }
+
+    private double[] lastVoltages() {
+        return coilMemory.orElse(new double[] { getNodeVoltage(0) - getNodeVoltage(1) });
     }
 
     public void setPoints() {
@@ -94,6 +102,7 @@ public class InductorElm extends CircuitElm {
         curcount = 0;
         current = initialCurrent;
         ind.resetTo(initialCurrent);
+        coilMemory.restart();
     }
 
     public void stamp() {
@@ -101,7 +110,17 @@ public class InductorElm extends CircuitElm {
     }
 
     public void startIteration() {
-        ind.startIteration(getNodeVoltage(0) - getNodeVoltage(1));
+        ind.startIteration(lastVoltages()[0]);
+    }
+
+    @Override
+    public void stepFinished() {
+        coilMemory.stepFinished();
+    }
+
+    @Override
+    public void stepFailed() {
+        current = ind.stepFailed();
     }
 
     public boolean nonLinear() {
@@ -213,6 +232,8 @@ public class InductorElm extends CircuitElm {
         if (Double.isFinite(current)) {
             state.put("current", current);
         }
+        if (ind.isTrapezoidal())
+            CoilMemory.addJsonState(state, lastVoltages());
         return state;
     }
 
@@ -222,6 +243,8 @@ public class InductorElm extends CircuitElm {
         if (state != null) {
             current = getJsonDouble(state, "current", initialCurrent);
             ind.resetTo(current);
+            // the pins of the state have the voltage, also in a file without the list
+            coilMemory.applyJsonState(state, new double[] { getNodeVoltage(0) - getNodeVoltage(1) });
         }
     }
 }

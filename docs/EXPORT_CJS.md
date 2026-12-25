@@ -1473,8 +1473,8 @@ Agent API ([agent-api.sp.md §02_05](./agent-api.sp.md#SP_AGA_02_05)) показ
 
 | Елемент | Змінні стану | Опис |
 |---------|--------------|------|
-| `Capacitor` | `voltdiff` | Різниця напруг на конденсаторі |
-| `Inductor` | `current` | Струм через індуктивність |
+| `Capacitor` | `voltage_diff`, `current` | Різниця напруг на конденсаторі, струм (за трапецієподібного інтегрування) |
+| `Inductor` | `current`, `coil_voltages` | Струм через індуктивність, напруга на ній (список з одного числа) |
 | `Memristor` | `dopeWidth`, `resistance` | Ширина допованої зони, поточний опір |
 
 #### Напівпровідники
@@ -1497,8 +1497,8 @@ Agent API ([agent-api.sp.md §02_05](./agent-api.sp.md#SP_AGA_02_05)) показ
 | Елемент | Змінні стану | Опис |
 |---------|--------------|------|
 | `Switch` | `position` | Позиція перемикача |
-| `Relay` | `d_position`, `i_position`, `onState`, `coilCurrent` | Стан реле |
-| `RelayCoil` | `coilCurrent`, `d_position`, `i_position`, `avgCurrent` | Стан котушки реле |
+| `Relay` | `on`, `position`, `d_position`, `coil_current` | Стан реле |
+| `RelayCoil` | `coilCurrent`, `avgCurrent`, `sinceTransition`, `relay_state`, `switch_position` | Стан котушки реле; `sinceTransition` — час від останнього перемикання |
 | `RelayContact` | `switchCurrent`, `i_position` | Стан контакту реле |
 | `Fuse` | `heat`, `blown` | Нагрів, стан перегорання |
 | `SparkGap` | `state`, `resistance` | Стан розрядника |
@@ -1508,9 +1508,11 @@ Agent API ([agent-api.sp.md §02_05](./agent-api.sp.md#SP_AGA_02_05)) показ
 
 | Елемент | Змінні стану | Опис |
 |---------|--------------|------|
-| `Transformer` | `current[0]`, `current[1]` | Струми первинної та вторинної обмоток |
-| `TappedTransformer` | `current[0..3]` | Струми всіх обмоток |
-| `CustomTransformer` | `coilCurrents[]` | Масив струмів всіх обмоток |
+| `Transformer` | `current_primary`, `current_secondary`, `coil_voltages` | Струми первинної та вторинної обмоток, напруги на обмотках |
+| `TappedTransformer` | `current0` … `current3`, `coil_voltages` | Струми обмоток і відводу, напруги на обмотках |
+| `CustomTransformer` | `coilCurrent0`, `coilCurrent1`, …, `coil_voltages` | Струми всіх обмоток, напруги на обмотках |
+
+`coil_voltages` — список напруг на обмотках в останньому кроці; є лише за трапецієподібного інтегрування, коли хоч одна не нуль.
 
 #### Двигуни
 

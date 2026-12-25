@@ -84,16 +84,17 @@ public class TransformerElm extends CircuitElm {
         // the coupling coefficient is optional in legacy lines (the original reader caught its
         // absence; eb72ca5 lost that and dropped such a transformer on load)
         couplingCoef = .99;
-        if (st.hasMoreTokens())
+        if (hasMoreValues(st))
             couplingCoef = parseDouble(st.nextToken(), .99);
         primaryResistance = 0.1;
         secondaryResistance = 0.1;
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             primaryResistance = parseDouble(st.nextToken(), primaryResistance);
         }
-        if (st.hasMoreTokens()) {
+        if (hasMoreValues(st)) {
             secondaryResistance = parseDouble(st.nextToken(), secondaryResistance);
         }
+        coilMemory.read(st, 2);
         noDiagonal = true;
         polarity = (hasFlag(FLAG_REVERSE)) ? -1 : 1;
     }
@@ -279,8 +280,27 @@ public class TransformerElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), inductance, ratio, current[0], current[1], couplingCoef,
+        String line = dumpValues(super.dump(), inductance, ratio, current[0], current[1], couplingCoef,
                 primaryResistance, secondaryResistance);
+        double[] last = lastVoltages();
+        return isTrapezoidal() && CoilMemory.areKnown(last) ? line + CoilMemory.dump(last) : line;
+    }
+
+    private final CoilMemory coilMemory = new CoilMemory();
+
+    private double[] lastVoltages() {
+        return coilMemory.orElse(new double[] {
+                getNodeVoltage(4) - getNodeVoltage(2), getNodeVoltage(5) - getNodeVoltage(3) });
+    }
+
+    @Override
+    public void stepFinished() {
+        coilMemory.stepFinished();
+    }
+
+    @Override
+    public void stepFailed() {
+        coilMemory.stepFailed(current);
     }
 
     boolean isTrapezoidal() {
@@ -461,6 +481,7 @@ public class TransformerElm extends CircuitElm {
         // circuit, before
         // startIteration() gets called
         current[0] = current[1] = 0;
+        coilMemory.restart();
         setNodeVoltageDirect(0, 0);
         setNodeVoltageDirect(1, 0);
         setNodeVoltageDirect(2, 0);
@@ -542,9 +563,10 @@ public class TransformerElm extends CircuitElm {
     }
 
     public void startIteration() {
-        double voltdiff1 = getNodeVoltage(4) - getNodeVoltage(2);
-        double voltdiff2 = getNodeVoltage(5) - getNodeVoltage(3);
+        coilMemory.startStep(current);
         if (isTrapezoidal()) {
+            double[] last = lastVoltages();
+            double voltdiff1 = last[0], voltdiff2 = last[1];
             curSourceValue1 = voltdiff1 * a1 + voltdiff2 * a2 + current[0];
             curSourceValue2 = voltdiff1 * a3 + voltdiff2 * a4 + current[1];
         } else {
@@ -562,6 +584,8 @@ public class TransformerElm extends CircuitElm {
     }
 
     void calculateCurrent() {
+        if (!coilMemory.hasStepped())
+            return;
         double voltdiff1 = getNodeVoltage(4) - getNodeVoltage(2);
         double voltdiff2 = getNodeVoltage(5) - getNodeVoltage(3);
         current[0] = voltdiff1 * a1 + voltdiff2 * a2 + curSourceValue1;
@@ -854,6 +878,8 @@ public class TransformerElm extends CircuitElm {
         if (Double.isFinite(current[1])) {
             state.put("current_secondary", current[1]);
         }
+        if (isTrapezoidal())
+            CoilMemory.addJsonState(state, lastVoltages());
         return state;
     }
 
@@ -863,6 +889,7 @@ public class TransformerElm extends CircuitElm {
         if (state != null) {
             current[0] = getJsonDouble(state, "current_primary", 0);
             current[1] = getJsonDouble(state, "current_secondary", 0);
+            coilMemory.applyJsonState(state, 2);
         }
     }
 

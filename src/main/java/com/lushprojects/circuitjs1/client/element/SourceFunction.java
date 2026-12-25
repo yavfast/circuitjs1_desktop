@@ -117,8 +117,11 @@ final class SourceFunction {
             Window.alert(msg);
     }
 
-    /** Forgets the state: the pins of the source were made anew. */
+    /** The pins of the source were made anew: with another number of them the state is forgotten. */
     void setPinInputs(int n) {
+        // an edit of a property sets the pins again: the last step stays
+        if (pinInputs == n)
+            return;
         pinInputs = n;
         state = new ExprState(n);
         state.setReferenceCount(references.size());
