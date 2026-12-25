@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [latching-relay](task_20261226_013038_latching-relay.md) | review | done | main | 2026-12-26 |
 | [core-saturation](task_20261226_012019_core-saturation.md) | review | done | main | 2026-12-26 |
 | [analog-elements](task_20261226_005554_analog-elements.md) | review | done | main | 2026-12-26 |
 | [wire-auto-split](task_20261226_003506_wire-auto-split.md) | review | done | main | 2026-12-26 |

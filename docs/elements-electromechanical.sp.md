@@ -57,7 +57,8 @@ Invariants:
 
 - `avgCurrent = exp(-Δt·1000)·prev + (1-exp)·|coilCurrent|` (≈1 kHz RC).
 - Transitions: see Concept §3.1.
-- 4 type modes: NORMAL (symmetric), ON_DELAY, OFF_DELAY, LATCHING.
+- 6 type modes: NORMAL (symmetric), ON_DELAY, OFF_DELAY, LATCHING, and the two coils of one
+  latching relay, LATCHING_SET and LATCHING_RESET ([SP_EEM_02_06](#SP_EEM_02_06)).
 
 ### 01_04. Timing Comparison  {#SP_EEM_01_04}
 
@@ -109,6 +110,16 @@ The coil currents stay: `stamp()` also runs when the circuit or the time step ch
         lastTransition = t; poweredState = new_powered
     IF t > lastTransition + (poweredState ? onDelay : offDelay):
         onState = poweredState
+
+### 02_06. A latching relay with two coils  {#SP_EEM_02_06}
+
+The set coil (type 4, JSON `latching_set`, letter S) and the reset coil (type 5, `latching_reset`, letter R) with one label are the coils of one relay.
+
+- **Movement.** A coil acts once, when it has pulled in (`onCurrent` for `switchingTime`): the set coil brings the contacts into the switched position, the reset coil back to the position of rest. Losing the current moves nothing. While both have current, the one that pulled in last counts.
+- **One position.** `switchPosition` is the same in every coil of the pair. It changes at the end of a step (`stepFinished`), not in `startIteration`: a coil could not put the other one back after a failed step. In the search for the operating point it changes the same way, at once.
+- **Coils that do not agree** (a file of Falstad's program, where each coil keeps its own last act; a coil added, renamed or changed in type) are put right at the next analysis: the first contact with the label tells the position, without a contact it is the position of rest.
+- **Reset:** back to the position the circuit was opened with, as every split relay; `RelayContactElm` keeps its own opened position too, which decides when the coils do not agree. What moves a contact sets it again when it is stamped: the coils, and `MotorProtectionSwitchElm`, which a reset closes. Both find their contacts among the elements of their own subcircuit (`setParentList`).
+- **Text:** field `type` of the coil, 0 to 5; any other number is a plain coil.
 
 ## 03. Validation Rules  {#SP_EEM_03}
 
@@ -164,6 +175,7 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 | ThreePhaseMotorElm | 3-phase AC on stator | balanced | rotor spins, τ>0 |
 | RelayElm | I > onCurrent for > switchingTime | — | contacts flip; switchCurrent updates |
 | RelayCoilElm LATCHING | two ON pulses | — | toggles position on each pulse |
+| RelayCoilElm LATCHING_SET, LATCHING_RESET | a pulse at each in turn | — | on after the first, off after the second; live scenario `latching_pair` |
 | RelayContactElm | setPosition(1, NORMAL) | — | stamps r_on between common and NO |
 | TimeDelayRelayElm | V_Vin crosses 2.5 V, onDelay=1s | — | onState flips after 1 s |
 
@@ -188,7 +200,7 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 
 | Case | Input | Expected |
 |---|---|---|
-| Two coils same label | — | last-write-wins per iteration (no warning) |
+| Two coils same label | — | last-write-wins per iteration (no warning); a set and a reset coil are one relay (§02_06) |
 | TimeDelayRelay negative onDelay | — | fires immediately (no guard) |
 | RelayElm switchingTime=0 | — | falls back to old model formula |
 | RelayCoilElm.setParentList | base takes ArrayList | overrides it since 2026-10-05 (the Vector overload was never called: `stamp()` threw, `latchingrelay.txt`) |
@@ -202,3 +214,4 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 | 2026-12-24 | §03_01: JSON import keeps up to 64 poles of a relay; it cut them to four. |
 | 2026-12-24 | §01_01: pull-down of the open contacts of a relay (flag 16), as Falstad 4.0+ has it. |
 | 2026-12-24 | §02_03: a new stamp of the three-phase motor keeps its coil currents |
+| 2026-12-26 | §02_06: set coil and reset coil of a latching relay; the text beside the mouse tells the position of the contacts, it said "off" always; that of a contact tells the state of the relay, as the coil does. |

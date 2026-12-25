@@ -53,6 +53,8 @@ public class RelayContactElm extends CircuitElm {
 
     // integer position, can be 0 (off), 1 (on), 2 (in between)
     int i_position;
+    // the one the circuit was opened with: a reset goes back to it, then the coil sets its own
+    private int openedPosition;
 
     int poleCount;
     int openhs;
@@ -77,7 +79,7 @@ public class RelayContactElm extends CircuitElm {
         r_on = parseDouble(st.nextToken());
         r_off = parseDouble(st.nextToken());
         try {
-            i_position = Integer.parseInt(st.nextToken());
+            i_position = openedPosition = Integer.parseInt(st.nextToken());
         } catch (Exception e) {
         }
         noDiagonal = true;
@@ -208,6 +210,11 @@ public class RelayContactElm extends CircuitElm {
         type = type_;
     }
 
+    /** Not in its position of rest: a make contact is closed, a break contact is open. */
+    boolean isSwitched() {
+        return isNormallyClosed() ? i_position == 1 : i_position == 0;
+    }
+
     boolean isNormallyClosed() {
         return (flags & FLAG_NORMALLY_CLOSED) != 0;
     }
@@ -223,7 +230,7 @@ public class RelayContactElm extends CircuitElm {
     public void reset() {
         super.reset();
         switchCurrent = switchCurCount = 0;
-        i_position = 0; // the coil sets it when it is stamped
+        i_position = openedPosition; // the coil sets it when it is stamped
     }
 
     public void stamp() {
@@ -251,11 +258,8 @@ public class RelayContactElm extends CircuitElm {
     }
 
     public void getInfo(String arr[]) {
-        arr[0] = Locale.LS("relay");
-        if (i_position == 0)
-            arr[0] += " (" + Locale.LS("off") + ")";
-        else if (i_position == 1)
-            arr[0] += " (" + Locale.LS("on") + ")";
+        // of the relay, as its coil says it: a break contact is closed while the relay is off
+        arr[0] = Locale.LS("relay") + " (" + Locale.LS(isSwitched() ? "on" : "off") + ")";
         int ln = 1;
         arr[ln++] = "I = " + getCurrentDText(switchCurrent);
     }
@@ -359,6 +363,6 @@ public class RelayContactElm extends CircuitElm {
         if (state.containsKey("switchCurrent"))
             switchCurrent = ((Number) state.get("switchCurrent")).doubleValue();
         if (state.containsKey("i_position"))
-            i_position = ((Number) state.get("i_position")).intValue();
+            i_position = openedPosition = ((Number) state.get("i_position")).intValue();
     }
 }

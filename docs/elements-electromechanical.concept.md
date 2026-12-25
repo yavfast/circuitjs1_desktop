@@ -69,7 +69,7 @@ controlled voltage sources and **manual Euler** mechanical integration
 - **`RelayElm`** — integrated coil+contacts (1 symbol, up to 4 poles);
   `2 + 3·poleCount` posts.
 - **`RelayCoilElm`** — coil half of split pair; 4-state FSM + 4 type
-  modes (NORMAL/ON_DELAY/OFF_DELAY/LATCHING); label-broadcasts to
+  modes and a pair of set and reset coils (NORMAL/ON_DELAY/OFF_DELAY/LATCHING, LATCHING_SET/LATCHING_RESET); label-broadcasts to
   contacts.
 - **`RelayContactElm`** — contact half of split pair; 2-post
   state-controlled resistor; `setPosition(pos,type)` entry point from

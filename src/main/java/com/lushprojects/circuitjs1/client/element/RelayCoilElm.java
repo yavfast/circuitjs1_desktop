@@ -72,7 +72,14 @@ public class RelayCoilElm extends CircuitElm {
     public static final int TYPE_ON_DELAY = 1;
     public static final int TYPE_OFF_DELAY = 2;
     public static final int TYPE_LATCHING = 3;
+    // [SP_EEM_02_06] the two coils of one latching relay
+    public static final int TYPE_LATCHING_SET = 4;
+    public static final int TYPE_LATCHING_RESET = 5;
+    private static final String[] JSON_TYPES = { "normal", "on_delay", "off_delay", "latching", "latching_set",
+            "latching_reset" };
     int type;
+    // where a coil of a pair moves the contacts at the end of this step, -1 for nowhere
+    private int wantedSwitch = -1;
 
     final int nSwitch0 = 0;
     final int nSwitch1 = 1;
@@ -107,6 +114,8 @@ public class RelayCoilElm extends CircuitElm {
         offCurrent = parseDouble(st.nextToken());
         switchingTime = Double.parseDouble(st.nextToken());
         type = Integer.parseInt(st.nextToken());
+        if (type < 0 || type >= JSON_TYPES.length)
+            type = TYPE_NORMAL;
         state = Integer.parseInt(st.nextToken());
         switchPosition = Integer.parseInt(st.nextToken());
         openedState = state;
@@ -121,6 +130,15 @@ public class RelayCoilElm extends CircuitElm {
         ind.setup(inductance, coilCurrent, Inductor.FLAG_BACK_EULER);
         setupPoles();
         allocNodes();
+    }
+
+    /** One of the two coils of a latching relay: the relay stays as the last of them left it. */
+    boolean isPairType() {
+        return type == TYPE_LATCHING_SET || type == TYPE_LATCHING_RESET;
+    }
+
+    private boolean isLatchingType() {
+        return type == TYPE_LATCHING || isPairType();
     }
 
     void setupPoles() {
@@ -168,7 +186,7 @@ public class RelayCoilElm extends CircuitElm {
         drawThickLine(g, outline[2], outline[3]);
         drawThickLine(g, outline[3], outline[0]);
 
-        if (type == TYPE_LATCHING) {
+        if (isLatchingType()) {
             for (i = 0; i != 3; i++)
                 drawThickLine(g, extraPoints[i], extraPoints[i + 1]);
         } else if (type == TYPE_ON_DELAY) {
@@ -182,6 +200,15 @@ public class RelayCoilElm extends CircuitElm {
 
         g.setColor(needsHighlight() ? selectColor() : foregroundColor());
         g.setFont(unitsFont()); // [SP_AGA_03_13] explicit font
+        if (isPairType()) {
+            g.save();
+            g.setTextAlign(Context2d.TextAlign.CENTER);
+            // beside the sign in the middle of the box
+            boolean vertical = getX() == getX2();
+            g.drawString(type == TYPE_LATCHING_SET ? "S" : "R", (outline[0].x + outline[2].x) / 2 + (vertical ? 22 : 0),
+                    (outline[0].y + outline[2].y) / 2 + (vertical ? 5 : 27));
+            g.restore();
+        }
         if (getX() == getX2())
             g.drawString(label, outline[2].x + 10, (getY() + getY2()) / 2 + 4);
         else {
@@ -252,7 +279,7 @@ public class RelayCoilElm extends CircuitElm {
         if (extraPoints == null)
             extraPoints = newPointArray(4);
 
-        if (type == TYPE_LATCHING) {
+        if (isLatchingType()) {
             interpPoint(coilLeads[0], coilLeads[1], extraPoints[0], .3, 8);
             interpPoint(coilLeads[0], coilLeads[1], extraPoints[1], .3, 0);
             interpPoint(coilLeads[0], coilLeads[1], extraPoints[2], .7, 0);
@@ -286,6 +313,7 @@ public class RelayCoilElm extends CircuitElm {
         d_position = i_position = 0;
         avgCurrent = lastTransition = 0;
         loadedSinceTransition = -1;
+        wantedSwitch = -1;
         state = openedState;
         switchPosition = openedSwitch;
     }
@@ -307,7 +335,10 @@ public class RelayCoilElm extends CircuitElm {
         } else {
             switchingTimeOff = switchingTimeOn = switchingTime;
         }
-        setSwitchPositions();
+        if (isPairType())
+            joinPair();
+        else
+            setSwitchPositions();
     }
 
     // before the attempt of a step
@@ -320,6 +351,7 @@ public class RelayCoilElm extends CircuitElm {
         avgCurrent = startAverage;
         lastTransition = startTransition;
         state = startState;
+        wantedSwitch = -1;
         if (switchPosition != startSwitch) {
             switchPosition = startSwitch;
             setSwitchPositions();
@@ -351,10 +383,10 @@ public class RelayCoilElm extends CircuitElm {
             boolean on = state == 1 || state == 2;
             if (!on && avgCurrent > onCurrent) {
                 state = 2;
-                switchPosition = type == TYPE_LATCHING ? 1 - switchPosition : 1;
+                switchOn();
             } else if (on && avgCurrent < offCurrent) {
                 state = 0;
-                if (type != TYPE_LATCHING)
+                if (!isLatchingType())
                     switchPosition = 0;
             }
         } else if (state == 0) {
@@ -367,10 +399,7 @@ public class RelayCoilElm extends CircuitElm {
                 state = 0;
             else if (simulator().t - lastTransition > switchingTimeOn) {
                 state = 2;
-                if (type == TYPE_LATCHING)
-                    switchPosition = 1 - switchPosition;
-                else
-                    switchPosition = 1;
+                switchOn();
             }
         } else if (state == 2) {
             if (avgCurrent < offCurrent) {
@@ -382,12 +411,63 @@ public class RelayCoilElm extends CircuitElm {
                 state = 2;
             else if (simulator().t - lastTransition > switchingTimeOff) {
                 state = 0;
-                if (type != TYPE_LATCHING)
+                if (!isLatchingType())
                     switchPosition = 0;
             }
         }
 
         if (oldSwitchPosition != switchPosition)
+            setSwitchPositions();
+    }
+
+    /** The coil has pulled in. */
+    private void switchOn() {
+        if (isPairType())
+            wantedSwitch = type == TYPE_LATCHING_SET ? 1 : 0;
+        else
+            switchPosition = type == TYPE_LATCHING ? 1 - switchPosition : 1;
+    }
+
+    @Override
+    public void stepFinished() {
+        super.stepFinished();
+        // at the end of the step and not in startIteration(): the other coil of the pair is changed
+        // too, and it could not put that back after a failed step
+        if (wantedSwitch >= 0)
+            movePair(wantedSwitch);
+        wantedSwitch = -1;
+    }
+
+    /** Moves the contacts, and tells every coil of the pair where they are now. */
+    private void movePair(int position) {
+        for (CircuitElm ce : elmList) {
+            if (ce instanceof RelayCoilElm && isPairWith((RelayCoilElm) ce))
+                ((RelayCoilElm) ce).switchPosition = position;
+        }
+        setSwitchPositions();
+    }
+
+    private boolean isPairWith(RelayCoilElm coil) {
+        return isPairType() && coil.isPairType() && coil.label.equals(label);
+    }
+
+    /**
+     * The coils of a pair know the same position, else the last one stamped would win. They differ
+     * in a file of Falstad's program and after a coil was added or renamed: the contacts tell then.
+     */
+    private void joinPair() {
+        boolean differs = false;
+        RelayContactElm contact = null;
+        for (CircuitElm ce : elmList) {
+            if (ce instanceof RelayCoilElm && isPairWith((RelayCoilElm) ce)
+                    && ((RelayCoilElm) ce).switchPosition != switchPosition)
+                differs = true;
+            if (contact == null && ce instanceof RelayContactElm && ((RelayContactElm) ce).label.equals(label))
+                contact = (RelayContactElm) ce;
+        }
+        if (differs)
+            movePair(contact != null && contact.isSwitched() ? 1 : 0);
+        else
             setSwitchPositions();
     }
 
@@ -423,11 +503,7 @@ public class RelayCoilElm extends CircuitElm {
     }
 
     public void getInfo(String arr[]) {
-        arr[0] = Locale.LS("relay");
-        if (i_position == 0)
-            arr[0] += " (" + Locale.LS("off") + ")";
-        else if (i_position == 1)
-            arr[0] += " (" + Locale.LS("on") + ")";
+        arr[0] = Locale.LS("relay") + " (" + Locale.LS(switchPosition == 0 ? "off" : "on") + ")";
         int ln = 1;
         arr[ln++] = Locale.LS("coil I") + " = " + getCurrentDText(coilCurrent);
         arr[ln++] = Locale.LS("coil Vd") + " = " +
@@ -442,6 +518,8 @@ public class RelayCoilElm extends CircuitElm {
             ei.choice.add("On Delay");
             ei.choice.add("Off Delay");
             ei.choice.add("Latching");
+            ei.choice.add("Latching (Set Coil)");
+            ei.choice.add("Latching (Reset Coil)");
             ei.choice.select(type);
             return ei;
         }
@@ -505,8 +583,7 @@ public class RelayCoilElm extends CircuitElm {
         props.put("off_current", getJsonUnitText(offCurrent, "A"));
         props.put("coil_resistance", getJsonUnitText(coilR, "Ohm"));
         props.put("switching_time", getJsonUnitText(switchingTime, "s"));
-        String[] typeNames = { "normal", "on_delay", "off_delay", "latching" };
-        props.put("type", typeNames[type]);
+        props.put("type", JSON_TYPES[type]);
         return props;
     }
 
@@ -533,14 +610,10 @@ public class RelayCoilElm extends CircuitElm {
 
         if (props.containsKey("type")) {
             String typeStr = String.valueOf(props.get("type"));
-            if ("normal".equals(typeStr))
-                type = TYPE_NORMAL;
-            else if ("on_delay".equals(typeStr))
-                type = TYPE_ON_DELAY;
-            else if ("off_delay".equals(typeStr))
-                type = TYPE_OFF_DELAY;
-            else if ("latching".equals(typeStr))
-                type = TYPE_LATCHING;
+            for (int i = 0; i != JSON_TYPES.length; i++) {
+                if (JSON_TYPES[i].equals(typeStr))
+                    type = i;
+            }
         }
 
         setupPoles();

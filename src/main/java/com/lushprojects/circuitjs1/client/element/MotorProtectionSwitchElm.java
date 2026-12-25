@@ -33,6 +33,8 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
+import java.util.ArrayList;
+
 public class MotorProtectionSwitchElm extends CircuitElm {
     double resistance;
     double heats[];
@@ -231,6 +233,8 @@ public class MotorProtectionSwitchElm extends CircuitElm {
         CircuitSimulator simulator = simulator();
         for (int i = 0; i != 6; i++)
             simulator.stampNonLinear(getNode(i));
+        // a reset puts a contact later in the list back where the circuit was opened with it
+        setSwitchPositions();
     }
 
     public boolean nonLinear() {
@@ -284,13 +288,21 @@ public class MotorProtectionSwitchElm extends CircuitElm {
             setSwitchPositions();
     }
 
+    // the elements beside it: those of its subcircuit when it stands in one
+    private ArrayList<CircuitElm> elmList;
+
+    @Override
+    public void setParentList(ArrayList<CircuitElm> list) {
+        elmList = list;
+    }
+
     void setSwitchPositions() {
-        CircuitSimulator simulator = simulator();
+        if (elmList == null) // not analysed yet: stamp() sets them
+            return;
         int switchPosition = (blown) ? 0 : 1;
-        for (int i = 0; i != simulator.elmList.size(); i++) {
-            Object o = simulator.elmList.get(i);
-            if (o instanceof RelayContactElm) {
-                RelayContactElm s2 = (RelayContactElm) o;
+        for (CircuitElm ce : elmList) {
+            if (ce instanceof RelayContactElm) {
+                RelayContactElm s2 = (RelayContactElm) ce;
                 if (s2.label.equals(label))
                     s2.setPosition(switchPosition, RelayCoilElm.TYPE_NORMAL);
             }

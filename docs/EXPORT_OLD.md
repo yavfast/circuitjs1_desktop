@@ -1052,17 +1052,19 @@ The current path lies between the two points (I+, I−), the voltage input besid
 - `coilCurrent`: The present current of the coil.
 - `onCurrent`, `offCurrent`: Currents at which the relay switches on and off.
 - `switchingTime`: Delay in seconds.
-- `type`: 0 normal, 1 on delay, 2 off delay, 3 latching.
+- `type`: 0 normal, 1 on delay, 2 off delay, 3 latching, 4 set coil and 5 reset coil of a latching relay.
 - `state`: 0 off, 1 switching on, 2 on, 3 switching off.
 - `switchPosition`: Position of the contacts.
 - `avgCurrent`, `sinceTransition`: The average current the coil decides by and the time since the last transition; written when the first is not zero.
 
 ### Relay Contact (RelayContactElm)
 ```
-426 <x> <y> <x2> <y2> <flags> <coil_id> <is_normally_open>
+426 <x> <y> <x2> <y2> <flags> <label> <r_on> <r_off> <position>
 ```
-- `coil_id`: ID of the corresponding relay coil.
-- `is_normally_open`: 1 if normally open, 0 if normally closed.
+- `flags`: 2 a normally closed contact, 4 IEC symbol.
+- `label`: Name that joins the contact with its coil, escaped.
+- `r_on`, `r_off`: Resistance of the closed and of the open contact.
+- `position`: 0 closed, 1 open.
 
 ### Three-Phase Motor (ThreePhaseMotorElm)
 ```

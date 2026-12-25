@@ -514,6 +514,7 @@ ledarray.txt LED Array
 triacdimmer.txt DIAC/TRIAC Dimmer
 ujtosc.txt Unijunction Oscillator
 latchingrelay.txt Latching Relay
+latchingrelay-2coils.txt Latching Relay (Two Coils)
 gyratorelm.txt Ideal Gyrator
 thermostat.txt Thermostat
 -
