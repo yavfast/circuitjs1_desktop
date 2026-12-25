@@ -12,6 +12,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20261225_093000_example-updates](tasks/task_20261225_093000_example-updates.md) — examples that Falstad's program changed | implement → review | 2026-12-25 | main | 24 of 38 examples updated, 14 left with reasons; not run in NW.js |
 | [task_20261225_074600_examples-and-curves](tasks/task_20261225_074600_examples-and-curves.md) — new examples of Falstad's program, curves for regression | implement → review | 2026-12-25 | main | 53 examples added, 34 need elements that are not here; 41 recorded circuits check the solver; not run in NW.js |
 | [task_20261224_190900_old-leftovers](tasks/task_20261224_190900_old-leftovers.md) — old leftovers of the previous build and tooling | review | 2026-12-24 | main | output of the build before GWT 2.13.1 removed from `target/` and `~/.m2` (310 MB), the unused npm package and `.classpath` removed; `.dev_flow/roles/` of the closed epic E_AGT removed; the `getDumpType()` default revisited on GWT 2.13.1 and kept as a contract in use; no build run after the removals |
 | [task_20261224_210500_import-xml](tasks/task_20261224_210500_import-xml.md) — circuits saved as XML by Falstad 4.0+ open here | implement → review | 2026-12-24 | main | read only; not run in NW.js |

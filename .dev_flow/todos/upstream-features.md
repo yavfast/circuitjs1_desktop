@@ -54,6 +54,7 @@
   - Some live scenarios use these circuits by name: run them after a change.
   - Logarithmic sliders of seven examples wait for TD_20261224_093025_slider-options.
 - **Return trigger:** developer picks it, or the next planning.
+- **Status note:** done on 2026-12-25 in [task_20261225_093000_example-updates](../tasks/task_20261225_093000_example-updates.md): 24 examples updated, 14 left as they are. `cmosinvertercap` waits for TD_20261224_093025_device-models; `alu74181` for a bus splitter and an instruction display.
 
 ### TD_20261224_093025_device-models — MOSFET and BJT models
 

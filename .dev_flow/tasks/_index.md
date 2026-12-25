@@ -23,6 +23,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [example-updates](task_20261225_093000_example-updates.md) | review | done | main | 2026-12-25 |
 | [examples-and-curves](task_20261225_074600_examples-and-curves.md) | review | done | main | 2026-12-25 |
 | [old-leftovers](task_20261224_190900_old-leftovers.md) | review | done | main | 2026-12-24 |
 | [build-settings](task_20261224_140547_build-settings.md) | verify | done | main | 2026-12-24 |

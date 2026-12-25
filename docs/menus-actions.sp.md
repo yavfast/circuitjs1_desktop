@@ -93,6 +93,8 @@ Rules for an example:
 - Saved in the text format of this program, not in another program's: agents and the MCP resource `circuitjs://examples/{path}` serve the file as it is.
 - Loads without a warning, needs no element or option this program lacks, and runs without a stop.
 - Has a line in `setuplist.txt` and a Ukrainian title in `locale_uk.txt`.
+- An example that Falstad's program changes later follows the change only where it simulates or shows better here; ours keeps its saved state otherwise.
+- A changed example renews its values in `tests/live/fixtures/solver_corpus.json` and its texts in `LAYOUT_CALIBRATION` of the live harness.
 
 ## 03. Validation Rules  {#SP_MEN_03}
 
@@ -142,3 +144,4 @@ Rules for an example:
 | 2026-12-23 | §02_01: printing waits for the picture. |
 | 2026-12-24 | §02_04: a context menu is moved into the window. |
 | 2026-12-25 | §02_05: the Circuits menu and what an example must meet; 53 examples of Falstad's program added |
+| 2026-12-25 | §02_05: when an example follows Falstad's program and what is renewed with it; 24 examples updated |
