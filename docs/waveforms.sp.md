@@ -79,7 +79,7 @@ Invariants:
 | `applyJsonProperties(Map)` | mirror | JSON import |
 | `copyFrom(Waveform)` | copies 7 shared fields | Type-change preservation |
 | `getJsonRailTypeName()` | `"Rail"` | AC→`ACRail`, Square→`SquareRail`, Var→`VariableRail` |
-| `getRmsFactor()` | 0 (no RMS row) | RMS without the offset by the amplitude: sine 1/√2, triangle and sawtooth 1/√3, square 1, pulse √duty; used by the Max Voltage row |
+| `getRmsFactor()` | 0 (no RMS row) | RMS without the offset by the amplitude: sine 1/√2, triangle and sawtooth 1/√3, square 1, pulse √duty (less with edges, §02_05); used by the Max Voltage row |
 | `isDC()` | false | DC short-circuits stamp path |
 | `isPulse()` | false | Type-change duty-cycle handling |
 | `stamp(VoltageElm)` | free voltage source between node 0 and 1 | DC overrides with pinned value |
@@ -93,35 +93,44 @@ Invariants:
 
 ### 02_03. Edit-slot map  {#SP_WFM_02_03}
 
-| Waveform | n=0 | n=2 | n=3 | n=4 | n=5 |
-|----------|-----|-----|-----|-----|-----|
-| DC | Voltage | DC Offset | — | — | — |
-| AC | Max V | DC Offset | Freq | Phase | — |
-| Square | Max V | DC Offset | Freq | Phase | Duty% |
-| Pulse | Max V | DC Offset | Freq | Phase | Duty% |
-| Triangle | Max V | DC Offset | Freq | Phase | — |
-| Sawtooth | Max V | DC Offset | Freq | Phase | — |
-| Noise | Max V | DC Offset | — | — | — |
-| Var | Min V (bias) | Max V | Slider Text | — | — |
+| Waveform | n=0 | n=2 | n=3 | n=4 | n=5 | n=6 |
+|----------|-----|-----|-----|-----|-----|-----|
+| DC | Voltage | DC Offset | — | — | — | — |
+| AC | Max V | DC Offset | Freq | Phase | — | — |
+| Square | Max V | DC Offset | Freq | Phase | Duty% | Rise/Fall Time |
+| Pulse | Max V | DC Offset | Freq | Phase | Duty% | Rise/Fall Time |
+| Triangle | Max V | DC Offset | Freq | Phase | — | — |
+| Sawtooth | Max V | DC Offset | Freq | Phase | — | — |
+| Noise | Max V | DC Offset | — | — | — | — |
+| Var | Min V (bias) | Max V | Slider Text | — | — | — |
 
-Slot `n=1` is reserved by `VoltageElm` for the waveform-type chooser.
+Slot `n=1` is reserved by `VoltageElm` for the waveform-type chooser. Slot 7 is the internal resistance, whatever the waveform ([SP_ESRC_02_08](./elements-sources.sp.md#SP_ESRC_02_08)).
 
 ### 02_04. Serialization  {#SP_WFM_02_04}
 
 Text dump shape (written by `VoltageElm.dump()`):
 
 ```
-<dumpType> <x1> <y1> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShift> <dutyCycle>
+<dumpType> <x1> <y1> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShift> <dutyCycle> [<riseTime> <internalResistance>]
 ```
 
 - `dumpType` per-subclass of the owning element (`'v'` for VoltageElm, overridden by DC/AC/etc.).
 - All 5 trailing params always emitted, regardless of which waveform.
+- The last two only for `v` and `R`, and only when one of them is above 0.
 - `FLAG_COS` cleared on load, re-translated to `phaseShift=π/2`.
 - `FLAG_PULSE_DUTY` absence + pulse type → `dutyCycle = defaultPulseDuty = 1/(2π)`.
 
-JSON: symmetric `getJsonProperties`/`applyJsonProperties`. Only non-default values written: `max_voltage`, `dc_offset` (!= 0), `frequency` (not DC/Noise/Var), `phase_shift` in degrees (!= 0, not DC/Noise/Var), `duty_cycle` (Square/Pulse only).
+JSON: symmetric `getJsonProperties`/`applyJsonProperties`. Only non-default values written: `max_voltage`, `dc_offset` (!= 0), `frequency` (not DC/Noise/Var), `phase_shift` in degrees (!= 0, not DC/Noise/Var), `duty_cycle` and `rise_time` (> 0) (Square/Pulse only).
 
 JSON element-type names: `VoltageSourceDC`, `VoltageSourceAC`, `VoltageSourceSquare`, `VoltageSourceTriangle`, `VoltageSourceSawtooth`, `VoltageSourcePulse`, `VoltageSourceNoise`, `VoltageSourceVar`.
+
+### 02_05. Edges that take time  {#SP_WFM_02_05}
+
+- `riseTime`, in seconds, 0 by default: a square wave and a pulse (`hasEdges()`) go from one level to the other in a straight line of that duration, up and down alike.
+- **The middle of an edge is where the jump would be**: the rising edge at phase 0, the falling one at the duty cycle, as in Falstad's program. So at t = 0 the wave stands halfway, and the duty cycle is measured at half height.
+- An edge is at most as long as the shorter of the two levels: the wave then becomes a triangle that still reaches both. With a duty cycle of 0 or 100 % there are no edges.
+- `getRmsFactor()` counts the edges: with an edge of `e` periods √(1 − 4e/3) for a square wave, √(duty − e/3) for a pulse.
+- The value is kept when the waveform changes, and written only for the two that use it.
 
 ## 03. Validation Rules  {#SP_WFM_03}
 
@@ -186,6 +195,7 @@ Stamp done once with fixed value; `doStep` skipped via `isDC()` guard.
 | `getVoltage` | AC @ t=0, f=60Hz, maxV=5 | bias=0, phase=0 | 0 (sin 0) |
 | `getVoltage` | Pulse high | w mod 2π < 2π·duty | maxV+bias |
 | `getVoltage` | Pulse low | w mod 2π ≥ 2π·duty | bias |
+| `getVoltage` | square, 1 kHz, 5 V, edges of 100 µs | t = 0, 25, 50, 500 µs | 0, 2.5, 5, 0 V; live scenario `source_params` |
 | DC-analysis short-circuit | dcAnalysisFlag=true | any periodic, noise | returns `bias` |
 | `create(7, old)` | legacy fallthrough | old = anything | returns `DCWaveform` |
 | `create(999, old)` | unknown | — | returns `DCWaveform` |
@@ -224,3 +234,4 @@ Stamp done once with fixed value; `doStep` skipped via `isDC()` guard.
 | 2026-09-30 | `VarWaveform` removed (dead); SP_WFM_04_02 kept as a tombstone. |
 | 2026-12-24 | §03_04: a frequency change keeps the phase and has a limit again, as in the original program (lost when the waveforms became classes). |
 | 2026-12-24 | §02_02: `getRmsFactor()`; the dialog no longer takes "rms" as a sine's for every waveform. |
+| 2026-12-25 | §02_05: rise and fall time of a square wave and a pulse (task_20261225_230014_source-params) |

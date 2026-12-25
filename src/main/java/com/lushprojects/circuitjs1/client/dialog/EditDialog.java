@@ -128,10 +128,12 @@ public class EditDialog extends Dialog {
         hp.add(vp);
         for (i = 0; i < einfos.length; i++) {
             Label l = null;
-            einfos[i] = elm.getEditInfo(i);
+            int row = i == 0 ? 0 : elm.getRowAfter(einfos[i - 1].row);
+            einfos[i] = elm.getEditInfo(row);
             if (einfos[i] == null)
                 break;
             final EditInfo ei = einfos[i];
+            ei.row = row;
             String name = Locale.LS(ei.name);
             if (ei.name.startsWith("<"))
                 vp.add(l = new HTML(name));
@@ -305,14 +307,14 @@ public class EditDialog extends Dialog {
         for (int i = 0; i != einfocount; i++) {
             EditInfo ei = einfos[i];
             if (ei.button != null || ei == changed || (ei.choice != null && ei.choice.getSelectedIndex() == ei.shownChoice)
-                    || (changed != null && !isSameRow(ei, elm.getEditInfo(i))))
+                    || (changed != null && !isSameRow(ei, elm.getEditInfo(ei.row))))
                 skipped[i] = true;
             if (skipped[i])
                 continue;
             if (typed[i] != null)
                 ei.value = typed[i];
             ei.unreadable = null;
-            elm.setEditValue(i, ei);
+            elm.setEditValue(ei.row, ei);
             if (ei.unreadable != null)
                 problems.add(unreadable(ei, ei.unreadable));
         }
@@ -322,7 +324,7 @@ public class EditDialog extends Dialog {
             EditInfo ei = einfos[i];
             if (skipped[i])
                 continue;
-            EditInfo now = ei.isNumber() ? elm.getEditInfo(i) : null;
+            EditInfo now = ei.isNumber() ? elm.getEditInfo(ei.row) : null;
             if (now != null && now.isNumber()) {
                 // an element that writes another value back into ei.value needs no message; nor does rounding
                 if (typed[i] != null && ei.value == typed[i] && Math.abs(now.value - ei.value) > 1e-3 * Math.abs(ei.value))
@@ -335,7 +337,7 @@ public class EditDialog extends Dialog {
 
             // update slider if any
             if (elm instanceof CircuitElm) {
-                Adjustable adj = cframe.getActiveDocument().adjustableManager.findAdjustable((CircuitElm) elm, i);
+                Adjustable adj = cframe.getActiveDocument().adjustableManager.findAdjustable((CircuitElm) elm, ei.row);
                 if (adj != null)
                     adj.setSliderValue(ei.value);
             }
@@ -380,7 +382,7 @@ public class EditDialog extends Dialog {
                     applied = true;
                 }
 
-                elm.setEditValue(i, ei);
+                elm.setEditValue(ei.row, ei);
                 if (ei.choice != null)
                     ei.shownChoice = ei.choice.getSelectedIndex();
                 if (ei.newDialog)

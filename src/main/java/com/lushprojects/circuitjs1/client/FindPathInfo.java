@@ -89,7 +89,7 @@ public class FindPathInfo {
 
     // the voltage between the posts is given
     private static boolean isVoltageSource(CircuitElm ce) {
-        return ce instanceof VoltageElm || ce instanceof ControlledVoltageElm;
+        return (ce instanceof VoltageElm && ((VoltageElm) ce).isIdealSource()) || ce instanceof ControlledVoltageElm;
     }
 
     boolean checkElm(int n1, CircuitElm ce) {
@@ -100,8 +100,8 @@ public class FindPathInfo {
             return true;
         }
         if (type == INDUCT) {
-            // inductors need a path free of current sources
-            if (ce instanceof CurrentElm) {
+            // inductors need a path free of current sources; one with a voltage limit takes the current of an inductor
+            if (ce instanceof CurrentElm && !(firstElm instanceof InductorElm && ((CurrentElm) ce).isVoltageLimited())) {
                 return false;
             }
         }

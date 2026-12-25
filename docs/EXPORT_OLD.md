@@ -79,9 +79,10 @@ t <x> <y> <x2> <y2> <flags> <pnp> <Vbe> <Vbc> <beta> <modelName>
 
 ### Current Source (CurrentElm)
 ```
-i <x> <y> <x2> <y2> <flags> <currentValue>
+i <x> <y> <x2> <y2> <flags> <currentValue> [<maxVoltage>]
 ```
 - `currentValue`: Current in Amperes
+- `maxVoltage`: The voltage at which the current stops (optional; written only with a limit)
 
 ### Ground (GroundElm)
 ```
@@ -163,7 +164,7 @@ r <x> <y> <x2> <y2> <flags> <resistance>
 
 ### Voltage Rail (RailElm)
 ```
-R <x> <y> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShift> <dutyCycle>
+R <x> <y> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShift> <dutyCycle> [<riseTime> <internalResistance>]
 ```
 - This is a single-terminal voltage source. Parameters are identical to the standard Voltage Source (`v`).
 
@@ -530,7 +531,7 @@ r <x> <y> <x2> <y2> <flags> <resistance>
 
 ### Voltage Source (VoltageElm)
 ```
-v <x> <y> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShift> <dutyCycle>
+v <x> <y> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShift> <dutyCycle> [<riseTime> <internalResistance>]
 ```
 - `waveform`: Waveform type (0=DC, 1=AC, 2=Square, 3=Triangle, 4=Sawtooth, 5=Pulse, 6=Noise)
 - `frequency`: Frequency in Hz
@@ -538,6 +539,7 @@ v <x> <y> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShi
 - `bias`: DC bias voltage
 - `phaseShift`: Phase shift in degrees
 - `dutyCycle`: Duty cycle for pulse waves (0-1)
+- `riseTime`, `internalResistance`: Duration of each edge of a square wave or a pulse in seconds, resistance in series with the source in Ohms (optional; both are written when one of them is not 0)
 
 ### Inductor (InductorElm)
 ```

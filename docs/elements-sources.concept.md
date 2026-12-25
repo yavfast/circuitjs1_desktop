@@ -111,6 +111,13 @@ name needs no node, no link and no connection of its own. The function is solved
 by the class all controlled sources share ([SP_EOA_02_02](./elements-opamps-analog.sp.md#SP_EOA_02_02)),
 so names work in VCVS, VCCS, CCVS and CCCS too.
 
+**Sources that are not ideal:** a voltage source and a rail can have an internal
+resistance, a current source a limit of its voltage. Both are zero by default, and
+then nothing changes: no node, no iteration, the same line in the file. A source with
+resistance can be shorted or joined with another one, as a real one; an ideal one that
+is shorted stays an error the user is told of, because the numbers would mean nothing
+([SP_ESRC_02_08](./elements-sources.sp.md#SP_ESRC_02_08), [SP_ESRC_02_09](./elements-sources.sp.md#SP_ESRC_02_09)).
+
 **Names in a subcircuit:** a model has no labels, only node numbers. Create
 Subcircuit therefore keeps the labels that an expression of the model names, as
 elements of the model; names inside never meet names outside.

@@ -768,6 +768,21 @@ public final class XmlTextTranslator {
             case "s": case "S": case "L": case "dpdt": case "CrossSwitch": case "MBBSwitch":
                 switchFields(row.tag, node, out, used);
                 break;
+            // a line has these fields only when one of them says something
+            case "v": case "R":
+                used.add("riseTime");
+                used.add("ir");
+                if (!isNeutral(node.attribute("riseTime"), "0") || !isNeutral(node.attribute("ir"), "0")) {
+                    out.add(number(node, "riseTime", "0"));
+                    out.add(number(node, "ir", "0"));
+                }
+                break;
+            case "i":
+                used.add("mv");
+                if (!isNeutral(node.attribute("mv"), "0")) {
+                    out.add(number(node, "mv", "0"));
+                }
+                break;
             case "TestPoint": {
                 String label = string(node, "lb", "TP");
                 used.add("me");

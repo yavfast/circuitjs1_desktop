@@ -1500,3 +1500,6 @@
 "Window Comparator"="Віконний компаратор"
 "V2 Model"="Модель 2 (плавне відкривання)"
 "Junction Capacitance (F)"="Ємність переходу [Ф]"
+"Internal Resistance (ohms)"="Внутрішній опір [Ом]"
+"Rise/Fall Time (s)"="Тривалість фронту і спаду [с]"
+"Max Voltage (0 = unlimited)"="Максимальна напруга (0 = без обмеження)"

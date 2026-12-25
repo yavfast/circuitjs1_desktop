@@ -28,8 +28,15 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
 public class CurrentElm extends CircuitElm {
+    /** The current is half at this part of the voltage limit; the width of the fall; what leaks at the limit. */
+    private static final double LIMIT_MIDDLE = .975, LIMIT_WIDTH = .0025, LIMIT_LEAK = 1e-6;
+
     double currentValue;
     boolean broken;
+    /** [SP_ESRC_02_09] The source gives its current up to this voltage; 0 = without a limit. */
+    double maxVoltage;
+    /** The voltage {@link #doStep} worked with last, and the current and its slope there. */
+    private double lastVoltage, lastCurrent, lastSlope;
 
     public CurrentElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -41,6 +48,8 @@ public class CurrentElm extends CircuitElm {
         super(circuitDocument, xa, ya, xb, yb, f);
         try {
             currentValue = parseDouble(st.nextToken());
+            if (hasVoltageLimit() && st.hasMoreTokens())
+                setMaxVoltage(parseDouble(st.nextToken()));
         } catch (Exception e) {
             currentValue = .01;
         }
@@ -52,7 +61,31 @@ public class CurrentElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), currentValue);
+        return isVoltageLimited() ? dumpValues(super.dump(), currentValue, maxVoltage) : dumpValues(super.dump(), currentValue);
+    }
+
+    /** Whether the element can have a voltage limit. */
+    boolean hasVoltageLimit() {
+        return true;
+    }
+
+    public boolean isVoltageLimited() {
+        return maxVoltage > 0;
+    }
+
+    private void setMaxVoltage(double voltage) {
+        maxVoltage = voltage > 0 && !Double.isInfinite(voltage) ? voltage : 0;
+    }
+
+    @Override
+    public boolean nonLinear() {
+        return isVoltageLimited();
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        lastVoltage = lastCurrent = lastSlope = 0;
     }
 
     int getDumpType() {
@@ -114,7 +147,8 @@ public class CurrentElm extends CircuitElm {
 
     // analyzeCircuit determines if current source has a path or if it's broken
     public void setBroken(boolean b) {
-        broken = b;
+        // with a limit the voltage stops there, whatever the circuit is
+        broken = b && !isVoltageLimited();
     }
 
     /** @return true when the last analysis found no current path (stamped as 100 MOhm instead) */
@@ -129,6 +163,9 @@ public class CurrentElm extends CircuitElm {
             // no current path; stamping a current source would cause a matrix error.
             simulator().stampResistor(getNode(0), getNode(1), 1e8);
             current = 0;
+        } else if (isVoltageLimited()) {
+            simulator().stampNonLinear(getNode(0));
+            simulator().stampNonLinear(getNode(1));
         } else {
             // ok to stamp a current source
             simulator().stampCurrentSource(getNode(0), getNode(1), currentValue);
@@ -139,23 +176,63 @@ public class CurrentElm extends CircuitElm {
     @Override
     public void applyStampedValues() {
         // what stamp() sets: 0 for a source without a current path (stamped as 100 MOhm)
-        current = broken ? 0 : currentValue;
+        if (!isVoltageLimited())
+            current = broken ? 0 : currentValue;
+    }
+
+    /**
+     * [SP_ESRC_02_09] The current falls from its full value to nothing within a few percent below the limit. The
+     * curve is concave before its middle and convex after it, so Newton's method finds the point from any start
+     * when a step that would pass the middle stops there.
+     */
+    public void doStep() {
+        if (!isVoltageLimited())
+            return;
+        double sign = currentValue < 0 ? -1 : 1;
+        double full = Math.abs(currentValue);
+        double middle = LIMIT_MIDDLE * maxVoltage;
+        double width = LIMIT_WIDTH * maxVoltage;
+        double leak = Math.max(full * LIMIT_LEAK / maxVoltage, 1e-15);
+
+        double v = sign * getVoltageDiff();
+        double expected = lastCurrent + lastSlope * (v - lastVoltage);
+        if ((lastVoltage < middle && v > middle) || (lastVoltage > middle && v < middle)) {
+            v = middle;
+            simulator().converged = false;
+        }
+        double part = 1 / (1 + Math.exp((v - middle) / width));
+        lastVoltage = v;
+        lastCurrent = full * part - leak * v;
+        lastSlope = -full * part * (1 - part) / width - leak;
+        if (Math.abs(expected - lastCurrent) > full * LIMIT_LEAK)
+            simulator().converged = false;
+
+        simulator().stampConductance(getNode(0), getNode(1), -lastSlope);
+        simulator().stampCurrentSource(getNode(0), getNode(1), sign * (lastCurrent - lastSlope * v));
+        current = sign * lastCurrent;
     }
 
     public EditInfo getEditInfo(int n) {
         if (n == 0)
             return new EditInfo("Current (A)", currentValue, 0, .1, "A");
+        if (n == 1 && hasVoltageLimit())
+            return new EditInfo("Max Voltage (0 = unlimited)", maxVoltage, 0, 0, "V");
         return null;
     }
 
     public void setEditValue(int n, EditInfo ei) {
-        currentValue = ei.value;
+        if (n == 0)
+            currentValue = ei.value;
+        if (n == 1)
+            setMaxVoltage(ei.value);
     }
 
     public void getInfo(String arr[]) {
         arr[0] = "current source";
         int i = getBasicInfo(arr);
         arr[i++] = "P = " + getUnitText(getPower(), "W");
+        if (isVoltageLimited())
+            arr[i++] = "Vmax = " + getVoltageText(maxVoltage);
     }
 
     double getVoltageDiff() {
@@ -175,6 +252,16 @@ public class CurrentElm extends CircuitElm {
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("current", getJsonUnitText(currentValue, "A"));
+        if (isVoltageLimited())
+            props.put("max_voltage", getJsonUnitText(maxVoltage, "V"));
+        return props;
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        if (hasVoltageLimit())
+            props.put("max_voltage", getJsonUnitText(0, "V"));
         return props;
     }
 
@@ -200,5 +287,7 @@ public class CurrentElm extends CircuitElm {
         // Parse current value
         currentValue = com.lushprojects.circuitjs1.client.io.json.UnitParser.parse(
                 getJsonString(props, "current", "10 mA"));
+        if (hasVoltageLimit())
+            setMaxVoltage(getJsonDouble(props, "max_voltage", 0));
     }
 }

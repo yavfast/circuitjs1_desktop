@@ -277,7 +277,7 @@ public class XmlCircuitImporter implements CircuitImporter {
             return element.getEditInfo(index) == null ? -1 : index;
         }
         int similar = -1;
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 100; i = element.getRowAfter(i)) {
             EditInfo info = element.getEditInfo(i);
             if (info == null) {
                 break;

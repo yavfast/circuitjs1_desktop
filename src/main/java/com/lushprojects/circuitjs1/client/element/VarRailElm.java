@@ -61,6 +61,11 @@ public class VarRailElm extends RailElm implements HasBuiltInSlider, MouseWheelH
         return 172;
     }
 
+    @Override
+    boolean hasSourceParams() {
+        return false;
+    }
+
     void createSlider() {
         // Variable rails are conceptually a DC source whose voltage is controlled by a UI slider.
         // Old text-format files historically used a special waveform index for variable rails; after

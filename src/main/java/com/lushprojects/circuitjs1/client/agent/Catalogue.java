@@ -521,7 +521,7 @@ public final class Catalogue {
     private static List<EditInfo> editEntries(CircuitElm elm) {
         List<EditInfo> list = new ArrayList<>();
         try {
-            for (int n = 0; n < MAX_EDIT_ITEMS; n++) {
+            for (int n = 0; n < MAX_EDIT_ITEMS; n = elm.getRowAfter(n)) {
                 EditInfo ei = elm.getEditInfo(n);
                 if (ei == null) {
                     break;

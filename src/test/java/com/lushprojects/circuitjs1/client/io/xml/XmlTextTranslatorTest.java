@@ -196,11 +196,18 @@ class XmlTextTranslatorTest {
     void whatIsNotRead() {
         becomes("<Gizmo x=\"0 0 1 1\"/><r x=\"0 0 1\" r=\"5\"/><r x=\"0 0 1 1\" r=\"5k\"/>", "", "- element <Gizmo> is not available",
                 "- element <r> has no position", "- <r>: \"r\" is not a number");
-        becomes("<r x=\"0 0 64 0\" r=\"5\" tol=\"1\"/><v x=\"0 0 0 64\" maxv=\"5\" ir=\"0.5\"/><l x=\"0 0 0 64\" l=\"1\" isat=\"0\"/>",
+        becomes("<r x=\"0 0 64 0\" r=\"5\" tol=\"1\"/><v x=\"0 0 0 64\" maxv=\"5\" noiseSlope=\"1\"/><l x=\"0 0 0 64\" l=\"1\" isat=\"0\"/>",
                 "r 0 0 64 0 0 5\nv 0 0 0 64 4 0 40 5 0 0 .5\nl 0 0 0 64 0 1 0 0", "~ <r>: the attribute \"tol\" is ignored",
-                "~ Voltage: the internal resistance is ignored");
+                "~ Voltage: the noise spectrum is ignored");
         becomes("<VCVS x=\"0 0 64 0\" ic=\"2\" ex=\"8>>b\"/>", "212 0 0 64 0 0 2 8>>b",
                 "~ VCVS: the expression \"8>>b\" cannot be read here");
+    }
+
+    @Test
+    void sourceParameters() {
+        becomes("<v x=\"0 0 0 64\" wf=\"2\" maxv=\"5\" riseTime=\"1e-4\"/><R x=\"0 0 0 64\" maxv=\"5\" ir=\"0.5\"/>"
+                + "<i x=\"0 0 0 64\" cu=\"0.02\" mv=\"8\"/><i x=\"0 0 0 64\" cu=\"0.02\" mv=\"0\"/>",
+                "v 0 0 0 64 4 2 40 5 0 0 .5 1e-4 0\nR 0 0 0 64 4 0 40 5 0 0 .5 0 0.5\ni 0 0 0 64 0 0.02 8\ni 0 0 0 64 0 0.02");
     }
 
     @Test

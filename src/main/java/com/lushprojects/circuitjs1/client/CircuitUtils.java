@@ -24,7 +24,7 @@ public class CircuitUtils {
         if (elm instanceof PotElm)
             return false;
 
-        for (i = 0; ; i++) {
+        for (i = 0; ; i = elm.getRowAfter(i)) {
             EditInfo ei = elm.getEditInfo(i);
             if (ei == null)
                 return false;

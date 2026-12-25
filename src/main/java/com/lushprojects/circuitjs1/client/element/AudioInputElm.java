@@ -77,6 +77,11 @@ public class AudioInputElm extends RailElm {
 
     double fmphase;
 
+    @Override
+    boolean hasSourceParams() {
+        return false;
+    }
+
     public String dump() {
         // add a file number to the dump so we can preserve the audio file data when doing cut and paste, or undo/redo.
         // we don't save the entire file in the dump because it would be huge.

@@ -28,14 +28,19 @@ import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.element.waveform.Waveform;
+import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.Map;
 
 public class VoltageElm extends CircuitElm {
     public int waveform;
     public Waveform waveformInstance;
+    /** [SP_ESRC_02_08] In series with the ideal source, which then drives an inner node; 0 = ideal. */
+    double internalResistance;
 
     static final double defaultPulseDuty = 1 / PI_2;
+    /** No waveform has this row: a slider of one of its values does not become one of the resistance. */
+    private static final int INTERNAL_RESISTANCE_ROW = 7;
 
     VoltageElm(CircuitDocument circuitDocument, int xx, int yy, int wf) {
         super(circuitDocument, xx, yy);
@@ -60,6 +65,10 @@ public class VoltageElm extends CircuitElm {
             waveformInstance.bias = parseDouble(st.nextToken());
             waveformInstance.phaseShift = parseDouble(st.nextToken());
             waveformInstance.dutyCycle = parseDouble(st.nextToken());
+            if (hasSourceParams() && st.hasMoreTokens()) {
+                waveformInstance.setRiseTime(parseDouble(st.nextToken()));
+                setInternalResistance(parseDouble(st.nextToken()));
+            }
         } catch (Exception e) {
             createWaveformInstance();
         }
@@ -95,8 +104,43 @@ public class VoltageElm extends CircuitElm {
     public String dump() {
         flags = getDumpFlags();
 
-        return dumpValues(dumpTypeToken(), getX(), getY(), getX2(), getY2(), flags, waveform, waveformInstance.frequency, waveformInstance.maxVoltage, waveformInstance.bias, waveformInstance.phaseShift, waveformInstance.dutyCycle);
+        String line = dumpValues(dumpTypeToken(), getX(), getY(), getX2(), getY2(), flags, waveform, waveformInstance.frequency, waveformInstance.maxVoltage, waveformInstance.bias, waveformInstance.phaseShift, waveformInstance.dutyCycle);
         // VarRailElm adds text at the end
+        double riseTime = waveformInstance.hasEdges() ? waveformInstance.riseTime : 0;
+        return riseTime > 0 || internalResistance > 0 ? dumpValues(line, riseTime, internalResistance) : line;
+    }
+
+    /**
+     * [SP_ESRC_02_08] Whether the element has an internal resistance and a rise time. Not the classes with fields
+     * of their own at the end of the text line, and not those that only look like a source.
+     */
+    boolean hasSourceParams() {
+        return true;
+    }
+
+    private void setInternalResistance(double resistance) {
+        internalResistance = resistance > 0 && !Double.isInfinite(resistance) ? resistance : 0;
+        allocNodes();
+    }
+
+    @Override
+    public int getInternalNodeCount() {
+        return internalResistance > 0 ? 1 : 0;
+    }
+
+    /** @return true when nothing lies between the terminals and the ideal source */
+    public boolean isIdealSource() {
+        return internalResistance == 0;
+    }
+
+    /** The node the ideal source drives: the last terminal, or the inner node before the internal resistance. */
+    public int getSourceNode() {
+        return getNode(getPostCount() - (isIdealSource() ? 1 : 0));
+    }
+
+    private void stampInternalResistance() {
+        if (!isIdealSource())
+            simulator().stampResistor(getSourceNode(), getNode(getPostCount() - 1), internalResistance);
     }
 
     public void reset() {
@@ -135,6 +179,11 @@ public class VoltageElm extends CircuitElm {
     }
 
     public void stamp() {
+        stampSource();
+        stampInternalResistance();
+    }
+
+    void stampSource() {
         waveformInstance.stamp(this);
     }
 
@@ -272,7 +321,9 @@ public class VoltageElm extends CircuitElm {
         int i = 3;
         while (i < arr.length && arr[i] != null) i++;
         if (i < arr.length)
-            arr[i] = "P = " + getUnitText(getPower(), "W");
+            arr[i++] = "P = " + getUnitText(getPower(), "W");
+        if (i < arr.length && !isIdealSource())
+            arr[i] = "Ri = " + getUnitText(internalResistance, Locale.ohmString);
     }
 
     public EditInfo getEditInfo(int n) {
@@ -290,7 +341,15 @@ public class VoltageElm extends CircuitElm {
             ei.choice.select(waveform);
             return ei;
         }
+        if (n == INTERNAL_RESISTANCE_ROW && hasSourceParams())
+            return new EditInfo("Internal Resistance (ohms)", internalResistance, 0, 0);
         return waveformInstance.getEditInfo(this, n);
+    }
+
+    /** The internal resistance follows the rows of the waveform, however many there are. */
+    @Override
+    public int getRowAfter(int n) {
+        return n < INTERNAL_RESISTANCE_ROW && getEditInfo(n + 1) == null ? INTERNAL_RESISTANCE_ROW : n + 1;
     }
 
     public void setEditValue(int n, EditInfo ei) {
@@ -320,7 +379,10 @@ public class VoltageElm extends CircuitElm {
             setPoints();
             return;
         }
-        waveformInstance.setEditValue(this, n, ei);
+        if (n == INTERNAL_RESISTANCE_ROW && hasSourceParams())
+            setInternalResistance(ei.value);
+        else
+            waveformInstance.setEditValue(this, n, ei);
     }
 
     @Override
@@ -332,6 +394,8 @@ public class VoltageElm extends CircuitElm {
     public Map<String, Object> getJsonProperties() {
         Map<String, Object> props = super.getJsonProperties();
         waveformInstance.getJsonProperties(this, props);
+        if (!isIdealSource())
+            props.put("internal_resistance", getJsonUnitText(internalResistance, "Ohm"));
         return props;
     }
 
@@ -340,6 +404,8 @@ public class VoltageElm extends CircuitElm {
     public Map<String, Object> getJsonConditionalProperties() {
         Map<String, Object> props = super.getJsonConditionalProperties();
         waveformInstance.getJsonConditionalProperties(props);
+        if (hasSourceParams())
+            props.put("internal_resistance", getJsonUnitText(0, "Ohm"));
         return props;
     }
 
@@ -362,5 +428,7 @@ public class VoltageElm extends CircuitElm {
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
         waveformInstance.applyJsonProperties(this, properties);
+        if (hasSourceParams())
+            setInternalResistance(getJsonDouble(properties, "internal_resistance", 0));
     }
 }

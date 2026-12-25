@@ -96,6 +96,12 @@ final class XmlElementTable {
             return this;
         }
 
+        /** The attribute is read after all; see {@code special} in the translator. */
+        Row read(String attribute) {
+            warnAttributes.remove(attribute);
+            return this;
+        }
+
         Row warn(String attribute, String neutral, String option) {
             warnAttributes.put(attribute, new String[] { neutral, option });
             return this;
@@ -177,14 +183,14 @@ final class XmlElementTable {
         add("DataRecorder", "DataRecorderElm", "210", "dc=10000");
         add("aout", "AudioOutputElm", "211", "du=1 sa=8000 la=1");
 
-        source("v", "VoltageElm", "v", "");
-        source("R", "RailElm", "R", "");
+        source("v", "VoltageElm", "v", "").read("ir").read("riseTime");
+        source("R", "RailElm", "R", "").read("ir").read("riseTime");
         source("A", "AntennaElm", "A", "");
         source("VarRail", "VarRailElm", "172", " %st=Voltage");
         source("ExtVoltage", "ExtVoltageElm", "418", " $nm=ext");
         source("ain", "AudioInputElm", "411", " ma=5 st=0 fi=0");
         source("DataInput", "DataInputElm", "424", " sl=0.001 sf=1 fn=0");
-        add("i", "CurrentElm", "i", "cu=0.01").warn("mv", "0", "voltage limit");
+        add("i", "CurrentElm", "i", "cu=0.01");
         add("sw", "SweepElm", "170", "mi=20 ma=4000 mv=5 sw=0.1");
         add("AM", "AMElm", "200", "cf=1000 sf=40 mv=5");
         add("FM", "FMElm", "201", "cf=800 sf=40 mv=5 dv=200");

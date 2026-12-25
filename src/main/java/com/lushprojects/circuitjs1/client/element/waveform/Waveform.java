@@ -30,6 +30,8 @@ public abstract class Waveform {
     public double phaseShift = 0;
     public double dutyCycle = 0.5;
     public double noiseValue = 0;
+    /** [SP_WFM_02_05] Duration of each edge of a square wave or a pulse, in seconds. */
+    public double riseTime = 0;
 
     public static Waveform create(int type, Waveform old) {
         Waveform wf;
@@ -120,6 +122,7 @@ public abstract class Waveform {
         this.phaseShift = other.phaseShift;
         this.dutyCycle = other.dutyCycle;
         this.noiseValue = other.noiseValue;
+        this.riseTime = other.riseTime;
     }
 
     public String getJsonRailTypeName() {
@@ -134,12 +137,58 @@ public abstract class Waveform {
         return false;
     }
 
+    /** Whether the wave jumps between two levels, with edges that can take time. */
+    public boolean hasEdges() {
+        return false;
+    }
+
+    public void setRiseTime(double time) {
+        riseTime = time > 0 && !Double.isInfinite(time) ? time : 0;
+    }
+
+    /** The duration of an edge as a part of the period; the edges leave the wave at least a moment at each level. */
+    protected double edgePart() {
+        return Math.max(0, Math.min(riseTime * Math.abs(frequency), Math.min(dutyCycle, 1 - dutyCycle)));
+    }
+
+    /**
+     * [SP_WFM_02_05] The level of a wave with edges that take time, from 0 (low) to 1 (high). The middle of an
+     * edge is where the jump of an ideal wave is.
+     */
+    protected double edgeLevel(VoltageElm elm, double edge) {
+        double x = wrappedPhase(elm) / VoltageElm.PI_2;
+        if (x > 1 - edge / 2) {
+            x -= 1;
+        }
+        double level = x < edge / 2 ? x / edge + .5 : (dutyCycle - x) / edge + .5;
+        return Math.max(0, Math.min(1, level));
+    }
+
+    /** The rows of the edit dialog that a square wave and a pulse share. */
+    protected EditInfo getEdgeEditInfo(int n) {
+        if (n == 5) return new EditInfo("Duty Cycle", dutyCycle * 100, 0, 100).setDimensionless();
+        if (n == 6) return new EditInfo("Rise/Fall Time (s)", riseTime, 0, 0);
+        return null;
+    }
+
+    protected void putJsonRiseTime(java.util.Map<String, Object> props) {
+        if (riseTime > 0) {
+            props.put("rise_time", VoltageElm.getJsonUnitText(riseTime, "s"));
+        }
+    }
+
+    protected void addEdgeInfo(String[] arr, int i) {
+        if (riseTime > 0) {
+            arr[i] = "tr = " + VoltageElm.getUnitText(riseTime, "s");
+        }
+    }
+
     public void stamp(VoltageElm elm) {
-        elm.simulator().stampVoltageSource(elm.getNode(0), elm.getNode(1), elm.voltSource);
+        elm.simulator().stampVoltageSource(elm.getNode(0), elm.getSourceNode(), elm.voltSource);
     }
 
     public void stampRail(RailElm elm) {
-        elm.simulator().stampVoltageSource(0, elm.getNode(0), elm.voltSource);
+        elm.simulator().stampVoltageSource(0, elm.getSourceNode(), elm.voltSource);
     }
 
     /**
@@ -147,7 +196,7 @@ public abstract class Waveform {
      */
     public void doStep(VoltageElm elm) {
         if (!isDC()) {
-            elm.simulator().updateVoltageSource(elm.getNode(0), elm.getNode(1), elm.voltSource, elm.getVoltage());
+            elm.simulator().updateVoltageSource(elm.getNode(0), elm.getSourceNode(), elm.voltSource, elm.getVoltage());
         }
     }
 

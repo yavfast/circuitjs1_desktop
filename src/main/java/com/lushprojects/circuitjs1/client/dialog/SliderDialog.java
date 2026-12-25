@@ -102,13 +102,15 @@ public class SliderDialog extends Dialog {
         int i;
         int idx;
         for (i = 0; i < einfos.length; i++) {
-            einfos[i] = elm.getEditInfo(i);
+            int row = i == 0 ? 0 : elm.getRowAfter(einfos[i - 1].row);
+            einfos[i] = elm.getEditInfo(row);
             if (einfos[i] == null)
                 break;
             EditInfo ei = einfos[i];
+            ei.row = row;
             if (!ei.canCreateAdjustable())
                 continue;
-            Adjustable adj = findAdjustable(i);
+            Adjustable adj = findAdjustable(ei.row);
             String name = Locale.LS(ei.name);
             idx = vp.getWidgetIndex(problemLabel);
 
@@ -183,10 +185,10 @@ public class SliderDialog extends Dialog {
         List<String> problems = new ArrayList<>();
         int i;
         for (i = 0; i != einfocount; i++) {
-            Adjustable adj = findAdjustable(i);
+            EditInfo ei = einfos[i];
+            Adjustable adj = findAdjustable(ei.row);
             if (adj == null)
                 continue;
-            EditInfo ei = einfos[i];
 //		    if (ei.labelBox == null)  // haven't created UI yet?
 //			continue;
             try {
@@ -261,12 +263,12 @@ public class SliderDialog extends Dialog {
             if (ei.checkbox == src) {
                 apply();
                 if (ei.checkbox.getState()) {
-                    Adjustable adj = new Adjustable(sim, elm, i);
+                    Adjustable adj = new Adjustable(sim, elm, ei.row);
                     adj.sliderText = ei.name.replaceAll(" \\(.*\\)$", "");
                     adj.createSlider(ei.value);
                     adjustableManager.adjustables.add(adj);
                 } else {
-                    Adjustable adj = findAdjustable(i);
+                    Adjustable adj = findAdjustable(ei.row);
                     adj.deleteSlider();
                     adjustableManager.adjustables.remove(adj);
                     adjustableManager.unlinkShared(adj, true);
@@ -275,7 +277,7 @@ public class SliderDialog extends Dialog {
             }
             if (ei.choice == src) {
                 apply();
-                Adjustable adj = findAdjustable(i);
+                Adjustable adj = findAdjustable(ei.row);
                 if (ei.choice.getSelectedIndex() == 0) {
                     // new slider
                     adj.sharedSlider = null;

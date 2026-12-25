@@ -154,13 +154,13 @@ Processing (each case that applies to ce):
         fp = new FindPathInfo(sim, INDUCT, ce, ce.nodes[1])
         IF NOT fp.findPath(ce.nodes[0]): ce.reset()
     CurrentElm:
-        fp = INDUCT without elm-match; IF no path: ce.setBroken(true)
+        fp = INDUCT without elm-match; IF no path: ce.setBroken(true)          // with a voltage limit it stays whole (SP_ESRC_02_09)
     VCCSElm:
         fp over output-current path; IF none: ce.broken = true
     ControlledCurrentElm: as CurrentElm
-    2-post VoltageElm, ControlledVoltageElm:
+    2-post VoltageElm without internal resistance, ControlledVoltageElm:
         fp = VOLTAGE; IF loop found: fault "Voltage source/wire loop with no resistance!"
-    each post j with ce.isIdealOutput(j) (SP_ELB_02_07: rail, logic input, output of a gate, chip or op-amp):
+    each post j with ce.isIdealOutput(j) (SP_ELB_02_07: rail without internal resistance, logic input, output of a gate, chip or op-amp):
         fp = VOLTAGE from the post to ground
         IF the path ends at a ground or a source to ground: fault "Path to ground with no resistance!"
         IF it ends at another ideal output (not at another pin of a subcircuit on the same inner node): fault "Outputs or voltage sources joined with no resistance!"
@@ -245,3 +245,4 @@ Per analyze pass:
 | 2026-10-05 | §02_01: a merge re-points the smaller key group (was a scan of the whole node map per merge; PL_AGA backlog "importCircuit scales"). |
 | 2026-12-24 | §02_03 a ring of wires is cut at a wire that closes it, without a message; §02_04 ideal outputs, contacts in a loop, capacitors with resistance left alone, one pass (task_20261224_194100_validation-messages) |
 | 2026-12-25 | §02_04 controlled sources with two terminals, unknown names (task_20261225_084800_two-terminal-sources) |
+| 2026-12-25 | §02_04 sources with internal resistance, current sources with a voltage limit (task_20261225_230014_source-params) |

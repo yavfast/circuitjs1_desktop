@@ -43,6 +43,11 @@ public class ExtVoltageElm extends RailElm {
     String name;
     double voltage;
 
+    @Override
+    boolean hasSourceParams() {
+        return false;
+    }
+
     public String dump() {
         return dumpValues(super.dump(), CustomLogicModel.escape(name));
     }

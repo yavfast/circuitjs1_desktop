@@ -37,6 +37,11 @@ public class AntennaElm extends RailElm {
         setOnlyWaveform(Waveform.WF_AC);
     }
 
+    @Override
+    boolean hasSourceParams() {
+        return false;
+    }
+
     double fmphase;
 
     /** [SP_AGA_03_13] labelled with Ant instead of a waveform circle */

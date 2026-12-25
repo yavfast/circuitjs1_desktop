@@ -150,18 +150,19 @@ public class RailElm extends VoltageElm {
         return getNodeVoltage(0);
     }
 
-    public void stamp() {
+    @Override
+    void stampSource() {
         waveformInstance.stampRail(this);
     }
 
     public void doStep() {
         if (!waveformInstance.isDC())
-            simulator().updateVoltageSource(0, getNode(0), voltSource, getVoltage());
+            simulator().updateVoltageSource(0, getSourceNode(), voltSource, getVoltage());
     }
 
     @Override
     public boolean isIdealOutput(int n) {
-        return true;
+        return isIdealSource();
     }
 
     public boolean hasGroundConnection(int n1) {

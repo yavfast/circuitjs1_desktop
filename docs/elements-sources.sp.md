@@ -19,7 +19,7 @@
 
 | Element | Extends | Posts | V-src | Waveform / WF_* | Dump-type | Parameters | File:lines |
 |---|---|---|---|---|---|---|---|
-| VoltageElm (branch base) | CircuitElm | 2 | 1 | dynamic via `waveform` field | `'v'` (118) | waveform, freq, maxV, bias, phase, duty | VoltageElm.java:33-307 |
+| VoltageElm (branch base) | CircuitElm | 2 | 1 | dynamic via `waveform` field | `'v'` (118) | waveform, freq, maxV, bias, phase, duty, rise time, internal resistance | VoltageElm.java:33-307 |
 | DCVoltageElm | VoltageElm | 2 | 1 | WF_DC | `'v'` (via getDumpClass=VoltageElm.class) | maxV, bias | DCVoltageElm.java:26-43 |
 | ACVoltageElm | VoltageElm | 2 | 1 | WF_AC | `'v'` (via getDumpClass=VoltageElm.class) | maxV, bias, freq, phase | ACVoltageElm.java:25-38 |
 | RailElm | VoltageElm | 1 | 1 | WF_DC default | `'R'` (82) | inherited | RailElm.java:30-143 |
@@ -28,7 +28,7 @@
 | VarRailElm | RailElm | 1 | 1 | WF_DC (frequency repurposed as slider value) | 172 | bias=min, maxV=max, frequency=slider, sliderText | VarRailElm.java:34-244 |
 | ExtVoltageElm | RailElm | 1 | 1 | WF_AC placeholder; overrides getVoltage | 418 | name + inherited | ExtVoltageElm.java:31-105 |
 | NoiseElm | RailElm | 1 | 1 | WF_NOISE | `'R'` (waveform=6 discriminator) | maxV, bias | NoiseElm.java:27-48 |
-| CurrentElm | CircuitElm (not VoltageElm) | 2 | 0 | — | `'i'` (105) | currentValue | CurrentElm.java:30-174 |
+| CurrentElm | CircuitElm (not VoltageElm) | 2 | 0 | — | `'i'` (105) | currentValue, maxVoltage | CurrentElm.java:30-174 |
 | SweepElm | CircuitElm (not VoltageElm) | 1 | 1 | — (custom phase accumulator) | 170 | minF, maxF, maxV, sweepTime, FLAG_LOG=1, FLAG_BIDIR=2 | SweepElm.java:30-310 |
 | ControlledSourceElm (base) | CircuitElm | 2 | — | — | — | exprString | ControlledSourceElm.java |
 | ControlledVoltageElm | ControlledSourceElm | 2 | 1 | — | 431 | expression of the voltage, `v(in)` | ControlledVoltageElm.java |
@@ -81,7 +81,7 @@ Fixed structural contract from `VoltageElm`:
 
 - `stamp()`: if `broken`, `stampResistor(n0, n1, 1e8)` and zero current;
   else `stampCurrentSource(n0, n1, currentValue)`.
-- No `doStep` / `stepFinished` (current is constant across analysis).
+- Without a voltage limit no `doStep` / `stepFinished` (current is constant across analysis); with one: §02_09.
 
 ### 02_05. SweepElm  {#SP_ESRC_02_05}
 
@@ -118,6 +118,23 @@ Fixed structural contract from `VoltageElm`:
 - Exact comparison, case counts. The first of several meters with one label is taken.
 - Not found: the value is 0 and the validation warns "Unknown name in an expression", naming the source, or the subcircuit instance that holds it.
 - Renaming a label or a meter does not change the expressions that name it.
+
+### 02_08. Internal resistance  {#SP_ESRC_02_08}
+
+- `VoltageElm.internalResistance`, 0 by default: the source is ideal, as it always was. Above 0 the ideal source drives an inner node (`getSourceNode()`), and the resistance lies between that node and the last terminal.
+- `hasSourceParams()`: `VoltageElm` and `RailElm` with the classes written as `v` and `R`. Not `VarRailElm`, `ExtVoltageElm`, `AudioInputElm`, `DataInputElm` (fields of their own end their lines) and `AntennaElm`.
+- **A source with resistance is no ideal one** (`isIdealSource()`): it is left out of the search for loops of sources and wires, and a rail with resistance is no ideal output ([SP_NET_02_04](./netlist-graph.sp.md#SP_NET_02_04)). So it can be shorted, or joined with another source, and the simulation goes on. An ideal one that is shorted still stops the simulation and is named; it does not get a resistance on its own, as it does in Falstad's program.
+- The voltage, power and current shown are those at the terminals; the info box has the resistance as `Ri`.
+- **Dialog.** The row after those of the waveform, and always number 7, which no waveform uses ([SP_WFM_02_03](./waveforms.sp.md#SP_WFM_02_03)): sliders are saved with the number of a row, and one of a frequency must not become one of the resistance when the waveform changes. `Editable.getRowAfter(n)` leads over the gap. A value below 0 becomes 0, and the dialog tells it.
+- **Formats.** Text: two more fields at the end, `riseTime internalResistance`, written only when one of them is above 0. JSON: `internal_resistance`, only when above 0. Falstad's XML: `ir`.
+
+### 02_09. Voltage limit of a current source  {#SP_ESRC_02_09}
+
+- `CurrentElm.maxVoltage`, 0 by default: no limit. Dialog row 1, `Max Voltage (0 = unlimited)`. An ohmmeter has none.
+- With a limit U the current I flows up to about 0.96·U and falls to nothing just above it: `i(v) = I / (1 + exp((v − 0.975·U) / (0.0025·U)))`, `v` counted in the direction the source drives. The middle is that of Falstad's program. A leak of a millionth of I at U (10⁻¹⁵ S at least) keeps the matrix regular, so an open source stands within 1 % of U.
+- The source is non-linear then. A Newton step that would pass the middle of the curve stops there: the curve is concave before and convex after it, so the steps go to the solution from any start. The step is finished when the current the matrix used and that of the curve agree within a millionth of I.
+- Such a source is never `broken`: without a current path its voltage stands at the limit. An inductor may take its current from it.
+- **Formats.** Text: a field at the end, only with a limit. JSON: `max_voltage`. Falstad's XML: `mv`.
 
 ## 03. Validation Rules  {#SP_ESRC_03}
 
@@ -160,6 +177,9 @@ Waveform type editor-slot-1 change:
 | RailElm | DC against ground | stamp once, no per-step update |
 | VarRailElm | slider change | `doStep` updates VS every step |
 | CurrentElm | no path | broken=true → 100MΩ stand-in |
+| VoltageElm | 9 V, 1 Ω, load 8 Ω; shorted | 8 V, 1 A; 9 A without a stop |
+| RailElm | with resistance, on another rail or on ground | a current, no message; an ideal one is named as before |
+| CurrentElm | 10 mA, limit 8 V: 400 Ω, 7.3 kΩ, open | 4 V; the limit; the limit |
 | SweepElm | log sweep minF→maxF | frequency multiplicatively advances |
 | ControlledCurrentElm | `v(x)/1000` across node x | the current of a 1 kΩ resistor |
 | ControlledVoltageElm | `i(a)*100` with an ammeter `a` | the voltage follows the ammeter in the same step |
@@ -172,7 +192,7 @@ Waveform type editor-slot-1 change:
 
 - `getVoltageSourceCount()` is always 1 for voltage-driven sources,
   0 for CurrentElm.
-- Dump format carries 5 waveform params regardless of actual type.
+- Dump format carries 5 waveform params regardless of actual type; a line without a rise time, an internal resistance or a voltage limit is that of older versions.
 - VarRailElm Adjustable entry exists for the lifetime of the element.
 
 ## Changelog
@@ -181,3 +201,4 @@ Waveform type editor-slot-1 change:
 |------|--------|
 | 2026-04-19 | Initial version |
 | 2026-12-25 | §02_06, §02_07: controlled sources with two terminals, what a name in an expression means (task_20261225_084800_two-terminal-sources) |
+| 2026-12-25 | §02_08, §02_09: internal resistance, voltage limit of a current source (task_20261225_230014_source-params) |

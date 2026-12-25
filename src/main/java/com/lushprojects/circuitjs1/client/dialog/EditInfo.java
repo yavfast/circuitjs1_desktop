@@ -38,6 +38,8 @@ public class EditInfo {
     public EditDialogLoadFile loadFile = null; //if non-null, the button will open a file dialog
     public TextArea textArea;
     public Widget widget;
+    /** The number of the row, set by the dialog that shows it. */
+    int row;
     public boolean newDialog;
     /** A choice or checkbox whose change applies without a circuit analysis (e.g. the solver mode, SP_SLV_02_09). */
     public boolean noAnalyze;

@@ -56,6 +56,11 @@ public class OhmMeterElm extends CurrentElm {
         drawPosts(g);
     }
 
+    @Override
+    boolean hasVoltageLimit() {
+        return false;
+    }
+
     public double getScopeValue(int x) {
         return (x == Scope.VAL_R) ? getVoltageDiff() / current : super.getScopeValue(x);
     }

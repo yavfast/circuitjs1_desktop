@@ -18,6 +18,10 @@ public class SquareWaveform extends Waveform {
         if (elm.circuitDocument.circuitInfo.dcAnalysisFlag) {
             return bias;
         }
+        double edge = edgePart();
+        if (edge > 0) {
+            return bias + maxVoltage * (2 * edgeLevel(elm, edge) - 1);
+        }
         return bias + ((wrappedPhase(elm) > (VoltageElm.PI_2 * dutyCycle)) ? -maxVoltage : maxVoltage);
     }
 
@@ -49,12 +53,13 @@ public class SquareWaveform extends Waveform {
         if (bias != 0) {
             arr[i++] = "Voff = " + VoltageElm.getVoltageText(bias);
         }
+        addEdgeInfo(arr, i);
     }
 
     @Override
     public double getRmsFactor() {
-        // the voltage is always plus or minus the amplitude
-        return 1;
+        // plus or minus the amplitude, and two edges a period, whose mean square is a third of it
+        return Math.sqrt(1 - edgePart() * 4 / 3);
     }
 
     @Override
@@ -63,8 +68,7 @@ public class SquareWaveform extends Waveform {
         if (n == 2) return new EditInfo("DC Offset (V)", bias, -20, 20, "V");
         if (n == 3) return new EditInfo("Frequency (Hz)", frequency, 4, 500, "Hz");
         if (n == 4) return new EditInfo("Phase Offset (degrees)", phaseShift * 180 / Math.PI, -180, 180).setDimensionless();
-        if (n == 5) return new EditInfo("Duty Cycle", dutyCycle * 100, 0, 100).setDimensionless();
-        return null;
+        return getEdgeEditInfo(n);
     }
 
     @Override
@@ -74,12 +78,31 @@ public class SquareWaveform extends Waveform {
         if (n == 3) editFrequency(elm, ei);
         if (n == 4) phaseShift = ei.value * Math.PI / 180;
         if (n == 5) dutyCycle = ei.value * .01;
+        if (n == 6) setRiseTime(ei.value);
     }
 
     @Override
     public void getJsonProperties(VoltageElm elm, java.util.Map<String, Object> props) {
         super.getJsonProperties(elm, props);
         props.put("duty_cycle", dutyCycle);
+        putJsonRiseTime(props);
+    }
+
+    @Override
+    public void getJsonConditionalProperties(java.util.Map<String, Object> props) {
+        super.getJsonConditionalProperties(props);
+        props.put("rise_time", VoltageElm.getJsonUnitText(0, "s"));
+    }
+
+    @Override
+    public void applyJsonProperties(VoltageElm elm, java.util.Map<String, Object> properties) {
+        super.applyJsonProperties(elm, properties);
+        setRiseTime(VoltageElm.getJsonDouble(properties, "rise_time", 0));
+    }
+
+    @Override
+    public boolean hasEdges() {
+        return true;
     }
 
     @Override
