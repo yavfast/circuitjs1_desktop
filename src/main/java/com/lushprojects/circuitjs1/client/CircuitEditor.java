@@ -81,6 +81,8 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     /** The pins chosen in the mode {@link MouseMode#SELECT_POSTS}. */
     final PostSelection postSelection = new PostSelection();
     private boolean draggingPosts;
+    /** [SP_EDI_02_13] What the gesture lays onto each other; null when there is none. */
+    private WireJoiner wireJoiner;
     /** Shift went down on an end of the element under the cursor: a click selects it, a drag moves the joint. */
     private boolean shiftOnEnd;
 
@@ -887,6 +889,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
         // a press that changes nothing adds no history step and seals no agent transaction
         undoManager().pushUndoForGesture();
+        wireJoiner = new WireJoiner(simulator().elmList);
         cirSim.enableUndoRedo();
         initDragGridX = gridX;
         initDragGridY = gridY;
@@ -897,6 +900,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
         if (tempMouseMode == MouseMode.DRAG_ROW || tempMouseMode == MouseMode.DRAG_COLUMN) {
             draggedLine = findLine(snapGrid(tempMouseMode == MouseMode.DRAG_ROW ? gridY : gridX));
+            wireJoiner = null; // it makes room in the drawing and puts nothing onto a wire
         }
         if (tempMouseMode == MouseMode.ADD_ELM) {
             int x0 = snapGrid(gridX);
@@ -994,6 +998,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         clearMouseElm();
         clearSelection();
         undoManager().pushUndoForGesture();
+        wireJoiner = new WireJoiner(simulator().elmList);
         cirSim.enableUndoRedo();
         dragging = true;
     }
@@ -1132,6 +1137,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         selectedArea = null;
         dragging = false;
         boolean circuitChanged = false;
+        CircuitElm added = null;
 
         if (heldSwitchElm != null) {
             // the switch is back in the state before the press: no history step
@@ -1158,9 +1164,18 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                 }
                 undoManager().noteGestureChange(false);
                 circuitChanged = true;
+                added = dragElm;
             }
             dragElm = null;
         }
+
+        if (wireJoiner != null && wireJoiner.join(simulator().elmList, added)) {
+            simulator().deleteUnusedScopeElms();
+            getActiveDocument().settleElementIds(); // [SP_AGA_03_02] the new wires get theirs at once
+            undoManager().noteGestureChange(false);
+            circuitChanged = true;
+        }
+        wireJoiner = null;
 
         if (circuitChanged) {
             cirSim.needAnalyze();

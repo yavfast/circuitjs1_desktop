@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | wire_joins | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -13824,6 +13824,136 @@ async function scenarioLogicOptions(s) {
   report('ELC.logic_options', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- wire_joins
+// wire_joins: what a mouse gesture lays onto each other is joined: a wire is split at a pin, a lead is shortened, a part
+// put onto a wire comes into the line; what lay so before stays (SP_EDI_02_13)
+async function scenarioWireJoins(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})(); (${selectionHelpers.toString()})(); true`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1, H = window.__H, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); try { ${body} } catch (x) { return 'EXC ' + (x.stack || x); } })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // a frame of two far corners keeps the view the same in every circuit
+  const FRAME = ['b 0 0 560 400 0'];
+  const load = async (lines) => { await E(`I.load(${JSON.stringify(FRAME.concat(lines))}); C.setSimRunning(false); I.chosen(); return 1;`); await s.call('focus'); };
+  const view = async (x, y) => { const cr = await s.call('canvasRect'), v = (await s.call('visibleTab')).view, k = cr.w / v.canvas.width, t = v.transform; return [Math.round(cr.x + (t[0] * x + t[4]) * k), Math.round(cr.y + (t[3] * y + t[5]) * k)]; };
+  const mouse = async (type, x, y, mod, buttons) => { const [px, py] = await view(x, y); await s.cdp.send('Input.dispatchMouseEvent', { type, x: px, y: py, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: 1, modifiers: mod || 0 }); };
+  const drag = async (x, y, x2, y2, mod) => { await mouse('mouseMoved', x, y, mod, 0); await mouse('mousePressed', x, y, mod, 1); await sleep(170); await mouse('mouseMoved', (x + x2) / 2, (y + y2) / 2, mod, 1); await mouse('mouseMoved', x2, y2, mod, 1); await mouse('mouseReleased', x2, y2, mod, 0); };
+  // the elements but the frame, sorted: "Wire 96,96 192,96"
+  const parts = () => E(`return I.els().slice(1).map((e) => I.type(e) + ' ' + I.posts(e).join(' ')).sort();`);
+  const undo = async () => { await s.key('KeyZ', { ctrl: true }); await sleep(150); };
+  const want = async (name, expected, from) => { const now = await parts(); await undo(); const back = await parts(); ck(name, same(now, expected.slice().sort()) && (!from || same(back, from)), [now, back]); };
+  const W = (...p) => 'Wire ' + p.join(' '), R = (...p) => 'Resistor ' + p.join(' ');
+
+  // ---- an end dragged onto a wire: the wire is split; one undo takes both back
+  const tee = ['w 96 96 288 96 0', 'r 192 288 192 160 0 100'];
+  await load(tee); let from = await parts();
+  await drag(192, 160, 192, 96); await want('endOnWire', [W('96,96', '192,96'), W('192,96', '288,96'), R('192,288', '192,96')], from);
+  // a wire at an angle, too; the show-current flag and the ID stay with the first piece
+  await load(['w 96 96 224 224 1', 'r 160 288 160 224 0 100']); const id = await E('return I.call(I.els()[1], "getElementId");');
+  await drag(160, 224, 160, 160); const flags = await E(`return [C.exportCircuit().split('\\n').filter((l) => l.startsWith('w ')), I.call(I.els()[1], 'getElementId') === ${JSON.stringify(id)}, new Set(I.els().map((e) => I.call(e, 'getElementId'))).size];`);
+  ck('slanted', same(flags, [['w 96 96 160 160 1', 'w 160 160 224 224 0'], true, 4]), flags);
+  // the end stops beside the wire: nothing is joined
+  await load(tee); await drag(192, 160, 192, 112); await want('beside', [W('96,96', '288,96'), R('192,288', '192,112')]);
+
+  // ---- a whole part moved: put onto a wire it comes into the line, a voltmeter stays beside
+  await load(['w 96 96 384 96 0', 'r 192 192 288 192 0 100']); from = await parts();
+  await drag(240, 192, 240, 96); await want('insertPart', [W('96,96', '192,96'), R('192,96', '288,96'), W('288,96', '384,96')], from);
+  await load(['w 96 96 384 96 0', 'p 192 192 288 192 0 0 0']);
+  await drag(240, 192, 240, 96); const meter = await parts();
+  ck('meterBeside', meter.length === 4 && meter.filter((p) => p.startsWith('Wire')).length === 3, meter);
+  // moved by its end with the joint: the end of both parts comes onto the wire
+  await load(['w 96 96 384 96 0', 'r 192 288 192 192 0 100', 'r 288 288 192 192 0 100']);
+  await drag(192, 192, 192, 96, 8); await want('jointOnWire', [W('96,96', '192,96'), W('192,96', '384,96'), R('192,288', '192,96'), R('288,288', '192,96')]);
+
+  // ---- a new wire: its ends join wires, free pins and dots on its way join it, a plain crossing and a corner of two do not
+  const draw = async (...p) => { await s.typeChar('w'); await sleep(60); await drag(...p); await s.key('Escape'); await sleep(60); };
+  await load(['w 96 96 96 288 0', 'r 192 192 192 288 0 100', 'w 240 96 240 288 0', 'w 288 192 288 96 0', 'w 288 192 320 288 0', 'w 384 96 384 288 0']); from = await parts();
+  await draw(96, 192, 384, 192);
+  await want('drawnWire', [W('96,96', '96,192'), W('96,192', '96,288'), R('192,192', '192,288'), W('240,96', '240,288'), W('288,192', '288,96'), W('288,192', '320,288'), W('384,96', '384,192'), W('384,192', '384,288'), W('96,192', '192,192'), W('192,192', '384,192')], from);
+  // over a part that lies in its way: the wire goes up to its pins
+  await load(['r 192 192 288 192 0 100']); await draw(96, 192, 384, 192);
+  await want('wireOverPart', [W('96,192', '192,192'), R('192,192', '288,192'), W('288,192', '384,192')]);
+  // over a wire of the same line: no piece twice
+  await load(['w 96 192 256 192 0']); await draw(192, 192, 384, 192);
+  await want('overlap', [W('96,192', '192,192'), W('192,192', '256,192'), W('256,192', '384,192')]);
+  // from pin to pin of a part it still makes a short
+  await load(['r 192 192 288 192 0 100']); await draw(192, 192, 288, 192);
+  await want('short', [R('192,192', '288,192'), W('192,192', '288,192')]);
+
+  // ---- leads: the part gets shorter and a wire takes the rest
+  await load(['r 96 192 288 192 0 100', 'w 128 288 128 240 0']); from = await parts();
+  await drag(128, 240, 128, 192); await want('lead', [R('128,192', '288,192'), W('128,192', '96,192'), W('128,288', '128,192')], from);
+  await load(['g 192 96 192 192 0 0', 'w 96 144 144 144 0']); await drag(144, 144, 192, 144);
+  await want('groundLead', ['Ground 192,144', W('192,144', '192,96'), W('96,144', '192,144')]);
+  await load(['a 96 192 384 192 8 15 -15 1000000 0 0 100000', 'w 352 288 352 240 0']); await drag(352, 240, 352, 192); const amp = await parts();
+  ck('opAmpLead', amp.includes('OpAmp 96,176 96,208 352,192') && amp.includes(W('352,192', '384,192')) && amp.length === 3, amp);
+  // the body is no lead
+  await load(['r 96 192 288 192 0 100', 'w 192 288 192 240 0']); await drag(192, 240, 192, 192);
+  await want('body', [R('96,192', '288,192'), W('192,288', '192,192')]);
+
+  // ---- what lay on a wire before stays unjoined, also when all is moved or another part is
+  const old = ['w 96 96 288 96 0', 'r 192 96 192 192 0 100', 'r 96 288 192 288 0 100'];
+  await load(old); await drag(144, 288, 144, 320);
+  await want('oldStays', [W('96,96', '288,96'), R('192,96', '192,192'), R('96,320', '192,320')]);
+  await load(old); await s.key('KeyA', { ctrl: true }); await sleep(80); await drag(144, 288, 176, 304); const all = await parts();
+  ck('allMoved', same(all, [W('128,112', '320,112'), R('224,112', '224,208'), R('128,304', '224,304')].sort()), all);
+
+  // the wire that takes the rest of a lead lay there before: its body and its far end pass old contacts as the lead did
+  await load(['r 96 192 288 192 0 100', 'w 96 144 96 240 0', 'w 112 144 112 192 0', 'w 128 288 128 240 0']); await drag(128, 240, 128, 192);
+  await want('oldAtLead', [R('128,192', '288,192'), W('128,192', '96,192'), W('96,144', '96,240'), W('112,144', '112,192'), W('128,288', '128,192')]);
+
+  // ---- a part over wires that lie twice, over the joints of a line; a branch between its pins keeps the wires
+  await load(['w 96 96 384 96 0', 'w 96 96 384 96 0', 'r 192 192 288 192 0 100']); from = await parts(); await drag(240, 192, 240, 96);
+  await want('doubledWire', [W('96,96', '192,96'), W('96,96', '192,96'), R('192,96', '288,96'), W('288,96', '384,96'), W('288,96', '384,96')], from);
+  for (const [name, wires] of [['joint', ['w 96 96 240 96 0', 'w 240 96 384 96 0']], ['joints', ['w 96 96 208 96 0', 'w 256 96 208 96 0', 'w 256 96 384 96 0']], ['jointAtPin', ['w 96 96 192 96 0', 'w 192 96 240 96 0', 'w 240 96 384 96 0']], ['jointAtEnd', ['w 96 96 240 96 0', 'w 240 96 288 96 0', 'w 288 96 384 96 0']]]) {
+    await load([...wires, 'r 192 192 288 192 0 100']); from = await parts(); await drag(240, 192, 240, 96); const flat = (await parts()).map((p) => p.replace('384,96 288,96', '288,96 384,96')); await undo(); const back = await parts();
+    ck(name, same(flat, [R('192,96', '288,96'), W('288,96', '384,96'), W('96,96', '192,96')]) && same(back, from), [flat, back]);
+  }
+  await load(['w 96 96 240 96 0', 'w 240 96 384 96 0', 'r 240 96 240 32 0 100', 'r 192 192 288 192 0 100']); await drag(256, 192, 256, 96); const branch = await parts();
+  ck('jointWithBranch', branch.length === 6 && branch.filter((p) => p.startsWith('Wire')).length === 4, branch);
+  const choose = (...n) => E(`I.els().forEach((e, i) => I.call(e, 'setSelected', ${JSON.stringify(n)}.includes(i))); return 1;`);
+  // a pin put between those of the part is such a branch; a part that lay over the wires before, all moved onto two free pins, joins nothing
+  await load(['w 96 96 240 96 0', 'w 240 96 384 96 0', 'r 192 192 288 192 0 100', 'r 208 192 208 288 0 100']); await choose(3, 4); await drag(208, 256, 208, 160); const tap = await parts();
+  ck('jointWithPin', tap.length === 7 && tap.includes(W('192,96', '208,96')) && tap.includes(W('208,96', '240,96')), tap);
+  await load(['w 96 192 192 192 0', 'w 192 192 240 192 0', 'w 240 192 384 192 0', 'r 160 192 272 192 0 100', 'r 112 96 112 32 0 100', 'r 320 96 320 32 0 100']); await choose(1, 2, 3, 4); await drag(360, 192, 360, 96);
+  await want('oldOverJoints', [W('96,96', '112,96'), W('112,96', '192,96'), W('192,96', '240,96'), W('240,96', '320,96'), W('320,96', '384,96'), R('160,96', '272,96'), R('112,96', '112,32'), R('320,96', '320,32')]);
+
+  // ---- thousands of parts dragged at once: the release does not wait
+  const many = []; for (let y = 0; y < 64; y++) for (let x = 0; x < 32; x++) many.push(`w ${x * 32} ${y * 32} ${x * 32 + 32} ${y * 32} 0`, `r ${x * 32} ${y * 32} ${x * 32} ${y * 32 + 32} 0 100`);
+  await E(`C.setSimRunning(false); C.importCircuit('$ 1 0.000005 10.2 50 5 50 5e-11\\n' + ${JSON.stringify(many)}.join('\\n') + '\\n', false); C.setSimRunning(false); return 1;`); await s.call('focus'); await s.key('KeyA', { ctrl: true }); await sleep(150);
+  await E(`window.__up = []; const c = document.querySelector('canvas'); addEventListener('mouseup', () => { const t = performance.now(); setTimeout(() => window.__up.push(performance.now() - t), 0); }, true); return 1;`);
+  await drag(512, 1024, 544, 1056); await sleep(200);
+  // every fourth element, a wire with a joint at each of its ends, one row down and half a cell aside: hundreds of joins
+  await E(`I.els().forEach((e, i) => I.call(e, 'setSelected', i % 4 === 0)); return 1;`); await drag(48, 32, 64, 32); await sleep(300); const joined = await E('return I.els().length;');
+  const took = await E('return [window.__up.map(Math.round), I.els().length, I.posts(I.els()[0])[0]];');
+  ck('largeCircuit', joined > 5000 && took[0].length > 1 && Math.max(...took[0]) < 1500 && String(took[2]) === '48,32', [joined, took]);
+
+  // ---- the current goes through a part put onto a wire
+  await E(`I.load(${JSON.stringify(FRAME.concat(['v 96 288 96 96 0 0 40 5 0 0 0.5', 'w 96 96 384 96 0', 'r 384 96 384 288 0 100', 'w 384 288 96 288 0', 'g 96 288 96 304 0 0', 'r 192 192 288 192 0 400']))}); C.setSimRunning(true); return 1;`); await s.call('focus');
+  await drag(240, 192, 240, 96); await sleep(300);
+  const amps = await E(`return I.els().filter((e) => I.type(e) === 'Resistor').map((e) => Math.abs(I.call(e, 'getCurrent')));`);
+  ck('current', Array.isArray(amps) && amps.length === 2 && amps.every((i) => Math.abs(i - .01) < 1e-6), amps);
+
+  // ---- examples: all moved by a drag, no element more, the connections are the same
+  const bad = [];
+  for (const n of ['lrc.txt', '555square.txt', 'amp-invert.txt', 'transformer.txt', 'scr.txt', 'rectify.txt']) {
+    await s.call('loadExample', n); await E('C.setSimRunning(false); return 1;'); const state = () => E('return [I.joints(), I.places()[0]];'), before = await state();
+    const [x, y] = await E(`const e = I.els().find((e) => I.call(e, 'getPostCount') === 2 && I.type(e) === 'Resistor'), p = I.posts(e); return [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];`);
+    await s.call('focus'); await s.key('KeyA', { ctrl: true }); await sleep(60); await drag(x, y, x + 32, y + 32); const after = await state();
+    if (after[0] !== before[0] || after[1] === before[1]) bad.push([n, before, after]);
+  }
+  ck('examples', bad.length === 0, bad);
+
+  ck('noExceptions', s.exceptions.length === exMark && await E(`return !/Uncaught exception/.test(document.body.innerText);`) === true, s.exceptions.slice(exMark, exMark + 3));
+  await E('delete window.__I;');
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'wire_joins.json'), JSON.stringify(out, null, 2));
+  report('EDI.wire_joins', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- mirrored_parts
 // mirrored_parts: a mirrored element keeps each pin on its (mirrored) wire, in every direction; files of older
 // versions and of the original program keep their look; linked switches stay together (SP_EDI_02_06).
@@ -14879,7 +15009,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'wire_joins', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -14924,7 +15054,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, wire_joins: scenarioWireJoins, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

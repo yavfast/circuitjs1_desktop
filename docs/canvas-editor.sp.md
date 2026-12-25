@@ -3,7 +3,7 @@
 > **Code:** SP_EDI
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_EDI](./canvas-editor.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), SP_RND, SP_GEO, SP_UTL, SP_SIM, SP_DOC
@@ -158,7 +158,7 @@ Purpose: a mouse gesture changes only what was under the press, and is over when
 - With the release of the button that started it, over the canvas or anywhere else: `CirSim` passes a release outside the canvas on (`onMouseUpOutside`). A release of another button is ignored; on Windows the right button is released before the context menu opens, and the selection must still be there.
 - At the first move with no button down (`buttons` of the browser event; the touch handler sets it in the events it makes), when no release came (a tab switch, a window of the system).
 - Leaving the canvas does not end it: it goes on when the mouse comes back with the button down. `mouseElm` is kept meanwhile.
-- What was done so far stays, as one history step: a new element is placed as last drawn, a push button is let go. A release outside the canvas is no click: it clears no selection and splits no wire.
+- What was done so far stays, as one history step: a new element is placed as last drawn, a push button is let go. A release outside the canvas is no click: it clears no selection and does no Ctrl-click split.
 
 ### 02_06. Mirroring and turning  {#SP_EDI_02_06}
 
@@ -269,6 +269,22 @@ Edit → "Duplicate Multiple…" (`DuplicateDialog`, `CircuitEditor.duplicateMul
 - The copies are made as by Duplicate ([§02_03](#SP_EDI_02_03)), are selected afterwards, and are one history step.
 - Refused with a message, the dialog stays: no whole number, less than one copy, no step at all, more than 500 copies or 5000 new elements, a copy more than 100 000 cells away.
 
+### 02_13. What a gesture lays onto each other is joined  {#SP_EDI_02_13}
+
+Purpose: two pins are joined only when they are at one place; a pin in the middle of a wire has no contact. At the end of a mouse gesture `WireJoiner` splits the wire there, so the drawing is what it looks like.
+
+- **When.** At the end of every gesture that placed or moved something: a new element (also one from the toolbar), an end, a joint, a selection, chosen pins. Only for what the gesture brought together: a pin that lay on a wire before, or moved together with it, stays as it was. A drag of a row, a column or of everything makes room in the drawing and joins nothing.
+- **A pin put onto a wire** splits it, at any angle of the wire.
+- **A wire laid over a pin** that stood still is split there when the pin is free or a dot is drawn at it; it passes the joint of exactly two pins without a contact, as it passes another wire.
+- **A pin put onto a lead** of an element that stood still: the end of the element moves there and a wire takes the rest of the lead. Not when another pin of the element would not stay, and not on its body. A lead that ends at the side of an element (the base of a transistor, the gate of a MOSFET, the wiper of a potentiometer) joins nothing. What touched the lead before without a contact stays so beside the wire that takes its place.
+- **A part between two points of the wire comes into the line:** the piece of the wire between the pins of an element with two pins is left out. So a resistor put onto a wire is in series with it, and a wire drawn over a resistor goes up to its pins. The same over the joint of two wires in one line, when nothing else is joined there; with a branch between the pins, or wires that lie there twice, they stay, and the part is shorted. A voltmeter breaks no line. The piece stays when neither the wire nor the element was part of the gesture, and when a wire would vanish altogether.
+- No piece is laid beside another wire with the same ends; a wire that lay beside another one before goes on beside it.
+- The first piece keeps the element, with its ID and options; the others are plain wires.
+- It belongs to the step of the gesture in the history: one undo takes both back.
+- Other ways to edit join nothing: paste, `applyEdits` of the agent (it reports `post_on_wire_body`), a load. "Split Wire" and Ctrl-click stay.
+
+Decision (2026-12-26): the original program shorts a part put onto a wire, and leaves the piece out only for a new wire over a part. Here both give the series connection.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -305,6 +321,7 @@ Edit → "Duplicate Multiple…" (`DuplicateDialog`, `CircuitEditor.duplicateMul
 | turning | one element of every type, whole circuits, four turns each way, both menus, Undo | live scenario `rotate_parts` | §02_06 |
 | drag from the toolbar | elements with one, two and more posts, Shift, a palette, let go outside, Escape, a lost release | live scenario `toolbar_drag` | §02_10 |
 | selection | Shift-click, pins of an area, stretching, eight examples, several copies | live scenario `selection_tools` | §02_05, §02_11, §02_12 |
+| joins | ends, parts and new wires laid onto wires, leads and pins; what lay so before; six examples moved | live scenario `wire_joins` | §02_13 |
 | gestures | releases outside, other buttons, rows, columns, scopes | live scenario `mouse_gestures` | §02_05 |
 
 ### 05_02. Invariant Checks  {#SP_EDI_05_02}
@@ -341,3 +358,4 @@ Edit → "Duplicate Multiple…" (`DuplicateDialog`, `CircuitEditor.duplicateMul
 | 2026-12-25 | §02_09 added: Shift shows the net under the cursor. |
 | 2026-12-25 | §02_10: elements are dragged from the toolbar (task_20261225_232416_toolbar-drag) |
 | 2026-12-26 | §02_05: a click with Shift; §02_11, §02_12 added: pins, several copies (task_20261226_000019_selection-tools). |
+| 2026-12-26 | §02_13 added: a gesture joins pins and wires (task_20261226_003506_wire-auto-split). |
