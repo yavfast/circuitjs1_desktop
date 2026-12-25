@@ -21,6 +21,8 @@ class ScopeReadings {
     private static final double MIN_REMAINDER = .05;
     /** Rising edges closer than this, in columns, are one: ringing, noise, a burst of a fast signal. */
     private static final double MIN_EDGE_GAP = 2.5;
+    /** A first harmonic below this part of the range has no phase. */
+    private static final double MIN_HARMONIC = .01;
     /** With more columns than this part holding most of the range the signal is too fast to be measured. */
     private static final double MAX_FULL_COLUMNS = .55;
 
@@ -37,6 +39,8 @@ class ScopeReadings {
 
     private final ScopePlot.Columns c;
     private final int end;
+    /** The columns between which the whole periods lie, and the length of one. */
+    private double from, to, period;
     /** The range of the columns the periods are looked for in, and the middle a period crosses. */
     private double top, bottom, mid;
     /** The last period found is far behind the newest column. */
@@ -139,7 +143,9 @@ class ScopeReadings {
         hasPeriods = true;
         double gap = end - edges[periods];
         ended = gap > (end - from) / 3.0 && gap > 3 * (edges[periods] - edges[0]) / periods;
-        double period = commonPeriod(edges, periods);
+        this.from = edges[0];
+        to = edges[periods];
+        period = commonPeriod(edges, periods);
         frequency = period > 0 ? 1 / (period * columnTime) : 0;
         integrate(edges[0], edges[periods]);
     }
@@ -164,6 +170,39 @@ class ScopeReadings {
             }
         }
         return 4 * alike >= 3 * periods && sum >= MIN_PERIOD * alike ? sum / alike : 0;
+    }
+
+    /**
+     * The phase of the first harmonic of one trace minus that of another, in degrees, over -180 up to 180; NaN when
+     * they have no common period or one of them has no such harmonic.
+     */
+    static double phase(ScopeReadings of, ScopeReadings against) {
+        ScopeReadings base = of.frequency > 0 ? of : against;
+        ScopeReadings other = base == of ? against : of;
+        if (!(base.frequency > 0) || !other.hasData
+                || other.frequency > 0 && Math.abs(other.period - base.period) > Math.max(1.5, .1 * base.period)) {
+            return Double.NaN;
+        }
+        double angle = of.harmonicAngle(base) - against.harmonicAngle(base);
+        return angle > 180 ? angle - 360 : angle <= -180 ? angle + 360 : angle;
+    }
+
+    /** The angle of the first harmonic over the whole periods of {@code base}, in degrees, or NaN. */
+    private double harmonicAngle(ScopeReadings base) {
+        if (c.first > (int) base.from) {
+            return Double.NaN;
+        }
+        double turn = 2 * Math.PI * Math.round((base.to - base.from) / base.period) / (base.to - base.from);
+        double cos = 0, sin = 0;
+        for (int i = (int) base.from; i < end && i < base.to; i++) {
+            double begin = Math.max(i, base.from), part = Math.min(i + 1, base.to) - begin;
+            double angle = turn * (begin + part / 2 - base.from);
+            cos += part * c.mean[i] * Math.cos(angle);
+            sin += part * c.mean[i] * Math.sin(angle);
+        }
+        double amplitude = 2 * Math.hypot(cos, sin) / (base.to - base.from);
+        boolean flat = !(max - min > RELATIVE_FLOOR * Math.max(Math.abs(max), Math.abs(min)));
+        return flat || amplitude < MIN_HARMONIC * (max - min) ? Double.NaN : Math.toDegrees(Math.atan2(cos, sin));
     }
 
     /** The part of the column's time the signal is above {@link #mid}. */

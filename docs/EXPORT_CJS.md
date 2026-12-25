@@ -1200,6 +1200,8 @@ B --|                     |-- B
 | `show_duty_cycle` | boolean | Показувати duty cycle |
 | `show_negative` | boolean | Показувати від'ємні значення |
 | `show_element_info` | boolean | Показувати інформацію про елемент |
+| `show_peak_to_peak` | boolean | Показувати розмах (різницю максимуму та мінімуму); записується, лише коли `true` |
+| `show_phase_angle` | boolean | Показувати зсув фаз між двома кривими; записується, лише коли `true` |
 
 ### Параметри plot_mode
 

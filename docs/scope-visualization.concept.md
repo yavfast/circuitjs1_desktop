@@ -138,6 +138,7 @@ Render (per frame)
 - `ScopePlot`: `reset/timeStep/setAcCoupled/applyManualScale/assignColor/startIndex(w)`.
 - `ScopeCheckBox`: field `menuCmd`.
 - `ScopePopupMenu`: `doScopePopupChecks(floating, canstack, cancombine, canunstack, scope)`.
+- `startMeasuring/stopMeasuring/isMeasuring`: the drag over a docked scope that measures ([SP_SCP_02_11](./scope-visualization.sp.md#SP_SCP_02_11)).
 - `ScopeExport`: `add(name, columns)/toCsv()`; the menu saves the traces and the picture of a scope ([SP_SCP_02_10](./scope-visualization.sp.md#SP_SCP_02_10)).
 
 ## Changelog

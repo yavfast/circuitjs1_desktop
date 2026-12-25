@@ -165,6 +165,8 @@ public final class XmlTextTranslator {
     private static final int SCOPE_2D = 64;
     private static final int SCOPE_XY = 128;
     private static final int SCOPE_FOREIGN = 32 | 2048 | 1 << 18 | 1 << 19 | 1 << 21 | 1 << 22 | 1 << 23 | 1 << 24;
+    // the peak-to-peak value and the phase angle: bits 22 and 23 of the XML, 24 and 25 here
+    private static final int SCOPE_READINGS = 1 << 22 | 1 << 23;
     private static final int SCOPE_PLOTS = 4096;
     private static final int SCOPE_PLOT_FLAGS = 1 << 18;
     private static final int SCOPE_PLOT_MAN_SCALE = 1 << 19;
@@ -1225,7 +1227,7 @@ public final class XmlTextTranslator {
             // the two fields are the scales of the axes there, whatever their units
             scale = axes;
         }
-        flags = flags & ~SCOPE_FOREIGN | SCOPE_PLOTS | SCOPE_PLOT_FLAGS;
+        flags = flags & ~SCOPE_FOREIGN | (flags & SCOPE_READINGS) << 2 | SCOPE_PLOTS | SCOPE_PLOT_FLAGS;
         String divisions = "";
         if (manual) {
             flags |= SCOPE_PLOT_MAN_SCALE | SCOPE_DIVISIONS;

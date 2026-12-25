@@ -154,8 +154,9 @@ class XmlTextTranslatorTest {
         String line = "r 0 0 64 0 0 1\n";
         becomes(r + "<o en=\"0\" sp=\"32\" f=\"x3\" p=\"1\" x=\"a b\"><p v=\"0\" sc=\"2\"/><p v=\"3\" sc=\"0.5\" f=\"1\"/></o>",
                 line + "o 0 32 0 x41003 2 0.5 1 2 0 1 0 3 a\\sb");
-        // power has a scale of its own; the old bits of the flags mean other things here
-        becomes(r + "<o en=\"0\" sp=\"32\" f=\"0x401000\" p=\"0\"><p v=\"7\" sc=\"2\"/></o>", line + "o 0 32 7 x41000 5 0.1 0 1 0 2");
+        // power has a scale of its own; some bits of the flags mean other things here, peak-to-peak and the phase have others
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"0x401000\" p=\"0\"><p v=\"7\" sc=\"2\"/></o>", line + "o 0 32 7 x1041000 5 0.1 0 1 0 2");
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"x1c00002\" p=\"0\"><p v=\"0\" sc=\"2\"/></o>", line + "o 0 32 0 x3041002 2 0.1 0 1 0");
         becomes(r + "<o en=\"0\" sp=\"32\" f=\"18\" p=\"0\" md=\"6\" triggerMode=\"2\" triggerEdge=\"1\" triggerLevel=\"0.5\"><p v=\"0\" sc=\"5\" ms=\"1\" mp=\"3\"/></o>",
                 line + "o 0 32 0 x6c1012 5 0.1 0 1 6 0 1 3 1 0 1 0.5 0 0.5 0");
         becomes(r + "<o en=\"0\" sp=\"32\" f=\"0\" p=\"0\"><p v=\"8\" sc=\"2\"/><p v=\"0\" sc=\"2\"/></o>", line + "o 0 32 0 x41000 2 0.1 0 1 0",

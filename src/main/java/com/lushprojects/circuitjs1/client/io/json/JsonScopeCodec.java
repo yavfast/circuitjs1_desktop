@@ -68,6 +68,12 @@ public final class JsonScopeCodec {
         display.put("show_duty_cycle", scope.showDutyCycle);
         display.put("show_negative", scope.showNegative);
         display.put("show_element_info", scope.showElmInfo);
+        if (scope.showP2P) {
+            display.put("show_peak_to_peak", true);
+        }
+        if (scope.showPhase) {
+            display.put("show_phase_angle", true);
+        }
         scopeObj.put("display", display);
 
         // Plot modes
@@ -223,6 +229,8 @@ public final class JsonScopeCodec {
             scope.showDutyCycle = getBoolean(display, "show_duty_cycle", false);
             scope.showNegative = getBoolean(display, "show_negative", false);
             scope.showElmInfo = getBoolean(display, "show_element_info", true);
+            scope.showP2P = getBoolean(display, "show_peak_to_peak", false);
+            scope.showPhase = getBoolean(display, "show_phase_angle", false);
         }
 
         // Plot modes

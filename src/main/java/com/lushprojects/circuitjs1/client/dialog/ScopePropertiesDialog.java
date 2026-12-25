@@ -52,7 +52,7 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
     RadioButton autoButton, maxButton, manualButton;
     RadioButton acButton, dcButton;
     CheckBox scaleBox, voltageBox, currentBox, powerBox, peakBox, negPeakBox, freqBox, spectrumBox, manualScaleBox;
-    CheckBox rmsBox, dutyBox, viBox, xyBox, resistanceBox, ibBox, icBox, ieBox, vbeBox, vbcBox, vceBox, vceIcBox, logSpectrumBox, averageBox;
+    CheckBox p2pBox, phaseBox, rmsBox, dutyBox, viBox, xyBox, resistanceBox, ibBox, icBox, ieBox, vbeBox, vbcBox, vceBox, vceIcBox, logSpectrumBox, averageBox;
     CheckBox elmInfoBox;
     TextBox labelTextBox, manualScaleTextBox, divisionsTextBox;
     Button applyButton, scaleUpButton, scaleDownButton;
@@ -420,7 +420,7 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         CircuitElm elm = scope.getSingleElm();
         boolean transistor = elm != null && elm instanceof TransistorElm;
         if (!transistor) {
-            grid = new Grid(25, 3);
+            grid = new Grid(26, 3);
             gridLabels = new ScopePropertiesDialog.labelledGridManager(grid);
             gridLabels.addLabel(Locale.LS("Plots"), displayAll);
             addItemToGrid(grid, voltageBox = new ScopeCheckBox(Locale.LS("Show Voltage"), "showvoltage"));
@@ -428,7 +428,7 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
             addItemToGrid(grid, currentBox = new ScopeCheckBox(Locale.LS("Show Current"), "showcurrent"));
             currentBox.addValueChangeHandler(this);
         } else {
-            grid = new Grid(27, 3);
+            grid = new Grid(28, 3);
             gridLabels = new ScopePropertiesDialog.labelledGridManager(grid);
             gridLabels.addLabel(Locale.LS("Plots"), displayAll);
             addItemToGrid(grid, ibBox = new ScopeCheckBox(Locale.LS("Show Ib"), "showib"));
@@ -630,6 +630,8 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         peakBox.addValueChangeHandler(this);
         addItemToGrid(grid, negPeakBox = new ScopeCheckBox(Locale.LS("Show Negative Peak Value"), "shownegpeak"));
         negPeakBox.addValueChangeHandler(this);
+        addItemToGrid(grid, p2pBox = new ScopeCheckBox(Locale.LS("Show Peak-to-Peak"), "showp2p"));
+        p2pBox.addValueChangeHandler(this);
         addItemToGrid(grid, freqBox = new ScopeCheckBox(Locale.LS("Show Frequency"), "showfreq"));
         freqBox.addValueChangeHandler(this);
         addItemToGrid(grid, averageBox = new ScopeCheckBox(Locale.LS("Show Average"), "showaverage"));
@@ -638,6 +640,8 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         rmsBox.addValueChangeHandler(this);
         addItemToGrid(grid, dutyBox = new ScopeCheckBox(Locale.LS("Show Duty Cycle"), "showduty"));
         dutyBox.addValueChangeHandler(this);
+        addItemToGrid(grid, phaseBox = new ScopeCheckBox(Locale.LS("Show Phase Angle"), "showphaseangle"));
+        phaseBox.addValueChangeHandler(this);
         addItemToGrid(grid, elmInfoBox = new ScopeCheckBox(Locale.LS("Show Extended Info"), "showelminfo"));
         elmInfoBox.addValueChangeHandler(this);
         fp.add(grid);
@@ -763,6 +767,8 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         scaleBox.setValue(scope.showScale);
         peakBox.setValue(scope.showMax);
         negPeakBox.setValue(scope.showMin);
+        p2pBox.setValue(scope.showP2P);
+        phaseBox.setValue(scope.showPhase);
         freqBox.setValue(scope.showFreq);
         spectrumBox.setValue(scope.showFFT);
         logSpectrumBox.setValue(scope.logSpectrum);

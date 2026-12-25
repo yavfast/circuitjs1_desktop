@@ -59,6 +59,9 @@ public class BaseCirSim {
             activeDocument.removeUpdateListener(updateListener);
             activeDocument.setActive(false);
         }
+        if (activeDocument != document) {
+            Scope.stopMeasuring(); // the release of the mouse goes to the editor of the new document
+        }
         activeDocument = document;
         // [SP_SHM_01_05] model names are resolved in this circuit; the lists of subcircuits change
         CircuitModels.bind(document.getModels());

@@ -41,6 +41,29 @@ class ScopeReadingsTest {
         return t -> t / period - Math.floor(t / period) < duty ? 5 : 0;
     }
 
+    private static DoubleUnaryOperator shifted(double degrees, double period) {
+        return t -> 2 + 3 * Math.sin(2 * Math.PI * t / period + Math.toRadians(degrees));
+    }
+
+    @Test
+    void phaseOfTwoTraces() {
+        for (double period : new double[] {9.7, 40, 78.125, 140}) {
+            for (double degrees : new double[] {-179, -90, -45, 0, 30, 120, 180}) {
+                double phase = ScopeReadings.phase(read(0, shifted(degrees, period)), read(0, sine(5, 0, period)));
+                assertEquals(degrees, Math.abs(degrees - phase) > 300 ? phase + 360 : phase, .2, degrees + " " + period);
+            }
+        }
+        // the period may be known of one trace only; a square wave has the phase of its first harmonic
+        assertEquals(90, ScopeReadings.phase(read(0, pulse(60, .5)), read(0, t -> -Math.cos(2 * Math.PI * t / 60) + Math.sin(t))), 1);
+        // two frequencies, no signal, no frequency at all, a trace that began later
+        ScopeReadings r = read(0, sine(5, 0, 40));
+        assertTrue(Double.isNaN(ScopeReadings.phase(r, read(0, sine(5, 0, 20)))));
+        assertTrue(Double.isNaN(ScopeReadings.phase(r, read(0, t -> 3))));
+        assertTrue(Double.isNaN(ScopeReadings.phase(read(0, t -> 3), read(0, t -> t))));
+        assertTrue(Double.isNaN(ScopeReadings.phase(r, read(150, sine(5, 0, 40)))));
+        assertTrue(Double.isNaN(ScopeReadings.phase(r, read(WIDTH, sine(5, 0, 40)))));
+    }
+
     @Test
     void sineAroundZeroAndWithOffset() {
         for (double offset : new double[] {0, 10, -3}) {

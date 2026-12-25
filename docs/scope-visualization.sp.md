@@ -43,7 +43,7 @@ Key fields: `scopePointCount` (pow2, default 128; grown to `nextPow2(rect.width)
 
 ### 01_04. Flags & constants  {#SP_SCP_01_04}
 
-Dump flags: `FLAG_YELM=32`, `FLAG_IVALUE=2048`, `FLAG_PLOTS=4096`, `FLAG_PERPLOTFLAGS=1<<18`, `FLAG_PERPLOT_MAN_SCALE=1<<19`, `FLAG_MAN_SCALE=16`, `FLAG_DIVISIONS=1<<21`, `FLAG_TRIGGER=1<<22`, `FLAG_HISTORY=1<<23`.
+Dump flags: `FLAG_YELM=32`, `FLAG_IVALUE=2048`, `FLAG_PLOTS=4096`, `FLAG_PERPLOTFLAGS=1<<18`, `FLAG_PERPLOT_MAN_SCALE=1<<19`, `FLAG_MAN_SCALE=16`, `FLAG_DIVISIONS=1<<21`, `FLAG_TRIGGER=1<<22`, `FLAG_HISTORY=1<<23`, `FLAG_SHOW_P2P=1<<24`, `FLAG_SHOW_PHASE=1<<25`. (Falstad's program has the last two at bits 22 and 23; the XML reader moves them.)
 
 Trigger modes: AUTO=0, NORMAL=1, SINGLE=2. Slopes: RISING=0, FALLING=1. History capture: MANUAL=0, ON_TRIGGER=1. Units: V=0, A=1, W=2, OHMS=3, COUNT=4. `V_POSITION_STEPS=200`, `multa={2.0,2.5,2.0}`, `MIN_MAN_SCALE=1e-9`.
 
@@ -101,17 +101,20 @@ Trigger modes: AUTO=0, NORMAL=1, SINGLE=2. Slopes: RISING=0, FALLING=1. History 
 
 ### 02_04. Readings  {#SP_SCP_02_04}
 
-Max, Min, RMS, average, duty cycle and frequency (`ScopeReadings`) describe **one** trace: the selected one, else the first visible one. With more than one visible trace a square in its colour stands before each reading. They are taken from the columns the scope shows: the frame held by the trigger, else the ring; columns without samples do not count.
+Max, Min, peak-to-peak (their difference), RMS, average, duty cycle and frequency (`ScopeReadings`) describe **one** trace: the selected one, else the first visible one. With more than one visible trace a square in its colour stands before each reading. They are taken from the columns the scope shows: the frame held by the trigger, else the ring; columns without samples do not count.
 
 - **Period.** The middle of a column is `(min + max) / 2`; `mid` is the middle of the range of these middles, the band is 10 % of that range to either side. A period starts where the middle of a column rises through `mid`, and counts after the signal has been below the band and then above it. A column that holds more than half of the range was low and high: its last sample tells which it ended as, its average where the edge lies, so pulses and gaps of a column or two count wherever they fall. Other edges are interpolated. Edges closer than 2.5 columns to the one before are no new period: ringing, noise, a burst of a fast signal. Known limit: a square wave with ringing of over about 60 % of its step that lasts several columns can show twice its frequency.
 - **After a transient.** When the columns shown give no period, or the last one ended over three periods and a third of the width ago, the newer half is looked at alone. It needs two periods and at least 5 % of the whole range. Max and Min stay those of all columns.
 - **RMS, average, duty cycle** are integrals over all whole periods shown, of the averages stored per column, so pulses narrower than a column count with their real width. RMS is shown for voltage and current only.
 - **Frequency** is the mean of the periods within 10 % or 1.5 columns of the median one. It is shown when they are at least three quarters of all: a transient or the valley of a modulated signal spoils only a few.
 - **No reading but the extremes** without one whole period, for periods below 4 columns, for a range within rounding (1e-7 of the value), and when over 55 % of the columns hold more than half of the range: such a signal is too fast for the columns and could look like a slower one.
+- **Phase angle** is a reading of two traces, shown when the scope has exactly two visible ones: a voltage against a current, whatever their order (positive when the current lags, as in a coil), or of two traces with one unit the second against the first (negative when the second lags, as the output of a low-pass filter). It is the difference of the angles of the first harmonic (`ScopeReadings.phase`) over the whole periods of the trace that has a frequency, over -180° up to 180°, to 0.1°. There is none without a frequency, when both have one and their periods differ by more than 10 % or 1.5 columns, and for a trace whose harmonic is below 1 % of its range.
 
 ### 02_05. Spectrum  {#SP_SCP_02_05}
 
 The input of the FFT is `meanValues` of the first visible plot. The average over a column damps frequencies above the range of the spectrum; the middle of min and max, used before, is not linear and turned them into false low ones.
+
+The height of a line is relative to the highest one, the DC line among them. "Log Spectrum" shows decibels: 0 dB at the top (also for a current of nanoamperes; below 1e-8 V or 1e-15 of another unit is taken as nothing), 80 dB down to the line above the frequencies, a grid line for each 20 dB (40 or 80 in a low scope). With either picture the cursor tells the level of the line under it to 0.1 dB, or "< -80 dB".
 
 ### 02_06. What a scope plots  {#SP_SCP_02_06}
 
@@ -131,7 +134,7 @@ The input of the FFT is `meanValues` of the first visible plot. The average over
 - Traces, history, grid lines, the zero mark and the dot of the cursor are at the pixel nearest to the value. The dot is not drawn when the value is outside the scope.
 - "Show Scale" always shows the time per division. With an automatic scale the vertical one is shown when all visible traces have one unit; traces of different units have no common grid.
 - No trace is selected while the splitter above the scopes is dragged.
-- The value at the cursor is that of the column shown, also in a frame held by the trigger; over an empty part of a trace there is none.
+- The value at the cursor is that of the column shown, also in a frame held by the trigger; over an empty part of a trace there is none. The cursor stands under the mouse, also when the trigger finds another frame between two pictures.
 
 ### 02_09. Default settings  {#SP_SCP_02_09}
 
@@ -145,6 +148,16 @@ The menu of a scope, docked or in the circuit, saves what it shows as a file: Ex
 
 - **CSV** (`ScopeExport`). UTF-8 with a byte order mark, commas, a point in numbers. One row for each pixel column that holds samples, of the frame held by the trigger, else of the ring. The first field is the simulated time in seconds at which the column begins (`Columns.startTime`, `step`), rounded to a ten-thousandth of a column. Three fields follow for each visible trace: average, min and max over the column. The name of a trace is the text of its element in a scope, or the label of the scope when it has only this trace, with the unit; a repeated name gets a number. A trace without samples in a column has empty fields. When only the spectrum is shown, the rows hold all traces of the scope, not the spectrum. An X/Y scope gives the two values over time.
 - **Picture.** The scope in the colours of the screen, on black, or on white with Printable (an X/Y figure keeps its own background). It has no settings wheel, no cursor and no marks of the pointer, and no trace is selected. PNG has twice the size of the scope, SVG its size. The drawing is an offscreen one ([SP_AGA_02_08](./agent-api.sp.md#SP_AGA_02_08)): scale, time base and trigger stay as they are. The figure of an X/Y scope is a raster image in the SVG too.
+
+### 02_11. A drag that measures  {#SP_SCP_02_11}
+
+A press of the left button in a docked scope and a drag from there compare two points of a trace, until the button goes up.
+
+- **Shown** above the scope: `Δt`, the time between the points and the frequency with that period, `Δ`, the difference of the values, then the value and the time at the cursor. A line and a dot mark the start. The difference goes from the earlier point to the later one, so the direction of the drag does not matter. The values are those of [§02_08](#SP_SCP_02_08): the highest ones of their columns.
+- **The trace** is the one nearest to the press and stays selected. The mouse may leave the scope: it measures to its edge; outside the window the last place stays. A change of the document ends the measuring.
+- **The start** stays on its point of the trace while the time goes on; with a trigger, at its time from the trigger. Once it has left the picture, only `Δt` is shown.
+- An X/Y picture and a scope with a spectrum have no such drag. A scope in the circuit is moved by a drag, as before.
+- It is no edit: no history step, no change of the circuit. State: `Scope.measuredScope`, set by `startMeasuring` from `CircuitEditor.onMouseDown`, cleared by the end of the gesture.
 
 ## 03. Validation Rules  {#SP_SCP_03}
 
@@ -179,6 +192,9 @@ Trigger lifecycle:
 | findTriggerIndex | rising slope crossing | pre=10, post=100 | returns index of crossing |
 | setupScopes | 2 scopes position=0 | — | side-by-side columns |
 | FFT | pure sine 1 kHz | voltage plot | magnitude peak near 1 kHz bin |
+| level of a line | two tones, 5 V and 0.5 V | cursor on the second | about -20 dB (§02_05) |
+| phase angle | RC, RL at 160 Hz | voltage and current of the part | -90°, 90° (§02_04) |
+| drag that measures | both ways, beyond the edge, running, trigger | live scenario `scope_measure` | §02_11 |
 
 ### 05_02. Invariants  {#SP_SCP_05_02}
 
@@ -212,3 +228,4 @@ Trigger lifecycle:
 | 2026-12-25 | §03: columns of one length, numbered columns, no trigger time base for X/Y. |
 | 2026-12-25 | §02_08: the value at the cursor. |
 | 2026-12-25 | §02_10 new: a scope is saved as CSV, PNG or SVG from its menu. |
+| 2026-12-25 | §02_11 new: a drag measures time and value. §02_04: peak-to-peak, phase angle. §02_05: levels in dB. §02_08: the cursor stays under the mouse with a trigger (task_20261225_234554_scope-measure). |

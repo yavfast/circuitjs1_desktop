@@ -245,7 +245,11 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             return;
         }
         if (scopeManager().scopeSelected != -1) {
-            return; // pressed in a docked scope: mouseElm is its plotted element, not one under the mouse
+            // pressed in a docked scope: mouseElm is its plotted element, not one under the mouse
+            if (Scope.isMeasuring()) {
+                renderer().repaint();
+            }
+            return;
         }
 
         int gridX = renderer().inverseTransformX(event.getX());
@@ -807,6 +811,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         if (handleScopeSettings()) {
             return;
         }
+        if (scopeManager().scopeSelected != -1 && pressedButton == NativeEvent.BUTTON_LEFT) {
+            scopeManager().scopes[scopeManager().scopeSelected].startMeasuring(event.getX(), event.getY());
+        }
 
         int gridX = renderer().inverseTransformX(event.getX());
         int gridY = renderer().inverseTransformY(event.getY());
@@ -1006,6 +1013,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             } else {
                 scope = ((ScopeElm) mouseElm).elmScope;
             }
+            Scope.stopMeasuring();
             scope.properties();
             clearSelection();
             mouseDragging = false;
@@ -1048,6 +1056,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     /** Ends the gesture of a mouse press: commits the new element, lets a held switch go. */
     private void endGesture() {
         mouseDragging = false;
+        Scope.stopMeasuring();
         undoManager().resumeGesture();
         draggedJoint = null;
         draggedLine = null;

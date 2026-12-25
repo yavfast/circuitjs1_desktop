@@ -49,6 +49,8 @@ public class Scope extends BaseCirSimDelegate {
     private static final int FLAG_DIVISIONS = 1 << 21; // dump manDivisions
     private static final int FLAG_TRIGGER = 1 << 22; // dump trigger settings
     private static final int FLAG_HISTORY = 1 << 23; // dump history/persistence settings
+    private static final int FLAG_SHOW_P2P = 1 << 24;
+    private static final int FLAG_SHOW_PHASE = 1 << 25;
     // other flags go here too, see getFlags()
 
     public static final int TRIG_MODE_AUTO = 0;
@@ -90,13 +92,13 @@ public class Scope extends BaseCirSimDelegate {
     private String text;
     public Rectangle rect;
     private boolean manualScale;
-    public boolean showI, showV, showScale, showMax, showMin, showFreq;
+    public boolean showI, showV, showScale, showMax, showMin, showP2P, showFreq;
     public boolean plot2d;
     public boolean plotXY;
     public boolean maxScale;
 
     public boolean logSpectrum;
-    public boolean showFFT, showNegative, showRMS, showAverage, showDutyCycle, showElmInfo;
+    public boolean showFFT, showNegative, showRMS, showAverage, showDutyCycle, showPhase, showElmInfo;
     public Vector<ScopePlot> plots, visiblePlots;
     private int draw_ox, draw_oy;
     private Canvas imageCanvas;
@@ -122,8 +124,21 @@ public class Scope extends BaseCirSimDelegate {
     private boolean somethingSelected;
 
     private static double cursorTime;
+    private static int cursorColumn; // of the screen, where the mouse is
     private static int cursorUnits;
     private static Scope cursorScope;
+
+    // [SP_SCP_02_11] The drag that measures: from the point of the press to the cursor
+    private static Scope measuredScope;
+    private static ScopePlot measuredPlot;
+    /** Where the drag began: the simulated time, with a trigger the time from the trigger. */
+    private static double measureStart;
+    private static boolean measureFromTrigger;
+
+    /** What the logarithmic spectrum shows below its highest line, in dB. */
+    private static final int SPECTRUM_RANGE = 80;
+    private double[] spectrum; // the lines drawn last, for the value at the cursor
+    private double spectrumPeak;
 
     // [SP_AGA_02_08] Offscreen draw (agent render, CircuitRenderer.OffscreenImage): while one is drawn,
     // every scope it draws keeps its live state. A scope saves the fields a draw writes when it is
@@ -832,10 +847,10 @@ public class Scope extends BaseCirSimDelegate {
         speed = 64;
         showMax = true;
         showV = showI = false;
-        showScale = showFreq = manualScale = showMin = showElmInfo = false;
+        showScale = showFreq = manualScale = showMin = showP2P = showElmInfo = false;
         showFFT = false;
         plot2d = plotXY = false;
-        showRMS = showAverage = showDutyCycle = maxScale = logSpectrum = false;
+        showRMS = showAverage = showDutyCycle = showPhase = maxScale = logSpectrum = false;
         manDivisions = userDefaults ? lastManDivisions : DEFAULT_DIVISIONS;
         triggerEnabled = false;
         triggerMode = TRIG_MODE_AUTO;
@@ -1246,24 +1261,24 @@ public class Scope extends BaseCirSimDelegate {
             imag[i] = 0;
         }
         fft.fft(real, imag, true);
-        double maxM = 1e-8;
-        for (int i = 0; i < scopePointCount / 2; i++) {
-            double m = fft.magnitude(real[i], imag[i]);
-            if (m > maxM) {
-                maxM = m;
-            }
+        // a floor for the noise of the solver, far below the currents of a high resistance
+        double maxM = plot.units == UNITS_V ? 1e-8 : 1e-15;
+        spectrum = new double[scopePointCount / 2];
+        for (int i = 0; i < spectrum.length; i++) {
+            spectrum[i] = fft.magnitude(real[i], imag[i]);
+            maxM = Math.max(maxM, spectrum[i]);
         }
+        spectrumPeak = maxM;
         int prevX = 0;
         g.setColor("#FF0000");
         if (!logSpectrum) {
             int prevHeight = 0;
             int y = (rect.height - 1) - 12;
-            for (int i = 0; i < scopePointCount / 2; i++) {
+            for (int i = 0; i < spectrum.length; i++) {
                 int x = 2 * i * rect.width / scopePointCount;
                 // rect.width may be greater than or less than scopePointCount/2,
                 // so x may be greater than or equal to prevX.
-                double magnitude = fft.magnitude(real[i], imag[i]);
-                int height = (int) ((magnitude * y) / maxM);
+                int height = (int) ((spectrum[i] * y) / maxM);
                 if (x != prevX) {
                     g.drawLine(prevX, y - prevHeight, x, y - height);
                 }
@@ -1271,16 +1286,32 @@ public class Scope extends BaseCirSimDelegate {
                 prevX = x;
             }
         } else {
-            int y0 = 5;
+            // the frequencies stand below the lowest line
+            int top = 5;
+            double pixelsPerDb = Math.max(1, rect.height - top - 12) / (double) SPECTRUM_RANGE;
+            int step = 20;
+            while (step < SPECTRUM_RANGE && step * pixelsPerDb < 15) {
+                step *= 2;
+            }
+            for (int db = 0; db <= SPECTRUM_RANGE; db += step) {
+                int y = top + (int) (db * pixelsPerDb);
+                String s = -db + " dB";
+                g.setColor("#880000");
+                g.drawLine(0, y, rect.width, y);
+                g.setColor("#FF0000");
+                if (db < SPECTRUM_RANGE) {
+                    g.drawString(s, rect.width - (int) Math.ceil(g.measureWidth(s)) - 2, y + 11);
+                }
+            }
             int prevY = 0;
-            double ymult = rect.height / 10.;
-            double val0 = Math.log(scale[plot.units]) * ymult;
-            for (int i = 0; i < scopePointCount / 2; i++) {
+            for (int i = 0; i < spectrum.length; i++) {
                 int x = 2 * i * rect.width / scopePointCount;
                 // rect.width may be greater than or less than scopePointCount/2,
                 // so x may be greater than or equal to prevX.
-                double val = Math.log(fft.magnitude(real[i], imag[i]));
-                int y = y0 - (int) (val * ymult - val0);
+                int y = top + (int) (-Math.max(-SPECTRUM_RANGE, toDecibels(spectrum[i])) * pixelsPerDb);
+                if (i == 0) {
+                    prevY = y;
+                }
                 if (x != prevX) {
                     g.drawLine(prevX, prevY, x, y);
                 }
@@ -1288,6 +1319,11 @@ public class Scope extends BaseCirSimDelegate {
                 prevX = x;
             }
         }
+    }
+
+    /** @return the level of a line of the spectrum below its highest one */
+    private double toDecibels(double magnitude) {
+        return 20 * Math.log10(magnitude / spectrumPeak);
     }
 
     void drawSettingsWheel(Graphics graphics) {
@@ -1950,16 +1986,62 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     public void selectScope(int mouseX, int mouseY) {
-        if (!rect.contains(mouseX, mouseY)) {
+        if (measuredScope == null) {
+            if (!rect.contains(mouseX, mouseY)) {
+                return;
+            }
+        } else if (measuredScope != this) {
             return;
+        } else {
+            // the drag may leave the scope: it measures to its edge, on the same trace. Outside the canvas
+            // the place of the mouse is not known (-1): the last column stays
+            mouseX = mouseX < 0 ? cursorColumn : mouseX;
+            mouseX = Math.max(rect.x, Math.min(rect.x + rect.width - 1, mouseX));
         }
         if (plot2d || visiblePlots.isEmpty()) {
             cursorTime = -1;
         } else {
-            cursorTime = getTimeBaseRightEdgeTime() - simulator().maxTimeStep * speed * (rect.x + rect.width - mouseX);
+            cursorTime = getTimeAt(mouseX);
+            cursorColumn = mouseX;
+        }
+        if (measuredScope == this) {
+            selectedPlot = visiblePlots.indexOf(measuredPlot);
+            cursorUnits = measuredPlot.units;
+        } else {
+            checkForSelection(mouseX, mouseY);
+        }
+        cursorScope = this;
+    }
+
+    /** @return the simulated time at a pixel column of the screen */
+    private double getTimeAt(int screenX) {
+        return getTimeBaseRightEdgeTime() - simulator().maxTimeStep * speed * (rect.x + rect.width - screenX);
+    }
+
+    private int getPixelAt(double time) {
+        return (int) Math.round(rect.x + rect.width - (getTimeBaseRightEdgeTime() - time) / (simulator().maxTimeStep * speed));
+    }
+
+    /** [SP_SCP_02_11] A press in the scope: a drag from here measures. An X/Y picture and a spectrum have no time axis. */
+    void startMeasuring(int mouseX, int mouseY) {
+        if (plot2d || showFFT || visiblePlots.isEmpty() || !rect.contains(mouseX, mouseY)) {
+            return;
         }
         checkForSelection(mouseX, mouseY);
-        cursorScope = this;
+        measuredPlot = getReadingsPlot();
+        measureFromTrigger = hasTriggerTimeBase();
+        measureStart = getTimeAt(mouseX) - (measureFromTrigger ? getTimeBaseTriggerTime() : 0);
+        measuredScope = this;
+        cursorColumn = mouseX;
+    }
+
+    static void stopMeasuring() {
+        measuredScope = null;
+        measuredPlot = null;
+    }
+
+    static boolean isMeasuring() {
+        return measuredScope != null;
     }
 
     // find selected plot
@@ -2006,27 +2088,36 @@ public class Scope extends BaseCirSimDelegate {
         if (cursorScope == null) {
             return;
         }
-        String[] info = new String[4];
+        String[] info = new String[6];
         int cursorX = -1;
         int ct = 0;
         if (cursorTime >= 0) {
-            cursorX = -(int) ((getTimeBaseRightEdgeTime() - cursorTime) / (simulator().maxTimeStep * speed) - rect.x - rect.width);
-            if (cursorX >= rect.x) {
-                int column = cursorX - rect.x;
-                int maxy = (rect.height - 1) / 2;
-                int y = maxy;
-                ScopePlot plot = visiblePlots.isEmpty() ? null : visiblePlots.get(Math.max(selectedPlot, 0));
-                ScopePlot.Columns c = plot == null ? null : getDisplayedColumns(plot);
-                // no value where the trace is empty
-                if (c != null && column >= c.first && column < c.max.length) {
-                    info[ct++] = plot.getUnitText(c.max[column]);
-                    int maxvy = toPixels(plot.gridMult * (c.max[column] + plot.plotOffset));
-                    int dotY = rect.y + y - maxvy;
-                    if (dotY >= rect.y && dotY < rect.y + rect.height) { // a manual scale may not show the value
-                        g.setColor(plot.color);
-                        g.fillOval(cursorX - 2, dotY - 2, 5, 5);
-                    }
+            if (cursorScope == this) {
+                cursorTime = getTimeAt(cursorColumn); // the trigger may have found another frame since
+            }
+            cursorX = getPixelAt(cursorTime);
+            ScopePlot plot = visiblePlots.isEmpty() ? null : getReadingsPlot();
+            double value = plot == null ? Double.NaN : drawValueDot(g, plot, cursorX);
+            if (plot != null && measuredScope == this && measureFromTrigger == hasTriggerTimeBase()) {
+                double start = measureStart + (measureFromTrigger ? getTimeBaseTriggerTime() : 0);
+                double dt = cursorTime - start;
+                int startX = getPixelAt(start);
+                double startValue = Double.NaN;
+                if (startX >= rect.x && startX < rect.x + rect.width && startX != cursorX) {
+                    g.setColor(ColorSettings.get().getSelectColor());
+                    g.drawLine(startX, rect.y, startX, rect.y + rect.height);
+                    startValue = drawValueDot(g, plot, startX);
                 }
+                if (startX != cursorX) {
+                    info[ct++] = "\u0394t=" + CircuitElm.getTimeText(Math.abs(dt)) + " (" + CircuitElm.getUnitText(1 / Math.abs(dt), "Hz") + ")";
+                }
+                if (!Double.isNaN(value) && !Double.isNaN(startValue)) {
+                    // from the earlier point to the later one, whichever way the drag went
+                    info[ct++] = "\u0394=" + plot.getUnitText(dt < 0 ? startValue - value : value - startValue);
+                }
+            }
+            if (!Double.isNaN(value)) {
+                info[ct++] = plot.getUnitText(value);
             }
         }
 
@@ -2037,6 +2128,11 @@ public class Scope extends BaseCirSimDelegate {
                 cursorX = circuitEditor().mouseCursorX;
             }
             info[ct++] = CircuitElm.getUnitText(maxFrequency * (circuitEditor().mouseCursorX - rect.x) / rect.width, "Hz");
+            int line = (circuitEditor().mouseCursorX - rect.x) * scopePointCount / (2 * rect.width);
+            if (spectrum != null && line >= 0 && line < spectrum.length) {
+                double db = toDecibels(spectrum[line]);
+                info[ct++] = db < -SPECTRUM_RANGE ? "< -" + SPECTRUM_RANGE + " dB" : Math.round(db * 10) / 10. + " dB";
+            }
         } else if (cursorX < rect.x) {
             return;
         }
@@ -2061,6 +2157,22 @@ public class Scope extends BaseCirSimDelegate {
         drawCursorInfo(g, info, ct, cursorX, false);
     }
 
+    /** Marks the value a trace has at a pixel column. @return the value, or NaN where the trace is empty or not shown */
+    private double drawValueDot(Graphics g, ScopePlot plot, int screenX) {
+        int column = screenX - rect.x;
+        ScopePlot.Columns c = getDisplayedColumns(plot);
+        if (column < c.first || column < 0 || column >= c.max.length) {
+            return Double.NaN;
+        }
+        double value = c.max[column];
+        int dotY = rect.y + (rect.height - 1) / 2 - toPixels(plot.gridMult * (value + plot.plotOffset));
+        if (dotY >= rect.y && dotY < rect.y + rect.height) { // a manual scale may not show the value
+            g.setColor(plot.color);
+            g.fillOval(screenX - 2, dotY - 2, 5, 5);
+        }
+        return value;
+    }
+
     void drawCursorInfo(Graphics graphics, String[] info, int ct, int x, Boolean drawY) {
         int szw = 0, szh = 15 * ct;
         for (int i = 0; i != ct; i++) {
@@ -2078,10 +2190,7 @@ public class Scope extends BaseCirSimDelegate {
             graphics.drawLine(rect.x, circuitEditor().mouseCursorY, rect.x + rect.width, circuitEditor().mouseCursorY);
         }
         graphics.setColor(ColorSettings.get().getBackgroundColor());
-        int bx = x;
-        if (bx < szw / 2) {
-            bx = szw / 2;
-        }
+        int bx = Math.max(szw / 2, Math.min(renderer().canvasWidth - szw / 2, x));
         graphics.fillRect(bx - szw / 2, rect.y - szh, szw, szh);
         graphics.setColor(ColorSettings.get().getForegroundColor());
         for (int i = 0; i != ct; i++) {
@@ -2223,6 +2332,9 @@ public class Scope extends BaseCirSimDelegate {
         if (showMin && readings.hasData) {
             drawReading(g, plot, "Min=" + plot.getUnitText(readings.min), rect.height - 5);
         }
+        if (showP2P && readings.hasData) {
+            drawReading(g, plot, "P-P=" + plot.getUnitText(readings.max - readings.min));
+        }
         if (readings.hasPeriods) {
             if (showRMS && (plot.units == UNITS_V || plot.units == UNITS_A)) {
                 drawReading(g, plot, plot.getUnitText(readings.rms) + "rms");
@@ -2232,6 +2344,12 @@ public class Scope extends BaseCirSimDelegate {
             }
             if (showDutyCycle) {
                 drawReading(g, plot, Locale.LS("Duty cycle ") + Math.round(100 * readings.dutyCycle) + "%");
+            }
+        }
+        if (showPhase) {
+            double phase = getPhase();
+            if (!Double.isNaN(phase)) {
+                drawInfoText(g, Locale.LS("Phase angle: ") + CircuitElm.showFormat(phase) + "\u00b0");
             }
         }
         String t = getScopeLabelOrText(true);
@@ -2246,6 +2364,28 @@ public class Scope extends BaseCirSimDelegate {
         if (showElmInfo) {
             drawElmInfo(g);
         }
+    }
+
+    /**
+     * [SP_SCP_02_04] The phase between the two visible traces, in degrees: a voltage against a current, or of two
+     * traces with one unit the second against the first. NaN when there is none.
+     */
+    private double getPhase() {
+        if (visiblePlots.size() != 2) {
+            return Double.NaN;
+        }
+        ScopePlot of = visiblePlots.get(1), against = visiblePlots.get(0);
+        if (of.units == UNITS_A && against.units == UNITS_V) {
+            of = against;
+            against = visiblePlots.get(1);
+        } else if (of.units != against.units && !(of.units == UNITS_V && against.units == UNITS_A)) {
+            return Double.NaN;
+        }
+        double columnTime = simulator().maxTimeStep * speed;
+        double phase = ScopeReadings.phase(new ScopeReadings(getDisplayedColumns(of), columnTime),
+                new ScopeReadings(getDisplayedColumns(against), columnTime));
+        phase = Double.isNaN(phase) ? phase : Math.round(phase * 10) / 10.;
+        return phase == -180 ? 180 : phase;
     }
 
     String getScopeText() {
@@ -2409,7 +2549,8 @@ public class Scope extends BaseCirSimDelegate {
                 (plotXY ? 128 : 0) | (showMin ? 256 : 0) | (showScale ? 512 : 0) |
                 (showFFT ? 1024 : 0) | (maxScale ? 8192 : 0) | (showRMS ? 16384 : 0) |
                 (showDutyCycle ? 32768 : 0) | (logSpectrum ? 65536 : 0) |
-                (showAverage ? (1 << 17) : 0) | (showElmInfo ? (1 << 20) : 0);
+                (showAverage ? (1 << 17) : 0) | (showElmInfo ? (1 << 20) : 0) |
+                (showP2P ? FLAG_SHOW_P2P : 0) | (showPhase ? FLAG_SHOW_PHASE : 0);
 
         if (shouldDumpTriggerSettings()) {
             flags |= FLAG_TRIGGER;
@@ -2719,6 +2860,8 @@ public class Scope extends BaseCirSimDelegate {
         logSpectrum = (flags & 65536) != 0;
         showAverage = (flags & (1 << 17)) != 0;
         showElmInfo = (flags & (1 << 20)) != 0;
+        showP2P = (flags & FLAG_SHOW_P2P) != 0;
+        showPhase = (flags & FLAG_SHOW_PHASE) != 0;
     }
 
     public void saveAsDefault() {
@@ -2859,6 +3002,12 @@ public class Scope extends BaseCirSimDelegate {
         }
         if (mi == "shownegpeak") {
             showMin(state);
+        }
+        if (mi == "showp2p") {
+            showP2P = state;
+        }
+        if (mi == "showphaseangle") {
+            showPhase = state;
         }
         if (mi == "showfreq") {
             showFreq(state);
