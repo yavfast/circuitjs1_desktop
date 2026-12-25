@@ -129,6 +129,20 @@ public class SCRElm extends CircuitElm {
         keepsState = false;
     }
 
+    // that of the last finished step; the latch reads the currents, which are computed with it
+    private double startResistance = 1;
+
+    @Override
+    public void startIteration() {
+        startResistance = aresistance;
+    }
+
+    @Override
+    public void stepFailed() {
+        aresistance = startResistance;
+        calculateCurrent();
+    }
+
     double ia, ic, ig, curcount_a, curcount_c, curcount_g;
     double lastvac, lastvag;
     double gresistance, triggerI, holdingI;

@@ -2053,7 +2053,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         Pin[] pinsArr = getPins();
         if (pinsArr.length > 0) {
             java.util.Map<String, Object> pins = new java.util.LinkedHashMap<>();
-            String[] keys = jsonStatePinKeys(pinsArr);
+            String[] keys = jsonPinKeys(pinsArr);
 
             for (int k = 0; k < pinsArr.length; k++) {
                 Pin pin = pinsArr[k];
@@ -2085,17 +2085,16 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     /**
-     * Keys of the per-pin "pins" state map: the pin name, made unique by appending the pin's
-     * 1-based index when a name repeats (chips name Q and Q-bar both "Q").
+     * [SP_IOF_02_03] Keys of the "pins" maps of an element and of its state: the pin name, made
+     * unique by appending the pin's 1-based index when a name repeats (chips name Q and Q-bar both "Q").
      */
-    private static String[] jsonStatePinKeys(Pin[] pinsArr) {
+    public static String[] jsonPinKeys(Pin[] pinsArr) {
         String[] keys = new String[pinsArr.length];
         java.util.Set<String> used = new java.util.HashSet<>();
         for (int i = 0; i < pinsArr.length; i++) {
             String key = pinsArr[i].getName();
-            if (!used.add(key)) {
+            while (!used.add(key)) {
                 key = key + "_" + (i + 1);
-                used.add(key);
             }
             keys[i] = key;
         }
@@ -2160,7 +2159,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
             java.util.Map<String, Object> pins = (java.util.Map<String, Object>) pinsObj;
 
             Pin[] pinsArr = getPins();
-            String[] keys = jsonStatePinKeys(pinsArr);
+            String[] keys = jsonPinKeys(pinsArr);
             for (int k = 0; k < pinsArr.length; k++) {
                 Pin pin = pinsArr[k];
                 Object pinObj = jsonPinEntry(pins, pin.getIndex(), keys[k]);
@@ -2285,7 +2284,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
             // Get second pin position - only if no _endpoint
             // _endpoint means point2 doesn't correspond to any pin (e.g., Transistor, MOSFET)
             if (!hasEndpoint) {
-                java.util.Map<String, Integer> pin2 = jsonPinEntry(pins, 1, pinArr[1].getName());
+                java.util.Map<String, Integer> pin2 = jsonPinEntry(pins, 1, jsonPinKeys(pinArr)[1]);
                 if (pin2 != null) {
                     Integer px = pin2.get("x");
                     Integer py = pin2.get("y");

@@ -119,7 +119,20 @@ public class MemristorElm extends CircuitElm {
         dopeWidth = 0;
     }
 
+    // those of the last finished step; the current of a loaded memristor is not that of its nodes
+    private double startWidth, startResistance, startCurrent;
+
+    @Override
+    public void stepFailed() {
+        dopeWidth = startWidth;
+        resistance = startResistance;
+        current = startCurrent;
+    }
+
     public void startIteration() {
+        startWidth = dopeWidth;
+        startResistance = resistance;
+        startCurrent = current;
         double wd = dopeWidth / totalWidth;
         dopeWidth += simulator().timeStep * mobility * r_on * current / totalWidth;
         if (dopeWidth < 0)

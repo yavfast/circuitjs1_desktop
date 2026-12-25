@@ -10002,7 +10002,7 @@ async function stateAfterLoadProbe() {
     transformer: [40, res('V', 'p', 100), ['T @ 0 0.1 1 0 0 0.99 0.1 0.1', ['p', 'Q', 'G', 'G']], coilLoad('Q')],
     tapped: [40, res('V', 'p', 100), ['169 @ 0 0.1 1 0 0 0 0.99', ['p', 'G', 'Q', 'G', 's']], coilLoad('Q'), res('s', 'G', 300)],
     custom: [40, res('V', 'p', 100), ['406 @ 0 0.1 0.99 1:1 2 0 0 0 0.1', ['p', 'G', 'Q', 'G']], coilLoad('Q')],
-    vco: [90, rail(2.5, 'i'), ['c @ 0 1e-8 0 0', ['c', 'd']], res('e', 'G', 10000), res('f', 'G', 100000), shunt(10000), ['158 @ 0', ['i', 'Q', 'd', 'e', 'f']], ['207 496 1096 528 1064 4 c', []]], // two pins of the name C: the JSON has one of them
+    vco: [90, rail(2.5, 'i'), ['c @ 0 1e-8 0 0', ['c', 'd']], res('e', 'G', 10000), res('f', 'G', 100000), shunt(10000), ['158 @ 0', ['i', 'Q', 'c', 'd', 'e', 'f']]],
     relayCoil: [60, res('V', 'Q', 20), ['425 @ 0 L 0.2 0 0.02 20 0.015 0.005 0 0 0', ['Q', 'G']]],
   };
   out.reactive = {};
@@ -10056,6 +10056,28 @@ async function stateAfterLoadProbe() {
   const mechanics = () => ['178', '425', '415'].map((n) => C.exportCircuit().split('\n').find((x) => x.startsWith(n + ' ')).split(' ').map((x) => (+x ? +(+x).toPrecision(9) : x)).join(' ')), mechBad = []; let travels = 0;
   step(20); for (let i = 0; i < 25; i++) { const t2 = C.exportCircuit(); step(1); const run = mechanics(); C.importCircuit(t2, false); C.setSimRunning(false); for (let k = 0; k < 5 && !C.getTime(); k++) step(1); const r = mechanics(); travels += / 2 \S+ 1$/.test(run[0]); if (r.join() !== run.join()) mechBad.push([i, run, r]); }
   out.reactiveCases.singular = mechBad.length || !travels ? [mechBad.length, travels, ...mechBad.slice(0, 1)] : 'ok';
+  // a step tried again with a shorter time advances heat, width and frequency once: the rate is that of a run without such steps
+  const advancing = { fuse: ['404 @ 0 0.0613 6.73 0.01 false', 8, 5], protection: ['428 @ 0 0.0613 6.73 false X 0.01 0.01 0.01', 10, 5], lamp: ['181 @ 0 300 1 5 0.004 0.004', 6, 1], memristor: ['m @ 0 100 16000 1e-10 1e-8 1e-10 0', 8, 1e6], sweep: ['170 @ 2 20 4000 5 0.1', 10], sweepPhase: ['170 @ 2 20 4000 5 0.1', 11] };
+  const attempts = {};
+  for (const [name, [part, field, r]] of Object.entries(advancing)) {
+    const parts = [rail(5, 'V'), gnd, ...hard, ...(r ? [res('V', 'Q', r), [part, ['Q', 'G']]] : [[part, ['S']], res('S', 'Q', 1000), shunt(1000)])];
+    const rate = (text2) => { load(text2); step(50); const read = () => +C.exportCircuit().split('\n').find((x) => x.startsWith(part.split(' ')[0] + ' ')).split(' ')[field], v0 = read(), t0 = C.getTime(); let n = 0; while (C.getTime() < 0.0005 && n < 400) { step(1); n++; } return [(read() - v0) / (C.getTime() - t0), n]; };
+    const plain = rate(build(parts)), again = rate(adaptive(parts));
+    attempts[name] = plain[0] && again[1] > plain[1] && Math.abs(again[0] / plain[0] - 1) < 0.002 ? 'ok' : [plain, again];
+  }
+  // a 555 with reset tied to the trigger starts when both rise; the output makes the first attempt fail
+  load(adaptive([rail(5, 'V'), gnd, ['R @ 0 2 1000 2.5 2.5 3.14159265358979 0.5', ['T']], res('k', 'G', 1e6), ['431 @ 0 v(Q)>2.5?(5-v(z)*1000*v(z)*v(z)*v(z)):0', ['G', 'w']], ...hard.slice(1, 3), ['165 @ 2 0', ['d', 'T', 'G', 'V', 'k', 'Q', 'T']]]));
+  const started555 = []; let shortest = 1, before555 = 0; for (let i = 0; i < 130; i++) { step(1); shortest = Math.min(shortest, C.getTime() - before555); before555 = C.getTime(); started555.push(C.getNodeVoltage('Q') > 2.5 ? 1 : 0); }
+  attempts.timer = !started555[50] && started555[129] && shortest < 4e-6 ? 'ok' : [started555.join(''), shortest];
+  // an iteration that is given up turns a conducting thyristor off: the next attempt starts with it on
+  load(adaptive([rail(10, 'H'), rail(5, 'V'), gnd, ...hard, res('H', 'Q', 300), ['431 @ 0 0-v(z)', ['G', 'n']], res('n', 'Q', 100), ['c @ 0 1e-6 5 0', ['x', 'G']], res('x', 'g', 100), ['177 @ 0 0 0 0.01 0.0082 50', ['Q', 'G', 'g']]]));
+  const latched = []; for (let i = 0; i < 100; i++) { step(1); latched.push(C.getNodeVoltage('Q')); }
+  attempts.thyristor = latched.slice(20).every((v) => v < 1) && C.getTime() < 100 * 5e-6 ? 'ok' : [C.getTime(), ...latched.slice(55, 70)];
+  out.attempts = attempts;
+  // [SP_IOF_02_03] two pins of one name are two entries of a JSON export
+  load(build([rail(5, 'V'), gnd, ['155 @ 0 0', ['V', 'a', 'b', 'G']], ['158 @ 0', ['V', 'c', 'd', 'e', 'f', 'h']]]));
+  const twoNames = Object.values(JSON.parse(C.exportAsJson()).elements), chipPins = (type) => Object.keys(twoNames.find((e) => e.type === type).pins).filter((k) => k[0] !== '_').join();
+  out.pinNames = [chipPins('DFlipFlop'), chipPins('VCO'), ['Q_3', 'C_4'].map((x) => +JSON.stringify(twoNames).includes(`.${x}"`)).join('')];
   // coils at zero volts on a net at 5 V
   load(build([rail(5, 'V'), gnd, ['T @ 0 0.1 1 0 0 0.99 0.1 0.1', ['V', 'Q', 'V', 'G']], shunt(100)])); step(5); loadJson(C.exportAsJsonWithState()); step(1);
   out.reactiveCases.zeroCoils = Math.abs(C.getNodeVoltage('Q')) < 1e-6 ? 'ok' : C.getNodeVoltage('Q');
@@ -10243,7 +10265,7 @@ async function scenarioStateAfterLoad(s) {
     logicGoesOn: Object.values(out.goesOn).every((v) => v === 'ok'), chipsGoOn: Object.values(out.chips).every((v) => v === 'ok'),
     hookLoad: out.hookLoad.join('|') === 'true,2.5,|false,0,',
     sweepTurns: Object.values(out.sweepTurns).every((v) => v.length === 0),
-    reactiveGoOn: Object.values(out.reactive).every((v) => v === 'ok'), reactiveCases: Object.values(out.reactiveCases).every((v) => v === 'ok'), sourceEdit: out.sourceEdit.join('|') === 'true,2|true,2',
+    reactiveGoOn: Object.values(out.reactive).every((v) => v === 'ok'), reactiveCases: Object.values(out.reactiveCases).every((v) => v === 'ok'), attemptsCountOnce: Object.values(out.attempts).every((v) => v === 'ok'), pinNames: out.pinNames.join('|') === 'D,Q,Q_3,pin4|Vi,Vo,C,C_4,R1,R2|11', sourceEdit: out.sourceEdit.join('|') === 'true,2|true,2',
     undoTime: Object.values(out.undoTime).every((v) => v === 'ok'),
     sourcesGoOn: [...Object.values(out.sources), ...Object.values(out.openSources)].every((v) => v === 'ok'),
     machinesGoOn: Object.values(out.machines).every((v) => v === 'ok'), latchedReset: Object.values(out.latchedReset).join() === 'true,true,true,true',

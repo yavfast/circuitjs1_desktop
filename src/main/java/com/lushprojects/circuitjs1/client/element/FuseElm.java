@@ -156,9 +156,23 @@ public class FuseElm extends CircuitElm {
         return true;
     }
 
+    // those of the last finished step
+    private double startHeat, startCurrent;
+    private boolean startBlown;
+
+    @Override
+    public void stepFailed() {
+        heat = startHeat;
+        blown = startBlown;
+        current = startCurrent;
+    }
+
     public void startIteration() {
         CircuitSimulator simulator = simulator();
         double i = getCurrent();
+        startHeat = heat;
+        startBlown = blown;
+        startCurrent = i;
 
         // accumulate heat
         heat += i * i * simulator.timeStep;

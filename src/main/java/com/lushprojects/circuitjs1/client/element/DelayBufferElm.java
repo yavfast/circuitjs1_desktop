@@ -89,6 +89,15 @@ public class DelayBufferElm extends CircuitElm {
             delayEndTime = simulator().t + loadedRemaining;
             loadedRemaining = -1;
         }
+        startEndTime = delayEndTime;
+    }
+
+    // that of the last finished step: an iteration of a step given up may have started the delay anew
+    private double startEndTime;
+
+    @Override
+    public void stepFailed() {
+        delayEndTime = startEndTime;
     }
 
     @Override

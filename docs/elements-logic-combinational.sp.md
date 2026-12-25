@@ -166,10 +166,12 @@ false level on its wires, for a step or for good.
   the voltage of an inductor is then that of its pins.
 - **A step that did not converge** is taken back (`CircuitElm.stepFailed`)
   before it is tried again or given up: coils, relays and motors have the
-  currents, positions and speeds of the last finished step again. A save after
-  it has these too, and a run and a loaded circuit go on alike. Heat, the
-  resistance of a memristor and the phase of a sweep still advance in each
-  attempt.
+  currents, positions and speeds of the last finished step again; a fuse, a
+  motor protection switch, a lamp, a memristor, a sweep, a thyristor, a 555
+  timer, the Schmitt triggers and a delay buffer have their heat, width, phase or state
+  of it. A save after it has these too, and a run and a loaded circuit go on
+  alike. Chips keep the outputs of the first attempt
+  ([SP_ECH](./elements-chips.sp.md)).
 - **Parts of a subcircuit** have the same values at the end of their entries.
   An entry of a transformer that begins with its type and place, as this
   program wrote it before, is read without them.

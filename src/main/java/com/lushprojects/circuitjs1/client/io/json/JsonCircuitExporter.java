@@ -222,18 +222,18 @@ public class JsonCircuitExporter implements CircuitExporter {
      */
     private static class PinInfo {
         String elementId;
-        CircuitElm.Pin pin;
+        String pinKey;
         int x, y;
 
-        PinInfo(String elementId, CircuitElm.Pin pin, int x, int y) {
+        PinInfo(String elementId, String pinKey, int x, int y) {
             this.elementId = elementId;
-            this.pin = pin;
+            this.pinKey = pinKey;
             this.x = x;
             this.y = y;
         }
 
         String getReference() {
-            return elementId + "." + pin.getName();
+            return elementId + "." + pinKey;
         }
     }
 
@@ -264,12 +264,13 @@ public class JsonCircuitExporter implements CircuitExporter {
 
     private void collectPins(CircuitElm elm, String elementId) {
         CircuitElm.Pin[] pins = elm.getPins();
-        for (CircuitElm.Pin pin : pins) {
-            Point pos = pin.getPosition();
+        String[] keys = CircuitElm.jsonPinKeys(pins);
+        for (int i = 0; i < pins.length; i++) {
+            Point pos = pins[i].getPosition();
             if (pos != null) {
                 String key = pos.x + "," + pos.y;
                 pinsByLocation.computeIfAbsent(key, k -> new ArrayList<>())
-                    .add(new PinInfo(elementId, pin, pos.x, pos.y));
+                    .add(new PinInfo(elementId, keys[i], pos.x, pos.y));
             }
         }
     }
@@ -313,8 +314,9 @@ public class JsonCircuitExporter implements CircuitExporter {
         JSONObject pins = new JSONObject();
         
         if (pinArr.length > 0) {
-            for (CircuitElm.Pin pinObj : pinArr) {
-                Point pos = pinObj.getPosition();
+            String[] pinKeys = CircuitElm.jsonPinKeys(pinArr);
+            for (int i = 0; i < pinArr.length; i++) {
+                Point pos = pinArr[i].getPosition();
                 if (pos == null) {
                     continue;
                 }
@@ -333,7 +335,7 @@ public class JsonCircuitExporter implements CircuitExporter {
                     int idx = 0;
                     for (PinInfo other : pinsAtLocation) {
                         // Skip self
-                        if (!other.elementId.equals(elementId) || !other.pin.getName().equals(pinObj.getName())) {
+                        if (!other.elementId.equals(elementId) || !other.pinKey.equals(pinKeys[i])) {
                             connections.set(idx++, new JSONString(other.getReference()));
                         }
                     }
@@ -342,7 +344,7 @@ public class JsonCircuitExporter implements CircuitExporter {
                     }
                 }
 
-                pins.put(pinObj.getName(), pin);
+                pins.put(pinKeys[i], pin);
             }
         }
         

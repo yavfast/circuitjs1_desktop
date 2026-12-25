@@ -165,7 +165,18 @@ public class TimerElm extends ChipElm {
         keepsState = false;
     }
 
+    // those of the last finished step
+    private boolean startOut, startSuppressed;
+
+    @Override
+    public void stepFailed() {
+        out = startOut;
+        triggerSuppressed = startSuppressed;
+    }
+
     public void startIteration() {
+        startOut = out;
+        startSuppressed = triggerSuppressed;
         if (keepsState)
             return;
         double groundVolts = hasGroundPin() ? getNodeVoltage(N_GND) : 0;

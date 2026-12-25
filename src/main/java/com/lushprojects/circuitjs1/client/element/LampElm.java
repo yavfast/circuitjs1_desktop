@@ -181,7 +181,20 @@ public class LampElm extends CircuitElm {
                 7.8569 / (tp - 187.56));
     }
 
+    // those of the last finished step
+    private double startTemp, startResistance, startCurrent;
+
+    @Override
+    public void stepFailed() {
+        temp = startTemp;
+        resistance = startResistance;
+        current = startCurrent;
+    }
+
     public void startIteration() {
+        startTemp = temp;
+        startResistance = resistance;
+        startCurrent = current;
         updateResistance();
         double cap = 1.57e-4 * nom_pow;
         double capw = cap * warmTime / .4;

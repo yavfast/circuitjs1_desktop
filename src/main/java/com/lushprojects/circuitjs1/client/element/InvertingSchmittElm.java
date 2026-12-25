@@ -85,8 +85,17 @@ public class InvertingSchmittElm extends CircuitElm {
     /** [SP_ELC_02_06] The output is that of a run or of a file, not the zero of a new element. */
     private boolean outputKnown;
 
+    // that of the last finished step: an iteration of a step given up may have crossed a trigger
+    private boolean startState;
+
+    @Override
+    public void stepFailed() {
+        state = startState;
+    }
+
     @Override
     public void startIteration() {
+        startState = state;
         outputKnown = true;
     }
 

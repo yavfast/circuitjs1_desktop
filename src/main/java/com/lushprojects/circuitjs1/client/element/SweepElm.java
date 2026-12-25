@@ -189,10 +189,28 @@ public class SweepElm extends CircuitElm {
 
     double v;
 
+    // those of the last finished step
+    private double startFrequency, startTime, startFadd, startFmul;
+    private int startDir = 1;
+
+    @Override
+    public void stepFailed() {
+        frequency = startFrequency;
+        freqTime = startTime;
+        fadd = startFadd;
+        fmul = startFmul;
+        dir = startDir;
+    }
+
     public void startIteration() {
         // has timestep been changed?
         if (simulator().timeStep != savedTimeStep)
             setIncrements();
+        startFrequency = frequency;
+        startTime = freqTime;
+        startFadd = fadd;
+        startFmul = fmul;
+        startDir = dir;
         v = Math.sin(freqTime) * maxV;
         freqTime += frequency * 2 * PI * simulator().timeStep;
         frequency = frequency * fmul + fadd;

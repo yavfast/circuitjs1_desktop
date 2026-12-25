@@ -241,9 +241,26 @@ public class MotorProtectionSwitchElm extends CircuitElm {
         return n1 / 2 == n2 / 2;
     }
 
+    // those of the last finished step
+    private final double[] startHeats = new double[3], startCurrents = new double[3];
+    private boolean startBlown;
+
+    @Override
+    public void stepFailed() {
+        System.arraycopy(startHeats, 0, heats, 0, 3);
+        System.arraycopy(startCurrents, 0, currents, 0, 3);
+        if (blown != startBlown) {
+            blown = startBlown;
+            setSwitchPositions();
+        }
+    }
+
     public void startIteration() {
         CircuitSimulator simulator = simulator();
         boolean wasBlown = blown;
+        System.arraycopy(heats, 0, startHeats, 0, 3);
+        System.arraycopy(currents, 0, startCurrents, 0, 3);
+        startBlown = blown;
         for (int j = 0; j != 3; j++) {
             double i = currents[j];
 
