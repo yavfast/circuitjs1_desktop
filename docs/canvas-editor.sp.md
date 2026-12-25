@@ -217,6 +217,16 @@ Limit: an element with a post off the large grid in a circuit with the large gri
 
 Decision (2026-12-25): the pins stay, instead of a rebuild at the click, which would take them off their wires at once. The original program ignores the two bits.
 
+### 02_09. The net under the cursor  {#SP_EDI_02_09}
+
+Purpose: while Shift is held, everything joined with the wire or the pin under the cursor is shown over the circuit: the wires of the net as thick lines and the pins on it as discs, both in the selection colour (`NetHighlight`).
+
+- **What is joined.** Posts at one place, the ends of a wire and of a closed switch (`isRemovableWire`), labels of the same text, all grounds. These are the posts that share a node in the simulator. A two-way switch joins nothing: the simulator gives its posts different nodes.
+- **Where it starts** (`CircuitEditor.getShownNet`): the pin under the cursor, else what joins posts by itself (a wire, a closed switch, a label, a ground). The body of another element shows nothing.
+- **Found from the drawing**, not from the node numbers: in a stopped circuit those are out of date after an edit, until the next step.
+- **The key.** Pressing or releasing Shift is enough, the mouse may rest; a move of the mouse takes the state of the key from its event. Nothing is shown during a gesture; a press of Shift in an open dialog does nothing. The state of the key belongs to the session, not to a tab, and a window that loses the focus takes the key as released.
+- It works with "Disable Editing" too. It is part of the frame on the screen only: no picture for a file has it, the circuit and the history do not change.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -284,3 +294,4 @@ Decision (2026-12-25): the pins stay, instead of a rebuild at the click, which w
 | 2026-12-24 | §02_07: centring takes chips and labels into account. |
 | 2026-12-25 | §02_06: turns by 90° in place of Flip XY; a transmission line can be mirrored; an action refuses by itself. |
 | 2026-12-25 | §02_08 added: a change of the grid leaves the pins of placed elements. |
+| 2026-12-25 | §02_09 added: Shift shows the net under the cursor. |

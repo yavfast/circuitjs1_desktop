@@ -66,6 +66,7 @@ GWT DOM event → CircuitEditorEventHandler → active document's CircuitEditor
   mouseMove:  if dragging, switch(tempMouseMode) → dragAll | dragRow | dragColumn
               | dragPost | SELECT→DRAG_SELECTED (after 150 ms) | dragSelected
               | dragSplitter;  else mouseSelect → findElm / findElmInScope / findElmByPost
+              (with Shift, the net under the cursor is shown: SP_EDI_02_09)
   mouseUp:    finalise dragElm (or delete if creationFailed); needAnalyze;
               pushUndo on change; setUnsavedChanges
   wheel:      docked scope OR element value OR zoomCircuit (SP_EDI_02_07)

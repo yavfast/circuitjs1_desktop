@@ -11,6 +11,7 @@ import static com.google.gwt.event.dom.client.KeyCodes.KEY_N;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_O;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_P;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_S;
+import static com.google.gwt.event.dom.client.KeyCodes.KEY_SHIFT;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_SPACE;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_T;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_V;
@@ -43,6 +44,10 @@ public class ActionManager extends BaseCirSimDelegate {
         int code = e.getNativeEvent().getKeyCode();
 
         CirSim cirSim = (CirSim) this.cirSim;
+
+        if (code == KEY_SHIFT && (t & (Event.ONKEYDOWN | Event.ONKEYUP)) != 0) {
+            cirSim.setNetKey((t & Event.ONKEYDOWN) != 0 && !cirSim.dialogIsShowing());
+        }
 
         if (cirSim.dialogIsShowing()) {
             ScrollValuePopup scrollValuePopup = circuitEditor().scrollValuePopup;

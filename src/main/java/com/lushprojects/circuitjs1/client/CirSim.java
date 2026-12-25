@@ -374,6 +374,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         }, ClickEvent.getType());
 
         Event.addNativePreviewHandler(this);
+        releaseKeysOnBlur();
 
         Window.addWindowClosingHandler(new Window.ClosingHandler() {
             public void onWindowClosing(ClosingEvent event) {
@@ -435,6 +436,14 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 
         cs.updateColorScale();
     }
+
+    /** The release of a key goes to another window when this one lost the focus. */
+    private native void releaseKeysOnBlur() /*-{
+	var sim = this;
+	$wnd.addEventListener("blur", $entry(function() {
+	    sim.@com.lushprojects.circuitjs1.client.BaseCirSim::setNetKey(Z)(false);
+	}));
+    }-*/;
 
     // install touch handlers
     // don't feel like rewriting this in java. Anyway, java doesn't let us create

@@ -450,6 +450,11 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         perfmon.stopContext();
 
         drawPart(graphics, "posts", () -> drawPosts(graphics, simulator));
+
+        Point net = circuitEditor().getShownNet();
+        if (net != null) {
+            drawPart(graphics, "net", () -> NetHighlight.draw(graphics, simulator.elmList, net));
+        }
     }
 
     private void drawPosts(Graphics graphics, CircuitSimulator simulator) {

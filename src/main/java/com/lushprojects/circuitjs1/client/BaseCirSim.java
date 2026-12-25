@@ -400,7 +400,22 @@ public class BaseCirSim {
     }
 
     void setMouseElm(CircuitElm ce) {
+        activeDocument.circuitEditor.mousePost = -1; // the element, not one of its pins
         activeDocument.circuitEditor.setMouseElm(ce);
+    }
+
+    private boolean netKey;
+
+    /** [SP_EDI_02_09] Tells whether Shift is held, in whatever tab it was pressed. */
+    void setNetKey(boolean held) {
+        if (held != netKey) {
+            netKey = held;
+            repaint();
+        }
+    }
+
+    boolean isNetKey() {
+        return netKey;
     }
 
 }

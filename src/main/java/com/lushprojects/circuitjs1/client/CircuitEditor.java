@@ -96,6 +96,20 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         clearMouseElmRef(element);
     }
 
+    /**
+     * [SP_EDI_02_09] While Shift is held, the net under the cursor is shown.
+     *
+     * @return a post of the net to show, or null: the pin under the cursor, or an end of what
+     *         joins its posts without a resistance (a wire, a closed switch, a label, a ground)
+     */
+    Point getShownNet() {
+        if (!cirSim.isNetKey() || mouseDragging || mouseElm == null) {
+            return null;
+        }
+        int post = mousePost == -1 && mouseElm.isRemovableWire() ? 0 : mousePost;
+        return post >= 0 && post < mouseElm.getPostCount() ? mouseElm.getPost(post) : null;
+    }
+
     public void clearMouseElmRef(CircuitElm element) {
         if (mouseElmRef == element) {
             mouseElmRef = null;
@@ -586,6 +600,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             return;
         }
         mouseSelect(event);
+        cirSim.setNetKey(event.isShiftKeyDown());
         scopeManager().scopeMenuSelected = -1;
         // Ensure scopes (and other UI overlays) are repainted when the mouse moves
         // even if the simulation is stopped, so cursor lines and readouts update.
