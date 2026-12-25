@@ -510,6 +510,8 @@ async function scenarioUndo(s) {
   await resetApp(s);
   const ld = await s.call('loadExample', UNDO_CIRCUIT);
   out.circuit = UNDO_CIRCUIT; out.loaded = ld.count;
+  const stepped = (n) => s.eval(`(() => { for (let i = 0; i < ${n}; i++) CircuitJS1.stepSimulation(); return CircuitJS1.getTime(); })()`);
+  out.time = [await stepped(50)];
   const before = await s.call('exportText');
   const ids = await s.call('ids');
   // Pick a non-wire element to delete (so the change is obvious).
@@ -521,14 +523,19 @@ async function scenarioUndo(s) {
   await s.call('select', ids[idx], false);
   await s.key('Delete');
   out.afterDelete = await s.call('count');
+  out.time.push(await stepped(20));
   const markLog = await s.call('logCount');
   const markCon = s.markConsole();
   await s.key('KeyZ', { ctrl: true });
   out.afterUndo = await s.call('count');
+  out.time.push(await stepped(0));
   const afterUndoText = await s.call('exportText');
   out.textEqualAfterUndo = textElementLines(before).join('\n') === textElementLines(afterUndoText).join('\n');
   await s.key('KeyY', { ctrl: true });
   out.afterRedo = await s.call('count');
+  out.time.push(await stepped(0));
+  // [SP_UND_02_06] each entry has its time
+  out.timeRestored = out.time[0] > 0 && out.time[1] > out.time[0] && out.time[2] === out.time[0] && out.time[3] === out.time[1];
   out.logs = (await s.call('logsSince', markLog)).slice(0, 20);
   out.console = s.consoleSince(markCon).map((c) => c.text).filter((t) => !/^hasSystemClipboardSupport/.test(t)).slice(0, 20);
   fs.writeFileSync(path.join(OUT_DIR, 'undo_before.txt'), before);
@@ -536,8 +543,8 @@ async function scenarioUndo(s) {
   fs.writeFileSync(path.join(OUT_DIR, 'undo.json'), JSON.stringify(out, null, 2));
   const drivable = out.afterDelete === out.loaded - 1;
   out.keyboardDrivable = drivable;
-  const pass = drivable && out.afterUndo === out.loaded && out.textEqualAfterUndo && out.afterRedo === out.loaded - 1;
-  report('A.undo', pass, { circuit: out.circuit, loaded: out.loaded, deleted: `${out.deletedId}(${out.deletedType})`, afterDelete: out.afterDelete, afterUndo: out.afterUndo, afterRedo: out.afterRedo, textEqualAfterUndo: out.textEqualAfterUndo, keyboardDrivable: drivable });
+  const pass = drivable && out.afterUndo === out.loaded && out.textEqualAfterUndo && out.afterRedo === out.loaded - 1 && out.timeRestored;
+  report('A.undo', pass, { circuit: out.circuit, loaded: out.loaded, deleted: `${out.deletedId}(${out.deletedType})`, afterDelete: out.afterDelete, afterUndo: out.afterUndo, afterRedo: out.afterRedo, textEqualAfterUndo: out.textEqualAfterUndo, timeRestored: out.timeRestored, keyboardDrivable: drivable });
 }
 
 async function scenarioPaste(s) {
@@ -9836,7 +9843,8 @@ async function stateAfterLoadProbe() {
   const HEAD = '$ 1 0.000005 10 50 5 50 5e-11\n';
   const MODELS = '! slBuf 0 A Y x 0\\q0\\n1\\q1\\n\n! slInv 0 A Y x 0\\q1\\n1\\q0\\n\n! slEdge 0 Ck,D Q x \\pa\\qa\\n\n'
     + '! slTri 0 A,E Y x ?0\\q_\\n01\\q0\\n11\\q1\\n\n! slTriEdge 0 Ck,E Y x \\p1\\q1\\n?0\\q_\\n\n'
-    + '. slAcc 0 2 2 2 in 1 0 2 out 2 0 3 VCVSElm\\s1\\s2\\s0 0\\\\s1\\\\slastoutput\\\\\\\\ptimestep*a*100\n';
+    + '. slAcc 0 2 2 2 in 1 0 2 out 2 0 3 VCVSElm\\s1\\s2\\s0 0\\\\s1\\\\slastoutput\\\\\\\\ptimestep*a*100\n'
+    + '. slFm 0 2 2 1 out 1 0 3 FMElm\\s1 0\\\\s2000\\\\s400\\\\s5\\\\s200\n';
   const load = (t) => { C.setSimRunning(false); C.importCircuit(t, false); C.setSimRunning(false); };
   const loadJson = (j) => { C.setSimRunning(false); C.importFromJson(j); C.setSimRunning(false); };
   const step = (n) => { for (let i = 0; i < n; i++) C.stepSimulation(); };
@@ -10099,6 +10107,44 @@ async function stateAfterLoadProbe() {
     C.setSimRunning(true); await new Promise((r) => { setTimeout(r, 400); }); C.ontimestep = null; C.setSimRunning(false);
     out.hookLoad.push([n > 8, +C.getNodeVoltage('Q').toFixed(2), C.getSimInfo().errorMessage || ''].join());
   }
+  // [SP_UND_02_06] after an undo, a redo and a refused edit every source goes on in its phase, as without them
+  out.undoTime = {};
+  const agent = (op, args) => { const r = window.__H.agentCall(op, args); C.setSimRunning(false); return r; };
+  const timed = {
+    sine: [['R @ 0 1 1000 5 0 0 0.5', ['S']]], clock: [['R @ 1 2 1000 2.5 2.5 0 0.5', ['S']]], voltage: [['v @ 0 3 1000 5 0 0 0.5', ['G', 'S']]],
+    am: [['200 @ 0 20000 1000 5', ['S']]], fm: [['201 @ 0 2000 400 5 200', ['S']]], antenna: [['A @ 0', ['S']]], ext: [['418 @ 0 1 40 5 0 0 0.5 X', ['S']]],
+    // the frequency was changed on the way: the phase has an origin of its own
+    sineChanged: [['R @ 0 1 1000 5 0 0 0.5', ['S']], { frequency: '1700' }], amChanged: [['200 @ 0 20000 1000 5', ['S']], { signal_frequency: '1300' }],
+    fmChanged: [['201 @ 0 2000 400 5 200', ['S']], { signal_frequency: '700' }],
+    inside: [['410 @ 1 slFm 0\\s2000\\s400\\s5\\s200', ['S']]],
+  };
+  for (const [name, [part, change]] of Object.entries(timed)) {
+    const text2 = build([rail(5, 'V'), gnd, res('V', 'G', 1e6), part, res('S', 'Q', 1000), cap('Q', 1e-7, 0)]);
+    const prepare = () => {
+      load(text2); step(333); C.setExtVoltage('X', 3);
+      if (change) {
+        const e = agent('getCircuit', {}).data.elements.find((x) => Object.keys(change)[0] in (x.properties || {}));
+        if (!agent('applyEdits', { edits: [{ op: 'set', id: e?.id, properties: change }] }).ok) throw new Error('not changed');
+        agent('checkpoint', { comment: 'frequency' });
+      }
+      step(50);
+    };
+    const goOn = () => [1, 1, 20, 77, 100].map((n) => { step(n); return +C.getNodeVoltage('Q').toFixed(6); }).join();
+    const edit = (...edits) => agent('applyEdits', { edits: edits.map((properties) => ({ op: 'set', id: 'R1', properties })) }).ok;
+    const bad = [];
+    try {
+      prepare(); const run = goOn();
+      if (new Set(run.split(',')).size < 3) bad.push('no signal: ' + run);
+      prepare(); if (!edit({ resistance: '2000000' })) bad.push('no edit'); step(40); agent('undo', {}); let r = goOn(); if (r !== run) bad.push('undo ' + r + ' run ' + run);
+      prepare(); edit({ resistance: '2000000' }); agent('undo', {}); step(40); agent('redo', {}); r = goOn(); if (r !== run) bad.push('redo ' + r + ' run ' + run);
+      prepare(); if (edit({ resistance: '3000000' }, { nosuch: 1 })) bad.push('not refused'); r = goOn(); if (r !== run) bad.push('refused ' + r + ' run ' + run);
+    } catch (e) { bad.push(String(e)); }
+    out.undoTime[name] = bad.length ? bad : 'ok';
+  }
+  // noise around 5 V: the first step after an undo has the value drawn before it, not 0
+  load(build([rail(5, 'V'), gnd, res('V', 'G', 1e6), ['R @ 0 6 40 0.1 5 0 0.5', ['Q']]])); step(51);
+  agent('applyEdits', { edits: [{ op: 'set', id: 'R1', properties: { resistance: '2000000' } }] }); step(1); const drawn = C.getNodeVoltage('Q');
+  agent('undo', {}); step(1); out.undoTime.noise = Math.abs(drawn - 5) <= 0.1 && C.getNodeVoltage('Q') === drawn ? 'ok' : [drawn, C.getNodeVoltage('Q')];
   // [SP_EXP_02_09] sources whose expression reads the last step: a rate has no spike, lastoutput does not start from 0
   // (the capacitor uses backward Euler: its own first step is exact)
   const slowly = (n) => [res('V', 'c', 10000), ['c @ 2 1e-6 0 0', [n, 'G']], shunt(10000)], c = slowly('c'), i = slowly('d'); // i: the source joins c and d
@@ -10198,6 +10244,7 @@ async function scenarioStateAfterLoad(s) {
     hookLoad: out.hookLoad.join('|') === 'true,2.5,|false,0,',
     sweepTurns: Object.values(out.sweepTurns).every((v) => v.length === 0),
     reactiveGoOn: Object.values(out.reactive).every((v) => v === 'ok'), reactiveCases: Object.values(out.reactiveCases).every((v) => v === 'ok'), sourceEdit: out.sourceEdit.join('|') === 'true,2|true,2',
+    undoTime: Object.values(out.undoTime).every((v) => v === 'ok'),
     sourcesGoOn: [...Object.values(out.sources), ...Object.values(out.openSources)].every((v) => v === 'ok'),
     machinesGoOn: Object.values(out.machines).every((v) => v === 'ok'), latchedReset: Object.values(out.latchedReset).join() === 'true,true,true,true',
     sequence: out.sequence.every((v) => { const [run, text, json] = v.split(','); return text === run && json === run; }) && out.sequence[0].includes('1'),

@@ -62,7 +62,7 @@ public class AudioInputElm extends RailElm {
     public AudioInputElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                          StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
-        waveform = Waveform.WF_AC;
+        setOnlyWaveform(Waveform.WF_AC);
         maxVoltage = Double.parseDouble(st.nextToken());
         startPosition = Double.parseDouble(st.nextToken());
         fileNum = Integer.parseInt(st.nextToken());
@@ -126,6 +126,16 @@ public class AudioInputElm extends RailElm {
 
     public void stepFinished() {
         timeOffset += simulator().timeStep;
+    }
+
+    @Override
+    public double[] getUnsavedState() {
+        return new double[] { timeOffset };
+    }
+
+    @Override
+    public void setUnsavedState(double[] values) {
+        timeOffset = values[0];
     }
 
     int getDumpType() {

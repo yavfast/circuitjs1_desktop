@@ -125,7 +125,10 @@ public final class ImportLifecycle {
         }
 
         // Reset simulation parameters
-        simulator.t = simulator.timeStepAccum = 0;
+        simulator.timeStepAccum = 0;
+        if (!document.isRestoringElementIds()) {
+            simulator.t = 0; // [SP_UND_02_06] an undo/redo restore has set the time of its entry
+        }
         simulator.elmList.clear();
         // [SP_AGA_03_02] Content replacement starts a new ID lifetime (counters reset); an
         // undo/redo restore keeps the current one.

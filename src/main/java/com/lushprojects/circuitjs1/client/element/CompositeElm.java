@@ -91,6 +91,46 @@ public abstract class CompositeElm extends CircuitElm {
         }
     }
 
+    /** The values of the parts in their order, each list after its length. */
+    @Override
+    public double[] getUnsavedState() {
+        if (compElmList == null) {
+            return null;
+        }
+        ArrayList<Double> all = new ArrayList<>();
+        boolean any = false;
+        for (CircuitElm part : compElmList) {
+            double[] values = part.getUnsavedState();
+            any |= values != null;
+            all.add(values == null ? 0. : values.length);
+            for (int i = 0; values != null && i < values.length; i++) {
+                all.add(values[i]);
+            }
+        }
+        if (!any) {
+            return null;
+        }
+        double[] result = new double[all.size()];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = all.get(i);
+        }
+        return result;
+    }
+
+    @Override
+    public void setUnsavedState(double[] values) {
+        int next = 0;
+        for (CircuitElm part : compElmList) {
+            double[] own = new double[(int) values[next++]];
+            for (int i = 0; i < own.length; i++) {
+                own[i] = values[next++];
+            }
+            if (own.length > 0) {
+                part.setUnsavedState(own);
+            }
+        }
+    }
+
     boolean useEscape() {
         return (flags & FLAG_ESCAPE) != 0;
     }

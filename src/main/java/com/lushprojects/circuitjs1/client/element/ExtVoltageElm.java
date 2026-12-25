@@ -37,7 +37,7 @@ public class ExtVoltageElm extends RailElm {
                          StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
         name = CustomLogicModel.unescape(st.nextToken());
-        waveform = Waveform.WF_AC;
+        setOnlyWaveform(Waveform.WF_AC);
     }
 
     String name;
@@ -63,6 +63,17 @@ public class ExtVoltageElm extends RailElm {
 
     public double getVoltage() {
         return voltage;
+    }
+
+    /** The voltage a script has set. */
+    @Override
+    public double[] getUnsavedState() {
+        return new double[] { voltage };
+    }
+
+    @Override
+    public void setUnsavedState(double[] values) {
+        voltage = values[0];
     }
 
     int getDumpType() {

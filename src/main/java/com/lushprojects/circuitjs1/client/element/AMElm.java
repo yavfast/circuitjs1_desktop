@@ -72,6 +72,17 @@ public class AMElm extends CircuitElm {
         curcount = 0;
     }
 
+    @Override
+    public double[] getUnsavedState() {
+        return new double[] { carrierTimeZero, signalTimeZero };
+    }
+
+    @Override
+    public void setUnsavedState(double[] values) {
+        carrierTimeZero = values[0];
+        signalTimeZero = values[1];
+    }
+
     public int getPostCount() {
         return 1;
     }

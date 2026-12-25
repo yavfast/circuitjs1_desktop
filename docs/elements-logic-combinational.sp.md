@@ -147,7 +147,8 @@ false level on its wires, for a step or for good.
   (`ChipElm.outputsLoaded`), because their inputs are not known yet; from the
   second step on they compute as always.
 - **Times** are saved as the time that has passed or remains: a load starts
-  the time of the circuit anew. The same holds for the JSON state
+  the time of the circuit anew (an undo brings it back,
+  [SP_UND_02_06](./commands-undo.sp.md#SP_UND_02_06)). The same holds for the JSON state
   (`remaining`, `sinceEdge`, `sinceTransition`).
 - **TriStateElm, AnalogSwitchElm, AnalogSwitch2Elm** save nothing. In the
   first step after a text load they ask for at least four iterations, so that

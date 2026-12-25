@@ -54,6 +54,8 @@ Spectrum: carrier at f_c ± sidebands at f_c ± f_s, amplitude V_max/4.
 **Antenna** — three AM carriers (3000/2710/2433 Hz, modulator 12/13/14 Hz)
 + one integrated-FM term at 2200 Hz ±100 Hz.
 
+A line without the waveform fields (`A x y x2 y2 flags`, files of the first versions, `amdetect.txt`) has the same signal: `VoltageElm.setOnlyWaveform` gives a class with one waveform that one, whatever the line says. The same holds for `AudioInputElm`, `DataInputElm`, `ExtVoltageElm` and `NoiseElm`.
+
 ### 01_03. Audio Bridge  {#SP_EAR_01_03}
 
 **AudioInputElm.fetchLoadFileData (JSNI):**
@@ -190,3 +192,4 @@ Processing logic (AM/FM):
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-25 | §02: an antenna read from a short line gives its signal again (task_20261225_132100_time-after-undo) |

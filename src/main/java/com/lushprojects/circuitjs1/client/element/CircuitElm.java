@@ -1550,6 +1550,21 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     /**
+     * [SP_UND_02_06] State an undo entry keeps beside the text of the circuit, because the text has
+     * no place for it: a phase or a position that goes with the time of the circuit, which a file
+     * starts anew.
+     *
+     * @return the values for {@link #setUnsavedState}, or null when there are none
+     */
+    public double[] getUnsavedState() {
+        return null;
+    }
+
+    /** Puts back what {@link #getUnsavedState} gave for this element; the circuit has its time again. */
+    public void setUnsavedState(double[] values) {
+    }
+
+    /**
      * An attempt of a step did not converge: the nodes have the voltages of the last finished step
      * again, and {@link #startIteration()} follows with a smaller time step, or the step is given up.
      * An element that changed its state in startIteration() or with the node voltages puts it back.

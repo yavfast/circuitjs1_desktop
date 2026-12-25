@@ -32,7 +32,7 @@ public class NoiseElm extends RailElm {
     public NoiseElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                     StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
-        waveform = Waveform.WF_NOISE;
+        setOnlyWaveform(Waveform.WF_NOISE);
     }
 
     // dump this class as a RailElm.  The 'n' dump type is still used in CirSim.createCe to read old files

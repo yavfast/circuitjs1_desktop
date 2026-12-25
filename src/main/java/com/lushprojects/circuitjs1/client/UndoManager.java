@@ -62,6 +62,10 @@ public class UndoManager extends BaseCirSimDelegate {
          * every point the reload changed.
          */
         private final int[][] endpoints;
+        /** [SP_UND_02_06] The time of the circuit; the text does not have it. */
+        private final double time;
+        /** [SP_UND_02_06] {@link CircuitElm#getUnsavedState} of element i (aligned with {@link #elementIds}). */
+        private final double[][] unsavedStates;
         /**
          * [SP_SHM_02_06] The models the circuit held as its own: the dump defines only those its
          * elements used, and cannot say that a built-in name was free.
@@ -94,10 +98,13 @@ public class UndoManager extends BaseCirSimDelegate {
             // its saved UI state otherwise.
             double[] t = cirSim.getActiveDocument() == document ? renderer().transform : document.transform;
             viewTransform = new double[] { t[0], t[4], t[5] };
+            time = document.simulator.t;
             endpoints = new int[elementIds.length][];
+            unsavedStates = new double[elementIds.length][];
             int i = 0;
             for (CircuitElm elm : document.simulator.elmList) {
                 if (elm.hasDumpLine() && i < endpoints.length) {
+                    unsavedStates[i] = elm.getUnsavedState();
                     endpoints[i++] = new int[] { elm.getX(), elm.getY(), elm.getX2(), elm.getY2() };
                 }
             }
@@ -110,6 +117,8 @@ public class UndoManager extends BaseCirSimDelegate {
             elementIds = content.elementIds;
             openMarks = content.openMarks;
             endpoints = content.endpoints;
+            time = content.time;
+            unsavedStates = content.unsavedStates;
             models = content.models;
             contentLifetime = content.contentLifetime;
             copyLabels(labels);
@@ -616,13 +625,18 @@ public class UndoManager extends BaseCirSimDelegate {
         document.beginElementIdRestore(ui.elementIds);
         try {
             ui.models.restore();
+            // before the load: what it creates (scopes, a sound recording) takes its start from it
+            document.simulator.t = ui.time;
             document.circuitLoader.readCircuit(ui.dump, CircuitConst.RC_NO_CENTER);
         } finally {
             document.endElementIdRestore();
         }
         document.contentLifetime = ui.contentLifetime;
         document.setOpenMarks(ui.openMarks);
-        restoreEndpoints(document, ui);
+        restoreElements(document, ui);
+        if (cirSim.getActiveDocument() == document) {
+            renderer().resetTimers(); // the time jumped: the shown speed is measured anew
+        }
         if (view != null && view[0] != 0) {
             double[] t = cirSim.getActiveDocument() == document ? renderer().transform : document.transform;
             t[0] = t[3] = view[0];
@@ -633,10 +647,10 @@ public class UndoManager extends BaseCirSimDelegate {
     }
 
     /**
-     * Puts back every element endpoint the text reload changed, when the reload recreated the
-     * snapshot's elements one to one (same count and IDs).
+     * Puts back every element endpoint the text reload changed and the state the text does not
+     * have, when the reload recreated the snapshot's elements one to one (same count and IDs).
      */
-    private static void restoreEndpoints(CircuitDocument document, UndoItem ui) {
+    private static void restoreElements(CircuitDocument document, UndoItem ui) {
         List<CircuitElm> elms = document.simulator.elmList;
         if (elms.size() != ui.elementIds.length) {
             return;
@@ -650,6 +664,9 @@ public class UndoManager extends BaseCirSimDelegate {
             if (p[0] != elm.getX() || p[1] != elm.getY() || p[2] != elm.getX2() || p[3] != elm.getY2()) {
                 elm.setEndpoints(p[0], p[1], p[2], p[3]);
                 elm.setPoints();
+            }
+            if (ui.unsavedStates[i] != null) {
+                elm.setUnsavedState(ui.unsavedStates[i]);
             }
         }
     }

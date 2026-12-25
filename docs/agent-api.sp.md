@@ -215,6 +215,7 @@ Undo entry extension (added to every undo entry, user or agent):
 | elementIds | ElementId[] | — | IDs of the snapshot's elements in snapshot order |
 | openMarks | PostRef[] | [] | Open marks of the snapshot |
 | viewTransform | number[3] | — | The snapshot document's own view scale/offset; restored by the steps it belongs to ([SP_UND_02_05](./commands-undo.sp.md#SP_UND_02_05)) |
+| time | number | — | The time of the circuit; a restore goes on from it ([SP_UND_02_06](./commands-undo.sp.md#SP_UND_02_06)) |
 | comment | string? | absent | Checkpoint comment; absent for user edits |
 | checkpointId | CheckpointId? | absent | Present on sealed agent entries |
 | auto | bool | false | true when sealed automatically |
@@ -1633,3 +1634,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-25 | §01_13, §03_03: the content of `importCircuit` may name an internal model, so exports of `ledflasher`, `relayctr`, `joule-thief` and `traffic` import again (task_20261225_100000_dialog-tab-and-old-led) |
 | 2026-12-25 | §03_03: `openFile` keeps a `Subcircuit` whose definition is missing, without pins (task_20261225_101200_missing-subcircuit) |
 | 2026-12-25 | §03_04: a subcircuit line whose settings do not fit its definition (task_20261225_104500_inner-pin-count) |
+| 2026-12-25 | §01_10: an undo entry has the time of the circuit (SP_UND_02_06, task_20261225_132100_time-after-undo) |

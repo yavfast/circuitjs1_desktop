@@ -70,6 +70,18 @@ public class FMElm extends CircuitElm {
         curcount = 0;
     }
 
+    @Override
+    public double[] getUnsavedState() {
+        return new double[] { freqTimeZero, lasttime, funcx };
+    }
+
+    @Override
+    public void setUnsavedState(double[] values) {
+        freqTimeZero = values[0];
+        lasttime = values[1];
+        funcx = values[2];
+    }
+
     public int getPostCount() {
         return 1;
     }

@@ -34,7 +34,7 @@ public class AntennaElm extends RailElm {
     public AntennaElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                       StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
-        waveform = Waveform.WF_AC;
+        setOnlyWaveform(Waveform.WF_AC);
     }
 
     double fmphase;
@@ -56,6 +56,16 @@ public class AntennaElm extends RailElm {
     public void stepFinished() {
         CircuitSimulator simulator = simulator();
         fmphase += 2 * PI * (2200 + Math.sin(2 * PI * simulator.t * 13) * 100) * simulator.timeStep;
+    }
+
+    @Override
+    public double[] getUnsavedState() {
+        return new double[] { fmphase };
+    }
+
+    @Override
+    public void setUnsavedState(double[] values) {
+        fmphase = values[0];
     }
 
     int getDumpType() {

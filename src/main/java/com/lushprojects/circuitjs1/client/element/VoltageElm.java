@@ -106,6 +106,23 @@ public class VoltageElm extends CircuitElm {
         curcount = 0;
     }
 
+    @Override
+    public double[] getUnsavedState() {
+        return new double[] { waveformInstance.freqTimeZero, waveformInstance.noiseValue };
+    }
+
+    @Override
+    public void setUnsavedState(double[] values) {
+        waveformInstance.freqTimeZero = values[0];
+        waveformInstance.noiseValue = values[1];
+    }
+
+    /** The waveform of a class that has only one; a short line of an old file does not name it. */
+    void setOnlyWaveform(int wf) {
+        waveform = wf;
+        createWaveformInstance();
+    }
+
     void createWaveformInstance() {
         waveformInstance = Waveform.create(waveform, waveformInstance);
         // Normalize invalid/legacy values so waveform and instance stay in sync.

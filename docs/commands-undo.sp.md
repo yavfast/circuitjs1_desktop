@@ -25,12 +25,14 @@
 | elementIds | String[] | yes | — | IDs of the dumped elements in dump order (`getDumpedElementIds`), [SP_AGA_01_10](./agent-api.sp.md#SP_AGA_01_10). |
 | openMarks | String[] | yes | — | Open marks of the snapshot ([SP_AGA_01_12](./agent-api.sp.md#SP_AGA_01_12)). |
 | endpoints | int[][] | yes | aligned with `elementIds` | `{x1, y1, x2, y2}` per dumped element; re-applied where the text reload rewrote them. |
+| time | double | yes | s | The time of the circuit when the entry was taken (§02_06). |
+| unsavedStates | double[][] | yes | aligned with `elementIds` | `CircuitElm.getUnsavedState()` per dumped element, null for most (§02_06). |
 | models | CircuitModels.Snapshot | yes | — | The models the circuit held as its own, with names and values; put back before the dump is loaded, compared by `sameContent` ([SP_SHM_02_06](./shared-models.sp.md#SP_SHM_02_06)). |
 | comment | String | no | — | Checkpoint comment; null for user edits ([SP_AGA_01_10](./agent-api.sp.md#SP_AGA_01_10)). |
 | checkpointId | String | no | `cp<n>`, never reused | Present on sealed agent entries. |
 | auto | boolean | no | — | True when sealed automatically (`"agent edits (auto)"`). |
 
-Invariants: the content fields (`dump` … `models`) are final after construction. The label fields (`comment`, `checkpointId`, `auto`) are set when an agent transaction is sealed; the entry an undo/redo pushes onto the other stack copies them from the popped entry. `sameContent(other)` = equal `dump`, `elementIds` and `openMarks`.
+Invariants: the content fields (`dump` … `models`) are final after construction. The label fields (`comment`, `checkpointId`, `auto`) are set when an agent transaction is sealed; the entry an undo/redo pushes onto the other stack copies them from the popped entry. `sameContent(other)` = equal `dump`, `elementIds`, `openMarks` and `models`; `time` and `unsavedStates` do not count.
 
 ### 01_02. UndoManager state  {#SP_UND_01_02}
 
@@ -108,10 +110,11 @@ Purpose: Record current state before a mutation.
 
     FUNCTION loadUndoItem(item, view):         -- view: §02_05; always the manager's own document
         document.beginElementIdRestore(item.elementIds)
+        document.simulator.t = item.time     -- §02_06
         TRY: circuitLoader.readCircuit(item.dump, RC_NO_CENTER)
         FINALLY: document.endElementIdRestore()
         document.setOpenMarks(item.openMarks)
-        re-apply item.endpoints that differ (only when count and IDs match one to one)
+        re-apply item.endpoints that differ and item.unsavedStates (only when count and IDs match one to one)
         document.contentLifetime = item.contentLifetime
         IF view != null AND view.scale != 0:
             t = renderer.transform IF document is bound ELSE document.transform
@@ -141,6 +144,29 @@ Purpose: undo reverts the circuit, not the place the user looks at.
 - The rules hold for the agent's `undo`, `redo` and `restoreCheckpoint`. `restoreState` and the rollback of a failed load put back the whole state, the view included.
 
 Decision (2026-12-24): before, every undo restored the view saved with its entry, so Ctrl+Z after a zoom changed the zoom (sharpie7/circuitjs1#1053). Not restoring any view (upstream `b19860b3`, where a pan is no step) would leave the entries of a pan and of Center Circuit without an effect.
+
+### 02_06. The time in the history  {#SP_UND_02_06}
+
+Purpose: an undo or a redo goes on from the moment of its entry. The dump has the voltages and currents of that moment; without its time every source with a waveform would jump to its phase at zero.
+
+- `loadUndoItem` sets the time of the circuit before the load, and the load leaves it. Every other load starts at zero.
+- `getUnsavedState()` / `setUnsavedState(values)` of an element carry what goes with that time and has no place in its text line:
+
+  | Element | Values |
+  |---|---|
+  | VoltageElm and rails | noise value of the next step; time origin of the waveform (moved by a change of the frequency, [SP_WFM_03_04](./waveforms.sp.md#SP_WFM_03_04)) |
+  | AMElm | time origins of the carrier and of the signal |
+  | FMElm | time origin of the signal, time of the last step, phase of the carrier |
+  | AntennaElm | phase of the FM station |
+  | AudioInputElm, DataInputElm | position in the file |
+  | ExtVoltageElm | the voltage a script has set |
+  | CompositeElm | the lists of its parts, each after its length |
+
+- The speed shown beside the time is measured anew.
+- A sound recording (`AudioOutputElm`) and the curves of the scopes start anew.
+- `restoreState` (the rollback of an agent mutation) follows the same rules.
+
+Decision (2026-12-25): a file and the clipboard do not get the time. A file opens as a circuit at zero, as in the original program; its sources start at their phase at zero, and a circuit saved in the middle of a period settles again. The step of an undo is different: the person sees the same circuit go on.
 
 ## 03. Validation Rules  {#SP_UND_03}
 
@@ -192,6 +218,7 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 | Key while the button is held | Ctrl+Z or Delete while drawing an element | the element placed at mouse-up has its own entry |
 | doUndo / doRedo with an empty stack | Ctrl+Z | nothing changes, the modified mark included |
 | Undo of a non-visible document | agent undo via `DocumentScope` | restores the manager's own document, never the visible tab |
+| Undo while a source with a waveform runs | edit, run, Ctrl+Z | time and voltages of the entry; the circuit goes on as it would have without the edit |
 | Transformer endpoints | undo after editing an axis-aligned transformer | endpoints the text reload rewrote are re-applied |
 | ID count mismatch | restored element count ≠ `elementIds.length` | IDs regenerated in order; `ids_regenerated` warning |
 | Load throws | `debugFailNextUndoLoad` | both stacks and document state restored; exception rethrown |
@@ -207,3 +234,4 @@ The agent-transaction state machine is defined in [SP_AGA_04_01](./agent-api.sp.
 | 2026-10-02 | PL_AGA Phase 10 propagate: UndoItem fields (viewTransform, elementIds, openMarks, endpoints, labels) and invariants; manager state (transaction, tentative, gestureActive, 150 cap); pushUndo / gesture / doUndo / undo(n) / loadUndoItem pseudo-code; seed seals first; agent-transaction transitions (ref SP_AGA_04_01); edge cases (conditional two entries, own document, transformer endpoints, ids_regenerated, load rollback). |
 | 2026-12-24 | §01_02, §02_01, §04, §05_03: a gesture gives one entry, and only when it changed something (`noteGestureChange`); the push at mouse-up removed; `doUndo`/`doRedo` report whether they did anything. |
 | 2026-12-24 | §02_05 added: which steps restore the view; §01 `viewStep`, `contentLifetime`; §02_02, §05_03 follow. |
+| 2026-12-25 | §02_06 added: an entry keeps the time of the circuit and the phases of its sources; §01_01, §02_02, §05_03 follow. |
