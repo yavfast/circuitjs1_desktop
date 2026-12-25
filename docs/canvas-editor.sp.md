@@ -27,8 +27,9 @@ Enum discriminator used by `CircuitEditor` and `CircuitRenderer` for cursor styl
 | `DRAG_ROW` | Move the handles that are in the row of the press ([§02_05](#SP_EDI_02_05)). |
 | `DRAG_COLUMN` | The same for a column. |
 | `DRAG_SELECTED` | Move selected elements; refused onto the exact place of an element that is not selected (`allowMove`). |
-| `DRAG_POST` | Drag a single post of the hovered element; with Shift, the whole joint: every element whose start or drawn end (`getDrawnEnd()`, SP_ELB_01_05) is there. The joint is looked up once, at the first step of the gesture. |
+| `DRAG_POST` | Drag a single post of the hovered element; with Shift during the drag, the whole joint: every element whose start or drawn end (`getDrawnEnd()`, SP_ELB_01_05) is there. The joint is looked up once, at the first step of the gesture. |
 | `SELECT` | Default; hit-test + rubber-band. |
+| `SELECT_POSTS` | Choose pins by an area and drag them ([§02_11](#SP_EDI_02_11)). |
 | `DRAG_SPLITTER` | Drag the scope/circuit area splitter. |
 
 Invariants:
@@ -151,6 +152,8 @@ Purpose: a mouse gesture changes only what was under the press, and is over when
 - A press in a docked scope takes nothing in the circuit: `mouseElm` is then the plotted element, not one under the mouse. Moves do nothing, no wire is split, no switch is toggled.
 - A new element (`dragElm`): the element under the press loses its highlight at the first move.
 
+**A click with Shift** takes the element under the cursor into the selection, or out of it, and leaves the rest of the selection. It works at an end of the element and on the lever of a switch, which is not toggled then. A click on an empty place, and a click without Shift, clear the selection. A drag with Shift is what it was: an area that adds to the selection, a move of the element, or, from an end, a move of the whole joint.
+
 **When it ends** (`endGesture`)
 - With the release of the button that started it, over the canvas or anywhere else: `CirSim` passes a release outside the canvas on (`onMouseUpOutside`). A release of another button is ignored; on Windows the right button is released before the context menu opens, and the selection must still be there.
 - At the first move with no button down (`buttons` of the browser event; the touch handler sets it in the events it makes), when no release came (a tab switch, a window of the system).
@@ -238,6 +241,34 @@ Purpose: an element is placed by dragging its icon from the toolbar, or from the
 - `CirSim.onPreviewNativeEvent` asks `CircuitEditor.dragFromToolbar` first: the drag runs over the whole page, not only over the canvas.
 - By mouse only; a touch on an icon is a click.
 
+### 02_11. Choosing and dragging pins  {#SP_EDI_02_11}
+
+Purpose: a part of a circuit is moved away or closer and stays connected. The mode `SELECT_POSTS`, menu Draw → Drag → "Select/Drag Pins", class `PostSelection`.
+
+- **Choice.** A drag from a free place draws an area and chooses the pins in it, its border included; a text, a box or another element without pins when its middle is inside. Shift adds to the choice. A click on a free place without Shift clears it, and so does another mode. The mode shows every pin; those that would move are larger and in the colour of the selection.
+- **What moves** follows from the choice, for each element with a chosen pin:
+
+| Element | Does |
+|---|---|
+| all its pins are chosen | moves |
+| a plain line between two pins (wire, resistor, …), one end chosen | stretches, at any angle |
+| another one with two handles (op-amp, gate, transistor), the chosen pins belong to one end | stretches along its axis; the other pins of this end are chosen too |
+| any other (chip, ground, transformer, pins of both ends) | moves; all its pins are chosen too |
+
+  A pin chosen this way brings in the elements joined to it, until nothing is added. Which pins belong to an end is found by moving each end outwards for a moment.
+- **The drag** starts at a chosen pin, or at the body of an element that moves as a whole (not of a wire), a switch included. As long as an element stretches along its axis only, everything moves along this axis; elements stretching along both axes let nothing move.
+- **A step is refused as a whole** when it would leave a pin away from its joint or give an element no length. The next step catches up.
+- The drag is one history step. The choice stays with the pins for the next drag; a delete takes out of it what is no longer there, and an undo or a new content clears it.
+
+### 02_12. Several copies of the selection  {#SP_EDI_02_12}
+
+Edit → "Duplicate Multiple…" (`DuplicateDialog`, `CircuitEditor.duplicateMultiple`), enabled with a selection.
+
+- It asks for the number of copies and the step from one copy to the next, right and down, in cells of the grid. The step down starts with the height of the selection and one cell more.
+- With "Count up the numbers in labels" the last number in the text of a label is greater by one in each copy and keeps its leading zeros: `D09` becomes `D10`, `D11`. A label without a number stays, so the copies are joined by it.
+- The copies are made as by Duplicate ([§02_03](#SP_EDI_02_03)), are selected afterwards, and are one history step.
+- Refused with a message, the dialog stays: no whole number, less than one copy, no step at all, more than 500 copies or 5000 new elements, a copy more than 100 000 cells away.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -273,6 +304,7 @@ Purpose: an element is placed by dragging its icon from the toolbar, or from the
 | mirroring | every direction, flips one by one and through the menu, old files, linked switches | live scenario `mirrored_parts` | §02_06 |
 | turning | one element of every type, whole circuits, four turns each way, both menus, Undo | live scenario `rotate_parts` | §02_06 |
 | drag from the toolbar | elements with one, two and more posts, Shift, a palette, let go outside, Escape, a lost release | live scenario `toolbar_drag` | §02_10 |
+| selection | Shift-click, pins of an area, stretching, eight examples, several copies | live scenario `selection_tools` | §02_05, §02_11, §02_12 |
 | gestures | releases outside, other buttons, rows, columns, scopes | live scenario `mouse_gestures` | §02_05 |
 
 ### 05_02. Invariant Checks  {#SP_EDI_05_02}
@@ -308,3 +340,4 @@ Purpose: an element is placed by dragging its icon from the toolbar, or from the
 | 2026-12-25 | §02_08 added: a change of the grid leaves the pins of placed elements. |
 | 2026-12-25 | §02_09 added: Shift shows the net under the cursor. |
 | 2026-12-25 | §02_10: elements are dragged from the toolbar (task_20261225_232416_toolbar-drag) |
+| 2026-12-26 | §02_05: a click with Shift; §02_11, §02_12 added: pins, several copies (task_20261226_000019_selection-tools). |

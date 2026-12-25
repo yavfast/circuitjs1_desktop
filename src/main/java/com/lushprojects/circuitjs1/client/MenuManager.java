@@ -32,7 +32,7 @@ public class MenuManager extends BaseCirSimDelegate {
             exportAsJsonItem,
             printItem, saveFileItem, openLastClosedTabItem;
     // MenuItem importFromDropboxItem;
-    MenuItem undoItem, redoItem, cutItem, copyItem, pasteItem, selectAllItem, optionsItem, flipXItem, flipYItem,
+    MenuItem undoItem, redoItem, cutItem, copyItem, pasteItem, duplicateMultipleItem, selectAllItem, optionsItem, flipXItem, flipYItem,
             rotateLeftItem, rotateRightItem, modItem;
     /** [SP_MCP_02_04] Options → "MCP Server..." (+ " (off)" while the server is disabled) */
     CheckboxAlignedMenuItem mcpServerItem;
@@ -207,6 +207,9 @@ public class MenuManager extends BaseCirSimDelegate {
 
         m.addItem(menuItemWithShortcut("clone", "Duplicate", Locale.LS(ctrlMetaKey + "D"),
                 new MyCommand("edit", "duplicate")));
+        m.addItem(duplicateMultipleItem = iconMenuItem("clone", "Duplicate Multiple...",
+                new MyCommand("edit", "duplicateMultiple")));
+        duplicateMultipleItem.setEnabled(false);
 
         m.addSeparator();
         m.addItem(selectAllItem = menuItemWithShortcut("select-all", "Select All", Locale.LS(ctrlMetaKey + "A"),
@@ -579,6 +582,7 @@ public class MenuManager extends BaseCirSimDelegate {
         otherMenuBar.addItem(getClassCheckItem("Drag Selected", "DragSelected"));
         otherMenuBar.addItem(mi = getClassCheckItem("Drag Post", "DragPost"));
         mi.setShortcut("(" + ctrlMetaKey + "drag)");
+        otherMenuBar.addItem(getClassCheckItem("Select/Drag Pins", "SelectPosts"));
 
         mainMenuBar.addItem(
                 SafeHtmlUtils.fromTrustedString(CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Drag")),

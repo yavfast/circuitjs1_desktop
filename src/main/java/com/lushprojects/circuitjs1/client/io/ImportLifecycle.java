@@ -157,7 +157,7 @@ public final class ImportLifecycle {
         simulator.resetSolverState();
 
         // Clear existing elements
-        circuitEditor.clearMouseElm();
+        circuitEditor.forgetElements();
         for (int i = 0; i < simulator.elmList.size(); i++) {
             CircuitElm element = simulator.elmList.get(i);
             element.delete();

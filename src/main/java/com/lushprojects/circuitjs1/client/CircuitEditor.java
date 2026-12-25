@@ -27,6 +27,7 @@ import com.lushprojects.circuitjs1.client.dialog.ScrollValuePopup;
 import com.lushprojects.circuitjs1.client.element.CapacitorElm;
 import com.lushprojects.circuitjs1.client.element.ChipElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.LabeledNodeElm;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import com.lushprojects.circuitjs1.client.element.GraphicElm;
 import com.lushprojects.circuitjs1.client.element.HasBuiltInSlider;
@@ -39,6 +40,7 @@ import com.lushprojects.circuitjs1.client.element.SwitchElm;
 import com.lushprojects.circuitjs1.client.element.TextElm;
 import com.lushprojects.circuitjs1.client.element.WireElm;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -69,7 +71,18 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     long zoomTime;
     int mouseCursorX = -1;
     int mouseCursorY = -1;
+    private static final int MAX_COPIED_ELEMENTS = 5000;
+    /** Every copy is a load of its own: this many take less than a second. */
+    private static final int MAX_COPIES = 500;
+    /** In cells of the grid. */
+    private static final int MAX_COPY_DISTANCE = 100000;
+
     Rectangle selectedArea;
+    /** The pins chosen in the mode {@link MouseMode#SELECT_POSTS}. */
+    final PostSelection postSelection = new PostSelection();
+    private boolean draggingPosts;
+    /** Shift went down on an end of the element under the cursor: a click selects it, a drag moves the joint. */
+    private boolean shiftOnEnd;
 
     public CircuitElm dragElm;
 
@@ -194,6 +207,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             case "DragPost":
                 setMouseMode(MouseMode.DRAG_POST);
                 break;
+            case "SelectPosts":
+                setMouseMode(MouseMode.SELECT_POSTS);
+                break;
             case "Select":
                 setMouseMode(MouseMode.SELECT);
                 break;
@@ -207,6 +223,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     void setMouseMode(MouseMode mode) {
         mouseMode = mode;
+        if (mode != MouseMode.SELECT_POSTS) {
+            postSelection.clear();
+        }
         if (mode == MouseMode.ADD_ELM) {
             setCursorStyle("cursorCross");
         } else {
@@ -285,6 +304,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             case DRAG_POST:
                 if (mouseElm != null) {
                     changed = dragPost(snapGrid(gridX), snapGrid(gridY), event.isShiftKeyDown());
+                    shiftOnEnd &= !changed;
                 }
                 break;
             case SELECT:
@@ -294,8 +314,22 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                     if (System.currentTimeMillis() - mouseDownTime < DRAG_DELAY) {
                         return;
                     }
-                    tempMouseMode = MouseMode.DRAG_SELECTED;
                     changed = success = dragSelected(gridX, gridY);
+                    if (changed || !event.isShiftKeyDown()) {
+                        tempMouseMode = MouseMode.DRAG_SELECTED; // else it may still be a click
+                    }
+                }
+                break;
+            case SELECT_POSTS:
+                if (draggingPosts) {
+                    changed = success = postSelection.move(simulator().elmList, snapGrid(gridX) - dragGridX,
+                            snapGrid(gridY) - dragGridY);
+                    if (changed) {
+                        cirSim.needAnalyze();
+                    }
+                } else {
+                    selectedArea = areaFromPress(gridX, gridY);
+                    postSelection.selectArea(simulator().elmList, selectedArea);
                 }
                 break;
             case DRAG_SELECTED:
@@ -550,12 +584,16 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         return true;
     }
 
-    void selectArea(int x, int y, boolean add) {
+    private Rectangle areaFromPress(int x, int y) {
         int x1 = Math.min(x, initDragGridX);
         int x2 = Math.max(x, initDragGridX);
         int y1 = Math.min(y, initDragGridY);
         int y2 = Math.max(y, initDragGridY);
-        selectedArea = new Rectangle(x1, y1, x2 - x1, y2 - y1);
+        return new Rectangle(x1, y1, x2 - x1, y2 - y1);
+    }
+
+    void selectArea(int x, int y, boolean add) {
+        selectedArea = areaFromPress(x, y);
         for (CircuitElm element : simulator().elmList) {
             element.selectRect(selectedArea, add);
         }
@@ -769,6 +807,12 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         dragScreenY = y;
     }
 
+    /** The elements of the circuit are taken away: another content, or an undo that builds them anew. */
+    public void forgetElements() {
+        clearMouseElm();
+        postSelection.clear();
+    }
+
     public void clearMouseElm() {
         scopeManager().scopeSelected = -1;
         setMouseElm(null);
@@ -817,18 +861,27 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
         int gridX = renderer().inverseTransformX(event.getX());
         int gridY = renderer().inverseTransformY(event.getY());
-        if (doSwitch(gridX, gridY)) {
+        boolean editable = !menuManager().noEditCheckItem.getState();
+        boolean shift = event.isShiftKeyDown() && editable;
+        if (tempMouseMode == MouseMode.SELECT_POSTS) {
+            postSelection.refresh(simulator().elmList);
+            draggingPosts = postSelection.isHit(gridX, gridY);
+        }
+        // Shift chooses a switch, and a chosen one is held by its body: neither press toggles it
+        if (!draggingPosts && !(shift && tempMouseMode == MouseMode.SELECT) && doSwitch(gridX, gridY)) {
             didSwitch = true;
             return;
         }
 
-        if (tempMouseMode == MouseMode.SELECT && mouseElm != null && !menuManager().noEditCheckItem.getState() &&
+        shiftOnEnd = false;
+        if (tempMouseMode == MouseMode.SELECT && mouseElm != null && editable &&
                 mouseElm.getHandleGrabbedClose(gridX, gridY, POST_GRAB_SQ, MIN_POST_GRAB_SIZE) >= 0 &&
                 !anySelectedButMouse()) {
             tempMouseMode = MouseMode.DRAG_POST;
+            shiftOnEnd = shift && scopeManager().scopeSelected == -1;
         }
 
-        if (tempMouseMode != MouseMode.SELECT && tempMouseMode != MouseMode.DRAG_SELECTED) {
+        if (tempMouseMode != MouseMode.SELECT && tempMouseMode != MouseMode.DRAG_SELECTED && !shiftOnEnd) {
             clearSelection();
         }
 
@@ -838,6 +891,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         initDragGridX = gridX;
         initDragGridY = gridY;
         dragging = true;
+        if (tempMouseMode == MouseMode.SELECT_POSTS && !draggingPosts) {
+            postSelection.startArea(shift);
+        }
 
         if (tempMouseMode == MouseMode.DRAG_ROW || tempMouseMode == MouseMode.DRAG_COLUMN) {
             draggedLine = findLine(snapGrid(tempMouseMode == MouseMode.DRAG_ROW ? gridY : gridX));
@@ -985,7 +1041,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                 tempMouseMode = MouseMode.DRAG_COLUMN;
             } else if (event.isAltKeyDown() && event.isShiftKeyDown()) {
                 tempMouseMode = MouseMode.DRAG_ROW;
-            } else if (event.isShiftKeyDown()) {
+            } else if (event.isShiftKeyDown() && mouseMode != MouseMode.SELECT_POSTS) {
                 tempMouseMode = MouseMode.SELECT;
             } else if (event.isAltKeyDown()) {
                 tempMouseMode = MouseMode.DRAG_ALL;
@@ -1030,11 +1086,21 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
         undoManager().resumeGesture();
 
-        if (tempMouseMode == MouseMode.SELECT && selectedArea == null) {
+        boolean onElement = mouseElm != null && scopeManager().scopeSelected == -1;
+        if (shiftOnEnd || tempMouseMode == MouseMode.SELECT && selectedArea == null && event.isShiftKeyDown()
+                && onElement && !menuManager().noEditCheckItem.getState()) {
+            if (mouseElm != null) {
+                mouseElm.setSelected(!mouseElm.isSelected());
+                cirSim.enableDisableMenuItems();
+            }
+        } else if (tempMouseMode == MouseMode.SELECT && selectedArea == null) {
             clearSelection();
+        } else if (tempMouseMode == MouseMode.SELECT_POSTS && selectedArea == null && !draggingPosts
+                && !event.isShiftKeyDown() && scopeManager().scopeSelected == -1) {
+            postSelection.clear();
         }
 
-        if (tempMouseMode == MouseMode.DRAG_POST && draggingPost == -1 && scopeManager().scopeSelected == -1) {
+        if (tempMouseMode == MouseMode.DRAG_POST && !shiftOnEnd && draggingPost == -1 && scopeManager().scopeSelected == -1) {
             doSplit(mouseElm);
         }
 
@@ -1060,6 +1126,8 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         undoManager().resumeGesture();
         draggedJoint = null;
         draggedLine = null;
+        draggingPosts = false;
+        shiftOnEnd = false;
         tempMouseMode = mouseMode;
         selectedArea = null;
         dragging = false;
@@ -1730,6 +1798,90 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         setMenuSelection();
         String dumpString = copyOfSelectedElms();
         doPaste(dumpString);
+    }
+
+    /** [SP_EDI_02_12] Asks how many copies of the selection to make. */
+    void doDuplicateMultiple() {
+        if (simulator().countSelected() == 0) {
+            return;
+        }
+        int top = Integer.MAX_VALUE;
+        int bottom = Integer.MIN_VALUE;
+        for (CircuitElm element : simulator().elmList) {
+            if (element.isSelected()) {
+                Rectangle box = element.getBoundingBox();
+                top = Math.min(top, box.y);
+                bottom = Math.max(bottom, box.y + box.height);
+            }
+        }
+        cirSim.dialogManager.showDuplicateDialog((bottom - top) / gridSize + 1, this::duplicateMultiple);
+    }
+
+    /** @return null, or why there are no copies, as a {@code Locale} key */
+    private String duplicateMultiple(int count, int dx, int dy, boolean countLabels) {
+        CircuitSimulator simulator = simulator();
+        if (count < 1) {
+            return "Enter at least one copy.";
+        }
+        if (dx == 0 && dy == 0) {
+            return "The copies would lie on the original: enter a step.";
+        }
+        if (Math.max(Math.abs((long) dx), Math.abs((long) dy)) * count > MAX_COPY_DISTANCE) {
+            return "The copies would lie too far away.";
+        }
+        if (count > MAX_COPIES) {
+            return "Too many copies.";
+        }
+        if ((long) count * simulator.countSelected() > MAX_COPIED_ELEMENTS) {
+            return "Too many elements.";
+        }
+        if (simulator.countSelected() == 0) {
+            return null; // an agent edit took the selection away while the dialog was open
+        }
+        String dump = copyOfSelectedElms();
+        pushUndo();
+        clearSelection();
+        for (int i = 1; i <= count; i++) {
+            int oldSize = simulator.elmList.size();
+            getActiveDocument().circuitLoader.readCircuit(dump, CircuitConst.RC_RETAIN | CircuitConst.RC_NO_CENTER);
+            for (CircuitElm element : simulator.elmList.subList(oldSize, simulator.elmList.size())) {
+                if (countLabels && element instanceof LabeledNodeElm) {
+                    LabeledNodeElm label = (LabeledNodeElm) element;
+                    label.text = addToLastNumber(label.text, i);
+                }
+                element.setSelected(true);
+            }
+            moveNewItems(oldSize, i * dx * gridSize, i * dy * gridSize);
+        }
+        cirSim.enableDisableMenuItems();
+        cirSim.needAnalyze();
+        cirSim.setUnsavedChanges(true);
+        return null;
+    }
+
+    /** @return the text with its last number greater by {@code n} and as many digits at least: D09 becomes D10 */
+    static String addToLastNumber(String text, int n) {
+        int end = text.length();
+        while (end > 0 && !isDigit(text.charAt(end - 1))) {
+            end--;
+        }
+        int start = end;
+        while (start > 0 && isDigit(text.charAt(start - 1))) {
+            start--;
+        }
+        if (start == end) {
+            return text;
+        }
+        String number = new BigInteger(text.substring(start, end)).add(BigInteger.valueOf(n)).toString();
+        StringBuilder result = new StringBuilder(text.substring(0, start));
+        for (int i = number.length(); i < end - start; i++) {
+            result.append('0');
+        }
+        return result.append(number).append(text.substring(end)).toString();
+    }
+
+    private static boolean isDigit(char c) {
+        return c >= '0' && c <= '9';
     }
 
     void doPaste(String dump) {

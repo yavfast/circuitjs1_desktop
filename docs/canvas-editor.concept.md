@@ -84,9 +84,11 @@ Render loop (per frame):
 
 ### 3.1. Core Algorithm  {#C_EDI_03_01}
 
-**MouseMode machine.** Committed `mouseMode` is sticky; `tempMouseMode` is modifier-driven per-gesture and reset to `mouseMode` on mouseUp. Modifier table on mouseDown: plain LMB → committed; Shift → SELECT; Alt → DRAG_ALL; Ctrl/Meta → DRAG_POST; Alt+Shift → DRAG_ROW; Alt+Meta → DRAG_COLUMN; RMB/MMB → DRAG_ALL; over splitter → DRAG_SPLITTER; close to a post handle → DRAG_POST (upgrade). A SELECT-mode drag promotes to DRAG_SELECTED only after `DRAG_DELAY`. The `noEditCheckItem` lock forces `tempMouseMode = SELECT` unconditionally.
+**MouseMode machine.** Committed `mouseMode` is sticky; `tempMouseMode` is modifier-driven per-gesture and reset to `mouseMode` on mouseUp. Modifier table on mouseDown: plain LMB → committed; Shift → SELECT (not in `SELECT_POSTS`, where it adds to the choice); Alt → DRAG_ALL; Ctrl/Meta → DRAG_POST; Alt+Shift → DRAG_ROW; Alt+Meta → DRAG_COLUMN; RMB/MMB → DRAG_ALL; over splitter → DRAG_SPLITTER; close to a post handle → DRAG_POST (upgrade). A SELECT-mode drag promotes to DRAG_SELECTED only after `DRAG_DELAY`. The `noEditCheckItem` lock forces `tempMouseMode = SELECT` unconditionally.
 
 **Element creation.** In `ADD_ELM`, mouseDown calls `CircuitElmCreator.constructElement(doc, mouseModeStr, x0, y0)` → `dragElm`. The element is committed to `simulator().elmList` on mouseUp unless `creationFailed()` (zero-length drag) — in which case it is silently dropped. The icon of an element in the toolbar can also be dragged onto the circuit: `dragElm` then has a fixed size and follows the cursor, the mode does not change ([SP_EDI_02_10](./canvas-editor.sp.md#SP_EDI_02_10)).
+
+**Parts of a circuit.** The mode `SELECT_POSTS` chooses pins instead of elements; a drag of them moves some elements and stretches others, so that a part of a circuit moves without coming off ([SP_EDI_02_11](./canvas-editor.sp.md#SP_EDI_02_11)).
 
 **Render pipeline.** Affine transform mixes user zoom/pan with devicePixelRatio only inside `drawCircuit`; export paths (`drawCircuitInContext`, `getCircuitAsCanvas`, `getCircuitAsSVG`) save/restore the transform and temporarily flip `printableCheckItem`/`dotsCheckItem`. `setCircuitScale` re-anchors transform so the point under the cursor stays stationary during zoom. `PerfMonitor` wraps `render()` and `graphics` sub-phases.
 
@@ -125,3 +127,4 @@ Render loop (per frame):
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-25 | §3.1: a drag from the toolbar (task_20261225_232416_toolbar-drag) |
+| 2026-12-26 | §3.1: a mode that chooses and drags pins (task_20261226_000019_selection-tools) |

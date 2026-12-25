@@ -597,6 +597,10 @@ These tools are used for manipulating circuit elements during editing:
 - **Shortcut:** Ctrl-drag (Cmd-drag on Mac)
 - **Description:** Drag individual connection points
 
+### Select/Drag Pins
+- **Class:** `SelectPosts`
+- **Description:** Choose pins by an area and drag them; the elements between them and the rest stretch
+
 ---
 
 ## Selection Tools

@@ -451,6 +451,10 @@ public class CircuitRenderer extends BaseCirSimDelegate {
 
         drawPart(graphics, "posts", () -> drawPosts(graphics, simulator));
 
+        if (circuitEditor().mouseMode == MouseMode.SELECT_POSTS) {
+            drawPart(graphics, "chosen pins", () -> circuitEditor().postSelection.draw(graphics, simulator.elmList));
+        }
+
         Point net = circuitEditor().getShownNet();
         if (net != null) {
             drawPart(graphics, "net", () -> NetHighlight.draw(graphics, simulator.elmList, net));

@@ -955,8 +955,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         actionManager.onPreviewNativeEvent(e);
     }
 
+    @Override
     void updateToolbar() {
-        toolbar.highlightButton(getActiveDocument().circuitEditor.mouseModeStr);
+        toolbar.highlightButton(menuDocument().circuitEditor.mouseModeStr);
     }
 
     @Override

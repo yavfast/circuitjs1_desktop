@@ -19,6 +19,7 @@ import com.lushprojects.circuitjs1.client.dialog.LicenseDialog;
 import com.lushprojects.circuitjs1.client.dialog.McpServerDialog;
 import com.lushprojects.circuitjs1.client.dialog.ModDialog;
 import com.lushprojects.circuitjs1.client.dialog.ScopePropertiesDialog;
+import com.lushprojects.circuitjs1.client.dialog.DuplicateDialog;
 import com.lushprojects.circuitjs1.client.dialog.RunForDialog;
 import com.lushprojects.circuitjs1.client.dialog.SearchDialog;
 import com.lushprojects.circuitjs1.client.dialog.ShortcutsDialog;
@@ -113,6 +114,12 @@ public class DialogManager extends BaseCirSimDelegate {
     void showRunForDialog() {
         CirSim cirSim = (CirSim) this.cirSim;
         activeDialog = new RunForDialog(cirSim.lastRunForSpan, cirSim::runFor);
+        activeDialog.show();
+    }
+
+    /** [SP_EDI_02_12] asks for the copies of the selection (Edit → "Duplicate Multiple..."). */
+    void showDuplicateDialog(int dy, DuplicateDialog.Copier copier) {
+        activeDialog = new DuplicateDialog(dy, copier);
         activeDialog.show();
     }
 

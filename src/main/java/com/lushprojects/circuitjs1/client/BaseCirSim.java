@@ -230,6 +230,7 @@ public class BaseCirSim {
             renderer.repaint();
             // Ensure selection functionality works even when simulation is stopped
             activeDocument.circuitEditor.setMouseMode("Select");
+            updateToolbar();
         }
     }
 
@@ -310,6 +311,7 @@ public class BaseCirSim {
             }
         menuManager.cutItem.setEnabled(selCount > 0);
         menuManager.copyItem.setEnabled(selCount > 0);
+        menuManager.duplicateMultipleItem.setEnabled(selCount > 0);
         menuManager.flipXItem.setEnabled(canFlipX);
         menuManager.flipYItem.setEnabled(canFlipY);
         menuManager.rotateLeftItem.setEnabled(canRotate);
@@ -330,6 +332,10 @@ public class BaseCirSim {
         menuManager.redoItem.setEnabled(undoManager.hasRedoStack());
         menuManager.undoItem.setEnabled(undoManager.hasUndoStack());
         menuManager.updateUndoRedoLabels(undoManager.getUndoComment(), undoManager.getRedoComment());
+    }
+
+    /** Shows the mode of the visible tab in the toolbar; there is none here. */
+    void updateToolbar() {
     }
 
     /** @return the document whose state the session menus show: the bound one here */

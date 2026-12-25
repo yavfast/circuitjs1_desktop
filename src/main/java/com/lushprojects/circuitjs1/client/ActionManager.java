@@ -359,6 +359,9 @@ public class ActionManager extends BaseCirSimDelegate {
         if (item == "duplicate") {
             circuitEditor().doDuplicate();
         }
+        if (item == "duplicateMultiple") {
+            circuitEditor().doDuplicateMultiple();
+        }
         if (item == "flip")
             circuitEditor().doFlip();
         if (item == "split")

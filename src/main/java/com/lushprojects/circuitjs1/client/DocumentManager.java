@@ -122,6 +122,7 @@ public class DocumentManager {
         newDoc.circuitLoader.readCircuit(dump);
         newDoc.undoManager.resetAndSeedFromCurrentCircuit();
         cirSim.enableUndoRedo();
+        cirSim.updateToolbar();
     }
 
     /** @return the closed-tab dumps, oldest first (live-harness diagnostic for [SP_AGA_03_08] R2) */
@@ -174,6 +175,7 @@ public class DocumentManager {
         // the Undo/Redo items (enabled state, "Undo: <comment>" labels) follow the new tab
         if (cirSim.menuManager != null && cirSim.menuManager.undoItem != null) {
             cirSim.enableUndoRedo();
+            cirSim.updateToolbar();
         }
         
         notifyActiveDocumentChanged(oldDocument, document);

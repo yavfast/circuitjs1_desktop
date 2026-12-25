@@ -335,8 +335,8 @@ public class Toolbar extends HorizontalPanel {
         if (newActiveButton != null) {
             newActiveButton.getElement().getStyle().setColor("#007bff"); // Active color
             newActiveButton.getElement().getStyle().setBackgroundColor("#e6f7ff");
-            activeButton = newActiveButton;
         }
+        activeButton = newActiveButton; // null for a mode without an icon
     }
 
     public void setEuroResistors(boolean euro) {

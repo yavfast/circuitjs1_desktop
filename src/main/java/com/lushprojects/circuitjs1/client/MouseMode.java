@@ -8,5 +8,6 @@ public enum MouseMode {
     DRAG_SELECTED,
     DRAG_POST,
     SELECT,
+    SELECT_POSTS,
     DRAG_SPLITTER
 }
