@@ -289,7 +289,7 @@ public class LatchElm extends ChipElm {
         props.put("edge_triggered", isEdgeTriggered());
         if (hasReset())
             props.put("has_reset", true);
-        if (hasReset() && isResetActiveLow())
+        if (isResetActiveLow())
             props.put("invert_reset", true);
         if (hasSet())
             props.put("has_set", true);
