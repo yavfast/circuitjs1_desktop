@@ -55,6 +55,11 @@ transformerup.txt Step-Up Transformer
 transformerdown.txt Step-Down Transformer
 longdist.txt Long-Distance Power Transmission
 -
++Saturable Cores
+satcore-inductor.txt Coil with and without Saturation
+satcore-comparison.txt Low and High Drive
+satcore-transformer.txt Transformer Inrush
+-
 +Relays
 relay.txt Relay
 relayand.txt Relay AND

@@ -35,6 +35,16 @@ public class Inductor {
     double inductance;
     double compResistance, current;
     double curSourceValue;
+
+    // [SP_EMG_02_05] null for a coil without saturation; the flux at the start of a step with what the voltage from
+    // before it adds, the share of a volt at its end, and the point of the last iteration
+    private SaturableCore core;
+    private double startFlux, fluxPerVolt;
+    // the core of the last step, null when it was a plain one: after a change of the coil, and after an operating
+    // point, the current is still that of this step until the next one starts
+    private SaturableCore stepCore;
+    private double lastVoltage, lastCurrent, lastSlope;
+    private double saturationCurrent;
     private final CoilMemory memory = new CoilMemory();
 
     public Inductor(CircuitSimulator s) {
@@ -49,6 +59,21 @@ public class Inductor {
         inductance = ic;
         current = cr;
         flags = f;
+        core = saturationCurrent > 0 ? new SaturableCore(ic, saturationCurrent, SaturableCore.AIR_PART) : null;
+    }
+
+    /** @param isat the current that halves the inductance, 0 for a coil without saturation; before {@code setup} */
+    void setSaturationCurrent(double isat) {
+        saturationCurrent = isat;
+    }
+
+    /** The inductance for a small change of the present current. */
+    double getPresentInductance() {
+        return core == null ? inductance : core.inductance(current);
+    }
+
+    private boolean isSaturable() {
+        return core != null && !simulator.isDcAnalysis();
     }
 
     public boolean isTrapezoidal() {
@@ -72,6 +97,11 @@ public class Inductor {
         // The oscillation is a real problem in circuits with switches.
         this.n0 = n0;
         this.n1 = n1;
+        if (isSaturable()) {
+            simulator.stampNonLinear(n0);
+            simulator.stampNonLinear(n1);
+            return;
+        }
         if (simulator.isDcAnalysis())
             compResistance = DC_RESISTANCE;
         else if (isTrapezoidal())
@@ -89,11 +119,18 @@ public class Inductor {
     }
 
     public boolean nonLinear() {
-        return false;
+        return core != null;
     }
 
     public void startIteration(double voltdiff) {
         memory.startStep(new double[] { current });
+        stepCore = isSaturable() ? core : null;
+        if (stepCore != null) {
+            fluxPerVolt = isTrapezoidal() ? simulator.timeStep / 2 : simulator.timeStep;
+            startFlux = core.flux(current) + (isTrapezoidal() ? fluxPerVolt * voltdiff : 0);
+            setPoint(voltdiff);
+            return;
+        }
         if (simulator.isDcAnalysis())
             curSourceValue = 0;
         else if (isTrapezoidal())
@@ -110,12 +147,29 @@ public class Inductor {
     }
 
     public double calculateCurrent(double voltdiff) {
-        if (memory.hasStepped())
+        if (memory.hasStepped() && stepCore != null)
+            current = stepCore.current(startFlux + fluxPerVolt * voltdiff);
+        else if (memory.hasStepped())
             current = voltdiff / compResistance + curSourceValue;
         return current;
     }
 
+    private void setPoint(double voltdiff) {
+        lastVoltage = voltdiff;
+        lastCurrent = core.current(startFlux + fluxPerVolt * voltdiff);
+        lastSlope = fluxPerVolt / core.inductance(lastCurrent);
+    }
+
     public void doStep(double voltdiff) {
+        if (isSaturable()) {
+            double expected = lastCurrent + lastSlope * (voltdiff - lastVoltage);
+            setPoint(voltdiff);
+            if (Math.abs(expected - lastCurrent) > SaturableCore.TOLERANCE * (saturationCurrent + Math.abs(lastCurrent)))
+                simulator.converged = false;
+            simulator.stampConductance(n0, n1, lastSlope);
+            simulator.stampCurrentSource(n0, n1, lastCurrent - lastSlope * voltdiff);
+            return;
+        }
         simulator.stampCurrentSource(n0, n1, curSourceValue);
     }
 }

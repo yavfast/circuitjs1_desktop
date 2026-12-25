@@ -787,6 +787,23 @@ public final class XmlTextTranslator {
                     out.add(number(node, "ir", "0"));
                 }
                 break;
+            // the voltage of a coil, which the file does not have, comes before them
+            case "l":
+                used.add("isat");
+                used.add("sr");
+                if (!isNeutral(node.attribute("isat"), "0") || !isNeutral(node.attribute("sr"), "0")) {
+                    out.add("0");
+                    out.add(number(node, "isat", "0"));
+                    out.add(number(node, "sr", "0"));
+                }
+                break;
+            case "T":
+                used.add("isat");
+                if (!isNeutral(node.attribute("isat"), "0")) {
+                    out.add("0.1 0.1 0 0");
+                    out.add(number(node, "isat", "0"));
+                }
+                break;
             case "And": case "Nand": case "Or": case "Nor": case "Xor": case "Xnor":
                 used.add("pd");
                 if (!isNeutral(node.attribute("pd"), "0")) {

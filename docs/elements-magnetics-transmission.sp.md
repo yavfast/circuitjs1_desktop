@@ -24,7 +24,7 @@
 
 | Element | Extends | Posts | V-src | Int.nodes | Linear? | State vars | Dump | Parameters | File:lines |
 |---|---|---|---|---|---|---|---|---|---|
-| `TransformerElm` | `CircuitElm` | 4 | 0 | 2 (priInt, secInt) | yes | `current[2]`, `curSourceValue[2]`, `a1..a4` | `'T'` 84 | `inductance`, `ratio` (stored `1/x`), `couplingCoef`, `primaryResistance`, `secondaryResistance`, `FLAG_BACK_EULER=2` | TransformerElm.java:31-789 |
+| `TransformerElm` | `CircuitElm` | 4 | 0 | 2 (priInt, secInt) | yes; no with a saturation current | `current[2]`, `curSourceValue[2]`, `a1..a4` | `'T'` 84 | `inductance`, `ratio` (stored `1/x`), `couplingCoef`, `primaryResistance`, `secondaryResistance`, `saturationCurrent` (0: none), `FLAG_BACK_EULER=2` | TransformerElm.java:31-789 |
 | `TappedTransformerElm` | `CircuitElm` | 5 | 0 | 3 (priInt, secInt1, secInt2) | yes | `current[4]` (incl. tap), `curSourceValue[3]`, `a[9]` | 169 | `inductance`, `ratio`, `couplingCoef`, 3× winding `resistance`, `FLAG_BACK_EULER` | TappedTransformerElm.java:30-801 |
 | `CustomTransformerElm` | `CircuitElm` | `nodeCount` (desc-driven) | 0 | `coilCount` (one per winding) | yes | `coilCurrent[N]`, `curSourceValue[N]`, `xformMatrix[N][N]` | 406 | `description` (DSL), `inductance`, `couplingCoef`, per-coil `windingResistance`, tap overrides, `FLAG_BACK_EULER` | CustomTransformerElm.java:34-1210 |
 | `TransLineElm` | `CircuitElm` | 4 | **2** | 2 | yes (linear delay line) | `voltageL[lenSteps]`, `voltageR[lenSteps]`, `ptr`, `lastStepCount` | 171 | `delay` (s), `imped` (Ω, default 75) | TransLineElm.java:32-409 |
@@ -162,6 +162,20 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
   (convergence hint, not hard stop). `getConnection(n1,n2) == false`
   always — the 4 posts are always independent.
 
+### 02_05. Saturable cores  {#SP_EMG_02_05}
+
+`InductorElm` and `TransformerElm` have a saturation current `Isat` (A); 0, the default, means a core that never saturates, and then the element, its matrix and its file line are the linear ones.
+
+- **Curve.** For a small change of the current the inductance is `L(i) = L / (1 + (i/Isat)²)`: half of `L` at `Isat`, a tenth at three times `Isat`. A coil keeps a thousandth of `L` when its core is full; the leakage inductance of a transformer does the same there.
+- **Flux.** The state of a step is the flux `F(i) = ∫ L(i) di = L·Isat·atan(i/Isat)`, not the inductance at its start. A step changes the flux by its volt-seconds, `F(i₁) = F(i₀) + Δt·v₁` (backward Euler) or `F(i₀) + Δt/2·(v₀ + v₁)` (trapezoidal), so no run gains energy from the core and the result hardly depends on the step. `SaturableCore` finds the current of a flux; the element gives Newton's method the current and its slope and asks for one more iteration while the current is off its last line by more than a millionth.
+- **Transformer.** The core carries the magnetizing current `im = i1 + r·i2`, seen from the primary, in which the current of a load mostly cancels out; `Isat` is a value of `im`. The leakage flux of each winding, `(1 − k)·L`, stays linear: `flux1 = Lk·i1 + F(im)`, `flux2 = r²·Lk·i2 + r·F(im)`.
+- **Resistance of a coil.** `InductorElm` has a series resistance (0 by default) behind the coil at the second pin, with one inner node. The voltage of the coil in a file is the one without the resistance.
+- **A changed value** (`L`, `Isat`, the resistance, also by a slider) leaves the current as it is; the flux of the next step starts from this current in the new core.
+- **DC operating point:** a short circuit, as without saturation.
+- **Text:** `l … initialCurrent voltage isat resistance`, `T … r0 r1 voltage0 voltage1 isat`; written only when one of them is not 0, then with the voltages before them, 0 when nothing is known. **JSON:** `saturation_current`, `series_resistance`, only when not 0. **XML of Falstad's program:** `isat`, `sr`.
+- Falstad's program takes the inductance from the start of each step: near the knee its curves come nearer to these when its step gets smaller.
+- `TappedTransformerElm` and `CustomTransformerElm` have no saturation.
+
 ## 03. Validation Rules  {#SP_EMG_03}
 
 ### 03_01. Input Validation  {#SP_EMG_03_01}
@@ -171,6 +185,7 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 | `inductance` (all transformers) | > 0 | edit setter reject |
 | `ratio` | > 0; stored value is N2/N1 (secondary turns per primary turn: L2 = L1·ratio²); the dialog row shows N1/N2 and stores `1/ei.value` (TappedTransformer: `ratio` is the whole secondary, each half has L1·ratio²/4) | edit setter reject (TappedTransformer rejected 0 only from 2026-10-03; before, it tested the old `ratio` instead of the entry) |
 | `couplingCoef` | strictly `0 < k < 1`; import clamps out-of-range to `0.99` | `TransformerElm:602`, `TappedTransformerElm:678`, `CustomTransformerElm:151-153, 1151-1153` |
+| `saturationCurrent`, series resistance of a coil | >= 0; a negative entry is refused; an infinite `Isat` is none | edit setter, import: taken as 0 |
 | winding `resistance` | >= 0; if 0 → stamp `1e8` conductance stub | `:487-489` |
 | winding distance (Transformer) | >= 32 px; text: from the box of the endpoints, JSON: from the pins `p1`-`p2`, else from that box | `applyJsonPinPositions` |
 | height of the winding stacks (Custom) | text: from the stored endpoints, JSON: from the pins | `applyJsonPinPositions` |
@@ -244,7 +259,8 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 
 | Scenario | Preconditions | Expected |
 |---|---|---|
-| Save / reload TransformerElm | dump + reload | all 5 parameters preserved |
+| Save / reload TransformerElm | dump + reload | all 5 parameters and the saturation current preserved |
+| Saturable coil and transformer | live scenario `core_saturation`; three curves of Falstad's program in `falstad_curves` | volt-seconds give the current of the curve at every step; an inrush dies out |
 | CustomTransformerElm JSON round-trip | save + reload | `description`, tap overrides, per-coil currents all restored |
 | TransLineElm over-long delay | `delay/maxTimeStep > 1e5` | `delay` truncated, spurious `converged=false` on first step (Issue #4) |
 | Back-Euler flag toggle | `FLAG_BACK_EULER` set | `ts = Δt`, no trapezoidal correction in `startIteration` |
@@ -266,3 +282,4 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | §03_01: the winding distance of a transformer and the height of a custom transformer survive JSON; they were always the default ones |
 | 2026-12-24 | §03_01: custom transformers of the original program keep their pins; Flip X no longer turns them over |
+| 2026-12-26 | §02_05: saturable cores, resistance of a coil (task_20261226_012019_core-saturation) |

@@ -165,7 +165,7 @@ final class XmlElementTable {
         add("r", "ResistorElm", "r", "r=1000");
         add("c", "CapacitorElm", "c", "c=1e-5 vd=0 iv=0.001 sr=0").set(4);
         add("pc", "PolarCapacitorElm", "209", "c=1e-5 vd=0 iv=0.001 sr=0 mv=1").set(4);
-        add("l", "InductorElm", "l", "l=1 i=0 ic=0").warn("isat", "0", "saturation").warn("sr", "0", "series resistance");
+        add("l", "InductorElm", "l", "l=1 i=0 ic=0");
         add("g", "GroundElm", "g", "sy=0");
         add("ln", "LabeledNodeElm", "207", "$te=label").set(4);
         add("x", "TextElm", "x", "si=24 $te=").set(4);
@@ -247,7 +247,7 @@ final class XmlElementTable {
         add("cv", "ControlledVoltageElm", "431", "$ex=v(in)");
         add("ci", "ControlledCurrentElm", "432", "$ex=.001*v(in)");
 
-        add("T", "TransformerElm", "T", "in=4 ra=1 c0=0 c1=0 co=0.999").warn("isat", "0", "saturation");
+        add("T", "TransformerElm", "T", "in=4 ra=1 c0=0 c1=0 co=0.999");
         add("tt", "TappedTransformerElm", "169", "in=4 ra=1 c0=0 c1=0 c2=0 co=0.99");
         add("CustomTransformer", "CustomTransformerElm", "406", "");
         add("tl", "TransLineElm", "171", "de=5e-9 im=75 wi=32 #0");

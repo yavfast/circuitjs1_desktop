@@ -118,6 +118,8 @@ class XmlTextTranslatorTest {
         assertTrue(translate("", false).getText().startsWith("$ 1 1e-6 10.20027730826997 50 5 50 5e-11\n"));
         becomes("<r x=\"0 0 64 0\" f=\"0\" r=\"470\"/>", "r 0 0 64 0 0 470");
         becomes("<c x=\"0 0 0 64\" f=\"0\" c=\"1e-6\" vd=\"2\" iv=\"0\" sr=\"0.1\"/>", "c 0 0 0 64 4 1e-6 2 0 0.1");
+        becomes("<l x=\"0 0 0 64\" f=\"0\" l=\"0.1\" ic=\"0.2\" i=\"0.3\" isat=\"0.4\" sr=\"5\"/>", "l 0 0 0 64 0 0.1 0.3 0.2 0 0.4 5");
+        becomes("<l x=\"0 0 0 64\" f=\"0\" l=\"0.1\" ic=\"0\" i=\"0\" isat=\"0\" sr=\"0\"/>", "l 0 0 0 64 0 0.1 0 0");
         becomes("<L x=\"0 0 16 0\" f=\"0\" p=\"1\" mm=\"true\" lo=\"-5\"/>", "L 0 0 16 0 0 1 true 5 -5");
         // the text of the attribute is escaped twice by the writer
         becomes("<ln x=\"0 0 16 0\" f=\"0\" te=\"a &amp;lt; b+c\"/>", "207 0 0 16 0 4 a\\s<\\sb\\pc");

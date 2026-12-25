@@ -37,6 +37,10 @@ Two mechanisms coexist:
    buffers of past voltages plus matched-impedance Thévenin sources at
    each end. Each port presents `Z_0`; the other end's delayed wave
    drives a voltage source updated in `doStep()`.
+3. **Saturable core** — an `InductorElm` or a `TransformerElm` with a saturation
+   current keeps the flux of its core as the state of a step, and Newton's method
+   finds the current. Without that current the elements stay linear and keep the
+   reuse of the factorized matrix.
 
 ### 1.2. Design Constraints  {#C_EMG_01_02}
 
@@ -173,3 +177,4 @@ naturally indexes the oldest slot thanks to ring wrap.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-26 | §1.1: saturable cores |

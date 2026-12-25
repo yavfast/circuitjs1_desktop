@@ -43,7 +43,7 @@ This document provides a comprehensive list of all available circuit elements in
 ### Inductive Elements
 - **Inductor**
   - **Class:** `InductorElm`
-  - **Description:** Coil that stores energy in a magnetic field
+  - **Description:** Coil that stores energy in a magnetic field; its core may saturate, and it may have a resistance of its own
 
 ### Switching Elements
 - **Switch**
@@ -73,7 +73,7 @@ This document provides a comprehensive list of all available circuit elements in
 ### Transformers and Transmission
 - **Transformer**
   - **Class:** `TransformerElm`
-  - **Description:** Basic two-winding transformer
+  - **Description:** Basic two-winding transformer; its core may saturate
 - **Tapped Transformer**
   - **Class:** `TappedTransformerElm`
   - **Description:** Transformer with center tap

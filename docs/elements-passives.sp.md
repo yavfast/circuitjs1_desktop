@@ -22,7 +22,7 @@
 | ResistorElm | CircuitElm | 2 | 0 | 0 | Y | — | `'r'` (114) | `resistance` (Ω) | ResistorElm.java:31-185 |
 | CapacitorElm | CircuitElm | 2 | 0 | 0 or 1 | Y (companion) | voltDiff, curSourceValue, compResistance | `'c'` (99) | capacitance (F), initialVoltage (V), seriesResistance (Ω); flags FLAG_BACK_EULER=2, FLAG_RESISTANCE=4 | CapacitorElm.java:33-396 |
 | PolarCapacitorElm | CapacitorElm | 2 | 0 | inherits | Y (+ clamp) | inherits + clamp voltDiff | 209 | inherits + maxNegativeVoltage (V) | PolarCapacitorElm.java:10-114 |
-| InductorElm | CircuitElm | 2 | 0 | 0 | Y (companion via Inductor helper) | ind.current, ind.curSourceValue, ind.compResistance | `'l'` (108) | inductance (H), initialCurrent (A); flag Inductor.FLAG_BACK_EULER=2 | InductorElm.java:29-216 |
+| InductorElm | CircuitElm | 2 | 0 | 0 or 1 | Y (companion via Inductor helper); N with a saturation current ([SP_EMG_02_05](./elements-magnetics-transmission.sp.md#SP_EMG_02_05)) | ind.current, ind.curSourceValue, ind.compResistance | `'l'` (108) | inductance (H), initialCurrent (A), saturationCurrent (A), seriesResistance (Ω); flag Inductor.FLAG_BACK_EULER=2 | InductorElm.java:29-216 |
 | PotElm | CircuitElm | 3 | 0 | 0 | Y | position, resistance1/2, current1..3, curcount1..3 | 174 | maxResistance (Ω), position [0..1], sliderText; flags FLAG_SHOW_VALUES=1, FLAG_FLIP=2, FLAG_FLIP_OFFSET=4 | PotElm.java:36-456 |
 | MemristorElm | CircuitElm | 2 | 0 | 0 | N (iterative R) | dopeWidth, resistance | `'m'` (109) | r_on (Ω), r_off (Ω), dopeWidth (m), totalWidth (m), mobility (m²/(s·V)) | MemristorElm.java:32-233 |
 | SparkGapElm | CircuitElm | 2 | 0 | 0 | N (two-state hysteresis) | state (bool), resistance | 187 | onresistance, offresistance (Ω), breakdown (V), holdcurrent (A) | SparkGapElm.java:31-205 |
@@ -144,3 +144,4 @@ keeps that state ([SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_
 |------|--------|
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §01 invariant: the endpoint of a potentiometer keeps the place of the wiper |
+| 2026-12-26 | §01_01: saturation current and series resistance of `InductorElm` |

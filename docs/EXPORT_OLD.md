@@ -143,12 +143,14 @@ j <x> <y> <x2> <y2> <flags> <pnp>
 
 ### Inductor (InductorElm)
 ```
-l <x> <y> <x2> <y2> <flags> <inductance> <current> [<initialCurrent> [<voltage>]]
+l <x> <y> <x2> <y2> <flags> <inductance> <current> [<initialCurrent> [<voltage> [<isat> [<resistance>]]]]
 ```
 - `inductance`: Inductance value in Henries
 - `current`: The present current value through the inductor.
 - `initialCurrent`: Initial current to be set on simulation reset (optional).
-- `voltage`: The present voltage across the inductor; written with trapezoidal integration (no flag 2) when it is not zero.
+- `voltage`: The present voltage across the inductor; written with trapezoidal integration (no flag 2) when it is not zero, or 0 before the next two.
+- `isat`: Saturation current: the inductance falls to a half there. 0: none
+- `resistance`: Series resistance of the inductor. Written with `isat` when one of the two is not zero
 
 ### Noise Source (NoiseElm)
 ```
@@ -566,23 +568,26 @@ v <x> <y> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShi
 
 ### Inductor (InductorElm)
 ```
-l <x> <y> <x2> <y2> <flags> <inductance> <current> [<initialCurrent> [<voltage>]]
+l <x> <y> <x2> <y2> <flags> <inductance> <current> [<initialCurrent> [<voltage> [<isat> [<resistance>]]]]
 ```
 - `inductance`: Inductance value in Henries
 - `current`: The present current value through the inductor.
 - `initialCurrent`: Initial current to be set on simulation reset (optional).
-- `voltage`: The present voltage across the inductor; written with trapezoidal integration (no flag 2) when it is not zero.
+- `voltage`: The present voltage across the inductor; written with trapezoidal integration (no flag 2) when it is not zero, or 0 before the next two.
+- `isat`: Saturation current: the inductance falls to a half there. 0: none
+- `resistance`: Series resistance of the inductor. Written with `isat` when one of the two is not zero
 
 ### Transformer (TransformerElm)
 ```
-T <x> <y> <x2> <y2> <flags> <inductance> <ratio> <current0> <current1> <couplingCoef> [<r0> <r1> [<voltage0> <voltage1>]]
+T <x> <y> <x2> <y2> <flags> <inductance> <ratio> <current0> <current1> <couplingCoef> [<r0> <r1> [<voltage0> <voltage1> [<isat>]]]
 ```
 - `inductance`: Primary inductance
 - `ratio`: Turns ratio
 - `current0`, `current1`: The present currents
 - `couplingCoef`: Coupling coefficient
 - `r0`, `r1`: Resistance of each winding
-- `voltage0`, `voltage1`: The present voltage across each winding; written with trapezoidal integration (no flag 2) when one is not zero
+- `voltage0`, `voltage1`: The present voltage across each winding; written with trapezoidal integration (no flag 2) when one is not zero, or as zeros before `isat`
+- `isat`: Saturation current of the core, as a magnetizing current of the primary; written when not zero
 
 ### MOSFET (MosfetElm)
 ```

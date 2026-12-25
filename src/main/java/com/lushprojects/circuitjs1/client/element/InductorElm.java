@@ -30,6 +30,9 @@ public class InductorElm extends CircuitElm {
     Inductor ind;
     public double inductance;
     double initialCurrent;
+    /** [SP_EMG_02_05] the current that halves the inductance, 0 for a coil without saturation */
+    private double saturationCurrent;
+    private double seriesResistance;
     private final CoilMemory coilMemory = new CoilMemory();
 
     public InductorElm(CircuitDocument circuitDocument, int xx, int yy) {
@@ -49,6 +52,15 @@ public class InductorElm extends CircuitElm {
             initialCurrent = parseDouble(st.nextToken());
         }
         coilMemory.read(st, 1);
+        if (hasMoreValues(st))
+            saturationCurrent = SaturableCore.readLimit(parseDouble(st.nextToken(), 0));
+        if (hasMoreValues(st))
+            setSeriesResistance(parseDouble(st.nextToken(), 0));
+        setupCoil();
+    }
+
+    private void setupCoil() {
+        ind.setSaturationCurrent(saturationCurrent);
         ind.setup(inductance, current, flags);
     }
 
@@ -64,11 +76,38 @@ public class InductorElm extends CircuitElm {
     public String dump() {
         String line = dumpValues(super.dump(), inductance, current, initialCurrent);
         double[] last = lastVoltages();
+        // the voltage of the coil holds its place before the two values that older files do not have
+        if (saturationCurrent > 0 || seriesResistance > 0)
+            return dumpValues(line, ind.isTrapezoidal() && CoilMemory.areKnown(last) ? last[0] : 0, saturationCurrent,
+                    seriesResistance);
         return ind.isTrapezoidal() && CoilMemory.areKnown(last) ? line + CoilMemory.dump(last) : line;
     }
 
     private double[] lastVoltages() {
-        return coilMemory.orElse(new double[] { getNodeVoltage(0) - getNodeVoltage(1) });
+        return coilMemory.orElse(new double[] { getCoilVoltage() });
+    }
+
+    /** The end of the coil: the second pin, or the inner node before the series resistance. */
+    private int coilEnd() {
+        return seriesResistance > 0 ? 2 : 1;
+    }
+
+    private double getCoilVoltage() {
+        return getNodeVoltage(0) - getNodeVoltage(coilEnd());
+    }
+
+    @Override
+    public int getInternalNodeCount() {
+        return seriesResistance > 0 ? 1 : 0;
+    }
+
+    /** The coil keeps its voltage: the next step starts from it. */
+    private void setSeriesResistance(double r) {
+        double coilVoltage = getCoilVoltage();
+        seriesResistance = r > 0 ? r : 0;
+        allocNodes();
+        if (seriesResistance > 0)
+            setNodeVoltageDirect(2, getNodeVoltage(0) - coilVoltage);
     }
 
     public void setPoints() {
@@ -99,6 +138,8 @@ public class InductorElm extends CircuitElm {
     public void reset() {
         setNodeVoltageDirect(0, 0);
         setNodeVoltageDirect(1, 0);
+        if (seriesResistance > 0)
+            setNodeVoltageDirect(2, 0);
         curcount = 0;
         current = initialCurrent;
         ind.resetTo(initialCurrent);
@@ -106,7 +147,9 @@ public class InductorElm extends CircuitElm {
     }
 
     public void stamp() {
-        ind.stamp(getNode(0), getNode(1));
+        ind.stamp(getNode(0), getNode(coilEnd()));
+        if (seriesResistance > 0)
+            simulator().stampResistor(getNode(2), getNode(1), seriesResistance);
     }
 
     public void startIteration() {
@@ -128,13 +171,11 @@ public class InductorElm extends CircuitElm {
     }
 
     void calculateCurrent() {
-        double voltdiff = getNodeVoltage(0) - getNodeVoltage(1);
-        current = ind.calculateCurrent(voltdiff);
+        current = ind.calculateCurrent(getCoilVoltage());
     }
 
     public void doStep() {
-        double voltdiff = getNodeVoltage(0) - getNodeVoltage(1);
-        ind.doStep(voltdiff);
+        ind.doStep(getCoilVoltage());
     }
 
     public void getInfo(String[] arr) {
@@ -142,6 +183,13 @@ public class InductorElm extends CircuitElm {
         getBasicInfo(arr);
         arr[3] = "L = " + getUnitText(inductance, "H");
         arr[4] = "P = " + getUnitText(getPower(), "W");
+        int i = 5;
+        if (seriesResistance > 0)
+            arr[i++] = "Rs = " + getUnitText(seriesResistance, "Ohm");
+        if (saturationCurrent > 0) {
+            arr[i++] = "Isat = " + getCurrentText(saturationCurrent);
+            arr[i++] = "L(I) = " + getUnitText(ind.getPresentInductance(), "H");
+        }
     }
 
     public EditInfo getEditInfo(int n) {
@@ -155,6 +203,10 @@ public class InductorElm extends CircuitElm {
         }
         if (n == 2)
             return new EditInfo("Initial Current (on Reset) (A)", initialCurrent, -1, -1, "A");
+        if (n == 3)
+            return new EditInfo("Saturation Current (A) (0 = none)", saturationCurrent, 0, 0, "A");
+        if (n == 4)
+            return new EditInfo("Series Resistance", seriesResistance, 0, 0, "Ω");
         return null;
     }
 
@@ -169,7 +221,11 @@ public class InductorElm extends CircuitElm {
         }
         if (n == 2)
             initialCurrent = ei.value;
-        ind.setup(inductance, current, flags);
+        if (n == 3 && ei.value >= 0)
+            saturationCurrent = ei.value;
+        if (n == 4 && ei.value >= 0)
+            setSeriesResistance(ei.value);
+        setupCoil();
     }
 
     public int getShortcut() {
@@ -182,7 +238,7 @@ public class InductorElm extends CircuitElm {
 
     void setInductance(double l) {
         inductance = l;
-        ind.setup(inductance, current, flags);
+        setupCoil();
     }
 
     @Override
@@ -198,6 +254,12 @@ public class InductorElm extends CircuitElm {
         if (initialCurrent != 0) {
             props.put("initial_current", getJsonUnitText(initialCurrent, "A"));
         }
+        if (saturationCurrent > 0) {
+            props.put("saturation_current", getJsonUnitText(saturationCurrent, "A"));
+        }
+        if (seriesResistance > 0) {
+            props.put("series_resistance", getJsonUnitText(seriesResistance, "Ohm"));
+        }
         if (!ind.isTrapezoidal()) {
             props.put("back_euler", true);
         }
@@ -209,6 +271,8 @@ public class InductorElm extends CircuitElm {
     public java.util.Map<String, Object> getJsonConditionalProperties() {
         java.util.Map<String, Object> props = super.getJsonConditionalProperties();
         props.put("initial_current", getJsonUnitText(0, "A"));
+        props.put("saturation_current", getJsonUnitText(0, "A"));
+        props.put("series_resistance", getJsonUnitText(0, "Ohm"));
         props.put("back_euler", false);
         return props;
     }
@@ -218,8 +282,10 @@ public class InductorElm extends CircuitElm {
         super.applyJsonProperties(properties);
         inductance = getJsonDouble(properties, "inductance", 1e-3);
         initialCurrent = getJsonDouble(properties, "initial_current", 0);
+        saturationCurrent = SaturableCore.readLimit(getJsonDouble(properties, "saturation_current", 0));
+        setSeriesResistance(getJsonDouble(properties, "series_resistance", 0));
         applyJsonFlagProperty(properties, "back_euler", Inductor.FLAG_BACK_EULER);
-        ind.setup(inductance, current, flags);
+        setupCoil();
     }
 
     @Override
@@ -244,7 +310,8 @@ public class InductorElm extends CircuitElm {
             current = getJsonDouble(state, "current", initialCurrent);
             ind.resetTo(current);
             // the pins of the state have the voltage, also in a file without the list
-            coilMemory.applyJsonState(state, new double[] { getNodeVoltage(0) - getNodeVoltage(1) });
+            coilMemory.applyJsonState(state, new double[] {
+                    getNodeVoltage(0) - getNodeVoltage(1) - current * seriesResistance });
         }
     }
 }

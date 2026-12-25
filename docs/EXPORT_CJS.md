@@ -414,6 +414,8 @@ B --|                     |-- B
 }
 ```
 
+Необов'язкові властивості котушки: `initial_current`, `saturation_current` (струм, за якого індуктивність вдвічі менша), `series_resistance`, `back_euler`; їх записано лише тоді, коли вони відрізняються від нуля.
+
 ### 7. Джерело постійної напруги (DCVoltageSource)
 
 ```json
@@ -715,7 +717,7 @@ B --|                     |-- B
 
 ### 19. Трансформатор (Transformer)
 
-> Реалізація: властивості `inductance`, `ratio` (N2/N1), `coupling`, `primary_resistance`, `secondary_resistance`, `reverse_polarity`; піни `p1`, `s1`, `p2`, `s2` (див. примітку про версію 2.1 на початку документа). Приклад нижче — концепція.
+> Реалізація: властивості `inductance`, `ratio` (N2/N1), `coupling`, `primary_resistance`, `secondary_resistance`, `saturation_current` (струм намагнічування, за якого індуктивність осердя вдвічі менша; лише коли не 0), `reverse_polarity`; піни `p1`, `s1`, `p2`, `s2` (див. примітку про версію 2.1 на початку документа). Приклад нижче — концепція.
 
 ```json
 {

@@ -32,6 +32,8 @@ import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 public class TransformerElm extends CircuitElm {
     double inductance, ratio, couplingCoef;
     double primaryResistance, secondaryResistance;
+    /** [SP_EMG_02_05] the magnetizing current, seen from the primary, that halves the inductance of the core; 0: none */
+    private double saturationCurrent;
     Point ptEnds[], ptCoil[], ptCore[];
     double current[], curcount[];
     Point dots[];
@@ -95,6 +97,8 @@ public class TransformerElm extends CircuitElm {
             secondaryResistance = parseDouble(st.nextToken(), secondaryResistance);
         }
         coilMemory.read(st, 2);
+        if (hasMoreValues(st))
+            saturationCurrent = SaturableCore.readLimit(parseDouble(st.nextToken(), 0));
         noDiagonal = true;
         polarity = (hasFlag(FLAG_REVERSE)) ? -1 : 1;
     }
@@ -283,6 +287,11 @@ public class TransformerElm extends CircuitElm {
         String line = dumpValues(super.dump(), inductance, ratio, current[0], current[1], couplingCoef,
                 primaryResistance, secondaryResistance);
         double[] last = lastVoltages();
+        // the voltages of the windings hold their places before the value that older files do not have
+        if (saturationCurrent > 0) {
+            boolean known = isTrapezoidal() && CoilMemory.areKnown(last);
+            return dumpValues(line, known ? last[0] : 0, known ? last[1] : 0, saturationCurrent);
+        }
         return isTrapezoidal() && CoilMemory.areKnown(last) ? line + CoilMemory.dump(last) : line;
     }
 
@@ -539,25 +548,22 @@ public class TransformerElm extends CircuitElm {
             simulator.stampConductance(getNode(1), secInt, 1e8);
         }
 
+        if (isSaturable()) {
+            // the coefficients change with the current: doStep() stamps them
+            simulator.stampNonLinear(priInt);
+            simulator.stampNonLinear(secInt);
+            simulator.stampNonLinear(getNode(2));
+            simulator.stampNonLinear(getNode(3));
+            return;
+        }
         double l1 = inductance;
         double l2 = inductance * ratio * ratio;
-        double m = couplingCoef * Math.sqrt(l1 * l2);
-        // build inverted matrix
-        double deti = 1 / (l1 * l2 - m * m);
-        double ts = isTrapezoidal() ? simulator().timeStep / 2 : simulator().timeStep;
-        a1 = l2 * deti * ts; // we multiply dt/2 into a1..a4 here
-        a2 = -m * deti * ts;
-        a3 = -m * deti * ts;
-        a4 = l1 * deti * ts;
+        invertInductances(l1, l2, couplingCoef * Math.sqrt(l1 * l2));
         if (isDcAnalysis()) {
             a1 = a4 = 1 / Inductor.DC_RESISTANCE;
             a2 = a3 = 0;
         }
-
-        simulator.stampConductance(priInt, getNode(2), a1);
-        simulator.stampVCCurrentSource(priInt, getNode(2), secInt, getNode(3), a2);
-        simulator.stampVCCurrentSource(secInt, getNode(3), priInt, getNode(2), a3);
-        simulator.stampConductance(secInt, getNode(3), a4);
+        stampWindings();
         simulator.stampRightSide(getNode(0));
         simulator.stampRightSide(getNode(1));
         simulator.stampRightSide(getNode(2));
@@ -566,8 +572,113 @@ public class TransformerElm extends CircuitElm {
         simulator.stampRightSide(secInt);
     }
 
+    private void invertInductances(double l1, double l2, double m) {
+        double deti = 1 / (l1 * l2 - m * m);
+        double ts = isTrapezoidal() ? simulator().timeStep / 2 : simulator().timeStep;
+        a1 = l2 * deti * ts; // we multiply dt/2 into a1..a4 here
+        a2 = -m * deti * ts;
+        a3 = -m * deti * ts;
+        a4 = l1 * deti * ts;
+    }
+
+    private void stampWindings() {
+        CircuitSimulator simulator = simulator();
+        int priInt = getNode(4);
+        int secInt = getNode(5);
+        simulator.stampConductance(priInt, getNode(2), a1);
+        simulator.stampVCCurrentSource(priInt, getNode(2), secInt, getNode(3), a2);
+        simulator.stampVCCurrentSource(secInt, getNode(3), priInt, getNode(2), a3);
+        simulator.stampConductance(secInt, getNode(3), a4);
+    }
+
+    @Override
+    public boolean nonLinear() {
+        return saturationCurrent > 0;
+    }
+
+    private boolean isSaturable() {
+        return saturationCurrent > 0 && !isDcAnalysis();
+    }
+
+    // [SP_EMG_02_05] A saturable core. The leakage flux of each winding is in air and stays linear; the core carries
+    // the magnetizing current im = i1 + r i2, in which the current of a load mostly cancels out:
+    //   flux1 = Lk i1 + F(im),  flux2 = r^2 Lk i2 + r F(im),  Lk = (1 - k) L,  F(im) = k L im while im is small
+    // Added up, they give the one equation of a step: Lk im + 2 F(im) = flux1 + flux2 / r.
+    private SaturableCore core;
+    private double leakage, turns;
+    // the fluxes at the start of a step with what the voltages from before it add, and the last iteration
+    private double startFlux1, startFlux2, fluxPerVolt;
+    // whether the last step was one of the core: the analysis after an operating point sets voltages before the next one
+    private boolean coreStep;
+    private double lastVoltage1, lastVoltage2;
+    private final double[] lastCurrents = new double[2];
+
+    private void startSaturable(double voltdiff1, double voltdiff2) {
+        core = makeCore();
+        leakage = (1 - couplingCoef) * inductance;
+        turns = Math.abs(ratio);
+        fluxPerVolt = isTrapezoidal() ? simulator().timeStep / 2 : simulator().timeStep;
+        double coreFlux = core.flux(getMagnetizingCurrent(current));
+        startFlux1 = leakage * current[0] + coreFlux;
+        startFlux2 = turns * (turns * leakage * current[1] + coreFlux);
+        if (isTrapezoidal()) {
+            startFlux1 += fluxPerVolt * voltdiff1;
+            startFlux2 += fluxPerVolt * voltdiff2;
+        }
+        setPoint(voltdiff1, voltdiff2);
+    }
+
+    private SaturableCore makeCore() {
+        return new SaturableCore(couplingCoef * inductance, saturationCurrent, 0);
+    }
+
+    private double getMagnetizingCurrent(double[] currents) {
+        return currents[0] + Math.abs(ratio) * currents[1];
+    }
+
+    private void findCurrents(double voltdiff1, double voltdiff2, double[] out) {
+        double flux1 = startFlux1 + fluxPerVolt * voltdiff1;
+        double flux2 = (startFlux2 + fluxPerVolt * voltdiff2) / turns;
+        double coreFlux = core.flux(core.solve(leakage, 2, flux1 + flux2));
+        out[0] = (flux1 - coreFlux) / leakage;
+        out[1] = (flux2 - coreFlux) / (leakage * turns);
+    }
+
+    /** The currents at these voltages, and how they change with a volt (a1 .. a4). */
+    private void setPoint(double voltdiff1, double voltdiff2) {
+        lastVoltage1 = voltdiff1;
+        lastVoltage2 = voltdiff2;
+        findCurrents(voltdiff1, voltdiff2, lastCurrents);
+        double magnetizing = core.inductance(getMagnetizingCurrent(lastCurrents));
+        double l1 = leakage + magnetizing;
+        invertInductances(l1, l1 * turns * turns, magnetizing * turns);
+    }
+
+    private void doSaturableStep() {
+        CircuitSimulator simulator = simulator();
+        double voltdiff1 = getNodeVoltage(4) - getNodeVoltage(2);
+        double voltdiff2 = getNodeVoltage(5) - getNodeVoltage(3);
+        double d1 = voltdiff1 - lastVoltage1, d2 = voltdiff2 - lastVoltage2;
+        double expected1 = lastCurrents[0] + a1 * d1 + a2 * d2;
+        double expected2 = lastCurrents[1] + a3 * d1 + a4 * d2;
+        setPoint(voltdiff1, voltdiff2);
+        double off = Math.abs(expected1 - lastCurrents[0]) + turns * Math.abs(expected2 - lastCurrents[1]);
+        if (off > SaturableCore.TOLERANCE * (saturationCurrent + Math.abs(lastCurrents[0])
+                + turns * Math.abs(lastCurrents[1])))
+            simulator.converged = false;
+        stampWindings();
+        simulator.stampCurrentSource(getNode(4), getNode(2), lastCurrents[0] - a1 * voltdiff1 - a2 * voltdiff2);
+        simulator.stampCurrentSource(getNode(5), getNode(3), lastCurrents[1] - a3 * voltdiff1 - a4 * voltdiff2);
+    }
+
     public void startIteration() {
         coilMemory.startStep(current);
+        coreStep = isSaturable();
+        if (coreStep) {
+            double[] last = lastVoltages();
+            startSaturable(last[0], last[1]);
+            return;
+        }
         if (isDcAnalysis()) {
             curSourceValue1 = curSourceValue2 = 0;
         } else if (isTrapezoidal()) {
@@ -584,6 +695,10 @@ public class TransformerElm extends CircuitElm {
     double curSourceValue1, curSourceValue2;
 
     public void doStep() {
+        if (isSaturable()) {
+            doSaturableStep();
+            return;
+        }
         CircuitSimulator simulator = simulator();
         simulator.stampCurrentSource(getNode(4), getNode(2), curSourceValue1);
         simulator.stampCurrentSource(getNode(5), getNode(3), curSourceValue2);
@@ -594,6 +709,10 @@ public class TransformerElm extends CircuitElm {
             return;
         double voltdiff1 = getNodeVoltage(4) - getNodeVoltage(2);
         double voltdiff2 = getNodeVoltage(5) - getNodeVoltage(3);
+        if (coreStep) {
+            findCurrents(voltdiff1, voltdiff2, current);
+            return;
+        }
         current[0] = voltdiff1 * a1 + voltdiff2 * a2 + curSourceValue1;
         current[1] = voltdiff1 * a3 + voltdiff2 * a4 + curSourceValue2;
     }
@@ -613,6 +732,12 @@ public class TransformerElm extends CircuitElm {
         arr[4] = "Vd2 = " + getVoltageText(getNodeVoltage(1) - getNodeVoltage(3));
         arr[5] = "I1 = " + getCurrentText(current[0]);
         arr[6] = "I2 = " + getCurrentText(current[1]);
+        if (saturationCurrent > 0) {
+            double magnetizing = getMagnetizingCurrent(current);
+            double present = makeCore().inductance(magnetizing);
+            arr[7] = "Im = " + getCurrentText(magnetizing) + ", Isat = " + getCurrentText(saturationCurrent);
+            arr[8] = "L(Im) = " + getUnitText((1 - couplingCoef) * inductance + present, "H");
+        }
     }
 
     public boolean getConnection(int n1, int n2) {
@@ -646,6 +771,8 @@ public class TransformerElm extends CircuitElm {
                     polarity == -1);
             return ei;
         }
+        if (n == 7)
+            return new EditInfo("Saturation Current (A) (0 = none)", saturationCurrent, 0, 0, "A");
         return null;
     }
 
@@ -674,6 +801,8 @@ public class TransformerElm extends CircuitElm {
                 flags &= ~FLAG_REVERSE;
             setPoints();
         }
+        if (n == 7 && ei.value >= 0)
+            saturationCurrent = ei.value;
     }
 
     @Override
@@ -689,6 +818,10 @@ public class TransformerElm extends CircuitElm {
             case "secondary_resistance":
                 if (value < 0) return false;
                 secondaryResistance = value;
+                return true;
+            case "saturation_current":
+                if (value < 0) return false;
+                saturationCurrent = value;
                 return true;
             case "coupling":
                 if (value <= 0 || value >= 1) return false;
@@ -742,6 +875,9 @@ public class TransformerElm extends CircuitElm {
         props.put("coupling", couplingCoef);
         props.put("primary_resistance", getJsonUnitText(primaryResistance, "Ohm"));
         props.put("secondary_resistance", getJsonUnitText(secondaryResistance, "Ohm"));
+        if (saturationCurrent > 0) {
+            props.put("saturation_current", getJsonUnitText(saturationCurrent, "A"));
+        }
         if (polarity == -1) {
             props.put("reverse_polarity", true);
         }
@@ -768,6 +904,7 @@ public class TransformerElm extends CircuitElm {
     @Override
     public java.util.Map<String, Object> getJsonConditionalProperties() {
         java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("saturation_current", getJsonUnitText(0, "A"));
         props.put("reverse_polarity", false);
         props.put("vertical", false);
         props.put("flip", false);
@@ -857,6 +994,8 @@ public class TransformerElm extends CircuitElm {
         secondaryResistance = getJsonDouble(props, "secondary_resistance", 0.1);
         if (primaryResistance < 0) primaryResistance = 0.1;
         if (secondaryResistance < 0) secondaryResistance = 0.1;
+
+        saturationCurrent = SaturableCore.readLimit(getJsonDouble(props, "saturation_current", 0));
 
         // Parse polarity
         if (getJsonBoolean(props, "reverse_polarity", false)) {
