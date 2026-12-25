@@ -1086,10 +1086,13 @@ h <type> <item1> <item2>
 
 ### Adjustable Element
 ```
-38 [parameters...]
+38 <element> F<flags> <edit item> <min> <max> <shared> <label> [<step>]
 ```
 - `38`: Defines an adjustable value (slider) using `adjustableManager.addAdjustable()`.
-- `parameters...`: Parameters for the adjustable element, such as its name, value, and linkage to a circuit element.
+- `element`: number of the element in the file, from 0; `edit item`: number of the value in its edit dialog.
+- `flags`: 1 = the field `shared` is present (always written), 2 = logarithmic scale; the whole field may be missing in old files.
+- `shared`: number of the slider this value shares, or -1.
+- `step`: size of a step of the value, counted from `min`; written only when it is set.
 
 ### Custom Composite Model
 ```

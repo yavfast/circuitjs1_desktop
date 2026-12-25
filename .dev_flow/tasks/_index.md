@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [slider-options](task_20261225_215000_slider-options.md) | review | done | main | 2026-12-25 |
 | [net-highlight](task_20261225_214222_net-highlight.md) | review | done | main | 2026-12-25 |
 | [rotate-mirror](task_20261225_213302_rotate-mirror.md) | review | done | main | 2026-12-25 |
 | [scope-export](task_20261225_205853_scope-export.md) | review | done | main | 2026-12-25 |

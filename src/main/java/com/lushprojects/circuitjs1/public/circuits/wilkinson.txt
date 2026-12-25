@@ -28,4 +28,4 @@ x 236 75 420 78 4 16 quarter\swave,\s70.7\sohms
 o 19 32 0 x41002 5 0.1 0 1 0 load\s1
 o 21 32 0 x41002 5 0.1 1 1 0 load\s2
 o 18 32 0 x41002 5 0.1 2 1 0 across\s100\sohm\sresistor
-38 21 F1 0 5 500 -1 Load\s2\sResistance
+38 21 F3 0 5 500 -1 Load\s2\sResistance

@@ -29,4 +29,4 @@ x 505 125 561 128 4 16 pull-up
 x 20 320 60 323 4 16 input
 o 8 32 0 x41002 5 0.1 0 3 0 0 6 0 0 7 0 input\sand\slimits
 o 20 32 0 x41002 5 0.1 1 1 0 output
-38 2 F1 0 1000 100000 -1 Window\sWidth
+38 2 F3 0 1000 100000 -1 Window\sWidth

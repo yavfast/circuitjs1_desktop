@@ -153,6 +153,12 @@ public class SliderDialog extends Dialog {
                 vp.insert(new Label(Locale.LS("Max Value")), idx++);
                 ei.maxBox = new TextBox();
                 vp.insert(ei.maxBox, idx++);
+                vp.insert(new Label(Locale.LS("Step (0 = any value)")), idx++);
+                ei.stepBox = new TextBox();
+                ei.stepBox.setText(EditDialog.unitString(ei, adj.step));
+                vp.insert(ei.stepBox, idx++);
+                ei.logBox = new Checkbox(Locale.LS("Logarithmic Scale"), adj.logarithmic);
+                vp.insert(ei.logBox, idx++);
                 if (adj.sharedSlider == null) {
                     // select label if this is a new slider
                     vp.insert(new Label(Locale.LS("Label")), idx++);
@@ -190,11 +196,24 @@ public class SliderDialog extends Dialog {
                     adj.label.setText(adj.sliderText);
                 Double min = readLimit(ei, ei.minBox, adj.minValue, problems);
                 Double max = readLimit(ei, ei.maxBox, adj.maxValue, problems);
-                if (min != null && max != null) {
-                    adj.minValue = min;
-                    adj.maxValue = max;
-                    adj.setSliderValue(ei.value);
+                Double step = readLimit(ei, ei.stepBox, adj.step, problems);
+                if (min == null || max == null || step == null) {
+                    continue;
                 }
+                if (step < 0 || step > Math.abs(max - min)) {
+                    problems.add(ei.getPlainName() + ": \u201c" + ei.stepBox.getText() + "\u201d "
+                            + Locale.LS("is not a step between these limits"));
+                    continue;
+                }
+                if (ei.logBox.getState() && !Adjustable.canBeLogarithmic(min, max)) {
+                    problems.add(ei.getPlainName() + ": " + Locale.LS("a logarithmic scale needs limits above zero"));
+                    continue;
+                }
+                adj.minValue = min;
+                adj.maxValue = max;
+                adj.setStep(step);
+                adj.logarithmic = ei.logBox.getState();
+                adj.setSliderValue(ei.value);
             } catch (Exception e) {
                 CirSim.console(e.toString());
             }
@@ -202,7 +221,7 @@ public class SliderDialog extends Dialog {
         return showProblems(problems);
     }
 
-    /** The limit in the box, the present one when nobody touched it, or null when it is not a number. */
+    /** The limit or the step in the box, the present one when nobody touched it, or null when it is not a number. */
     private static Double readLimit(EditInfo ei, TextBox box, double present, List<String> problems) {
         String text = box.getText();
         if (text.equals(EditDialog.unitString(ei, present))) {

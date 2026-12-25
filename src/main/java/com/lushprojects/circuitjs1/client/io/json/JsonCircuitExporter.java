@@ -543,6 +543,14 @@ public class JsonCircuitExporter implements CircuitExporter {
                 adjObj.put("min_value", new JSONNumber(adj.minValue));
                 adjObj.put("max_value", new JSONNumber(adj.maxValue));
                 
+                // Scale and steps
+                if (adj.logarithmic) {
+                    adjObj.put("logarithmic", JSONBoolean.getInstance(true));
+                }
+                if (adj.step > 0) {
+                    adjObj.put("step", new JSONNumber(adj.step));
+                }
+
                 // Current value
                 adjObj.put("current_value", new JSONNumber(adj.getSliderValue()));
                 

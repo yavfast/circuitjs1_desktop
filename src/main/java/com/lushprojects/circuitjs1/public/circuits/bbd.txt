@@ -227,5 +227,5 @@ g 624 976 624 992 0 0
 207 624 912 576 912 4 out
 x 656 877 686 880 4 16 filter
 o 0 32 0 x41002 8.656628067803524 0.1 0 2 1 1 225 0 input\sand\sdelayed\soutput
-38 199 F1 3 4000 40000 -1 Clock\sFrequency
-38 201 F1 3 4000 40000 0 Clock\sFrequency
+38 199 F3 3 4000 40000 -1 Clock\sFrequency
+38 201 F3 3 4000 40000 0 Clock\sFrequency

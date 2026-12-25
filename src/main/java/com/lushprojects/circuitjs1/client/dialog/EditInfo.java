@@ -59,7 +59,8 @@ public class EditInfo {
     int shownChoice;
 
     // for slider dialog
-    public TextBox minBox, maxBox, labelBox;
+    public TextBox minBox, maxBox, labelBox, stepBox;
+    public Checkbox logBox;
 
     public EditInfo(String n, double val, double mn, double mx) {
         this(n, val, mn, mx, null);

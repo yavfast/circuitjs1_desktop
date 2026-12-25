@@ -37,4 +37,4 @@ o 28 64 3 x410c2 1.6 20 0 2 0 0 28 0 output\svoltage\svs\scurrent
 o 28 64 0 x41002 10 0.1 1 1 0 output\svoltage
 o 28 64 3 x41001 5 1.6 1 1 0 output\scurrent
 o 2 64 7 x41002 5 0.1 2 1 0 10 pass\stransistor\spower
-38 28 F1 0 0.1 100 -1 Load\sResistance
+38 28 F3 0 0.1 100 -1 Load\sResistance

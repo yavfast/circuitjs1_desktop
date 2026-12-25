@@ -72,6 +72,8 @@ public class AdjustableManager extends BaseCirSimDelegate {
                 adjustables.remove(i--);
             }
         }
+        // built-in sliders were added after the ones that share
+        reorderAdjustables();
         createControlRows();
     }
 

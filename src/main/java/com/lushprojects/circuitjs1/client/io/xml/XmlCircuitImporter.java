@@ -20,6 +20,7 @@
 package com.lushprojects.circuitjs1.client.io.xml;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,7 @@ import com.google.gwt.xml.client.Node;
 import com.google.gwt.xml.client.NodeList;
 import com.google.gwt.xml.client.XMLParser;
 import com.lushprojects.circuitjs1.client.Adjustable;
+import com.lushprojects.circuitjs1.client.AdjustableManager;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CustomCompositeModel;
@@ -172,6 +174,7 @@ public class XmlCircuitImporter implements CircuitImporter {
                     return;
                 }
                 addSliders(circuit.getSliders(), doc, sliderProblems);
+                linkPots(circuit.getLinkedPots(), doc.adjustableManager, doc.simulator.elmList);
             }
         }.importCircuit(circuit.getText(), document, flags, report);
 
@@ -242,10 +245,28 @@ public class XmlCircuitImporter implements CircuitImporter {
             }
             int before = document.adjustableManager.adjustables.size();
             int shared = slider.shared >= 0 && slider.shared < added.size() ? added.get(slider.shared) : -1;
-            document.adjustableManager.addAdjustable(new StringTokenizer(slider.element + " F" + (shared < 0 ? 0 : Adjustable.FLAG_SHARED)
+            // there the values that share a slider go by its steps
+            String step = shared < 0 ? slider.step : sliders.get(slider.shared).step;
+            document.adjustableManager.addAdjustable(new StringTokenizer(slider.element + " F"
+                    + ((shared < 0 ? 0 : Adjustable.FLAG_SHARED) | (slider.logarithmic ? Adjustable.FLAG_LOG : 0))
                     + " " + item + " " + slider.min + " " + slider.max + (shared < 0 ? "" : " " + shared) + " "
-                    + CustomLogicModel.escape(slider.text), " "));
+                    + CustomLogicModel.escape(slider.text) + " " + step, " "));
             added.add(document.adjustableManager.adjustables.size() > before ? before : -1);
+        }
+    }
+
+    /** Potentiometers of one group turn together: the first one has the slider, the others share it. */
+    private static void linkPots(Collection<List<Integer>> groups, AdjustableManager manager, List<CircuitElm> elements) {
+        for (List<Integer> group : groups) {
+            Adjustable first = null;
+            for (int element : group) {
+                Adjustable adjustable = manager.ensureBuiltInSlider(elements.get(element), false);
+                if (first == null) {
+                    first = adjustable;
+                } else {
+                    adjustable.sharedSlider = first;
+                }
+            }
         }
     }
 

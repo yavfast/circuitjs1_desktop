@@ -75,7 +75,7 @@ Root object shape (written by `JsonCircuitExporter`, accepted by `JsonCircuitImp
 | elements | yes | `{ "<element-id>": ElementEntry, ... }` — key = the element's registry ID `CircuitElm.getElementId()` ([SP_AGA_03_02](./agent-api.sp.md#SP_AGA_03_02)) |
 | nodes | optional | `{ "N1": { connections: ["<id>.<pin>", ...] }, ... }` for `(x,y)` where >=3 pins coincide |
 | scopes | optional | list of `{ display-flags, plot_mode, trigger?, history?, scales, manual_scale?, plots[] }` |
-| adjustables | optional | list of `{ element, edit_item, label, min_value, max_value, current_value, shared_slider? }` |
+| adjustables | optional | list of `{ element, edit_item, label, min_value, max_value, logarithmic?, step?, current_value, shared_slider? }` |
 | models | optional (2.2) | list of ModelSpec / ModelText entries ([SP_AGA_01_13](./agent-api.sp.md#SP_AGA_01_13)): the models the circuit uses ([SP_AGA_03_11](./agent-api.sp.md#SP_AGA_03_11) "Dependencies"), dependencies first, written only when non-empty, no cap; `from` and `source` are invalid in a file ([SP_AGA_03_12](./agent-api.sp.md#SP_AGA_03_12)) |
 | state | conditional | emitted only when `includeState=true` |
 
@@ -184,7 +184,7 @@ Root `<cir>`: attributes `f ts ic cb pb vr mts` are the options of the `$` line;
 | any with `x="x1 y1 x2 y2"` (not a reserved tag) | element, `f` = flags | element line, by the row of `XmlElementTable` |
 | `rw` | routed wire, points `x,y;x,y;…` as contents | one `w` line per segment |
 | `o` | scope: `en` element, `sp` speed, `f` flags (decimal or `0x`), `p` position, `md` divisions, `x` label, trigger, `xy2x`/`xy2y` traces of the axes of a 2-D plot (default 0 and 1); children `p`: `v` value, `e` element, `sc` scale, `f` plot flags (hex), `ms`/`mp` manual scale and position | `o` line with per-plot flags and, when manual, per-plot scale |
-| `adj` | slider: `e`, `en` parameter name, `ei`, `mn`, `mx`, `st`, `ss` shared slider | `38` line |
+| `adj` | slider: `e`, `en` parameter name, `ei`, `mn`, `mx`, `st`, `ss` shared slider, `log` logarithmic, `stp` step | `38` line |
 | `h` | hint `t i1 i2` | `h` line |
 | `dm` `tm` `clm` | diode, transistor, logic model | `34`, `32`, `!` lines |
 | `mm` `rlm` | MOSFET/JFET and relay models | no line: their values go into the elements that name them |
@@ -387,6 +387,8 @@ Rules:
 - Ignored, `value_adjusted` (WARNING): an unknown or `warn` attribute that is not at its neutral value; a scope plot, slider or hint of a left-out element; a slider whose parameter this program does not have.
 - Element numbers of `en`, `e`, `i1`, `i2` count the element children of `<cir>` from 0; each is mapped to the number of its (first) text line. With `RC_RETAIN` scopes, sliders and hints are dropped, as a paste of text has none.
 - A 2-D plot draws the first trace along X and the second along Y here: the traces of `xy2x` and `xy2y` are written first, and the two scale fields of the line are the scales of those traces, whatever their units. When the trace of an axis is left out, the other traces are shown over time. Its brightness and colour channels (`xy2br`, `xy2r`, `xy2g`, `xy2b`) are ignored and named.
+- A slider that shares another one takes that one's step, as the values of one bar have one step there.
+- Potentiometers of one group (`li` of `pt`, not 0) become one shared slider, owned by the first of them; a paste, which takes no sliders, reports the link as ignored.
 - A slider's parameter is the edit field whose name equals `en`, first exactly, then without the part in brackets; the elements exist when the `38` line is read, so the index is looked up then.
 - A value stays one field: `+` is removed from exponents, line breaks and tabs in texts become spaces, a field takes one number, only the contents of a shift register or a sequence generator (`dt`) are a list. Limits against damaged files: 64 bits of a chip, 100 coils, 2,000,000 characters of a subcircuit's inner elements.
 - Names in expressions inside a subcircuit come with node numbers (`rn`, two per name). A voltage name that no voltmeter of the subcircuit has on these nodes becomes a label element of the model on the first node ([SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)).

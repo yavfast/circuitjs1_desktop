@@ -1052,6 +1052,15 @@ public class JsonCircuitImporter implements CircuitImporter {
                 adj.maxValue = maxValue.isNumber().doubleValue();
             }
 
+            JSONValue logarithmic = adjJson.get("logarithmic");
+            adj.logarithmic = logarithmic != null && logarithmic.isBoolean() != null
+                    && logarithmic.isBoolean().booleanValue();
+
+            JSONValue step = adjJson.get("step");
+            if (step != null && step.isNumber() != null) {
+                adj.setStep(step.isNumber().doubleValue());
+            }
+
             // current_value needs no separate restore: createSlider() positions the slider from
             // the element's own (already imported) property value.
 

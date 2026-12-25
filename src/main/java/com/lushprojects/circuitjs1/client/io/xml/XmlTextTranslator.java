@@ -20,6 +20,7 @@
 package com.lushprojects.circuitjs1.client.io.xml;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -63,8 +64,11 @@ public final class XmlTextTranslator {
         public final String text;
         /** Number of the slider this one shares, among all sliders of the XML, or -1. */
         public final int shared;
+        public final boolean logarithmic;
+        public final String step;
 
-        Slider(int element, String parameter, int parameterIndex, String min, String max, String text, int shared) {
+        Slider(int element, String parameter, int parameterIndex, String min, String max, String text, int shared,
+               boolean logarithmic, String step) {
             this.element = element;
             this.parameter = parameter;
             this.parameterIndex = parameterIndex;
@@ -72,6 +76,8 @@ public final class XmlTextTranslator {
             this.max = max;
             this.text = text;
             this.shared = shared;
+            this.logarithmic = logarithmic;
+            this.step = step;
         }
     }
 
@@ -80,6 +86,7 @@ public final class XmlTextTranslator {
         final List<String> lines = new ArrayList<>();
         final List<String> places = new ArrayList<>();
         final List<Slider> sliders = new ArrayList<>();
+        final Map<String, List<Integer>> linkedPots = new LinkedHashMap<>();
         final List<Problem> problems = new ArrayList<>();
 
         /** @return the circuit in the text format, without its sliders */
@@ -98,6 +105,11 @@ public final class XmlTextTranslator {
 
         public List<Slider> getSliders() {
             return sliders;
+        }
+
+        /** @return the numbers of the potentiometers that turn together, a list for each group */
+        public Collection<List<Integer>> getLinkedPots() {
+            return linkedPots.values();
         }
 
         public List<Problem> getProblems() {
@@ -200,7 +212,7 @@ public final class XmlTextTranslator {
         t.models(root);
         // before the elements: a scope element names elements that follow it
         t.numberElements(root);
-        t.elements(root);
+        t.elements(root, !paste);
         if (!paste) {
             t.references(root);
         }
@@ -524,7 +536,8 @@ public final class XmlTextTranslator {
         elementCount--;
     }
 
-    private void elements(XmlNode root) {
+    private void elements(XmlNode root, boolean linkPots) {
+        int index = -1;
         for (XmlNode node : root.children()) {
             if (!isElement(node)) {
                 if (!isReserved(node.tag())) {
@@ -532,10 +545,15 @@ public final class XmlTextTranslator {
                 }
                 continue;
             }
+            index++;
             ignored.clear();
             try {
                 for (String line : elementLines(node)) {
                     line(line, place(node));
+                }
+                if (linkPots && ignored.removeIf(option -> option.contains(XmlElementTable.LINKED_POTS))) {
+                    result.linkedPots.computeIfAbsent(node.attribute("li").trim(), k -> new ArrayList<>())
+                            .add(numbers.get(index));
                 }
                 reportIgnored(place(node));
             } catch (Unsupported e) {
@@ -1080,11 +1098,9 @@ public final class XmlTextTranslator {
             int element = mapped(node, "e", "-1");
             result.sliders.add(new Slider(element, string(node, "en", ""), Integer.parseInt(intValue(node, "ei", "0")),
                     number(node, "mn", "1"), number(node, "mx", "1000"), string(node, "st", ""),
-                    Integer.parseInt(intValue(node, "ss", "-1"))));
+                    Integer.parseInt(intValue(node, "ss", "-1")), isSet(node, "log"), number(node, "stp", "0")));
             if (element < 0) {
                 problem(false, "slider of an element that is left out", "slider '" + clip(string(node, "st", "")) + "'");
-            } else if (isSet(node, "log")) {
-                problem(false, "slider: the logarithmic scale is ignored", "slider '" + clip(string(node, "st", "")) + "'");
             }
         } else if (tag.equals("h")) {
             int first = mapped(node, "i1", "0");

@@ -111,6 +111,6 @@ x -63 850 -11 853 4 16 release
 x -178 783 -147 786 4 16 gate
 o 91 64 0 x41002 20 0.1 0 2 0 0 106 0 gate\sand\senvelope
 o 81 64 0 x41002 0.125 0.1 1 1 0 output
-38 95 F1 0 200 20000 -1 Attack
-38 97 F1 0 1000 100000 -1 Release
+38 95 F3 0 200 20000 -1 Attack
+38 97 F3 0 1000 100000 -1 Release
 38 87 F1 0 1 12000 -1 Resonance

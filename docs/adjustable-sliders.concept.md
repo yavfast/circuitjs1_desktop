@@ -3,7 +3,7 @@
 > **Code:** C_ADJ
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-25
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** C_LUW (root-widgets), [C_ELB](./element-base.concept.md), C_EIC (edit-info-contract, pending), C_IOF (io-framework)
@@ -25,7 +25,7 @@ Any `EditInfo` that returns `canCreateAdjustable() == true` automatically become
 ### 1.2. Design Constraints  {#C_ADJ_01_02}
 
 - **Document-scoped manager.** `AdjustableManager` lives on `CircuitDocument`; the `SlidersDialog` host panel is per-sim.
-- **Linear 0..100 mapping.** Slider integer range is fixed; value↔slider mapping is linear between `minValue/maxValue`.
+- **0..100 mapping.** Slider integer range is fixed; value↔slider mapping between `minValue/maxValue` is linear or, for values over several decades, logarithmic; the value may go by steps ([SP_ADJ_02_03](./adjustable-sliders.sp.md#SP_ADJ_02_03)).
 - **Sharing requires ordering.** Owners must appear in the dump before followers so undump can resolve `sharedSlider` indexes in one pass (`reorderAdjustables()` stable-partitions).
 - **Re-entrancy guard.** `settingValue` flag prevents `setSliderValue → slider.setValue → execute` loops.
 - **Built-in bindings are synthesized when missing and then persisted like any other.** A file without the `38` line gets the adjustable on load; dedup prevents multiplication. The element's own field (e.g. pot `position`) stays authoritative and is dumped with the element.
@@ -41,7 +41,8 @@ Adjustable extends BaseCirSimDelegate implements GWT Command
   double      minValue, maxValue
   String      sliderText
   Adjustable  sharedSlider                -- non-null => shares peer's widget
-  int         flags; FLAG_SHARED=1        -- serialized-only, diverges from runtime
+  boolean     logarithmic; double step    -- scale and steps, 0 = any value
+  int         flags; FLAG_SHARED=1, FLAG_LOG=2 -- serialized-only, diverges from runtime
   Scrollbar   slider                      -- Scrollbar.HORIZONTAL, range 0..100
   Label       label, valueLabel
   Button      editAdjustableButton, editElementButton
@@ -67,7 +68,7 @@ User drag on Scrollbar
   executeSlider():
     renderer().needsAnalysis()
     ei = elm.getEditInfo(editItem)
-    ei.value = getSliderValue()                  -- minValue + (max-min)*int/100
+    ei.value = getSliderValue()                  -- by limits, scale and step
     elm.setEditValue(editItem, ei)
     updateValueLabel()
     cirSim.repaint()
@@ -95,7 +96,7 @@ Circuit save:
 
 ### 3.1. Core Algorithm  {#C_ADJ_03_01}
 
-**Value mapping.** Forward: `intValue = (value - minValue) * 100 / (maxValue - minValue)`. Reverse: `value = minValue + (maxValue - minValue) * intValue / 100`. When `sharedSlider != null`, reads/writes delegate to peer.
+**Value mapping.** `minValue + (maxValue - minValue) * position / 100`, or `minValue * (maxValue / minValue) ^ (position / 100)` on the logarithmic scale; then rounded to a step. When `sharedSlider != null`, the position is the peer's and the limits, scale and step are the value's own.
 
 **Dedup key.** `(elmIndex, editItem, sharedIndex)`. Also drops adjustables with null elm or elm no longer in `simulator().elmList`.
 
@@ -105,7 +106,7 @@ Circuit save:
 
 ### 3.2. Edge Cases  {#C_ADJ_03_02}
 
-- Hardcoded `F1` flags in dump (Adjustable.java:250) regardless of actual flags; the `-1` sentinel sharedIndex works because flags=1 unconditionally triggers the sharedIndex parse branch.
+- The dump always sets bit 0 of the flags, shared or not; the `-1` sentinel sharedIndex works because flags=1 unconditionally triggers the sharedIndex parse branch.
 - `einfos[10]` array cap — elements with >10 edit items would AIOOB inside `buildDialog`.
 - Exception-swallowing undump — malformed records produce partial Adjustables; null-elm ones get filtered by `addAdjustable`.
 - Shared-slider dropdown uses `break` on first `sharedSlider != null` — relies on owner-first ordering.

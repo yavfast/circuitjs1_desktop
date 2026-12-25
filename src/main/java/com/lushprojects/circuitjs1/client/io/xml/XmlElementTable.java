@@ -102,6 +102,9 @@ final class XmlElementTable {
         }
     }
 
+    /** An option of a potentiometer: it is kept as a shared slider, except in a paste. */
+    static final String LINKED_POTS = "link to other potentiometers";
+
     private static final Map<String, Row> ROWS = new HashMap<>();
     /** What elements this program does not have are called. */
     private static final Map<String, String> UNKNOWN = new HashMap<>();
@@ -239,7 +242,7 @@ final class XmlElementTable {
         add("tl", "TransLineElm", "171", "de=5e-9 im=75 wi=32 #0");
         add("m", "MemristorElm", "m", "ron=100 rof=16000 do=0 to=1e-8 mo=1e-14");
         add("cr", "CrystalElm", "412", "");
-        add("pt", "PotElm", "174", "ma=1000 po=0.5 %sl=Resistance").warn("li", "0", "link to other potentiometers");
+        add("pt", "PotElm", "174", "ma=1000 po=0.5 %sl=Resistance").warn("li", "0", LINKED_POTS);
         add("LDR", "LDRElm", "374", "ps=0.5 $st=Light");
         add("ThermistorNTC", "ThermistorNTCElm", "350", "r25=10000 r50=3605 mnt=-40 mxt=150 ps=0.34 $st=Temperature");
         add("Lamp", "LampElm", "181", "te=300 np=100 nv=120 wa=0.4 co=0.4");

@@ -38,5 +38,5 @@ x 624 228 654 231 4 16 load
 o 0 8 0 x41002 200 0.1 0 3 0 0 1 0 0 2 0 three\sphases
 o 30 8 0 x41002 400 0.1 1 1 0 output
 o 6 8 3 x41001 5 5 2 1 0 current\sin\sone\sdiode
-38 31 F1 0 0.000022 0.001 -1 Filter\sCapacitor
+38 31 F3 0 0.000022 0.001 -1 Filter\sCapacitor
 38 33 F1 0 100 1000 -1 Load

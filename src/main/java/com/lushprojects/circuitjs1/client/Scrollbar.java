@@ -75,6 +75,17 @@ public class Scrollbar extends Composite implements
     boolean enabled = true;
     Command command = null;
     CircuitElm attachedElm = null;
+    private Steps stepping = (position, direction) -> position + direction;
+
+    /** Tells where an arrow or a notch of the wheel moves the thumb. */
+    interface Steps {
+        /** @param direction 1 or -1 */
+        int next(int position, int direction);
+    }
+
+    void setSteps(Steps steps) {
+        stepping = steps;
+    }
 
     public Scrollbar(BaseCirSim cirSim, int orientation, int value, int visible, int minimum, int maximum) {
         this.cirSim = cirSim;
@@ -193,11 +204,11 @@ public class Scrollbar extends Composite implements
         if (enabled) {
             if (x < HMARGIN + SCROLLHEIGHT) {
                 if (val > min)
-                    val--;
+                    val = stepping.next(val, -1);
             } else {
                 if (x > 150 - HMARGIN - SCROLLHEIGHT) {
                     if (val < max)
-                        val++;
+                        val = stepping.next(val, 1);
                 } else {
                     val = calcValueFromPos(x);
                     dragging = true;
@@ -281,7 +292,11 @@ public class Scrollbar extends Composite implements
         int whole = (int) (wheelRest + Math.copySign(1e-9, wheelRest));
         if (whole != 0) {
             wheelRest -= whole;
-            setValue(val + whole);
+            int position = val;
+            for (int i = 0; i < Math.abs(whole) && position >= min && position <= max; i++) {
+                position = stepping.next(position, whole > 0 ? 1 : -1);
+            }
+            setValue(position);
         }
     }
 

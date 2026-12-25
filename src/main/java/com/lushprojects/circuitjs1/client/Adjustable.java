@@ -27,10 +27,19 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
     int flags;
     public String sliderText = "";
 
+    /** The slider moves over the logarithm of the value; needs both limits above zero, else it is linear. */
+    public boolean logarithmic;
+    /** The value goes by steps of this size, counted from minValue; 0 = any value. */
+    public double step;
+
     // null if this Adjustable has its own slider, non-null if it's sharing another one.
     public Adjustable sharedSlider;
 
     public static final int FLAG_SHARED = 1;
+    public static final int FLAG_LOG = 2;
+
+    /** Of more steps than this a rounded value would not differ from the value itself. */
+    private static final double MAX_STEPS = 1e9;
 
     // index of value in getEditInfo() list that this slider controls
     int editItem;
@@ -44,6 +53,8 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
     Button editAdjustableButton, editElementButton;
     Widget row;
     boolean settingValue;
+    /** The value is the one of the thumb's position, not one set elsewhere. */
+    private boolean movedByUser;
 
     public Adjustable(CirSim cirSim, CircuitElm ce, int item) {
         super(cirSim);
@@ -82,6 +93,10 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
                 sharedSlider = ano == -1 ? null : getActiveDocument().adjustableManager.adjustables.get(ano);
             }
             sliderText = CustomLogicModel.unescape(st.nextToken());
+            logarithmic = (flags & FLAG_LOG) != 0;
+            if (st.hasMoreTokens()) {
+                setStep(Double.parseDouble(st.nextToken()));
+            }
         } catch (Exception ex) {
             CirSim.console("Adjustable: incomplete slider line for element " + e + ": " + ex);
         }
@@ -118,6 +133,8 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
         valueLabel.addStyleName("topSpace");
         int intValue = toSliderPosition(value);
         slider = new Scrollbar(cirSim, Scrollbar.HORIZONTAL, intValue, 1, 0, 100, this, elm);
+        slider.setSteps(this::nextPosition);
+        movedByUser = false;
 
         editAdjustableButton = new Button("\u2699"); // Gear icon
         editAdjustableButton.addClickHandler(new ClickHandler() {
@@ -162,15 +179,20 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
     }
 
     public void setSliderValue(double value) {
+        setPosition(toSliderPosition(value));
+    }
+
+    // a shared slider shows the place of the value between the limits of this adjustable, not of its owner
+    private void setPosition(int position) {
         if (sharedSlider != null) {
-            sharedSlider.setSliderValue(value);
+            sharedSlider.setPosition(position);
             return;
         }
         if (slider == null)
             return;
-        int intValue = toSliderPosition(value);
         settingValue = true; // don't recursively set value again in execute()
-        slider.setValue(intValue);
+        slider.setValue(position);
+        movedByUser = false;
         updateValueLabel();
         settingValue = false;
     }
@@ -181,6 +203,7 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
         }
         // [SP_AGA_04_02] a user slider change of a document an agent run owns ends the run first
         getActiveDocument().cancelAgentRun();
+        movedByUser = true;
         barStep.run(circuitEditor(), slider, () -> {
             ArrayList<Adjustable> adjustables = getActiveDocument().adjustableManager.adjustables;
             for (int i = 0; i != adjustables.size(); i++) {
@@ -232,7 +255,69 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
         Scrollbar source = sharedSlider == null ? slider : sharedSlider.slider;
         if (source == null)
             return minValue;
-        return minValue + (maxValue - minValue) * source.getValue() / 100;
+        return valueAt(source.getValue());
+    }
+
+    /** Whether a slider between these limits can be logarithmic. */
+    public static boolean canBeLogarithmic(double min, double max) {
+        return min > 0 && max > 0;
+    }
+
+    private boolean isLogarithmic() {
+        return logarithmic && canBeLogarithmic(minValue, maxValue);
+    }
+
+    /** Takes the size of the steps; what is no size means any value. */
+    public void setStep(double size) {
+        step = size > 0 && !Double.isInfinite(size) ? size : 0;
+    }
+
+    /** The value of a slider position (0..100). */
+    private double valueAt(int position) {
+        double value;
+        if (isLogarithmic() && position > 0 && position < 100) {
+            value = minValue * Math.exp(Math.log(maxValue / minValue) * position / 100);
+        } else {
+            value = minValue + (maxValue - minValue) * position / 100;
+        }
+        if (step == 0 || Math.abs(maxValue - minValue) / step > MAX_STEPS) {
+            return value;
+        }
+        // the last step that fits ends the range when the limits are not a whole number of steps apart
+        double last = Math.floor(Math.abs(maxValue - minValue) / step + 1e-9);
+        double steps = Math.min(Math.round(Math.abs(value - minValue) / step), last);
+        return minValue + (maxValue < minValue ? -steps : steps) * step;
+    }
+
+    /** How far this slider goes in the given direction from one value to another; not above 0 = not at all. */
+    private double ahead(double from, double to, int direction) {
+        return (to - from) * (maxValue < minValue ? -direction : direction);
+    }
+
+    /**
+     * Where an arrow or the wheel moves the thumb: to the next position that changes a value of this
+     * slider, so that steps wider than a position do not stop it.
+     */
+    private int nextPosition(int position, int direction) {
+        ArrayList<Adjustable> driven = new ArrayList<>();
+        // a value that came from elsewhere may lie between two steps: the next step can be the one of this position
+        boolean between = !movedByUser;
+        for (Adjustable adj : getActiveDocument().adjustableManager.adjustables) {
+            if (adj == this || adj.sharedSlider == this) {
+                driven.add(adj);
+                between &= adj.step > 0;
+            }
+        }
+        for (int next = between ? position : position + direction; next >= 0 && next <= 100; next += direction) {
+            for (Adjustable adj : driven) {
+                EditInfo ei = between ? adj.elm.getEditInfo(adj.editItem) : null;
+                double from = ei == null ? adj.valueAt(position) : ei.value;
+                if (adj.ahead(from, adj.valueAt(next), direction) > adj.step * 1e-6) {
+                    return next;
+                }
+            }
+        }
+        return position;
     }
 
     // Slider position (0..100) for a value; a zero-width range (min == max) maps to 0.
@@ -240,8 +325,11 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
         double range = maxValue - minValue;
         if (range == 0 || Double.isNaN(range))
             return 0;
+        double position = isLogarithmic()
+                ? (value <= 0 ? 0 : Math.log(value / minValue) * 100 / Math.log(maxValue / minValue))
+                : (value - minValue) * 100 / range;
         // round, not truncate: truncation shows (and on the next touch applies) one step less
-        return (int) Math.round((value - minValue) * 100 / range);
+        return (int) Math.round(Math.max(0, Math.min(100, position)));
     }
 
     public void deleteSlider() {
@@ -287,8 +375,8 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
             ano = getActiveDocument().adjustableManager.adjustables.indexOf(sharedSlider);
         }
 
-        return simulator().locateElmForDump(elm) + " F1 " + editItem + " " + minValue + " " + maxValue + " " + ano + " " +
-                CustomLogicModel.escape(sliderText);
+        return simulator().locateElmForDump(elm) + " F" + (logarithmic ? FLAG_SHARED | FLAG_LOG : FLAG_SHARED) + " " + editItem + " " + minValue + " " + maxValue + " " + ano + " " +
+                CustomLogicModel.escape(sliderText) + (step > 0 ? " " + step : "");
     }
 
 }
