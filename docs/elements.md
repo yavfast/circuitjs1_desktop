@@ -390,6 +390,9 @@ This document provides a comprehensive list of all available circuit elements in
   - **Class:** `CCCSElm`
   - **Description:** Current-controlled current source
 
+- **Battery**
+  - **Class:** `BatteryElm`
+  - **Description:** Battery that discharges: its voltage follows the charge left
 - **Controlled Voltage Source**
   - **Class:** `ControlledVoltageElm`
   - **Description:** Two-terminal voltage source whose expression reads labeled nodes, voltmeters and ammeters by name

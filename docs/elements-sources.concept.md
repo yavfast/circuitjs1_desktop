@@ -118,6 +118,13 @@ resistance can be shorted or joined with another one, as a real one; an ideal on
 is shorted stays an error the user is told of, because the numbers would mean nothing
 ([SP_ESRC_02_08](./elements-sources.sp.md#SP_ESRC_02_08), [SP_ESRC_02_09](./elements-sources.sp.md#SP_ESRC_02_09)).
 
+**Battery:** a source with a memory: the charge that is left. It is no `VoltageElm`,
+because it has no waveform and its line in the file holds other values. Its voltage
+comes from a table by the charge, behind one resistance that acts at once and one that
+acts slowly. Voltages of real batteries are flat for most of the discharge and fall at
+its end, and it is this end a user looks for, so an empty battery goes on down to zero
+([SP_ESRC_02_10](./elements-sources.sp.md#SP_ESRC_02_10)).
+
 **Names in a subcircuit:** a model has no labels, only node numbers. Create
 Subcircuit therefore keeps the labels that an expression of the model names, as
 elements of the model; names inside never meet names outside.
@@ -167,3 +174,4 @@ path.
 |------|--------|
 | 2026-04-19 | Initial version |
 | 2026-12-25 | Two-terminal controlled sources, names in expressions (task_20261225_084800_two-terminal-sources) |
+| 2026-12-25 | Sources that are not ideal, battery (task_20261225_231254_battery) |

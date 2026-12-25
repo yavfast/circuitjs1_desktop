@@ -408,6 +408,7 @@ public class MenuManager extends BaseCirSimDelegate {
         inputMenuBar.addItem(getClassCheckItem("Add Ground", "GroundElm"));
         inputMenuBar.addItem(getClassCheckItem("Add Voltage Source (2-terminal)", "DCVoltageElm"));
         inputMenuBar.addItem(getClassCheckItem("Add A/C Voltage Source (2-terminal)", "ACVoltageElm"));
+        inputMenuBar.addItem(getClassCheckItem("Add Battery", "BatteryElm"));
         inputMenuBar.addItem(getClassCheckItem("Add Voltage Source (1-terminal)", "RailElm"));
         inputMenuBar.addItem(getClassCheckItem("Add A/C Voltage Source (1-terminal)", "ACRailElm"));
         inputMenuBar.addItem(getClassCheckItem("Add Square Wave Source (1-terminal)", "SquareRailElm"));

@@ -57,7 +57,7 @@ public class UnitParser {
         "F", "f", "farad", "farads",
         "H", "henry", "henries",
         "V", "v", "volt", "volts",
-        "A", "a", "amp", "amps", "ampere", "amperes",
+        "Ah", "A", "a", "amp", "amps", "ampere", "amperes",
         "W", "w", "watt", "watts",
         "Hz", "hz", "hertz",
         "s", "sec", "second", "seconds"

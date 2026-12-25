@@ -541,6 +541,18 @@ v <x> <y> <x2> <y2> <flags> <waveform> <frequency> <maxVoltage> <bias> <phaseShi
 - `dutyCycle`: Duty cycle for pulse waves (0-1)
 - `riseTime`, `internalResistance`: Duration of each edge of a square wave or a pulse in seconds, resistance in series with the source in Ohms (optional; both are written when one of them is not 0)
 
+### Battery (BatteryElm)
+```
+438 <x> <y> <x2> <y2> <flags> <chemistry> <capacity> <initialCharge> <cells> <r0> <r1> <c1> <charge> <slowDrop> [<percent>=<volts> ...]
+```
+- `chemistry`: 0=alkaline, 1=lithium-ion, 2=NiMH, 3=NiCd, 4=lead-acid, -1=custom
+- `capacity`: Capacity in Ah
+- `initialCharge`, `charge`: Charge after a reset and now, as a part of the capacity (1 = full; down to -0.1 for one that is drawn empty)
+- `cells`: Number of cells in series
+- `r0`, `r1`, `c1`: Of one cell: ohmic resistance and polarization resistance in Ohms, polarization capacitance in Farads
+- `slowDrop`: The present voltage across the polarization capacitance
+- `<percent>=<volts>`: Voltage of a cell by its charge, only with chemistry -1
+
 ### Inductor (InductorElm)
 ```
 l <x> <y> <x2> <y2> <flags> <inductance> <current> [<initialCurrent> [<voltage>]]

@@ -307,7 +307,9 @@ public class EditDialog extends Dialog {
         for (int i = 0; i != einfocount; i++) {
             EditInfo ei = einfos[i];
             if (ei.button != null || ei == changed || (ei.choice != null && ei.choice.getSelectedIndex() == ei.shownChoice)
-                    || (changed != null && !isSameRow(ei, elm.getEditInfo(ei.row))))
+                    || (changed != null && !isSameRow(ei, elm.getEditInfo(ei.row)))
+                    // the change may have brought new values: a number nobody touched must not put the old one back
+                    || (changed != null && ei.isNumber() && typed[i] == null))
                 skipped[i] = true;
             if (skipped[i])
                 continue;
@@ -335,12 +337,7 @@ public class EditDialog extends Dialog {
                 showValue(ei);
             }
 
-            // update slider if any
-            if (elm instanceof CircuitElm) {
-                Adjustable adj = cframe.getActiveDocument().adjustableManager.findAdjustable((CircuitElm) elm, ei.row);
-                if (adj != null)
-                    adj.setSliderValue(ei.value);
-            }
+            updateSlider(ei);
         }
         cframe.needAnalyze();
         return problems;
@@ -399,6 +396,18 @@ public class EditDialog extends Dialog {
 
             clearDialog();
             buildDialog();
+            for (i = 0; i != einfocount; i++) {
+                if (einfos[i].isNumber())
+                    updateSlider(einfos[i]);
+            }
+        }
+    }
+
+    private void updateSlider(EditInfo ei) {
+        if (elm instanceof CircuitElm) {
+            Adjustable adj = cframe.getActiveDocument().adjustableManager.findAdjustable((CircuitElm) elm, ei.row);
+            if (adj != null)
+                adj.setSliderValue(ei.value);
         }
     }
 

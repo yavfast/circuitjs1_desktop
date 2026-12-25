@@ -148,6 +148,8 @@ public final class XmlTextTranslator {
         }
     }
 
+    /** A number without its sign, as a pattern. */
+    private static final String DIGITS = "([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?";
     private static final int CHIP_WIDE_DISPLAY = 1 << 1;
     private static final int CHIP_FLIP_X = 1 << 10;
     private static final int CHIP_FLIP_XY = 1 << 12;
@@ -775,6 +777,19 @@ public final class XmlTextTranslator {
                 if (!isNeutral(node.attribute("riseTime"), "0") || !isNeutral(node.attribute("ir"), "0")) {
                     out.add(number(node, "riseTime", "0"));
                     out.add(number(node, "ir", "0"));
+                }
+                break;
+            case "Battery":
+                used.add("soc");
+                out.add(number(node, "soc", number(node, "isoc", "1")));
+                out.add("0");
+                if (intValue(node, "bt", "1").equals("-1") && !node.text().trim().isEmpty()) {
+                    for (String pair : node.text().trim().replaceAll("\\s*=\\s*", "=").split("\\s+")) {
+                        if (!pair.matches("[+-]?" + DIGITS + "=[+]?" + DIGITS)) {
+                            throw new Unsupported("Battery: \"" + clip(pair) + "\" is no point of the voltage table");
+                        }
+                        out.add(pair);
+                    }
                 }
                 break;
             case "i":

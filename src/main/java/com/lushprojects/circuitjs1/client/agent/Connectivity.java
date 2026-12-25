@@ -9,6 +9,7 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.DocumentScope;
 import com.lushprojects.circuitjs1.client.Point;
+import com.lushprojects.circuitjs1.client.element.BatteryElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.ControlledCurrentElm;
 import com.lushprojects.circuitjs1.client.element.CurrentElm;
@@ -380,7 +381,7 @@ final class Connectivity {
             } else if (elm instanceof RailElm) {
                 gotRail = true;
             }
-            if (elm instanceof VoltageElm) {
+            if (elm instanceof VoltageElm || elm instanceof BatteryElm) {
                 gotVoltage = true;
             }
             if (elm instanceof WireElm) {
@@ -405,7 +406,7 @@ final class Connectivity {
                 list.add(pa);
             }
         }
-        // setGroundNode: no ground, no rail, a voltage source -> its first post is ground
+        // setGroundNode: no ground, no rail, a voltage source or a battery -> its first post is ground
         boolean implicitGround = !gotGround && !gotRail && gotVoltage;
 
         // dangling_post: geometric — a post position no other element's post shares

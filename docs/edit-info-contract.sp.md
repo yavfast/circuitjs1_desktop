@@ -211,8 +211,10 @@ FOR i matching event source widget:
 cframe.needAnalyze()
 IF changed:
     IF !applied: apply the readable rows that are still the same ones (same kind; a checkbox: same label)
+                 # and that the user touched: the change may have brought new values into the others
     clearDialog()    # remove widgets above buttonBar
     buildDialog()    # full re-query from n=0
+    the slider of every number row takes the value of the element
 ```
 
 ### 02_04. EditDialog.parseUnits(String)  {#SP_EIC_02_04}
@@ -378,3 +380,4 @@ The scope properties dialog applies on closing and still ignores what it cannot 
 | 2026-12-24 | §02_02–02_04, new §02_07: numbers in every usual form (small `e`, decimal comma, unit); unreadable, refused and changed values are told and keep the dialog open; rows nobody touched give no message and an untouched list is not handed over; after a checkbox or list that changes the rows nothing goes to a row that was another one; "rms" by the waveform (`rmsFactor`). |
 | 2026-12-24 | §01: `unreadable`, how an element refuses a part of a text area. |
 | 2026-12-25 | New §02_08: a dialog edits the document it was opened in, also when another tab is visible (task_20261225_100000_dialog-tab-and-old-led). |
+| 2026-12-25 | §02_03: after a change that rebuilds the rows a number nobody touched is not written back (task_20261225_231254_battery) |

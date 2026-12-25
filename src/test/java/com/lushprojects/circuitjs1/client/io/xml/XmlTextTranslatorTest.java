@@ -204,6 +204,13 @@ class XmlTextTranslatorTest {
     }
 
     @Test
+    void battery() {
+        becomes("<Battery x=\"0 0 0 64\" f=\"3\" r0=\"0.15\" r1=\"0.25\" c1=\"1500\" cap=\"2.5\" isoc=\"0.9\" bt=\"0\" soc=\"0.5\"/>"
+                + "<Battery x=\"0 0 0 64\" f=\"0\" bt=\"-1\">0=3\n100 = 4.2\n</Battery><Battery x=\"0 0 0 64\" f=\"0\" bt=\"-1\"></Battery>",
+                "438 0 0 0 64 0 0 2.5 0.9 1 0.15 0.25 1500 0.5 0\n438 0 0 0 64 0 -1 2 1 1 .01 .02 2000 1 0 0=3 100=4.2\n438 0 0 0 64 0 -1 2 1 1 .01 .02 2000 1 0");
+    }
+
+    @Test
     void sourceParameters() {
         becomes("<v x=\"0 0 0 64\" wf=\"2\" maxv=\"5\" riseTime=\"1e-4\"/><R x=\"0 0 0 64\" maxv=\"5\" ir=\"0.5\"/>"
                 + "<i x=\"0 0 0 64\" cu=\"0.02\" mv=\"8\"/><i x=\"0 0 0 64\" cu=\"0.02\" mv=\"0\"/>",

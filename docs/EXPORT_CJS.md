@@ -1542,6 +1542,7 @@ Agent API ([agent-api.sp.md §02_05](./agent-api.sp.md#SP_AGA_02_05)) показ
 
 | Елемент | Змінні стану | Опис |
 |---------|--------------|------|
+| `Battery` | `charge`, `polarization_voltage` | Залишок заряду (частка ємності) і напруга на ємності поляризації |
 | `OpAmp` | `lastvd` | Остання різниця напруг на входах |
 | `VCVS`, `VCCS`, `CCVS`, `CCCS`, `ControlledVoltageSource`, `ControlledCurrentSource` | `last_step` | Лише коли вираз читає попередній крок: останній вихід, потім останні значення входів і величин, прочитаних за назвою |
 | `Lamp` | `temp`, `resistance` | Температура нитки, опір |

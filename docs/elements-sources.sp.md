@@ -33,6 +33,7 @@
 | ControlledSourceElm (base) | CircuitElm | 2 | — | — | — | exprString | ControlledSourceElm.java |
 | ControlledVoltageElm | ControlledSourceElm | 2 | 1 | — | 431 | expression of the voltage, `v(in)` | ControlledVoltageElm.java |
 | ControlledCurrentElm | ControlledSourceElm | 2 | 0 | — | 432 | expression of the current, `.001*v(in)` | ControlledCurrentElm.java |
+| BatteryElm | CircuitElm (not VoltageElm) | 2, 1 inner | 1 | — | 438 | chemistry, capacity, initial charge, cells, R0, R1, C1, voltage table | BatteryElm.java |
 
 Fixed structural contract from `VoltageElm`:
 - Posts: 2; Pin names: `{minus, plus}` (post 1 is driven `voltage` above post 0; [SP_AGA_DEC_06](./agent-api.sp.md#SP_AGA_DEC_06); JSON 2.0 `positive`/`negative` are import aliases for post 0/1). `CurrentElm`: `{in, out}` (current leaves at `out`); `OhmMeterElm`: `{com, probe}`; `RailElm` and subclasses: `{output}`.
@@ -136,6 +137,24 @@ Fixed structural contract from `VoltageElm`:
 - Such a source is never `broken`: without a current path its voltage stands at the limit. An inductor may take its current from it.
 - **Formats.** Text: a field at the end, only with a limit. JSON: `max_voltage`. Falstad's XML: `mv`.
 
+### 02_10. Battery  {#SP_ESRC_02_10}
+
+`BatteryElm`: a source whose voltage follows the charge that is left. Pins `minus`, `plus`; current out of `plus` discharges it.
+
+- **Circuit.** An ideal source of the open voltage from `minus` to an inner node, then R0 and, in series with it, R1 beside C1 up to `plus`. R0 acts at once, R1 with the time constant R1·C1. R1 beside C1 is one resistance and one source by backward Euler, so there is one inner node.
+- **Open voltage.** A table of points "charge in percent = voltage of a cell", straight lines between them, the first and the last voltage outside. A point outside 0–100 % is allowed, only the line to it counts; of two points for one charge the later one counts. Five kinds bring their table and their typical capacity, R0, R1 and C1: `alkaline`, `li_ion` (default), `nimh`, `nicd`, `lead_acid`. The kind `custom` has a table of its own.
+- **Cells in series.** The parameters are those of one cell. `n` cells give n times the voltage and the resistances, a capacitance of C1 / n, and the same capacity.
+- **Charge.** After each step `charge −= I·dt / (3600·capacity)`; a current into `plus` charges the battery, to 100 % at most. A battery is not harmed by anything, there is no message for a deep discharge or a charge above 100 %.
+- **A charge that moves far in one step** (small capacity, long step). The voltage at the start of the step would then make the charge run to and fro between two batteries for ever. So when the steepest part of the voltage curve changes the voltage by more than 1 % of R0 · I in a step (`fast`), the voltage is that of the end of the step and the element is non-linear: on one piece of the curve it is a straight line of the current, a resistance in the row of the source; the iteration goes from piece to piece until the end of the step lies on the one it was worked out with. Otherwise the element is linear and costs nothing.
+- **An empty one** loses its voltage: the open voltage falls in a straight line from that at 0 % to zero while one more tenth of the capacity is drawn (`charge` from 0 to −0.1), and stays zero. The text shows 0 %. Without this an empty battery would deliver power for ever.
+- **Reset** brings the initial charge back, R1 beside C1 at rest. A battery that has not been used (`charge` equal to the initial one) takes another initial charge at once. The operating point ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)) charges C1 and draws nothing.
+- **A short is no error:** R0 is at least 1 µΩ, and the ideal source never lies between the terminals.
+- **Ground.** In a circuit without a ground, a rail and a voltage source the `minus` of the first battery is the ground.
+- **Dialog.** Another kind brings its values into all rows; the number of the cells and the initial charge stay. The table is a text, one point a line; a part that is no point is told and the table stays.
+- **Shown** beside the plates: the open voltage and the charge in percent. A real battery takes hours to discharge and a time step is microseconds: to see it, choose a small capacity or a longer time step.
+- **Loading.** Fields a line does not have are the typical ones of the kind; a point of the table that cannot be read is left out, in Falstad's XML the battery is left out and named.
+- **Formats.** Text: `438 … chemistry capacity initialCharge cells r0 r1 c1 charge slowDrop [table]`, the kinds numbered 0–4 in the order above, −1 for `custom`, which alone writes its table (`0=3 50=3.5 100=4.2`). JSON type `Battery`; what is not named is what is typical for the kind; state `charge`, `polarization_voltage`. Falstad's XML `<Battery>`: one cell, his kinds have the same numbers.
+
 ## 03. Validation Rules  {#SP_ESRC_03}
 
 - `VoltageElm` dump-ctor wraps token parsing in try/catch; falls back
@@ -180,6 +199,9 @@ Waveform type editor-slot-1 change:
 | VoltageElm | 9 V, 1 Ω, load 8 Ω; shorted | 8 V, 1 A; 9 A without a stop |
 | RailElm | with resistance, on another rail or on ground | a current, no message; an ideal one is named as before |
 | CurrentElm | 10 mA, limit 8 V: 400 Ω, 7.3 kΩ, open | 4 V; the limit; the limit |
+| BatteryElm | 3 Ah Li-ion, 1 A for 1000 s | 9.26 % drawn; the table less 45 mV |
+| BatteryElm | two of 1 µAh side by side, 100 % and 50 %, step 1 ms | the current falls from step to step, the sum of the charges stays |
+| BatteryElm | shorted; empty; charged by a source | about 93 A without a stop; falls to 0 V; stops at 100 % |
 | SweepElm | log sweep minF→maxF | frequency multiplicatively advances |
 | ControlledCurrentElm | `v(x)/1000` across node x | the current of a 1 kΩ resistor |
 | ControlledVoltageElm | `i(a)*100` with an ammeter `a` | the voltage follows the ammeter in the same step |
@@ -192,6 +214,7 @@ Waveform type editor-slot-1 change:
 
 - `getVoltageSourceCount()` is always 1 for voltage-driven sources,
   0 for CurrentElm.
+- A battery never gives a voltage the other way round because it is empty.
 - Dump format carries 5 waveform params regardless of actual type; a line without a rise time, an internal resistance or a voltage limit is that of older versions.
 - VarRailElm Adjustable entry exists for the lifetime of the element.
 
@@ -202,3 +225,4 @@ Waveform type editor-slot-1 change:
 | 2026-04-19 | Initial version |
 | 2026-12-25 | §02_06, §02_07: controlled sources with two terminals, what a name in an expression means (task_20261225_084800_two-terminal-sources) |
 | 2026-12-25 | §02_08, §02_09: internal resistance, voltage limit of a current source (task_20261225_230014_source-params) |
+| 2026-12-25 | §02_10: battery (task_20261225_231254_battery) |

@@ -191,6 +191,7 @@ final class XmlElementTable {
         source("ain", "AudioInputElm", "411", " ma=5 st=0 fi=0");
         source("DataInput", "DataInputElm", "424", " sl=0.001 sf=1 fn=0");
         add("i", "CurrentElm", "i", "cu=0.01");
+        add("Battery", "BatteryElm", "438", "bt=1 cap=2 isoc=1 #1 r0=.01 r1=.02 c1=2000").clear(3);
         add("sw", "SweepElm", "170", "mi=20 ma=4000 mv=5 sw=0.1");
         add("AM", "AMElm", "200", "cf=1000 sf=40 mv=5");
         add("FM", "FMElm", "201", "cf=800 sf=40 mv=5 dv=200");
@@ -316,7 +317,6 @@ final class XmlElementTable {
         UNKNOWN.put("ctr193", "74193 counter");
         UNKNOWN.put("ctr177", "74177 counter");
         UNKNOWN.put("nor", "Norton amplifier");
-        UNKNOWN.put("Battery", "battery");
         UNKNOWN.put("Gyrator", "gyrator");
         UNKNOWN.put("IGBT", "IGBT");
         UNKNOWN.put("Link", "link");

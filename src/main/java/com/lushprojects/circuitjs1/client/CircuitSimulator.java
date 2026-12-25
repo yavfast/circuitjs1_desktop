@@ -3,6 +3,7 @@ package com.lushprojects.circuitjs1.client;
 import static com.lushprojects.circuitjs1.client.CirSim.console;
 
 import com.google.gwt.user.client.Window;
+import com.lushprojects.circuitjs1.client.element.BatteryElm;
 import com.lushprojects.circuitjs1.client.element.ChipElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.GraphicElm;
@@ -673,6 +674,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         boolean gotGround = false;
         boolean gotRail = false;
         CircuitElm volt = null;
+        CircuitElm battery = null;
 
         // System.out.println("ac1");
         // look for voltage or ground element
@@ -699,10 +701,16 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             if (volt == null && ce instanceof VoltageElm) {
                 volt = ce;
             }
+            if (battery == null && ce instanceof BatteryElm) {
+                battery = ce;
+            }
+        }
+        if (volt == null) {
+            volt = battery;
         }
 
         // if no ground, and no rails, then the voltage elm's first terminal
-        // is ground (but not for subcircuits)
+        // (without one, the battery's) is ground (but not for subcircuits)
         if (!subcircuit && !gotGround && volt != null && !gotRail) {
             CircuitNode cn = new CircuitNode();
             Point pt = volt.getPost(0);
