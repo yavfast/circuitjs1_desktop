@@ -36,7 +36,8 @@
 | `StopTriggerElm` | `CircuitElm` | 1 | 0 | Halts sim on threshold cross + delay | 408 |
 | `AmmeterElm` | `CircuitElm` | 2 | 1 (0 V) | Series current meter | 370 |
 | `OhmMeterElm` | `CurrentElm` | 2 | 0 (inherited) | Injects probe current → R=V/I | 216 |
-| `WattmeterElm` | `CircuitElm` | 4 (I+,I−,V+,V−) | 2 (0 V) | P = Vd × I | 420 |
+| `PowerMeterElm` | `WattmeterElm` | 4 (V−,V+,I+,I−) | 1 (0 V) | Wattmeter: current path and voltage input | 437 |
+| `WattmeterElm` | `CircuitElm` | 4 (two lines) | 2 (0 V) | Wattmeter in both lines | 420 |
 
 Invariants:
 - Probes/displays have zero voltage sources (except meters).
@@ -50,8 +51,8 @@ Invariants:
 | Pattern | Elements | Stamp |
 |---|---|---|
 | No stamp | OutputElm, TestPointElm, DataRecorderElm, StopTriggerElm, LogicOutputElm (default) | — |
-| Optional resistor | ProbeElm (10 MΩ default); LogicOutputElm + FLAG_PULLDOWN (1 MΩ) | `stampResistor` |
-| Ideal 0-V VS | AmmeterElm, WattmeterElm (both pairs) | `stampVoltageSource(a,b,vs,0)` |
+| Resistor | PowerMeterElm (voltage input, 10 MΩ); ProbeElm (10 MΩ default); LogicOutputElm + FLAG_PULLDOWN (1 MΩ) | `stampResistor` |
+| Ideal 0-V VS | AmmeterElm, WattmeterElm (both lines), PowerMeterElm (current path) | `stampVoltageSource(a,b,vs,0)` |
 | Current source | OhmMeterElm (via CurrentElm) | `stampCurrentSource` |
 | Voltage source | LogicInputElm, DataInputElm (via RailElm) | `stampVoltageSource`; `updateVoltageSource` per step |
 | Chip protocol | DecimalDisplayElm | inherits ChipElm |
@@ -74,7 +75,7 @@ one goes to the end; an unknown number reads the voltage.
 | 6, 7 | `frequency`, `period` | of the last period, Hz and s |
 | 8, 9 | `pulse_width`, `duty_cycle` | time above the midpoint, s and part of the period |
 
-`WaveformMeter` computes them, and the RMS current of `AmmeterElm`:
+`WaveformMeter` computes them, the RMS current of `AmmeterElm` and the average power of the wattmeters:
 
 - **Time** is the simulated one (`CircuitSimulator.t`), taken once per finished
   step. The means are weighted by the length of the steps.
@@ -151,14 +152,37 @@ Processing logic (stepFinished), `beyond = comparison(getNodeVoltage(0), trigger
 Known limit: a gate whose stored output is not the settled one gets its level a step late: after a JSON import or in a
 newly built circuit the output starts low. That is a crossing, and a trigger on it stops there once.
 
+### 02_05. Wattmeters  {#SP_EIO_02_05}
+
+| | `PowerMeterElm` (JSON `PowerMeter`) | `WattmeterElm` (JSON `Wattmeter`) |
+|---|---|---|
+| Menu | Add Wattmeter | Add Wattmeter in Both Lines |
+| Terminals | I+, I−: a wire for the current; V+ beside I+, V− beside I−: 10 MΩ | two lines, both pass through |
+| Voltage | V+ − V− | first line − second line |
+| Current | from I+ to I− | of the first line |
+
+Both show the power `P` they measure, not one they take: positive when it flows to the load. The mode is the
+present power (0, JSON `instantaneous`) or the average of the last whole period (1, `average`), taken from the
+power at each step by `WaveformMeter` (§02_01); the info box shows both. A `PowerMeterElm` that is placed or comes
+from JSON without `mode` shows the average, a line of text without the field the present power.
+
+- **Fields.** `width`, the distance of the second pair of terminals: down from a horizontal element, to the right
+  of a vertical one, for both directions of the first pair; negative on the other side. A mirroring changes the sign
+  when the element lies along the mirror.
+- **Text.** `437` and `420`: `width`, then the mode when it is not 0.
+- **Labels.** `PowerMeterElm` writes the names of the terminals in the box when it is at least 32 wide and long enough for
+  them (80 with the large grid, 56 with the small one);
+  dragging makes it at least 32 wide.
+- A closed loop of wires beside a current path is no error: the path has 1 mΩ then ([SP_ELB_02_07](./element-base.sp.md#SP_ELB_02_07)).
+- Falstad's `WattmeterTrue` is a `PowerMeterElm`, its `meter` the mode ([SP_IOF_01_08](./io-framework.sp.md#SP_IOF_01_08)).
+
 ## 03. Validation Rules  {#SP_EIO_03}
 
 ### 03_01. Input Validation  {#SP_EIO_03_01}
 
 - `ProbeElm.getConnection(n1, n2) == (resistance != 0)` — R=0 isolates.
 - `AmmeterElm.isWireEquivalent==true` but **not** removable wire.
-- `WattmeterElm.hasGroundConnection=false`; canViewInScope=true;
-  canFlipX/Y=false.
+- `WattmeterElm.hasGroundConnection=false`; canViewInScope=true.
 - `ScopeElm.getPostCount()==0`; `canViewInScope()==false`.
 - `LogicInputElm.hasGroundConnection(0)==true`.
 - `DecimalDisplayElm.setChipEditValue` clamps `[1,16]` (dialog caps 8 —
@@ -192,7 +216,8 @@ newly built circuit the output starts low. That is a crossing, and a trigger on 
 | ProbeElm | V(a)-V(b)=3.3V, R=10MΩ | — | V reading=3.3, current≈0 |
 | VoltageReadings | 500 Hz sine, 5 V, with 1.5 V of the 5th harmonic | — | 500 Hz, RMS 3.69 V |
 | VoltageReadings | 5 V constant, then 3 V | — | RMS, average, max 5 V, then 3 V; 0 Hz |
-| WattmeterElm | 5 V × 1 A load | — | getPower()=5 W |
+| WattmeterElm, PowerMeterElm | 10 V, 100 Ω | — | 1 W; −1 W with the current path turned |
+| PowerMeterElm | sine of 10 V, 100 Ω, then with a coil of 100 Ω reactance | average | 0.5 W, 0.25 W |
 | OhmMeterElm | 100 Ω resistor | — | R=100 Ω ±1% |
 | StopTriggerElm | V crosses 2.5 V rising | delay=0 | sim stops within 1 timestep; Run goes on to the next crossing |
 | StopTriggerElm | V is 5 V from the start | level 1 V, `>=` | does not stop, after a load and Reset too |
@@ -225,7 +250,6 @@ newly built circuit the output starts low. That is a crossing, and a trigger on 
 | DataInputElm file | a line is no number, or the file has none | a message; the numbers that can be read are played, 0 V without any |
 | DecimalDisplayElm, many bits | 16 bits, 65535 | the number is moved and made smaller to stay in the chip beside the pin labels |
 | DataRecorder reset mid-full | — | dataPtr=0, buffer NOT zeroed (stale past dataPtr) |
-| WattmeterElm V-pair | V+/V− shorted by design | works only when load is inside current loop |
 | ScopeElm dump null | embedded Scope.dump() returns null | dump corruption (Issue #12) |
 
 ## Changelog
@@ -236,4 +260,5 @@ newly built circuit the output starts low. That is a crossing, and a trigger on 
 | 2026-12-24 | Readings of the voltmeter, test point and ammeter by simulated time over whole periods; mode `average` |
 | 2026-12-24 | DataInputElm: a file without numbers, sample length; DecimalDisplayElm: wide numbers |
 | 2026-12-24 | §02_04, §04_02: the stop trigger stops at a crossing, not at a level that holds; required duration and count |
+| 2026-12-25 | §02_05: a wattmeter with a voltage input; average power; both wattmeters can be mirrored and turned |
 | 2026-12-25 | §02_02: label of the voltmeter and the ammeter (task_20261225_084800_two-terminal-sources) |

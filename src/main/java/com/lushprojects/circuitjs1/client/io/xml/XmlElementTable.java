@@ -169,7 +169,8 @@ final class XmlElementTable {
         add("p", "ProbeElm", "p", "me=0 sc=0 re=0 $lb=");
         add("Ammeter", "AmmeterElm", "370", "me=0 sc=0 $lb=");
         add("TestPoint", "TestPointElm", "368", "");
-        add("Wattmeter", "WattmeterElm", "420", "w=32").warn("meter", "0", "reading other than the power");
+        add("Wattmeter", "WattmeterElm", "420", "w=32 meter=0");
+        add("WattmeterTrue", "PowerMeterElm", "437", "w=32 meter=0");
         add("OhmMeter", "OhmMeterElm", "216", "cu=0.01");
         add("Scope", "ScopeElm", "403", "");
         add("StopTrigger", "StopTriggerElm", "408", "tv=1 tp=0 dl=0 rd=0 ct=1");
@@ -312,7 +313,6 @@ final class XmlElementTable {
         UNKNOWN.put("Battery", "battery");
         UNKNOWN.put("Gyrator", "gyrator");
         UNKNOWN.put("IGBT", "IGBT");
-        UNKNOWN.put("WattmeterTrue", "true wattmeter");
         UNKNOWN.put("Link", "link");
     }
 }

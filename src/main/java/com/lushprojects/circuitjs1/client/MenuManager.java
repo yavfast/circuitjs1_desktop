@@ -437,7 +437,8 @@ public class MenuManager extends BaseCirSimDelegate {
         outputMenuBar.addItem(getClassCheckItem("Add Voltmeter/Scope Probe", "ProbeElm"));
         outputMenuBar.addItem(getClassCheckItem("Add Ohmmeter", "OhmMeterElm"));
         outputMenuBar.addItem(getClassCheckItem("Add Ammeter", "AmmeterElm"));
-        outputMenuBar.addItem(getClassCheckItem("Add Wattmeter", "WattmeterElm"));
+        outputMenuBar.addItem(getClassCheckItem("Add Wattmeter", "PowerMeterElm"));
+        outputMenuBar.addItem(getClassCheckItem("Add Wattmeter in Both Lines", "WattmeterElm"));
         outputMenuBar.addItem(getClassCheckItem("Add Test Point", "TestPointElm"));
         outputMenuBar.addItem(getClassCheckItem("Add Decimal Display", "DecimalDisplayElm"));
         outputMenuBar.addItem(getClassCheckItem("Add LED Array", "LEDArrayElm"));

@@ -22,12 +22,23 @@ package com.lushprojects.circuitjs1.client.element;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.google.gwt.canvas.dom.client.Context2d;
+import com.lushprojects.circuitjs1.client.Choice;
 import com.lushprojects.circuitjs1.client.Font;
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
+import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
+/**
+ * [SP_EIO_02_05] Measures the power that passes through two lines: the voltage between them times the current of the
+ * upper one. {@link PowerMeterElm} is the wattmeter with a current path and a voltage input.
+ */
 public class WattmeterElm extends CircuitElm {
+    /** What the element shows. */
+    static final int INSTANTANEOUS = 0, AVERAGE = 1;
+    int meter;
+    private final WaveformMeter wave = new WaveformMeter(1e-15);
+    /** Distance of the second line; negative above or to the left of the first one. */
     int width;
     int voltSources[];
     double currents[];
@@ -42,6 +53,8 @@ public class WattmeterElm extends CircuitElm {
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f);
         width = Integer.parseInt(st.nextToken());
+        if (st.hasMoreTokens() && Integer.parseInt(st.nextToken()) == AVERAGE)
+            meter = AVERAGE;
         setup();
     }
 
@@ -52,7 +65,8 @@ public class WattmeterElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), width);
+        String s = dumpValues(super.dump(), width);
+        return meter == INSTANTANEOUS ? s : dumpValues(s, meter);
     }
 
     public int getVoltageSourceCount() {
@@ -70,17 +84,21 @@ public class WattmeterElm extends CircuitElm {
     public void drag(int xx, int yy) {
         xx = circuitEditor().snapGrid(xx);
         yy = circuitEditor().snapGrid(yy);
-        int w1 = max(circuitEditor().gridSize, abs(yy - getY()));
-        int w2 = max(circuitEditor().gridSize, abs(xx - getX()));
-        if (w1 > w2) {
+        int h = abs(yy - getY());
+        int w = abs(xx - getX());
+        if (h > w) {
             xx = getX();
-            width = w2;
+            width = max(minWidth(), w);
         } else {
             yy = getY();
-            width = w1;
+            width = max(minWidth(), h);
         }
         setEndpoints(getX(), getY(), xx, yy);
         setPoints();
+    }
+
+    int minWidth() {
+        return circuitEditor().gridSize;
     }
 
     Point posts[];
@@ -128,6 +146,7 @@ public class WattmeterElm extends CircuitElm {
         // attached to ground.
         posts = new Point[] { ptemp1, ptemp2, geom().getPoint1(), geom().getPoint2() };
         inner = new Point[] { p7, p8, p5, p6 };
+        orderPosts();
 
         // get rectangle
         if (ptempR1 == null)
@@ -138,15 +157,19 @@ public class WattmeterElm extends CircuitElm {
             ptempR3 = new Point();
         if (ptempR4 == null)
             ptempR4 = new Point();
-        interpPoint(geom().getPoint1(), geom().getPoint2(), ptempR1, sep / dn, ds * sep);
-        interpPoint(geom().getPoint1(), geom().getPoint2(), ptempR2, 1 - sep / dn, ds * sep);
-        interpPoint(geom().getPoint1(), geom().getPoint2(), ptempR3, sep / dn, -ds * (sep + width));
-        interpPoint(geom().getPoint1(), geom().getPoint2(), ptempR4, 1 - sep / dn, -ds * (sep + width));
+        int side = width < 0 ? -ds : ds;
+        interpPoint(geom().getPoint1(), geom().getPoint2(), ptempR1, sep / dn, side * sep);
+        interpPoint(geom().getPoint1(), geom().getPoint2(), ptempR2, 1 - sep / dn, side * sep);
+        interpPoint(geom().getPoint1(), geom().getPoint2(), ptempR3, sep / dn, -side * sep - ds * width);
+        interpPoint(geom().getPoint1(), geom().getPoint2(), ptempR4, 1 - sep / dn, -side * sep - ds * width);
         rectPointsX = new int[] { ptempR1.x, ptempR2.x, ptempR4.x, ptempR3.x };
         rectPointsY = new int[] { ptempR1.y, ptempR2.y, ptempR4.y, ptempR3.y };
 
         center = interpPoint(ptempR1, ptempR4, .5);
         maxTextLen = max(abs(ptempR1.x - ptempR4.x) - 5, 5);
+    }
+
+    void orderPosts() {
     }
 
     int rectPointsX[], rectPointsY[];
@@ -158,8 +181,26 @@ public class WattmeterElm extends CircuitElm {
 
     public void stamp() {
         // zero-valued voltage sources from 0 to 1 and 2 to 3, so we can measure current
-        simulator().stampVoltageSource(getNode(0), getNode(1), voltSources[0], 0);
-        simulator().stampVoltageSource(getNode(2), getNode(3), voltSources[1], 0);
+        stampContact(getNode(0), getNode(1), voltSources[0]);
+        stampContact(getNode(2), getNode(3), voltSources[1]);
+    }
+
+    @Override
+    public boolean isContact(int n1, int n2) {
+        return getConnection(n1, n2);
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        wave.reset();
+        currents[0] = currents[1] = curcounts[0] = curcounts[1] = 0;
+    }
+
+    @Override
+    public void stepFinished() {
+        if (!isDcAnalysis())
+            wave.step(getPower(), simulator().t);
     }
 
     public void setVoltageSource(int j, int vs) {
@@ -187,10 +228,12 @@ public class WattmeterElm extends CircuitElm {
         g.setColor(needsHighlight() ? selectColor() : elementColor());
         drawThickPolygon(g, rectPointsX, rectPointsY, 4);
 
-        setBbox(posts[0].x, posts[0].y, posts[3].x, posts[3].y);
+        setBbox(ptemp1.x, ptemp1.y, getX2(), getY2());
+        adjustBbox(ptempR1, ptempR4);
         drawPosts(g);
+        drawLabels(g);
 
-        String str = getUnitText(getPower(), "W");
+        String str = getUnitText(meter == AVERAGE ? wave.average : getPower(), "W");
         g.save();
         int fsize = 15;
         int w;
@@ -206,6 +249,9 @@ public class WattmeterElm extends CircuitElm {
         g.setTextBaseline(Context2d.TextBaseline.MIDDLE);
         g.drawString(str, center.x - w / 2, center.y);
         g.restore();
+    }
+
+    void drawLabels(Graphics g) {
     }
 
     public double getPower() {
@@ -235,6 +281,26 @@ public class WattmeterElm extends CircuitElm {
         arr[0] = "wattmeter";
         getBasicInfo(arr);
         arr[3] = "P = " + getUnitText(getPower(), "W");
+        arr[4] = "P(avg) = " + getUnitText(wave.average, "W");
+    }
+
+    @Override
+    public EditInfo getEditInfo(int n) {
+        if (n == 0) {
+            EditInfo ei = new EditInfo("Value", 0, -1, -1);
+            ei.choice = new Choice();
+            ei.choice.add("Instantaneous Power");
+            ei.choice.add("Average Power");
+            ei.choice.select(meter);
+            return ei;
+        }
+        return null;
+    }
+
+    @Override
+    public void setEditValue(int n, EditInfo ei) {
+        if (n == 0)
+            meter = ei.choice.getSelectedIndex();
     }
 
     public boolean canViewInScope() {
@@ -249,12 +315,19 @@ public class WattmeterElm extends CircuitElm {
         return getNodeVoltage(2) - getNodeVoltage(0);
     }
 
-    public boolean canFlipX() {
-        return false;
+    /** The second line is on the same side for both directions of the first one. */
+    @Override
+    public void flipX(int c2, int count) {
+        if (getDx() == 0)
+            width = -width;
+        super.flipX(c2, count);
     }
 
-    public boolean canFlipY() {
-        return false;
+    @Override
+    public void flipY(int c2, int count) {
+        if (getDy() == 0)
+            width = -width;
+        super.flipY(c2, count);
     }
 
     @Override
@@ -266,6 +339,7 @@ public class WattmeterElm extends CircuitElm {
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("width", width);
+        props.put("mode", meter == AVERAGE ? "average" : "instantaneous");
         return props;
     }
 
@@ -274,6 +348,11 @@ public class WattmeterElm extends CircuitElm {
         super.applyJsonProperties(properties);
         // geometry parameter used by setPoints() (called from finalizeJsonImport)
         width = getJsonInt(properties, "width", width);
+        String mode = getJsonString(properties, "mode", null);
+        if ("average".equals(mode))
+            meter = AVERAGE;
+        else if ("instantaneous".equals(mode))
+            meter = INSTANTANEOUS;
     }
 
     @Override

@@ -228,8 +228,11 @@ This document provides a comprehensive list of all available circuit elements in
   - **Class:** `AmmeterElm`
   - **Description:** Current measurement instrument  
 - **Wattmeter**
+  - **Class:** `PowerMeterElm`
+  - **Description:** Power measurement instrument with a current path and a voltage input
+- **Wattmeter in Both Lines**
   - **Class:** `WattmeterElm`
-  - **Description:** Power measurement instrument
+  - **Description:** Power measurement instrument both lines pass through
 - **Test Point**
   - **Class:** `TestPointElm`
   - **Description:** Circuit test point for measurements

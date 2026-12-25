@@ -954,11 +954,17 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Wattmeter (WattmeterElm)
 ```
-420 <x> <y> <x2> <y2> <flags> <resistance> <loadCurrent> <loadVoltage>
+420 <x> <y> <x2> <y2> <flags> <width> [mode]
 ```
-- `resistance`: Internal resistance.
-- `loadCurrent`: Current through the load.
-- `loadVoltage`: Voltage across the load.
+Both lines pass through it.
+- `width`: Distance of the second line, negative above or to the left of the first one.
+- `mode`: `1` shows the average power; without the field the present power.
+
+### Wattmeter with a Voltage Input (PowerMeterElm)
+```
+437 <x> <y> <x2> <y2> <flags> <width> [mode]
+```
+The current path lies between the two points (I+, I−), the voltage input beside it at the distance `width` (V+, V−). The fields are those of `420`.
 
 ### Counter (Alternate) (Counter2Elm)
 ```

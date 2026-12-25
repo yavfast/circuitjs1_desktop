@@ -59,6 +59,7 @@ without modelling physical two-terminal devices. Three sub-roles coexist:
       ├── ProbeElm, TestPointElm              (voltmeter; wave stats)
       ├── DataRecorderElm, StopTriggerElm     (time-series / flow-control)
       ├── AmmeterElm, WattmeterElm            (0-V series meters)
+      │     └── PowerMeterElm               (wattmeter with a voltage input)
       └── ScopeElm                            (embeds Scope manager; 0 posts)
     ChipElm
       └── DecimalDisplayElm                   (bit-pack input pins → decimal)
@@ -112,9 +113,12 @@ short forces `V_a = V_b` while assigning a Lagrange current row that
 equals the branch current. `isWireEquivalent=true` but not
 `isRemovableWire`.
 
-**Wattmeter:** same trick on both terminal pairs; `P = Vd × I`. V-pair
-is also a 0-V short — **this is a topology assumption** the dialog does
-not document (Issue #1).
+**Wattmeters:** the usual one (`PowerMeterElm`) has a current path, a 0-V
+source, and a voltage input of 10 MΩ to put across the load, as a real
+instrument. `WattmeterElm` is older: both lines from the source to the load
+pass through it, so both of its pairs are 0-V shorts and the voltage is the
+one between them. It stays for the circuits that hold it. Both show the
+present or the average power.
 
 **Ohm-meter:** inherits `CurrentElm` current-source stamping; reports
 `R = Vd / I`; if `setBroken(true)` → 1e8 Ω fallback.

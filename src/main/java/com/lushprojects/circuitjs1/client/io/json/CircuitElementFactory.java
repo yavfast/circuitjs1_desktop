@@ -260,6 +260,7 @@ public class CircuitElementFactory {
         register("Ammeter", AmmeterElm::new);
         register("OhmMeter", OhmMeterElm::new);
         register("Wattmeter", WattmeterElm::new);
+        register("PowerMeter", PowerMeterElm::new);
         register("TestPoint", TestPointElm::new);
         register("DataRecorder", DataRecorderElm::new);
         register("StopTrigger", StopTriggerElm::new);

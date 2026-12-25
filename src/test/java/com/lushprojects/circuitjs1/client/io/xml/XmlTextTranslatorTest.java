@@ -76,6 +76,12 @@ class XmlTextTranslatorTest {
         }
     }
 
+    @Test
+    void wattmeters() {
+        becomes("<WattmeterTrue x=\"96 96 192 96\" f=\"0\" w=\"48\" meter=\"1\"/><Wattmeter x=\"0 0 96 0\" f=\"0\" w=\"32\"/>",
+                "437 96 96 192 96 0 48 1\n420 0 0 96 0 0 32 0");
+    }
+
     /** The lines after the options and the messages of what is left out or ignored. */
     private static void becomes(String body, String lines, String... problems) {
         XmlTextTranslator.Result r = translate(body, false);
