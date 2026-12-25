@@ -38,6 +38,7 @@ public class FullAdderElm extends ChipElm {
         if (!needsBits())
             bits = 1;
         setupPins();
+        readOutputs(st);
     }
 
     static final int FLAG_BITS = 2;
@@ -85,6 +86,11 @@ public class FullAdderElm extends ChipElm {
             writeOutput(i + bits * 2, ((v & 1) == 1));
         }
         writeOutput(carryOut, (c == 1));
+    }
+
+    @Override
+    public String dump() {
+        return dumpWithOutputs(super.dump());
     }
 
     int getDumpType() {

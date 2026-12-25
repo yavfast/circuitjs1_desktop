@@ -35,6 +35,7 @@ public class HalfAdderElm extends ChipElm {
     public HalfAdderElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                         StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
+        readOutputs(st);
     }
 
     String getChipName() {
@@ -67,6 +68,11 @@ public class HalfAdderElm extends ChipElm {
 
         pins[0].value = pins[2].value ^ pins[3].value;
         pins[1].value = pins[2].value && pins[3].value;
+    }
+
+    @Override
+    public String dump() {
+        return dumpWithOutputs(super.dump());
     }
 
     int getDumpType() {

@@ -64,6 +64,7 @@ public class TriStateElm extends CircuitElm {
             highVoltage = parseDouble(st.nextToken());
         } catch (Exception e) {
         }
+        justLoaded = true;
 
     }
 
@@ -166,7 +167,23 @@ public class TriStateElm extends CircuitElm {
         simulator().stampNonLinear(getNode(1));
     }
 
+    /** From a text load to the end of the first step. */
+    private boolean justLoaded;
+
+    @Override
+    public void stepFinished() {
+        justLoaded = false;
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        justLoaded = false;
+    }
+
     public void doStep() {
+        if (justLoaded)
+            iterateAfterLoad();
         open = (getNodeVoltage(2) < highVoltage * .5);
         resistance = (open) ? r_off : r_on;
         simulator().stampResistor(getNode(3), getNode(1), resistance);

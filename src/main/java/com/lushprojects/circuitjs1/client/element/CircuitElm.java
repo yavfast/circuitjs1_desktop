@@ -40,6 +40,7 @@ import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Polygon;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.Scope;
+import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.dialog.Editable;
 
@@ -2084,6 +2085,34 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
      * have seen the inputs. A step accepted before that would put a false pulse on a memory cell.
      */
     static final int MIN_ITERATIONS_AFTER_LOAD = 6;
+
+    /**
+     * [SP_ELC_02_06] For doStep() of a switch in its first step after a text load: its control was
+     * not saved, so an iteration on the zeros of the load must not be the last one.
+     */
+    void iterateAfterLoad() {
+        if (simulator().subIterations < 3) {
+            simulator().converged = false;
+        }
+    }
+
+    /**
+     * [SP_ELC_02_06] State at the end of a text line, which older files do not have.
+     *
+     * @return {@code count} values, null when the line has not all of them; a '#' description stays unread
+     */
+    static double[] readSavedState(StringTokenizer st, int count) {
+        double[] v = new double[count];
+        for (int i = 0; i != count; i++) {
+            String token = st.peekToken();
+            if (token == null || token.startsWith("#"))
+                return null;
+            v[i] = parseDouble(st.nextToken(), Double.NaN);
+            if (!Double.isFinite(v[i]))
+                return null;
+        }
+        return v;
+    }
 
     /**
      * Applies simulation state from JSON import.

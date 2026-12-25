@@ -120,16 +120,8 @@ public class MosfetElm extends CircuitElm {
 
     /** @return the saved voltages at the end of a text line, null when it has none; a '#' description stays unread */
     private static double[] readVoltages(StringTokenizer st) {
-        double[] v = new double[3];
-        for (int i = 0; i != 3; i++) {
-            String token = st.peekToken();
-            if (token == null || token.startsWith("#"))
-                return null;
-            v[i] = parseDouble(st.nextToken(), Double.NaN);
-            if (!Double.isFinite(v[i]))
-                return null;
-        }
-        return isZero(v) ? null : v;
+        double[] v = readSavedState(st, 3);
+        return v == null || isZero(v) ? null : v;
     }
 
     private static boolean isZero(double[] v) {

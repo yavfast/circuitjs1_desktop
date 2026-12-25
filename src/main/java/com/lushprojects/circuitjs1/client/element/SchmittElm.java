@@ -47,6 +47,7 @@ public class SchmittElm extends InvertingSchmittElm {
     double lastOutputVoltage;
 
     public void startIteration() {
+        super.startIteration();
         lastOutputVoltage = getNodeVoltage(1);
     }
 

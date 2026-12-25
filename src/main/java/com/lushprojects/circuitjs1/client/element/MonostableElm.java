@@ -33,6 +33,8 @@ public class MonostableElm extends ChipElm {
     private boolean triggered = false;
     private double lastRisingEdge = 0;
     private double delay = 0.01;
+    /** From a load to the first step: the time since the edge when the circuit was saved, else -1. */
+    private double loadedSinceEdge = -1;
 
     public MonostableElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -46,6 +48,13 @@ public class MonostableElm extends ChipElm {
         delay = parseDouble(st.nextToken());
         reset();
         justLoaded = true;
+        double[] saved = readSavedState(st, 1);
+        if (saved != null && saved[0] >= 0) {
+            loadedSinceEdge = saved[0];
+            triggered = true;
+            pins[1].value = true;
+            pins[2].value = false;
+        }
     }
 
     String getChipName() {
@@ -69,6 +78,12 @@ public class MonostableElm extends ChipElm {
         super.reset();
         pins[2].value = true;
         triggered = false;
+        loadedSinceEdge = -1;
+    }
+
+    /** Loading a circuit starts its time anew, so the time since the edge is saved, not that of the edge. */
+    private double getSinceEdge() {
+        return loadedSinceEdge >= 0 ? loadedSinceEdge : simulator().t - lastRisingEdge;
     }
 
     public int getPostCount() {
@@ -80,6 +95,10 @@ public class MonostableElm extends ChipElm {
     }
 
     void execute() {
+        if (loadedSinceEdge >= 0) {
+            lastRisingEdge = simulator().t - loadedSinceEdge;
+            loadedSinceEdge = -1;
+        }
         if (skipExecuteAfterLoad(0)) {
             return;
         }
@@ -101,7 +120,8 @@ public class MonostableElm extends ChipElm {
 
     public String dump() {
         // "true"/"false" as in the original format (Boolean.parseBoolean readers); parseBool also takes 1/0
-        return dumpValues(super.dump(), String.valueOf(retriggerable), delay);
+        String line = dumpValues(super.dump(), String.valueOf(retriggerable), delay);
+        return triggered ? dumpValues(line, getSinceEdge()) : line;
     }
 
     int getDumpType() {
@@ -157,6 +177,7 @@ public class MonostableElm extends ChipElm {
         state.put("prevInputValue", lastClock);
         state.put("triggered", triggered);
         state.put("lastRisingEdge", lastRisingEdge);
+        state.put("sinceEdge", getSinceEdge());
         return state;
     }
 
@@ -167,5 +188,6 @@ public class MonostableElm extends ChipElm {
             triggered = (Boolean) state.get("triggered");
         if (state.containsKey("lastRisingEdge"))
             lastRisingEdge = ((Number) state.get("lastRisingEdge")).doubleValue();
+        loadedSinceEdge = triggered ? getJsonDouble(state, "sinceEdge", -1) : -1;
     }
 }

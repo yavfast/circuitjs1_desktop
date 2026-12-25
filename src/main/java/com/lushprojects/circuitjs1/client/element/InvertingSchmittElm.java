@@ -66,10 +66,28 @@ public class InvertingSchmittElm extends CircuitElm {
             logicOffLevel = parseDouble(st.nextToken());
         } catch (Exception e) {
         }
+        double[] saved = readSavedState(st, 2);
+        if (saved != null) {
+            // between the triggers the input leaves the state as it is
+            setNodeVoltageDirect(0, (lowerTrigger + upperTrigger) / 2);
+            setNodeVoltageDirect(1, saved[0]);
+            state = saved[1] != 0;
+            outputKnown = true;
+        }
     }
 
     public String dump() {
-        return dumpValues(super.dump(), slewRate, lowerTrigger, upperTrigger, logicOnLevel, logicOffLevel);
+        String line = dumpValues(super.dump(), slewRate, lowerTrigger, upperTrigger, logicOnLevel, logicOffLevel);
+        double out = getNodeVoltage(1);
+        return !outputKnown && getNodeVoltage(0) == 0 && out == 0 || !Double.isFinite(out) ? line : dumpValues(line, out, state ? 1 : 0);
+    }
+
+    /** [SP_ELC_02_06] The output is that of a run or of a file, not the zero of a new element. */
+    private boolean outputKnown;
+
+    @Override
+    public void startIteration() {
+        outputKnown = true;
     }
 
     int getDumpType() {
@@ -262,6 +280,26 @@ public class InvertingSchmittElm extends CircuitElm {
         slewRate = getJsonDouble(properties, "slew_rate", slewRate);
         logicOnLevel = getJsonDouble(properties, "logic_on_level", logicOnLevel);
         logicOffLevel = getJsonDouble(properties, "logic_off_level", logicOffLevel);
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> map = super.getJsonState();
+        map.put("state", state);
+        return map;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> map) {
+        super.applyJsonState(map);
+        state = getJsonBoolean(map, "state", state);
+        outputKnown |= state;
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        state = outputKnown = false;
     }
 
     @Override

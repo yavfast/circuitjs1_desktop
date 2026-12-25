@@ -115,6 +115,8 @@ public class AnalogSwitch2Elm extends AnalogSwitchElm {
     }
 
     public void doStep() {
+        if (justLoaded)
+            iterateAfterLoad();
         CircuitSimulator simulator = simulator();
         open = (getNodeVoltage(3) < threshold);
         if (hasFlag(FLAG_INVERT))

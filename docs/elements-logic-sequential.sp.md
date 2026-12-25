@@ -83,7 +83,10 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
   `FLAG_PLAY_ONCE`).
 - Optional R pin via `FLAG_HAS_RESET` rewinds `bitPosition`.
 - Legacy `FLAG_NEW_VERSION=2` — ctor bit-reverses old 8-bit dumps.
-- JSON state preserves `bitPosition` + `clockstate`.
+- The text line ends with `bitPosition` and the level of Q (1/0) once a bit
+  has been put out; the JSON state has `bitPosition` and `clockstate`. A
+  generator loaded with a position waits as the other sequential chips do
+  (load guard); one without it starts with the first bit.
 
 ### 02_06. MonostableElm  {#SP_ELS_02_06}
 
@@ -91,6 +94,8 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
 - Fires until `sim.t > lastRisingEdge + delay`.
 - Retriggerable mode: rising edge while triggered restarts timer.
 - `delay` in seconds, default 0.01.
+- While the pulse lasts, the text line ends with the time since the edge (JSON
+  state: `sinceEdge`), and the pulse goes on after a load for the rest of it.
 - Still a digital chip (`isDigitalChip()=true` default).
 
 ### 02_07. TimerElm (555)  {#SP_ELS_02_07}
@@ -115,7 +120,7 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
 - `SeqGenElm` swallows `NoSuchElementException` on corrupted dumps →
   bitCount=0, constant zero output.
 - `MonostableElm` / `TimerElm` do not validate `delay > 0`.
-- Every chip here except `SeqGenElm`, `TimerElm` and the adders keeps its
+- Every chip here except `TimerElm` and the adders keeps its
   saved state through the load guard ([SP_ECH §02_03](./elements-chips.sp.md#SP_ECH_02_03)):
   neither the zeros of the first step nor a clock, load or reset level that
   arrives late changes it. `reset()` ends the guard.
@@ -182,6 +187,7 @@ Async R sets Q=0; async S sets Q=1. Q̄ = !Q maintained.
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | §02_05, §02_06 position of the sequence generator and the pulse of a monostable in the text line (task_20261225_120500_unsaved-state) |
 | 2026-12-24 | Latches, shift registers and monostables take no false edge after a load; the guard lasts until the circuit has settled; the PISO register is in the JSON state |
 | 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |

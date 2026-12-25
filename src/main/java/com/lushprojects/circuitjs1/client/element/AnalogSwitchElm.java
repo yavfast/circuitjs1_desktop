@@ -63,6 +63,7 @@ public class AnalogSwitchElm extends CircuitElm {
             threshold = parseDouble(st.nextToken());
         } catch (Exception e) {
         }
+        justLoaded = true;
     }
 
     public String dump() {
@@ -177,7 +178,23 @@ public class AnalogSwitchElm extends CircuitElm {
         }
     }
 
+    /** From a text load to the end of the first step. */
+    boolean justLoaded;
+
+    @Override
+    public void stepFinished() {
+        justLoaded = false;
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        justLoaded = false;
+    }
+
     public void doStep() {
+        if (justLoaded)
+            iterateAfterLoad();
         open = (getNodeVoltage(2) < threshold);
         if (hasFlag(FLAG_INVERT))
             open = !open;

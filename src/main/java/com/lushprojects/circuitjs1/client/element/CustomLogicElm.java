@@ -44,6 +44,53 @@ public class CustomLogicElm extends ChipElm {
                 pins[i].value = getNodeVoltage(i) > getThreshold();
             }
         }
+        if (hasTriState())
+            readImpedance(st.peekToken());
+        if (inputCount > 0 && (!hasTriState() || impedanceKnown))
+            outputsLoaded();
+    }
+
+    /** Which outputs are off is known: from a file, or from a run. */
+    private boolean impedanceKnown;
+    /** It came from a file, so the chip may wait with its saved outputs ({@link #keepsState}). */
+    private boolean impedanceLoaded;
+
+    /** @return one digit per output, 1 = off */
+    private String writeImpedance() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = inputCount; i != postCount; i++)
+            sb.append(highImpedance[i] ? '1' : '0');
+        return sb.toString();
+    }
+
+    /** Takes what {@link #writeImpedance} wrote; anything else is left out. */
+    private void readImpedance(String digits) {
+        if (digits == null || digits.length() != outputCount || !digits.matches("[01]+"))
+            return;
+        for (int i = 0; i != outputCount; i++)
+            highImpedance[inputCount + i] = digits.charAt(i) == '1';
+        impedanceKnown = impedanceLoaded = true;
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        impedanceKnown = impedanceLoaded = false;
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> state = super.getJsonState();
+        if (hasTriState() && impedanceKnown)
+            state.put("off_outputs", writeImpedance());
+        return state;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> state) {
+        super.applyJsonState(state);
+        if (hasTriState())
+            readImpedance(getJsonString(state, "off_outputs", null));
     }
 
     public String dump() {
@@ -58,7 +105,8 @@ public class CustomLogicElm extends ChipElm {
             if (pins[i].output)
                 values[i+1] = getNodeVoltage(i);
         }
-        return dumpValues(super.dump(), values);
+        String line = dumpValues(super.dump(), values);
+        return hasTriState() && impedanceKnown ? dumpValues(line, writeImpedance()) : line;
     }
 
     public String dumpModel() {
@@ -80,6 +128,8 @@ public class CustomLogicElm extends ChipElm {
                 pins[i].value = oldPins[i].value;
             lastValues = oldValues;
             highImpedance = oldImpedance;
+        } else {
+            impedanceKnown = impedanceLoaded = false;
         }
         allocNodes();
         setPoints();
@@ -180,11 +230,11 @@ public class CustomLogicElm extends ChipElm {
 
     /**
      * Whether a rule looks at a transition or at an output, so that the outputs are more than a function
-     * of the inputs. Not with tri-state outputs: which of them were off is not saved, and an output
+     * of the inputs. Not when it is unknown which tri-state outputs were off (older files): an output
      * wrongly on while the chip waits would short its bus.
      */
     private boolean keepsState() {
-        if (hasTriState()) {
+        if (hasTriState() && !impedanceLoaded) {
             return false;
         }
         for (String left : model.rulesLeft) {
@@ -210,6 +260,7 @@ public class CustomLogicElm extends ChipElm {
         if (inputCount > 0 && skipExecuteAfterLoad(0) && keepsState()) {
             return;
         }
+        impedanceKnown = true;
         int i;
         for (i = 0; i != model.rulesLeft.size(); i++) {
             // check for a match

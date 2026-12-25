@@ -39,6 +39,8 @@ public class SeqGenElm extends ChipElm {
     int bitCount = 0;
     int data[];
     boolean clockstate = false;
+    /** Loaded with a position: a clock that is high at the load is no edge ([SP_ECH_02_03]). */
+    private boolean waitsAfterLoad;
 
     public SeqGenElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -71,6 +73,12 @@ public class SeqGenElm extends ChipElm {
                 data = new int[(bitCount / Integer.SIZE) + (bitCount % Integer.SIZE != 0 ? 1 : 0)]; //Allocate enough bytes to fit the requested number of bits
                 for (int i = 0; i < data.length; i++)
                     data[i] = Integer.parseInt(st.nextToken());
+                double[] saved = readSavedState(st, 2);
+                if (saved != null) {
+                    bitPosition = Math.max(0, Math.min(bitCount, (int) saved[0]));
+                    pins[1].value = saved[1] != 0;
+                    waitsAfterLoad = bitPosition > 0;
+                }
             }
         } catch (NoSuchElementException e) {
             // Corrupted element: Data is incomplete
@@ -121,6 +129,8 @@ public class SeqGenElm extends ChipElm {
     public void reset() {
         super.reset();
         bitPosition = 0;
+        clockstate = false;
+        waitsAfterLoad = false;
     }
 
     void nextBit() {
@@ -139,7 +149,15 @@ public class SeqGenElm extends ChipElm {
         }
     }
 
+    @Override
+    void primeEdgeInputs() {
+        clockstate = pins[0].value;
+    }
+
     void execute() {
+        if (waitsAfterLoad && skipExecuteAfterLoad(0)) {
+            return;
+        }
         if (hasReset() && pins[2].value) {
             // Suspended state (RESET raised)
             bitPosition = 0;
@@ -166,7 +184,9 @@ public class SeqGenElm extends ChipElm {
         for (int i = 0; i < data.length; i++) {
             values[i+1] = data[i];
         }
-        return dumpValues(super.dump(), values);
+        String line = dumpValues(super.dump(), values);
+        // position 0: no bit has been put out yet
+        return bitPosition == 0 ? line : dumpValues(line, bitPosition, pins[1].value ? 1 : 0);
     }
 
     public EditInfo getChipEditInfo(int n) {
@@ -297,5 +317,6 @@ public class SeqGenElm extends ChipElm {
         // nextBit() wraps positions past the end; keep a hand-edited value inside 0..bitCount
         bitPosition = Math.max(0, Math.min(bitCount, getJsonInt(state, "bitPosition", bitPosition)));
         clockstate = getJsonBoolean(state, "clockstate", clockstate);
+        waitsAfterLoad = bitPosition > 0;
     }
 }

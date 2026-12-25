@@ -32,6 +32,7 @@ public class ADCElm extends ChipElm {
     public ADCElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                   StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
+        readOutputs(st);
     }
 
     String getChipName() {
@@ -73,6 +74,11 @@ public class ADCElm extends ChipElm {
 
     public int getPostCount() {
         return bits + 2;
+    }
+
+    @Override
+    public String dump() {
+        return dumpWithOutputs(super.dump());
     }
 
     int getDumpType() {

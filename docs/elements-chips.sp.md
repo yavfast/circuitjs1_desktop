@@ -133,7 +133,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 - An output answers its input one time step later, in linear and nonlinear circuits alike.
 - `PhaseCompElm` keeps its edge memory in `startIteration()` too. Conversions without state (DACElm, SRAM read, VCO, controlled sources) stay in `doStep()`.
 - **Load guard.** A saved circuit keeps the outputs of its chips but not the level of their clocks, and a clock or a reset that comes through other parts arrives some steps after the load. A chip that keeps state (`skipExecuteAfterLoad`) therefore does not run after a load (text, undo, paste, JSON state) until the circuit has settled: from the second finished step on, no node moved by a tenth of the chip's high level or more within a step. A circuit that keeps switching ends the guard after 20 steps. Then the chip takes the present levels as the previous ones: a clock that is high by then is not an edge. A real edge within the guard is not counted.
-- The guard is armed by `ChipElm` itself, for every chip; it holds the sequential chips of [SP_ELS](./elements-logic-sequential.sp.md) (except `SeqGenElm`, whose position is not saved, and `TimerElm`) and a custom logic chip whose rules have a transition (`+`, `-`) or read an output, unless it has tri-state outputs (which of them were off is not saved). Other chips compute from the first step, so that what they drive can settle.
+- The guard is armed by `ChipElm` itself, for every chip; it holds the sequential chips of [SP_ELS](./elements-logic-sequential.sp.md) (except `TimerElm`; `SeqGenElm` when it was loaded with a position), `PhaseCompElm` when it was loaded with its flip-flops and a custom logic chip whose rules have a transition (`+`, `-`) or read an output, unless the file does not say which of its tri-state outputs were off (older files). Other chips compute from the first step, or from the second when their outputs are saved ([SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)), so that what they drive can settle.
 - `reset()` ends the load guard: the first Reset after a load gives the same run as every later one, and a clock that is high at t = 0 is an edge then.
 
 ## 03. Validation Rules  {#SP_ECH_03}
@@ -210,6 +210,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 | Date | Change |
 |------|--------|
 | 2026-12-24 | SRAM: logic voltage of the chip, contents in JSON, unreadable contents are refused, 16-bit files; OK without a change keeps the state of a chip |
+| 2026-12-25 | §02_03 sequence generator, phase comparator and tri-state custom logic under the load guard (task_20261225_120500_unsaved-state) |
 | 2026-12-24 | The load guard lasts until the circuit has settled and covers latches, shift registers, monostables and custom logic with state |
 | 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |
 | 2026-04-19 | Initial version |

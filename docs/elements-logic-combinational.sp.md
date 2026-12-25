@@ -106,6 +106,42 @@ Per-step output change capped at `slewRate * timeStep * 1e9` V
 `lastOutputVoltage` in `startIteration`; InvertingSchmittElm reads it
 mid-solve inside `doStep`.
 
+### 02_06. Saved outputs  {#SP_ELC_02_06}
+
+A circuit goes on after a load, an Undo or a paste from the levels it was
+saved with. An element that started from zero volts at its input would put a
+false level on its wires, for a step or for good.
+
+- **Text.** What the element has to remember stands at the end of its line,
+  after all parameters. Older versions ignore it; a line without it, or with
+  a `#` description in its place, loads as before. Nothing is written before
+  the first step.
+
+  | Element | Values |
+  |---|---|
+  | InverterElm | output voltage |
+  | SchmittElm, InvertingSchmittElm | output voltage, state (1/0) |
+  | DelayBufferElm | output voltage, time until the output follows the input (-1: it has) |
+  | MultiplexerElm, DeMultiplexerElm, HalfAdderElm, FullAdderElm, SevenSegDecoderElm, ADCElm | one string with a digit (1/0) per output, in pin order |
+  | CustomLogicElm with tri-state outputs | after the output voltages one string, 1 = this output is off |
+  | SeqGenElm, MonostableElm | [SP_ELS_02_05](./elements-logic-sequential.sp.md#SP_ELS_02_05), [SP_ELS_02_06](./elements-logic-sequential.sp.md#SP_ELS_02_06) |
+  | PhaseCompElm | its two flip-flops (1/0) |
+  | TimeDelayRelayElm | powered (1/0), on (1/0), time since the last transition; only when one of the first two is 1 |
+
+- **Input.** The input level is not saved: until the first step brings the
+  real one, the element takes an input that keeps its output.
+- **Chips without state** leave out their first run after a text load
+  (`ChipElm.outputsLoaded`), because their inputs are not known yet; from the
+  second step on they compute as always.
+- **Times** are saved as the time that has passed or remains: a load starts
+  the time of the circuit anew. The same holds for the JSON state
+  (`remaining`, `sinceEdge`, `sinceTransition`).
+- **TriStateElm, AnalogSwitchElm, AnalogSwitch2Elm** save nothing. In the
+  first step after a text load they ask for at least four iterations, so that
+  they answer the real level of their control.
+- **Not kept:** the state of motors, spark gaps, diacs and transmission lines
+  is in the JSON state only, or nowhere.
+
 ## 03. Validation Rules  {#SP_ELC_03}
 
 - `GateElm.setEditValue` enforces `inputCount >= 1`; `highVoltage ∈ [1,10]`.
@@ -153,3 +189,4 @@ TriStateElm:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-25 | §02_06 outputs and state at the end of the text line (task_20261225_120500_unsaved-state) |

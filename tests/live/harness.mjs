@@ -9834,7 +9834,8 @@ async function scenarioUserRun(s) {
 async function stateAfterLoadProbe() {
   const C = window.CircuitJS1, out = {};
   const HEAD = '$ 1 0.000005 10 50 5 50 5e-11\n';
-  const MODELS = '! slBuf 0 A Y x 0\\q0\\n1\\q1\\n\n! slInv 0 A Y x 0\\q1\\n1\\q0\\n\n! slEdge 0 Ck,D Q x \\pa\\qa\\n\n';
+  const MODELS = '! slBuf 0 A Y x 0\\q0\\n1\\q1\\n\n! slInv 0 A Y x 0\\q1\\n1\\q0\\n\n! slEdge 0 Ck,D Q x \\pa\\qa\\n\n'
+    + '! slTri 0 A,E Y x ?0\\q_\\n01\\q0\\n11\\q1\\n\n! slTriEdge 0 Ck,E Y x \\p1\\q1\\n?0\\q_\\n\n';
   const load = (t) => { C.setSimRunning(false); C.importCircuit(t, false); C.setSimRunning(false); };
   const loadJson = (j) => { C.setSimRunning(false); C.importFromJson(j); C.setSimRunning(false); };
   const step = (n) => { for (let i = 0; i < n; i++) C.stepSimulation(); };
@@ -9936,8 +9937,54 @@ async function stateAfterLoadProbe() {
     const before = volts(); load(C.exportCircuit()); step(1); const after = volts();
     out.examples[f] = [before.length, +Math.max(...before.map((v, i) => Math.abs(v - after[i]))).toFixed(3)];
   }
+  // [SP_ELC_02_06] logic saved at 5 ms and loaded goes on as the run does: after 1, 2, 3 and 200 steps
+  const slow = (up) => [[`c @ 0 1e-6 ${up ? 0 : 5} 0`, ['x', 'G']], res('x', up ? 'V' : 'G', 10000)];
+  const pull = res('Q', 'G', 1000), logic = {
+    inverter: [['I @ 0 0.5 5', ['G', 'a']], ['I @ 0 0.5 5', ['a', 'Q']]],
+    schmittDown: [...slow(false), ['182 @ 0 0.5 1.5 3.5 5 0', ['x', 'Q']]], schmittUp: [...slow(true), ['182 @ 0 0.5 1.5 3.8 5 0', ['x', 'Q']]],
+    invSchmittDown: [...slow(false), ['183 @ 0 0.5 1.5 3.5 5 0', ['x', 'Q']]], invSchmittUp: [...slow(true), ['183 @ 0 0.5 1.5 3.8 5 0', ['x', 'Q']]],
+    delay: [['422 @ 0 0.0005 2.5 5', ['V', 'Q']]], delayWaits: [['422 @ 0 0.0055 2.5 5', ['V', 'Q']]],
+    pulse: [['c @ 0 1e-7 0 0', ['x', 'G']], res('x', 'V', 10000), ['194 @ 0 false 0.005', ['x', 'Q']]],
+    relayOn: [['414 @ 0 0.001 0 1 10000000', ['V', 'G', 'V', 'Q']], pull], relayWaits: [['414 @ 0 0.0055 0 1 10000000', ['V', 'G', 'V', 'Q']], pull],
+    triState: [['180 @ 0 0.1 1e10 0 5', ['V', 'Q', 'V']], pull], analogSwitch: [['159 @ 0 20 1e10', ['V', 'Q', 'V']], pull],
+    phase: [['161 @ 0', ['V', 'G', 'Q']], pull],
+    logicOn: [['208 @ 0 slTri 0', ['V', 'V', 'Q']], pull], logicOff: [['208 @ 0 slTri 0', ['V', 'G', 'Q']], pull], logicEdge: [['208 @ 0 slTriEdge 0', ['x', 'V', 'Q']], ...slow(true), pull],
+  };
+  const goOn = () => [1, 1, 1, 197].map((n) => { step(n); return +C.getNodeVoltage('Q').toFixed(1); }).join();
+  // thresholds on both sides of zero: 0 V at the input and at the output are a state as well
+  for (const v of [0, 0.2]) {
+    logic[`schmittZero${v}`] = [[`R @ 0 0 40 ${v} 0 0 0.5`, ['x']], ['182 @ 0 0.5 -1 1 5 0 0 1', ['x', 'Q']]];
+    logic[`invSchmittZero${v}`] = [[`R @ 0 0 40 ${v} 0 0 0.5`, ['x']], ['183 @ 0 0.5 -1 1 0 5 0 1', ['x', 'Q']]];
+  }
+  out.goesOn = {};
+  for (const [name, parts] of Object.entries(logic)) {
+    load(build([rail(5, 'V'), gnd, ...parts])); step(1000);
+    const text2 = C.exportCircuit(), json = C.exportAsJsonWithState(), run = goOn();
+    load(text2); const again = C.exportCircuit() === text2; load(C.exportCircuit()); const r = [goOn()]; loadJson(json); r.push(goOn());
+    out.goesOn[name] = again && r[0] === run && r[1] === run ? 'ok' : [again, run, ...r].join(' | ');
+  }
+  // chips without state: every output is right in the first step
+  const chips = { mux: ['184 @ 0 2', ['V', 'V', 'V', 'V', 'V', 'G', 'Q']], demux: ['185 @ 0 2', [0, 0, 0, 0, 'V', 'G', 'V']], half: ['195 @ 0', [0, 0, 'V', 'V']], full: ['196 @ 2 2', ['V', 'V', 'V', 'V', 0, 0, 'G', 0]], decoder: ['197 @ 0', [0, 0, 0, 0, 0, 0, 0, 'G', 'G', 'V', 'V']], adc: ['167 @ 0 4', [0, 0, 0, 0, 'V', 'V']] };
+  out.chips = {};
+  for (const [name, chip] of Object.entries(chips)) {
+    load(build([rail(5, 'V'), gnd, chip])); step(50);
+    const e = () => C.getElements().find((x) => /Multiplexer|Adder|Decoder|ADC/.test(x.getType()));
+    const levels = () => { const x = e(); return chip[1].map((_, p) => (x.getVoltage(p) > 2.5 ? 1 : 0)).join(''); };
+    const run = levels(), text2 = C.exportCircuit(); load(text2); const again = C.exportCircuit() === text2; step(1); const first = levels(); step(1);
+    out.chips[name] = again && run.includes('1') && first === run && levels() === run ? 'ok' : [again, run, first, levels()].join();
+  }
+  // a sequence generator, saved with its clock high after three bits and stopped after its last one
+  const bitsOf = (mode, flags, at) => {
+    load(build([rail(5, 'V'), gnd, ['R @ 0 2 1000 2.5 2.5 0 0.5', ['CK']], [`188 @ ${flags} 8 198`, ['CK', 'Q', 'G']]]));
+    C.resetSimulation(); C.setSimRunning(false); step(at);
+    if (mode === 'text') load(C.exportCircuit());
+    if (mode === 'json') loadJson(C.exportAsJsonWithState());
+    let s = ''; for (let k = 0; k < 9; k++) { step(k ? 200 : 210); s += bits('SeqGenElm', [1]); } return s;
+  };
+  out.sequence = [[10, 605], [14, 605], [14, 2005]].map(([flags, at]) => ['run', 'text', 'json'].map((mode) => bitsOf(mode, flags, at)).join());
   // a circuit loaded while stopped is saved as it was; a description after the values is kept
-  const saved = ['150 200 200 300 200 0 2 5 5', 't 500 200 560 200 0 1 -3.2 0.64 100 default', 'f 700 200 760 200 32 1.5 0.02 5 0 0.1', 'f 900 200 960 200 32 1.5 0.02 # M one', 'f 700 400 760 400 32 1.5 0.02 5 0 0.1 # M two'];
+  const saved = ['150 200 200 300 200 0 2 5 5', 't 500 200 560 200 0 1 -3.2 0.64 100 default', 'f 700 200 760 200 32 1.5 0.02 5 0 0.1', 'f 900 200 960 200 32 1.5 0.02 # M one', 'f 700 400 760 400 32 1.5 0.02 5 0 0.1 # M two',
+    'I 100 600 160 600 0 0.5 5', 'I 200 600 260 600 0 0.5 5 0', 'I 300 600 360 600 0 0.5 5 # M not', '182 400 600 460 600 0 0.5 1.5 3.5 5 0 0 0', '182 400 700 460 700 0 0.5 -1 1 5 0 0 1', '422 500 600 560 600 0 0.0005 2.5 5 0 0.0002', '422 500 700 560 700 0 0.0005 2.5 5 0 -1'];
   load(HEAD + saved.join('\n') + '\n'); const text = C.exportCircuit().split('\n');
   out.changedLines = saved.filter((l) => !text.includes(l)).map((l) => [l, text.find((x) => x.startsWith(l.split(' ').slice(0, 3).join(' ')))]);
   return out;
@@ -9969,6 +10016,8 @@ async function scenarioStateAfterLoad(s) {
     piso: out.pisoClock === '4 5' && out.pisoJson === '4 5' && out.pisoLoad === '4 5',
     pisoOld: out.pisoOld[0].includes('1') && out.pisoOld.every((v) => v === out.pisoOld[0]),
     stale: out.stale.every((v) => v === out.stale[0]), staleFirstStep: out.staleFirstStep.join() === '0.17,5', jfetCopy: out.jfetCopy === 'true,true,true', textJson: out.textJson === 'Q',
+    logicGoesOn: Object.values(out.goesOn).every((v) => v === 'ok'), chipsGoOn: Object.values(out.chips).every((v) => v === 'ok'),
+    sequence: out.sequence.every((v) => { const [run, text, json] = v.split(','); return text === run && json === run; }) && out.sequence[0].includes('1'),
     monostable: out.monostable === '0', logic: out.logic === '1',
     examples: Object.values(out.examples).every(([n, d]) => n > 0 && d < 0.02),
     savedAsLoaded: out.changedLines.length === 0,

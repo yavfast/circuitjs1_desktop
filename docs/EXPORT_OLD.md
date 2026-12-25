@@ -560,10 +560,11 @@ m <x> <y> <x2> <y2> <flags> <r_on> <r_off> <dopeWidth> <totalWidth> <mobility> <
 
 ### Inverter (Logic) (InverterElm)
 ```
-I <x> <y> <x2> <y2> <flags> <slewRate> <highVoltage>
+I <x> <y> <x2> <y2> <flags> <slewRate> <highVoltage> [output voltage]
 ```
 - `slewRate`: Slew rate in V/ns
 - `highVoltage`: High voltage level
+- `output voltage`: Written once the circuit has run. The other logic elements have such values too: [SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)
 
 ### Output (Scope) (OutputElm)
 ```
@@ -621,7 +622,7 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Schmitt Trigger (SchmittElm)
 ```
-182 <x> <y> <x2> <y2> <flags> <slewRate> <lowerTrigger> <upperTrigger> <logicOnLevel> <logicOffLevel>
+182 <x> <y> <x2> <y2> <flags> <slewRate> <lowerTrigger> <upperTrigger> <logicOnLevel> <logicOffLevel> [output voltage] [state]
 ```
 - `slewRate`: Slew rate
 - `lowerTrigger`: Lower trigger voltage
@@ -631,7 +632,7 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Inverting Schmitt Trigger (InvertingSchmittElm)
 ```
-183 <x> <y> <x2> <y2> <flags> <slewRate> <lowerTrigger> <upperTrigger> <logicOnLevel> <logicOffLevel>
+183 <x> <y> <x2> <y2> <flags> <slewRate> <lowerTrigger> <upperTrigger> <logicOnLevel> <logicOffLevel> [output voltage] [state]
 ```
 - `slewRate`: Slew rate
 - `lowerTrigger`: Lower trigger voltage
@@ -662,10 +663,11 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Sequence Generator (SeqGenElm)
 ```
-188 <x> <y> <x2> <y2> <flags> [bits] [pin voltages...]
+188 <x> <y> <x2> <y2> <flags> <bits> <data...> [position] [output]
 ```
 - `bits`: Number of bits.
-- `pin voltages...`: Voltage for each pin that has state=true
+- `data...`: The bits, 32 per number, the first one lowest.
+- `position`, `output`: Bits put out so far and the level of Q (1/0); written after the first of them.
 
 ### SIPO Shift Register (SipoShiftElm)
 ```

@@ -55,6 +55,7 @@ public class SevenSegDecoderElm extends ChipElm {
     public SevenSegDecoderElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                               StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
+        readOutputs(st);
     }
 
     String getChipName() {
@@ -151,6 +152,11 @@ public class SevenSegDecoderElm extends ChipElm {
         if (n == 1)
             flags = ei.changeFlag(flags, FLAG_BLANK_F);
         super.setChipEditValue(n, ei);
+    }
+
+    @Override
+    public String dump() {
+        return dumpWithOutputs(super.dump());
     }
 
     int getDumpType() {

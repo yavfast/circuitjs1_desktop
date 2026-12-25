@@ -232,6 +232,10 @@ public abstract class ChipElm extends CircuitElm {
     boolean justLoaded;
     private int stepsSinceLoad;
     private boolean primeClockAfterLoad;
+    /** [SP_ELC_02_06] The outputs are those of a run, not the zeros of a new chip. */
+    private boolean outputsKnown;
+    /** The first run after a text load is left out: the inputs are not known yet, the outputs are. */
+    private boolean skipFirstRun;
     /** {@link CircuitSimulator#finishedSteps} at the last execute(); -1: not run yet. */
     private int executedAtStep = -1;
 
@@ -420,6 +424,11 @@ public abstract class ChipElm extends CircuitElm {
             return;
         }
         executedAtStep = finishedSteps;
+        outputsKnown = true;
+        if (skipFirstRun) {
+            skipFirstRun = false;
+            return;
+        }
         for (int i = 0; i != getPostCount(); i++) {
             Pin p = pins[i];
             if (!p.output)
@@ -464,6 +473,43 @@ public abstract class ChipElm extends CircuitElm {
         justLoaded = false;
         primeClockAfterLoad = false;
         executedAtStep = -1;
+        outputsKnown = skipFirstRun = false;
+    }
+
+    /** The outputs of this chip have just been read from a text line. */
+    void outputsLoaded() {
+        outputsKnown = skipFirstRun = true;
+    }
+
+    /**
+     * [SP_ELC_02_06] Takes the outputs that {@link #dumpWithOutputs} wrote. A chip that computes its
+     * outputs from its inputs alone calls it last in its text constructor.
+     */
+    void readOutputs(StringTokenizer st) {
+        String token = st.peekToken();
+        int count = 0;
+        for (Pin p : pins)
+            if (p.output)
+                count++;
+        if (token == null || !token.matches("[01]+") || token.length() != count)
+            return;
+        st.nextToken();
+        int k = 0;
+        for (Pin p : pins)
+            if (p.output)
+                p.value = token.charAt(k++) == '1';
+        outputsLoaded();
+    }
+
+    /** @return the text line with the outputs in the order of the pins, once they are known */
+    String dumpWithOutputs(String line) {
+        if (!outputsKnown)
+            return line;
+        StringBuilder sb = new StringBuilder();
+        for (Pin p : pins)
+            if (p.output)
+                sb.append(p.value ? '1' : '0');
+        return dumpValues(line, sb.toString());
     }
 
     @Override
@@ -961,6 +1007,7 @@ public abstract class ChipElm extends CircuitElm {
             Object outputsObj = stateMap.get("outputs");
             if (outputsObj instanceof java.util.Map) {
                 java.util.Map<String, Object> outputs = (java.util.Map<String, Object>) outputsObj;
+                outputsKnown = true;
                 String[] keys = jsonPinStateKeys();
                 for (int i = 0; i < pins.length; i++) {
                     String pinName = keys[i];

@@ -52,10 +52,28 @@ public class InverterElm extends CircuitElm {
             highVoltage = parseDouble(st.nextToken());
         } catch (Exception e) {
         }
+        double[] saved = readSavedState(st, 1);
+        if (saved != null) {
+            // an input that keeps the output as it is, until the first step brings the real one
+            setNodeVoltageDirect(0, saved[0] > highVoltage * .5 ? 0 : highVoltage);
+            setNodeVoltageDirect(1, saved[0]);
+            outputKnown = true;
+        }
     }
 
     public String dump() {
-        return dumpValues(super.dump(), slewRate, highVoltage);
+        String line = dumpValues(super.dump(), slewRate, highVoltage);
+        double out = getNodeVoltage(1);
+        return !outputKnown && getNodeVoltage(0) == 0 && out == 0 || !Double.isFinite(out) ? line : dumpValues(line, out);
+    }
+
+    /** [SP_ELC_02_06] The output is that of a run or of a file, not the zero of a new element. */
+    private boolean outputKnown;
+
+    @Override
+    public void reset() {
+        super.reset();
+        outputKnown = false;
     }
 
     int getDumpType() {
@@ -137,6 +155,7 @@ public class InverterElm extends CircuitElm {
 
     public void startIteration() {
         lastOutputVoltage = getNodeVoltage(1);
+        outputKnown = true;
     }
 
     public void doStep() {

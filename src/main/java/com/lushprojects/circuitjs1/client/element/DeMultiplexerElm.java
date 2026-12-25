@@ -48,6 +48,7 @@ public class DeMultiplexerElm extends ChipElm {
             allocNodes();
         } catch (Exception e) {
         }
+        readOutputs(st);
     }
 
     String getChipName() {
@@ -55,7 +56,7 @@ public class DeMultiplexerElm extends ChipElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), selectBitCount);
+        return dumpWithOutputs(dumpValues(super.dump(), selectBitCount));
     }
 
     void setupPins() {

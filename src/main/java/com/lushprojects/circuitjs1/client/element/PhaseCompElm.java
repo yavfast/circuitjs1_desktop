@@ -33,6 +33,50 @@ public class PhaseCompElm extends ChipElm {
     public PhaseCompElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                         StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
+        double[] saved = readSavedState(st, 2);
+        if (saved != null) {
+            ff1 = saved[0] != 0;
+            ff2 = saved[1] != 0;
+            waitsAfterLoad = true;
+        }
+    }
+
+    /** Loaded with its flip-flops: inputs that are high at the load are no edges ([SP_ECH_02_03]). */
+    private boolean waitsAfterLoad;
+    /** The flip-flops are those of a run, or of a circuit saved after one. */
+    private boolean hasRun;
+
+    @Override
+    public void reset() {
+        super.reset();
+        ff1 = ff2 = hasRun = waitsAfterLoad = false;
+    }
+
+    @Override
+    void primeEdgeInputs() {
+        pins[0].value = getNodeVoltage(0) > getThreshold();
+        pins[1].value = getNodeVoltage(1) > getThreshold();
+    }
+
+    @Override
+    public String dump() {
+        return hasRun || waitsAfterLoad ? dumpValues(super.dump(), ff1 ? 1 : 0, ff2 ? 1 : 0) : super.dump();
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> state = super.getJsonState();
+        state.put("ff1", ff1);
+        state.put("ff2", ff2);
+        return state;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> state) {
+        super.applyJsonState(state);
+        ff1 = getJsonBoolean(state, "ff1", false);
+        ff2 = getJsonBoolean(state, "ff2", false);
+        waitsAfterLoad = state.containsKey("ff1");
     }
 
     String getChipName() {
@@ -65,6 +109,10 @@ public class PhaseCompElm extends ChipElm {
 
     @Override
     public void startIteration() {
+        if (waitsAfterLoad && skipExecuteAfterLoad(0)) {
+            return;
+        }
+        hasRun = true;
         boolean v1 = getNodeVoltage(0) > getThreshold();
         boolean v2 = getNodeVoltage(1) > getThreshold();
         if (v1 && !pins[0].value)

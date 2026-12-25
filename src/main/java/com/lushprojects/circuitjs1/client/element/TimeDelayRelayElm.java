@@ -49,15 +49,40 @@ public class TimeDelayRelayElm extends ChipElm {
         offDelay = Double.parseDouble(st.nextToken());
         onResistance = Double.parseDouble(st.nextToken());
         offResistance = resistance = Double.parseDouble(st.nextToken());
+        double[] saved = readSavedState(st, 3);
+        if (saved != null) {
+            poweredState = saved[0] != 0;
+            onState = saved[1] != 0;
+            loadedSinceTransition = saved[2];
+        }
+    }
+
+    /** From a load to the first step: the time since the last transition when the circuit was saved, else -1. */
+    private double loadedSinceTransition = -1;
+
+    /** Loading a circuit starts its time anew, so the time since the transition is saved, not that of the transition. */
+    private double getSinceTransition() {
+        return loadedSinceTransition >= 0 ? loadedSinceTransition : simulator().t - lastTransition;
+    }
+
+    @Override
+    public void startIteration() {
+        super.startIteration();
+        if (loadedSinceTransition >= 0) {
+            lastTransition = simulator().t - loadedSinceTransition;
+            loadedSinceTransition = -1;
+        }
     }
 
     public void reset() {
         lastTransition = 0;
         poweredState = onState = false;
+        loadedSinceTransition = -1;
     }
 
     public String dump() {
-        return dumpValues(super.dump(), onDelay, offDelay, onResistance, offResistance);
+        String line = dumpValues(super.dump(), onDelay, offDelay, onResistance, offResistance);
+        return poweredState || onState ? dumpValues(line, poweredState ? 1 : 0, onState ? 1 : 0, getSinceTransition()) : line;
     }
 
     String getChipName() {
@@ -180,6 +205,7 @@ public class TimeDelayRelayElm extends ChipElm {
     public java.util.Map<String, Object> getJsonState() {
         java.util.Map<String, Object> state = super.getJsonState();
         state.put("lastTransition", lastTransition);
+        state.put("sinceTransition", getSinceTransition());
         state.put("poweredState", poweredState);
         state.put("onState", onState);
         state.put("resistance", resistance);
@@ -197,6 +223,7 @@ public class TimeDelayRelayElm extends ChipElm {
             onState = (Boolean) state.get("onState");
         if (state.containsKey("resistance"))
             resistance = ((Number) state.get("resistance")).doubleValue();
+        loadedSinceTransition = getJsonDouble(state, "sinceTransition", -1);
     }
 }
 

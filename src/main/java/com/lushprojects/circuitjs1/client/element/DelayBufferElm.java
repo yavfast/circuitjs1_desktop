@@ -51,10 +51,64 @@ public class DelayBufferElm extends CircuitElm {
             highVoltage = Double.parseDouble(st.nextToken());
         } catch (Exception e) {
         }
+        double[] saved = readSavedState(st, 2);
+        if (saved != null) {
+            loadedRemaining = saved[1];
+            boolean in = (saved[0] > threshold) != (loadedRemaining >= 0);
+            setNodeVoltageDirect(0, threshold + (in ? highVoltage : -highVoltage) / 2);
+            setNodeVoltageDirect(1, saved[0]);
+            outputKnown = true;
+        }
     }
 
     public String dump() {
-        return dumpValues(super.dump(), delay, threshold, highVoltage);
+        String line = dumpValues(super.dump(), delay, threshold, highVoltage);
+        double out = getNodeVoltage(1);
+        return !outputKnown && getNodeVoltage(0) == 0 && out == 0 || !Double.isFinite(out) ? line : dumpValues(line, out, getRemaining());
+    }
+
+    /** [SP_ELC_02_06] The output is that of a run or of a file, not the zero of a new element. */
+    private boolean outputKnown;
+
+    /** From a load to the first step: what {@link #getRemaining} was when the circuit was saved. */
+    private double loadedRemaining = -1;
+
+    /** @return the time until the output follows the input, -1 when it has followed already */
+    private double getRemaining() {
+        if (loadedRemaining >= 0) {
+            return loadedRemaining;
+        }
+        boolean pending = getNodeVoltage(0) > threshold != getNodeVoltage(1) > threshold;
+        return pending ? Math.max(0, delayEndTime - simulator().t) : -1;
+    }
+
+    @Override
+    public void startIteration() {
+        outputKnown = true;
+        if (loadedRemaining >= 0) {
+            delayEndTime = simulator().t + loadedRemaining;
+            loadedRemaining = -1;
+        }
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        loadedRemaining = -1;
+        outputKnown = false;
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> state = super.getJsonState();
+        state.put("remaining", getRemaining());
+        return state;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> state) {
+        super.applyJsonState(state);
+        loadedRemaining = getJsonDouble(state, "remaining", -1);
     }
 
     int getDumpType() {
