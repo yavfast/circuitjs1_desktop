@@ -3,7 +3,7 @@
 > **Code:** PL_ELB
 > **Status:** completed
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_ELB](./element-base.concept.md)
 > **Specification:** [SP_ELB](./element-base.sp.md)
@@ -25,7 +25,7 @@ Provide the abstract contract every `*Elm` subclass implements — unifying simu
 | Geometry storage | Delegated to `ElmGeometry` | Single source of truth; prevents field drift. |
 | Persistence | Dual: legacy text + JSON | Text for back-compat with Falstad format; JSON for modern export. |
 | Dialog binding | `dialog.Editable` marker + `EditInfo` rows | Decouples element from concrete dialog widgets. |
-| Abstract-ish `getDumpType` | Concrete that throws at runtime | GWT compiler workaround for OTAElm; the default is also the "no text-format type" answer that `getDumpCode()` reads (Backlog, `getDumpType()` item). |
+| `getDumpType` | Abstract; the constant `NO_DUMP_TYPE` for an element with no text-format type | A missing answer is a compile error. One method carries both answers, so a second "has a type" method cannot disagree with it ([Phase 11](#PL_ELB_P11)). |
 
 ## Progress
 
@@ -39,6 +39,7 @@ Provide the abstract contract every `*Elm` subclass implements — unifying simu
 - [x] Phase 8 — CustomCompositeElm + CustomCompositeChipElm
 - [x] Phase 9 — CustomLogicElm (user-programmable logic)
 - [x] Phase 10 — Inductor companion-model helper
+- [x] [Phase 11 — abstract `getDumpType()`](#PL_ELB_P11)
 
 ## Phases
 
@@ -94,6 +95,21 @@ Delivered: truth-table rule engine (`0/1/?/+/-/a-z/A-Z` left-side, `0/1/a-z/_` r
 
 Delivered: trapezoidal and backward-Euler companion models, `setup`/`reset`/`stamp`/`startIteration`/`doStep`/`calculateCurrent`.
 
+### Phase 11 — Abstract `getDumpType()` (`client/element/CircuitElm.java`) [DONE]  {#PL_ELB_P11}
+
+**Implements:** [SP_ELB_02_05](./element-base.sp.md#SP_ELB_02_05), [SP_ELB_03_01](./element-base.sp.md#SP_ELB_03_01), [SP_ELB_01_04](./element-base.sp.md#SP_ELB_01_04), [SP_ELB_06](./element-base.sp.md#SP_ELB_06)
+
+**Verify:** the [SP_ELB_05_01](./element-base.sp.md#SP_ELB_05_01) rows `getDumpType`, `getDumpCode` and `dump`, by `mvn compile` (every concrete element answers), one `npm run buildgwt`, three live scenarios and one run of `npm run devmode`: `synth` (one element of every JSON type through the JSON and text legs, the OTA and the standalone composite chip among them), `agent_catalogue` (`dumpCode` of every type), `undo` (`hasDumpLine`).
+
+**Required knowledge:** RULE_STRUCT_001 and the skill `elements/element-authoring` describe the default that throws — both are rewritten in this phase; RULE_NAMING_009 (0 stays out of the element types); RULE_TEST_006; the skill `gwt/build-pipeline`.
+
+1. `CircuitElm`: `getDumpType()` abstract; the constant `NO_DUMP_TYPE = 0`; `dumpTypeToken()` throws `IllegalStateException` for it; `getDumpCode()` returns null for it and catches nothing.
+2. `CustomCompositeChipElm.getDumpType()` returns `NO_DUMP_TYPE`; the default `hasDumpLine()` answers from `getDumpType()`, so the chip's own override goes.
+3. `GraphicElm` becomes abstract.
+4. `.dev_flow/rules/structure.md` (RULE_STRUCT_001) and `.dev_flow/skills/elements/element-authoring.md`: a missing `getDumpType()` is a compile error.
+
+The comment this phase removes named a compiler fault with `OTAElm` and advised "try making small update to CompositeElm.java and try again" — the mark of a stale incremental compile, the mode `npm run devmode` uses. Checked on 2026-12-25 with GWT 2.13.1: the full compile, and one compile of the devmode code server over a unit cache made before the change — an OTA exports as a `402` line, the standalone chip writes none. One run does not rule the fault out for later edits in that mode; if a call of an abstract method shows there, a clean recompile without `target/gwt/gwt-unitCache` is the first step.
+
 ## Backlog
 
 Items deferred from current cycle (from `.dev_flow/onboard/analysis/domain-core__element-base.md` §Issues):
@@ -102,7 +118,6 @@ Items deferred from current cycle (from `.dev_flow/onboard/analysis/domain-core_
 - **`voltSource` single-source assumption (#4).** Default `setVoltageSource` overwrites one field; silent bug for multi-source elements that forget to override.
 - **God-class size (#3).** `CircuitElm` is 1955 LOC mixing 7 concerns. Extraction candidates: `ElmPersistence`, `ElmRendering`, `ElmPins`.
 - **Deprecated JSON pin APIs (#14).** `getJsonPinNames`/`getJsonPinPosition` still in use despite `getPins()`/`Pin.getPosition()` replacements.
-- **`getDumpType()` non-abstract (#1).** Revisited on GWT 2.13.1 (2026-12-24): it stays for now. The default that throws is no longer only a compiler workaround: `CustomCompositeChipElm` (a drawing helper with no text type) and `GraphicElm` (never instantiated itself; the base of `BoxElm`, `LineElm`, `TextElm`) do not override it, and `getDumpCode()` reads the throw as "no text-format type" (used by `agent/Catalogue`). The method becomes abstract only after `CustomCompositeChipElm` gets an explicit "no text type" answer and `GraphicElm` is made abstract — a change of the [SP_ELB](./element-base.sp.md) contract, not a cleanup. Whether the GWT compiler still miscompiles the abstract form for `OTAElm` was not tested.
 - **Flag-bit collision risk.** No central registry for per-element flag bits (`FLAG_SMALL`, `FLAG_IEC`, `FLAG_LABEL`, `FLAG_COS`, `FLAG_PULSE_DUTY`, `FLAG_ESCAPE`, `FLAG_BACK_EULER`, `FLAG_CUSTOM_VOLTAGE`, `FLAG_FLIP_*`, `FLAG_SHOW_LABEL`, `FLAG_SCHMITT`, `FLAG_CLOCK`) — all live on `int flags` with hand-assigned ordinals; no guard against re-use when new elements are added.
 - **`BaseCircuitElm.formatNumber` cross-layer edge (#5).** `util/PerfMonitor` → `element/BaseCircuitElm` exists only for `formatNumber`. Moving helpers to `util/` would cut the edge.
 - **`Inductor` in element/ package (#6).** Not a `CircuitElm`; consider `physics/` sub-package.
@@ -119,3 +134,4 @@ Items deferred from current cycle (from `.dev_flow/onboard/analysis/domain-core_
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | Backlog: the `getDumpType()` item revisited after the update to GWT 2.13.1 — kept, with the code that now depends on it. |
+| 2026-12-25 | Phase 11 added and done: `getDumpType()` is abstract; its backlog item is closed and removed. |

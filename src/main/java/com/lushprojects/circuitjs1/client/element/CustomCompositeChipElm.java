@@ -93,15 +93,15 @@ public class CustomCompositeChipElm extends ChipElm {
         return pins == null ? 0 : pins.length;
     }
 
-    // Drawing helper only: it has no dump type, so a standalone instance is skipped by the
-    // text exporter/undo instead of throwing from getDumpType().
-    public String dump() {
-        return null;
+    // Drawing helper only: the text format does not hold it, so a standalone instance is
+    // skipped by the text exporter and by undo.
+    @Override
+    int getDumpType() {
+        return NO_DUMP_TYPE;
     }
 
-    @Override
-    public boolean hasDumpLine() {
-        return false;
+    public String dump() {
+        return null;
     }
 
     @Override

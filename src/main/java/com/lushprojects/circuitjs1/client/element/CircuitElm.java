@@ -323,15 +323,14 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return sb.length() == 0 ? "E" : sb.toString().toUpperCase();
     }
     
-    // abstract int getDumpType();
-    int getDumpType() {
+    /** {@link #getDumpType()} of an element the text format does not hold; no element type is 0. */
+    static final int NO_DUMP_TYPE = 0;
 
-        throw new IllegalStateException(); // Seems necessary to work-around what appears to be a compiler
-        // bug affecting OTAElm to make sure this method (which should really be
-        // abstract) throws
-        // an exception. If you're getting this, try making small update to
-        // CompositeElm.java and try again
-    }
+    /**
+     * Legacy text-format type of this element: a character or a number, unique among the element
+     * types, or {@link #NO_DUMP_TYPE} for an element the text format does not hold.
+     */
+    abstract int getDumpType();
 
     // leftover from java, doesn't do anything anymore.
     public Class<? extends CircuitElm> getDumpClass() {
@@ -431,9 +430,10 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     /**
      * Whether {@link #dump()} produces a line. Must agree with {@code dump() != null}; it exists so
      * element indices in saved references can be computed without building every dump string.
+     * An element with no text-format type has none.
      */
     public boolean hasDumpLine() {
-        return true;
+        return getDumpType() != NO_DUMP_TYPE;
     }
 
     // dump component state for export/undo
@@ -442,9 +442,14 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return dumpValues(dumpTypeToken(), g.getX1(), g.getY1(), g.getX2(), g.getY2(), flags);
     }
 
-    /** Leading dump token: the type as a character below 127, otherwise its number. */
+    /**
+     * Leading dump token: the type as a character below 127, otherwise its number. Throws for an
+     * element with no text-format type: such an element writes no line.
+     */
     protected String dumpTypeToken() {
         int t = getDumpType();
+        if (t == NO_DUMP_TYPE)
+            throw new IllegalStateException("element has no text-format type");
         return t < 127 ? String.valueOf((char) t) : String.valueOf(t);
     }
 
@@ -1823,12 +1828,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
      * element that has no dump type (a drawing helper such as a standalone composite chip).
      */
     public String getDumpCode() {
-        try {
-            return dumpTypeToken();
-        } catch (IllegalStateException e) {
-            // getDumpType() not overridden: the element has no text-format type
-            return null;
-        }
+        return getDumpType() == NO_DUMP_TYPE ? null : dumpTypeToken();
     }
 
     /**

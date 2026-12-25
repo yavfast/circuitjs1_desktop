@@ -23,7 +23,7 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.lushprojects.circuitjs1.client.Point;
 
-public class GraphicElm extends CircuitElm {
+public abstract class GraphicElm extends CircuitElm {
 
     public GraphicElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);

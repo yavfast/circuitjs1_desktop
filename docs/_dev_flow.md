@@ -1,4 +1,4 @@
-> dev-flow project primer · `docs/` · version 3 — generated from the dev-flow skill (`templates/primer_docs.md`); do not edit: the skill replaces this file with a newer version.
+> dev-flow project primer · `docs/` · version 4 — generated from the dev-flow skill (`templates/primer_docs.md`); do not edit: the skill replaces this file with a newer version.
 
 # The development process and the rules of `docs/` (dev-flow)
 
@@ -65,7 +65,7 @@ Source: SKILL.md § Git Workflow Integration; references/git-workflow.md § Comm
 
 - The project's rules in `.dev_flow/rules/` bind all new code — see [`.dev_flow/README.md`](../.dev_flow/README.md).
 - "Do only what the task's goal needs at the project stage; record the rest once with a stage trigger."
-- "An out-of-scope, deferrable defect is filed as an agent-initiated `todo` … — never chased, never lost."
+- "An out-of-scope, deferrable finding that names what to change and where is filed as an agent-initiated `todo` … without a question to the developer and named in the message that ends the turn — never chased, never lost."
 - "Before an operation changes or removes a file's existing content — edit, delete, move, in-place rewrite, vcs discard — its path needs a recovery point: an exception class, a file the task created, a repository that holds it, or a verified backup."
 
 Source: SKILL.md § Rules for all phases

@@ -3,7 +3,7 @@ skill: element-authoring
 domain: elements
 topics: [circuit-elm, chip-elm, composite-elm, dump, json, factory, recipe]
 source: onboard
-updated: 2026-10-04
+updated: 2026-12-25
 ---
 
 # Authoring a New Circuit Element
@@ -32,7 +32,7 @@ recipe, with the rules it must obey.
 
 | Override | Default | When mandatory |
 |---|---:|---|
-| `getDumpType()` | L320 throws `IllegalStateException` | Always (must be unique, RULE_NAMING_009) |
+| `getDumpType()` | abstract | Always (must be unique, RULE_NAMING_009; `NO_DUMP_TYPE` for an element the text format does not hold) |
 | `getDumpClass()` | L330 returns `getClass()` | When dump type changed |
 | `getPostCount()` | L893 = 2 | If ≠ 2 |
 | `getInternalNodeCount()` | L863 = 0 | If element needs internal nodes |
@@ -102,10 +102,13 @@ constructors:
 
 ## Pitfalls
 
-1. **Forgetting `getDumpType()` override** compiles silently but throws
-   `IllegalStateException` at first dump (L320-327). The project uses
-   this pattern because GWT's abstract-method check misbehaves for
-   `OTAElm` — the checker is at runtime, not compile.
+1. **`getDumpType()` is abstract** (since 2026-12-25): a class without
+   it does not compile. A drawing helper the text format does not hold
+   returns `CircuitElm.NO_DUMP_TYPE` and overrides `dump()` to return
+   null (`CustomCompositeChipElm`); `getDumpCode()` answers null and the
+   default `hasDumpLine()` false for it. If `npm run devmode` ever reports a call of an
+   abstract method after an edit, delete `target/gwt/gwt-unitCache` and
+   recompile before looking further.
 2. **Dump-type collisions are not detected centrally** (issue #9 in
    element-base analysis). Manually grep
    `.dev_flow/onboard/analysis/` or existing `*Elm.getDumpType()`

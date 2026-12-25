@@ -3,7 +3,7 @@ skill: build-pipeline
 domain: gwt
 topics: [maven, gwt-compile, npm, nw-builder, packaging, java17]
 source: onboard
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Build Pipeline
@@ -118,6 +118,16 @@ bugs only surface during `buildgwt`, not during IDE/javac.
 8. **The build deletes `target/site/` only.** A WAR, an exploded copy or
    a sources JAR of a build made before 2026-12-24 stays in `target/`
    until `npm run full` or `npm run clean`.
+
+9. **Devmode needs a display; a check of its compile does not need a
+   window.** `mvn gwt:devmode` with `-Djava.awt.headless=true` ends at
+   once (`HeadlessException` from its Swing panel). `xvfb-run -a mvn -o
+   gwt:devmode` runs it on a virtual display; once ports 8888 and 9876
+   listen, `SITE_DIR=war LOAD_TIMEOUT_MS=420000 EVAL='<expression>' node
+   tests/live/harness.mjs eval` loads the page in headless Chromium, the
+   code server compiles it (about 25 s over a warm unit cache) and the
+   expression runs in the devmode-compiled page. Stop the `java` process
+   that holds port 9876 afterwards.
 
 ## References
 

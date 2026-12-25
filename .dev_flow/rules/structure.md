@@ -18,7 +18,7 @@ Every concrete element class must override the subset of `CircuitElm`'s contract
 
 | Method | Default site | Must override when |
 |---|---|---|
-| `getDumpType()` | `CircuitElm.getDumpType()` (throws) | always for an element with a text-format type |
+| `getDumpType()` | `CircuitElm.getDumpType()` (abstract) | always: the text-format type, or `CircuitElm.NO_DUMP_TYPE` for an element the text format does not hold |
 | `getDumpClass()` | `CircuitElm.java:330` | always if the class renames |
 | `stamp()` | `CircuitElm.java:578` | element contributes MNA stamps |
 | `doStep()` | `CircuitElm.java:582` | element is dynamic or nonlinear |
@@ -49,11 +49,11 @@ public class MyElm extends CircuitElm {
 **Incorrect:**
 ```java
 public class MyElm extends CircuitElm { /* forgets getDumpType() */ }
-// Compiles, but dump() throws IllegalStateException at save time.
+// Does not compile: getDumpType() is abstract in CircuitElm.
 ```
 
 ### Rationale
-`getDumpType()` is **intentionally non-abstract** (`CircuitElm.getDumpType()`) to work around a GWT compiler bug; the compiler will not catch a missing override. The default that throws is also the "no text-format type" answer: `CircuitElm.getDumpCode()` returns null for an element that leaves it (`CustomCompositeChipElm`). The contract list above is the substitute for language-level enforcement.
+`getDumpType()` is abstract, so the compiler names a class that leaves it out. An element the text format does not hold (`CustomCompositeChipElm`) returns `CircuitElm.NO_DUMP_TYPE`; `CircuitElm.getDumpCode()` answers null and the default `hasDumpLine()` false for it, and it also overrides `dump()` to return null. The other methods of the list have defaults the compiler accepts: for them the contract list above is the substitute for language-level enforcement.
 
 ---
 

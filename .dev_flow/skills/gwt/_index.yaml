@@ -10,7 +10,7 @@ skills:
     skill: build-pipeline
     topics: [maven, gwt-compile, npm, nw-builder, packaging, java17]
     source: onboard
-    updated: 2026-04-18
+    updated: 2026-12-25
   - file: desktop-shell.md
     skill: desktop-shell
     topics: [nw-js, desktop-shell, packaging, package-size, locales, pak-info, app-mode, installed-browser, loopback-helper, system-webview, xvfb]

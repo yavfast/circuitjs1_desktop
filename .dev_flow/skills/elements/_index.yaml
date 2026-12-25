@@ -5,7 +5,7 @@ skills:
     skill: element-authoring
     topics: [circuit-elm, chip-elm, composite-elm, dump, json, factory, recipe]
     source: onboard
-    updated: 2026-04-18
+    updated: 2026-12-25
   - file: flag-bits-and-dump-types.md
     skill: flag-bits-and-dump-types
     topics: [flags, dump-type, flag-small, flip, back-euler, iec]

@@ -3,7 +3,7 @@
 > **Code:** SP_ELB
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_ELB](./element-base.concept.md)
 > **Depends on specs:** [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_MDS](./shared-models.sp.md), [SP_EIC](./edit-info-contract.sp.md)
@@ -71,7 +71,7 @@ Nested `public class Pin`: `Point post, stub, textloc`; `int pos, side, side0, v
 
 ### 01_04. GraphicElm (fields)  {#SP_ELB_01_04}
 
-`public class GraphicElm extends CircuitElm`. Drawing-only (no electrical role). `getPostCount() == 0`. Subclassed by TextElm, BoxElm, LineElm, AntennaElm.
+`public abstract class GraphicElm extends CircuitElm`. Drawing-only (no electrical role). `getPostCount() == 0`. Never instantiated itself: it leaves `getDumpType()` to its subclasses TextElm, BoxElm and LineElm.
 
 ### 01_05. ElmGeometry (fields)  {#SP_ELB_01_05}
 
@@ -180,9 +180,10 @@ Invariants:
 ### 02_05. Persistence contract  {#SP_ELB_02_05}
 
 Legacy text:
-- `getDumpType()` — **required** for an element with a text-format type; the default throws `IllegalStateException`. An element with no text-format type (`CustomCompositeChipElm`, a drawing helper whose `dump()` returns null) leaves the default.
-- `getDumpCode()` — the leading dump token (`"r"`, `"403"`), or null for an element with no text-format type: it catches the throw of the default `getDumpType()`. Read by the agent catalogue.
-- `dump()` — default `type x1 y1 x2 y2 flags`; subclasses append tokens.
+- `getDumpType()` — **abstract**: every concrete element answers. An element with a text-format type returns it (unique, RULE_NAMING_009). An element with no text-format type (`CustomCompositeChipElm`, a drawing helper) returns `NO_DUMP_TYPE` ([§06](#SP_ELB_06)) and overrides `dump()` to return null.
+- `hasDumpLine()` — whether `dump()` writes a line; it agrees with `dump() != null`. The default is false when `getDumpType()` is `NO_DUMP_TYPE`, otherwise true; an element that writes a line only in some states overrides it (`ScopeElm`).
+- `getDumpCode()` — the leading dump token (`"r"`, `"403"`), or null when `getDumpType()` is `NO_DUMP_TYPE`. Read by the agent catalogue.
+- `dump()` — default `type x1 y1 x2 y2 flags`; subclasses append tokens. The leading token comes from `dumpTypeToken()`: the type as a character below 127, otherwise its number.
 - `getDumpClass()` — returns `getClass()` (legacy).
 - `dumpValues(Object...)` / `dumpValue(int|double|boolean)` — token helpers.
 - `escape/unescape(String)` — delegate to `CustomLogicModel`.
@@ -219,7 +220,8 @@ What the validation of a circuit ([SP_NET_02_04](./netlist-graph.sp.md#SP_NET_02
 
 ### 03_01. Input Validation  {#SP_ELB_03_01}
 
-- `getDumpType()` throws `IllegalStateException` unless overridden (`CircuitElm.getDumpType()`); `getDumpCode()` turns that throw into null.
+- A concrete element class without `getDumpType()` does not compile.
+- `dumpTypeToken()` throws `IllegalStateException` when `getDumpType()` is `NO_DUMP_TYPE`: an element with no text-format type writes no line. `getDumpCode()` answers null for it and does not throw.
 - `ChipElm.stamp()` logs `"voltage source count does not match number of outputs"` on mismatch (`ChipElm.java:329`).
 - `ChipElm.writeOutput(n, v)` logs `"pin n is not an output!"` on non-output write.
 - `ChipElm.setVoltageSource(j, vs)` logs `"setVoltageSource failed for <elm>"` when `j` exceeds output count.
@@ -286,8 +288,10 @@ Ordering guarantees:
 | `stamp/doStep` | linear element | R=1kΩ between two nodes | MNA row reflects 1/R conductance entries |
 | `nonLinear` | diode | — | returns true; simulator uses Newton iteration |
 | `setCurrent(vn,c)` | ChipElm | vn matches an output pin's voltSource | `pins[i].current == c` for that i |
-| `getDumpType` | base-only element | no override | throws `IllegalStateException` |
+| `getDumpType` | concrete element class without the method | — | compile error |
+| `getDumpCode` | element with a text-format type | `ResistorElm`, `OTAElm` | `"r"`, `"402"` |
 | `getDumpCode` | element with no text-format type | `CustomCompositeChipElm` | null |
+| `dump` | element with no text-format type | `CustomCompositeChipElm` | null, and `hasDumpLine()` is false |
 
 ### 05_02. Invariant Checks  {#SP_ELB_05_02}
 
@@ -320,6 +324,8 @@ Ordering guarantees:
 
 ## 06. Constants  {#SP_ELB_06}
 
+CircuitElm: `NO_DUMP_TYPE = 0` — the `getDumpType()` of an element with no text-format type; no element type of the text format is 0 (the lowest is `'A'`, 65).
+
 BaseCircuitElm: `PI`, `PI_2`, `CURRENT_TOO_FAST = 100`, `THICK_LINE_WIDTH = 2.0`, `SCALE_AUTO = 0`, `SCALE_1 = 1`, `SCALE_M = 2`, `SCALE_MU = 3`.
 
 ChipElm flag bits: `FLAG_SMALL = 1`, `FLAG_FLIP_X = 1<<10`, `FLAG_FLIP_Y = 1<<11`, `FLAG_FLIP_XY = 1<<12`, `FLAG_CUSTOM_VOLTAGE = 1<<13`.
@@ -345,3 +351,4 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | 2026-12-24 | §01_05 `setDrawnEnd`: the stored endpoint is no longer replaced by the drawn one; §02_05 same pins after a load, pins that follow the properties, JSON without `_endpoint` (task_20261224_133457_json-small-parts) |
 | 2026-12-24 | §02_06 elements inside a composite: no geometry, pins on one inner node, inner wires; §02_02 `hasWires`, `isWireBetween` (task_20261224_144800_subcircuit-inner) |
 | 2026-12-24 | §02_07 (new) ideal outputs and contacts (task_20261224_194100_validation-messages) |
+| 2026-12-25 | §02_05, §03_01, §05_01, §06: `getDumpType()` is abstract; an element with no text-format type answers `NO_DUMP_TYPE`, and the default `hasDumpLine()` reads that answer; the default that throws is gone. §01_04: `GraphicElm` is abstract; `AntennaElm` is not its subclass (it extends `RailElm`). (task_20261225_082000_dumptype-abstract) |
