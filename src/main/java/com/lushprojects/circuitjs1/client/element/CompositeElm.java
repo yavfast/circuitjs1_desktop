@@ -7,6 +7,7 @@ import com.lushprojects.circuitjs1.client.CircuitNodeLink;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
+import com.lushprojects.circuitjs1.client.io.json.CircuitElementFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -105,17 +106,8 @@ public abstract class CompositeElm extends CircuitElm {
     }
 
     public void loadComposite(StringTokenizer stIn, String model, int[] externalNodes) {
-        HashMap<Integer, CircuitNode> compNodeHash = new HashMap<>();
         StringTokenizer modelLinet = new StringTokenizer(model, "\r");
-        CircuitNode cn;
-        CircuitNodeLink cnLink;
-        VoltageSourceRecord vsRecord;
-
         compElmList = new ArrayList<>();
-        compNodeList = new ArrayList<>();
-        voltageSources = new ArrayList<>();
-
-        // Build compElmList and compNodeHash from input string
 
         while (modelLinet.hasMoreTokens()) {
             String line = modelLinet.nextToken();
@@ -134,7 +126,33 @@ public abstract class CompositeElm extends CircuitElm {
             if (newce instanceof GroundElm)
                 ((GroundElm) newce).setOldStyle();
             compElmList.add(newce);
+        }
+        connectParts(model, externalNodes);
+    }
 
+    // what connectParts() was called with
+    private String partNodes;
+    private int[] pinNodes;
+
+    /**
+     * Builds the nodes and voltage sources from the parts as they are now: their settings decide
+     * how many of both they have inside.
+     */
+    private void connectParts(String model, int[] externalNodes) {
+        partNodes = model;
+        pinNodes = externalNodes;
+        HashMap<Integer, CircuitNode> compNodeHash = new HashMap<>();
+        StringTokenizer modelLinet = new StringTokenizer(model, "\r");
+        CircuitNode cn;
+        CircuitNodeLink cnLink;
+        VoltageSourceRecord vsRecord;
+
+        compNodeList = new ArrayList<>();
+        voltageSources = new ArrayList<>();
+
+        for (CircuitElm newce : compElmList) {
+            StringTokenizer stModel = new StringTokenizer(modelLinet.nextToken(), " +\t\n\r\f");
+            stModel.nextToken(); // the type
             int thisPost = 0;
             while (stModel.hasMoreTokens()) {
                 int nodeOfThisPost = parseInt(stModel.nextToken());
@@ -598,6 +616,152 @@ public abstract class CompositeElm extends CircuitElm {
                 }
             }
         }
+    }
+
+    // ==================== JSON: settings of the parts ====================
+
+    /**
+     * [SP_IOF_02_08] The settings of the parts that differ from those of {@code base}, one entry
+     * per part in the order of the model (empty when the part is as in {@code base}).
+     *
+     * @param base the same element as an import builds it without these settings; it is changed
+     * @return null when no part differs
+     */
+    public List<Object> getJsonParts(CompositeElm base) {
+        if (base == null || base.compElmList.size() != compElmList.size())
+            return null;
+        List<Object> entries = new ArrayList<>();
+        boolean differs = false;
+        for (int i = 0; i < compElmList.size(); i++) {
+            java.util.Map<String, Object> entry = partSettings(compElmList.get(i), base.compElmList.get(i));
+            differs |= !entry.isEmpty();
+            entries.add(entry);
+        }
+        return differs ? entries : null;
+    }
+
+    private java.util.Map<String, Object> partSettings(CircuitElm part, CircuitElm base) {
+        java.util.Map<String, Object> entry = new java.util.LinkedHashMap<>();
+        String type = part.getJsonTypeName();
+        String modelType = base.getJsonTypeName();
+        // the waveform of a source and the polarity of a transistor are in the type alone
+        CircuitElm typed = type.equals(modelType) ? null : createPartOfType(type);
+        if (typed != null) {
+            base = typed;
+            entry.put("model_type", modelType);
+        }
+        java.util.Map<String, Object> props = part.getJsonProperties();
+        java.util.Map<String, Object> baseProps = base.getJsonProperties();
+        java.util.Map<String, Object> changed = new java.util.LinkedHashMap<>();
+        for (Entry<String, Object> p : props.entrySet())
+            if (!sameJsonValue(p.getValue(), baseProps.get(p.getKey())))
+                changed.put(p.getKey(), p.getValue());
+        for (String key : baseProps.keySet())
+            if (!props.containsKey(key))
+                changed.put(key, part.getJsonConditionalProperties().get(key)); // null: the key is absent
+        changed.keySet().removeAll(part.getJsonReadOnlyProperties());
+
+        if (part.getJsonFlags() != base.getJsonFlags())
+            entry.put("_flags", part.getJsonFlags());
+        if (!changed.isEmpty())
+            entry.put("properties", changed);
+        if (part instanceof CompositeElm && base instanceof CompositeElm) {
+            // the parts of a part are compared after its own settings, as an import applies them
+            if (!entry.isEmpty())
+                applyPartSettings(base, entry);
+            List<Object> inner = ((CompositeElm) part).getJsonParts((CompositeElm) base);
+            if (inner != null)
+                entry.put("parts", inner);
+        }
+        if (!entry.isEmpty())
+            entry.put("type", typed != null ? type : modelType);
+        return entry;
+    }
+
+    /** @return a part of a JSON type as an import creates it, or null when there is no such type */
+    private CircuitElm createPartOfType(String type) {
+        LastUsedValues chosen = LastUsedValues.resetToInitial();
+        try {
+            return CircuitElementFactory.createDefault(type, circuitDocument, 0, 0);
+        } finally {
+            chosen.restore();
+        }
+    }
+
+    private static boolean sameJsonValue(Object a, Object b) {
+        if (a instanceof Object[] && b instanceof Object[])
+            return Arrays.deepEquals((Object[]) a, (Object[]) b);
+        if (a instanceof double[] && b instanceof double[])
+            return Arrays.equals((double[]) a, (double[]) b);
+        return a == null ? b == null : a.equals(b);
+    }
+
+    /** [SP_IOF_02_08] Applies the entries of {@link #getJsonParts}; those of another model are left out. */
+    public void applyJsonParts(List<?> entries) {
+        if (entries.size() != compElmList.size())
+            return;
+        boolean changed = false;
+        for (int i = 0; i < entries.size(); i++) {
+            CircuitElm part = compElmList.get(i);
+            if (!(entries.get(i) instanceof java.util.Map))
+                continue;
+            java.util.Map<?, ?> entry = (java.util.Map<?, ?>) entries.get(i);
+            Object modelType = entry.containsKey("model_type") ? entry.get("model_type") : entry.get("type");
+            if (entry.isEmpty() || !part.getJsonTypeName().equals(modelType))
+                continue;
+            CircuitElm typed = part;
+            if (entry.containsKey("model_type")) {
+                typed = entry.get("type") instanceof String ? createPartOfType((String) entry.get("type")) : null;
+                // a text line keeps no class of a part: only one that the model's class reads back
+                if (typed == null || typed.getDumpType() != part.getDumpType()
+                        || typed.getPostCount() != part.getPostCount())
+                    continue;
+            }
+            String before = part.dump();
+            int posts = part.getPostCount();
+            applyPartSettings(typed, entry);
+            // the model says what is on each pin: a part with another number of them stays as it was
+            if (typed.getPostCount() != posts)
+                typed = restorePart(part, before);
+            compElmList.set(i, typed);
+            changed = true;
+        }
+        if (changed) {
+            connectParts(partNodes, pinNodes);
+            allocNodes();
+        }
+    }
+
+    private CircuitElm restorePart(CircuitElm part, String dump) {
+        StringTokenizer st = new StringTokenizer(dump, " ");
+        for (int i = 0; i < 5; i++)
+            st.nextToken(); // the type and the ends
+        int flags = parseInt(st.nextToken());
+        return CircuitElmCreator.createCe(circuitDocument, part.getDumpType(), 0, 0, 0, 0, flags, st);
+    }
+
+    private static void applyPartSettings(CircuitElm part, java.util.Map<?, ?> entry) {
+        java.util.Map<String, Object> props = part.getJsonProperties();
+        if (entry.get("_flags") instanceof Number)
+            part.applyJsonFlags(((Number) entry.get("_flags")).intValue());
+        if (entry.get("properties") instanceof java.util.Map) {
+            for (Entry<?, ?> p : ((java.util.Map<?, ?>) entry.get("properties")).entrySet()) {
+                if (p.getValue() == null)
+                    props.remove(p.getKey());
+                else
+                    props.put((String) p.getKey(), p.getValue());
+            }
+            // together with the unchanged ones: an element may take an absent key for its default
+            part.applyJsonProperties(props);
+        }
+        part.allocNodes();
+        if (part instanceof CompositeElm && entry.get("parts") instanceof List)
+            ((CompositeElm) part).applyJsonParts((List<?>) entry.get("parts"));
+    }
+
+    /** The elements inside, in the order of the model. */
+    public List<CircuitElm> getParts() {
+        return java.util.Collections.unmodifiableList(compElmList);
     }
 
 }

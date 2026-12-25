@@ -37,6 +37,11 @@ public class OptocouplerElm extends CompositeElm {
         return dumpWithMask(0);
     }
 
+    /** [SP_IOF_02_08] Its parts are always those of the model: the text line does not keep them either. */
+    @Override
+    public void applyJsonParts(java.util.List<?> entries) {
+    }
+
     private void initOptocoupler() {
         csize = 2;
         cspc = 8 * 2;

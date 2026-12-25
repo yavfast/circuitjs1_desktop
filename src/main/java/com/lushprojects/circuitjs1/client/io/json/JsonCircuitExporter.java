@@ -32,6 +32,8 @@ import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.ScopeManager;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CompositeElm;
+import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import com.lushprojects.circuitjs1.client.element.ScopeElm;
 import com.lushprojects.circuitjs1.client.io.CircuitExporter;
 import com.lushprojects.circuitjs1.client.io.CircuitFormat;
@@ -378,6 +380,13 @@ public class JsonCircuitExporter implements CircuitExporter {
         int flags = elm.getJsonFlags();
         element.put("_flags", new JSONNumber(flags));
 
+        if (elm instanceof CompositeElm) {
+            List<Object> parts = ((CompositeElm) elm).getJsonParts(asImported((CompositeElm) elm, props));
+            if (parts != null) {
+                element.put("parts", toJsonValue(parts));
+            }
+        }
+
         // State (simulation state - voltages, currents, internal state)
         if (includeState) {
             java.util.Map<String, Object> state = elm.getJsonState();
@@ -391,6 +400,21 @@ public class JsonCircuitExporter implements CircuitExporter {
         }
 
         return element;
+    }
+
+    /** [SP_IOF_02_08] The element an import builds from the type, flags and properties alone. */
+    private static CompositeElm asImported(CompositeElm elm, Map<String, Object> props) {
+        if (elm instanceof CustomCompositeElm) {
+            // by the model itself: its name may mean another one in the bound circuit
+            return ((CustomCompositeElm) elm).createAsDefined();
+        }
+        CircuitElm base = CircuitElementFactory.createDefault(elm.getJsonTypeName(), elm.getCircuitDocument(), 0, 0);
+        if (!(base instanceof CompositeElm)) {
+            return null;
+        }
+        base.applyJsonFlags(elm.getJsonFlags());
+        base.applyJsonProperties(props);
+        return (CompositeElm) base;
     }
 
     // Keep old method for backward compatibility

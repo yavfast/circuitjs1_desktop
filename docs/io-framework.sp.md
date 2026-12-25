@@ -88,6 +88,7 @@ Element entry (`ElementEntry`):
 | properties | optional | key -> SI-string or scalar; lists as JSON arrays; the `Scope` element (text `403`) has the object `scope`, shaped as a `scopes` entry with element IDs (2.2, `JsonScopeCodec`), applied after all elements exist |
 | pins | optional | `{ "p1": {x,y,connected_to?}, ... }`; pseudo-pins `_startpoint` / `_endpoint` prioritised |
 | _flags | optional | integer bitmask passed to `applyJsonFlags` |
+| parts | optional | a composite element only: settings of the elements inside that its model does not have ([§02_08](#SP_IOF_02_08)) |
 | state | optional | runtime state snapshot (includeState only) |
 
 Element keys: the exporter writes each element's registry ID (`<prefix><n>`, counted per prefix within the document, e.g. `R1, R2, C1, W1`); it does not generate IDs itself. A repeated ID (a defect) is written as `<id>_2`, `<id>_3`, … with a `[WARN] JSON export: repeated element ID` console line, so no element is dropped. Prefixes come from `CircuitElm.getIdPrefix()`:
@@ -362,6 +363,7 @@ Processing logic:
         applyJsonProperties(elm, elementJson.properties)
         IF names of the first two pins changed:              // SP_ELB_02_05
             elm.setEndpoints(x1, y1, x2, y2); applyJsonPinPositions(elm, elementJson.pins)
+        IF elementJson.parts AND elm is a composite: applyJsonParts(elementJson.parts)   // 02_08
         IF elementJson.state: applyJsonState(elm, elementJson.state)
         elm.setDescription(elementJson.description)
         elm.finalizeJsonImport()
@@ -393,6 +395,41 @@ Rules:
 - The inner state of a subcircuit (`ix` children) is not read: it starts from its model's state.
 - User load (no report, or `userLoad()`; not agent origin): one alert lists what was left out or ignored, at most 12 entries and a count of the rest. Agent loads only report.
 - `LoadFile` and `openFile` treat the circuit as one that Save must not write back ([SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05)): no path is kept, and Save As proposes `.txt` for a name that ends in `.xml`. The content test ([SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09)) reports kind `xml`.
+
+### 02_08. Settings of the elements inside a composite (JSON)  {#SP_IOF_02_08}
+
+Purpose: an instance of a subcircuit, or of an element built from others (comparator, crystal, Darlington, OTA, …), may have settings inside that differ from its model: an open switch, another resistance, no pull-down. The text format writes every part whole. JSON names the model, so it writes the differences.
+
+`parts` is a list with one entry per part, in the order of the model. `{}` means: as the model defines it. Any other entry:
+
+| Key | Required | Description |
+|-----|----------|-------------|
+| type | yes | JSON type of the part |
+| model_type | optional | its type in the model, when it differs: the waveform of a source and the polarity of a transistor are in the type alone |
+| _flags | optional | the flags, when they differ |
+| properties | optional | only the keys that differ; `null`: the key is absent |
+| parts | optional | the same list for a part that is a composite itself |
+
+Export: the element is built as an import would build it from `type`, `_flags` and `properties` alone (a subcircuit from its own model object), and the parts are compared with it. The key is absent when no part differs.
+
+Import, after `properties` and before `state`:
+
+    FUNCTION applyJsonParts(entries):
+        IF entries.size != parts.size: RETURN                      // of another model
+        FOR each non-empty entry whose model_type (else type) is the type of its part:
+            IF entry.model_type: part = new element of entry.type; not of the same text type and pins: CONTINUE
+            merged = part.getJsonProperties() changed by entry.properties
+            applyJsonFlags(part, entry._flags); applyJsonProperties(part, merged)
+            IF the number of its pins changed: the part stays as it was; CONTINUE   // the model says what is on each pin
+            IF entry.parts: applyJsonParts of the part
+        IF any applied: build the nodes and voltage sources of the composite again   // a setting may change their number
+
+Rules:
+- Settings only. Voltages, charges and other runtime state are in `state.subElements`, written with `includeState`. The contents of an SRAM are a setting here, as they are for an SRAM of the circuit.
+- The properties of the element itself stay in force: editing `inductance` of a crystal in the file works, because `parts` holds only what those properties do not say.
+- An optocoupler has no `parts`: its inner elements are always those of the model, in the text format too.
+- The models that the parts of a composite element use are in the `models` section, also when the definition of a subcircuit does not use them.
+- An agent's import checks the model names in `parts` as those of elements.
 
 ## 03. Validation Rules  {#SP_IOF_03}
 
@@ -504,3 +541,4 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | 2026-12-24 | Falstad XML, read only: 01_08 document, 02_07 translation; `isReadOnly` formats. |
 | 2026-12-25 | 01_08, 02_07: axes of a 2-D plot; its brightness and colour are named as ignored (task_20261225_074600_examples-and-curves) |
 | 2026-12-25 | 02_07: names in expressions of a subcircuit (task_20261225_084800_two-terminal-sources) |
+| 2026-12-25 | 01_04, 02_06, 02_08: settings of the elements inside a composite (`parts`) (task_20261225_092700_json-parts) |

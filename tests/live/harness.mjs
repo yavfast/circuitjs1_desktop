@@ -10548,7 +10548,35 @@ async function scenarioSubcircuitInner(s) {
   out.noLoop = await E(`const n = H.logCount(); X.load(X.put('. RS 0 2 2 3 a 1 0 2 b 2 0 3 c 1 1 2 ResistorElm\\\\s1\\\\s2 0\\\\\\\\s1000\\n', ['410 208 208 304 208 1 RS 0\\\\s1000\\n'], ['ABC']) + 'v 100 500 200 500 0 0 40 5 0 0 0.5\\n' + X.at([100, 500], 'A') + X.at([200, 500], 'B') + X.rail('B', 0)); X.step(5); return { log: H.logsSince(n).filter((l) => /loop|цикл/i.test(l)).length, v: X.volts(['A', 'B', 'C']) };`);
 
   // a switch inside follows its saved position, not that of the definition
-  out.position = await E(`const o = {}; for (const [k, d, i] of [['closed', 0, 0], ['opened', 0, 1], ['closedLater', 1, 0]]) { X.load(X.put('. SW 0 2 2 2 a 1 0 2 b 2 0 3 SwitchElm\\\\s1\\\\s2 0\\\\\\\\s' + d + '\\\\\\\\sfalse\\n', ['410 208 208 304 208 1 SW 0\\\\s' + i + '\\\\sfalse\\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const j = C.exportAsJsonWithState(); o[k] = [X.read(['A', 'B'])]; C.importFromJson(j); C.setSimRunning(false); o[k].push(X.read(['A', 'B'])); } return o;`);
+  out.position = await E(`const o = {}; for (const [k, d, i] of [['closed', 0, 0], ['opened', 0, 1], ['closedLater', 1, 0]]) { X.load(X.put('. SW 0 2 2 2 a 1 0 2 b 2 0 3 SwitchElm\\\\s1\\\\s2 0\\\\\\\\s' + d + '\\\\\\\\sfalse\\n', ['410 208 208 304 208 1 SW 0\\\\s' + i + '\\\\sfalse\\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const js = [C.exportAsJsonWithState(), C.exportAsJson()]; o[k] = [X.read(['A', 'B'])]; for (const j of js) { C.importFromJson(j); C.setSimRunning(false); o[k].push(X.read(['A', 'B'])); } } return o;`);
+
+  // [SP_IOF_02_08] settings of the parts that the definition does not have, through JSON without state
+  out.parts = await E(String.raw`const o = {}, inst = () => C.exportCircuit().split('\n').filter((l) => /^(401|410|412) /.test(l)), parts = () => Object.values(JSON.parse(C.exportAsJson()).elements).filter((e) => e.type === 'Subcircuit' || e.type === 'Comparator').map((e) => e.parts || null);
+    const HI = '. HI 0 2 2 2 a 1 0 2 b 2 0 3 SwitchElm\\s1\\s3\\rCapacitorElm\\s3\\s2\\rDiodeElm\\s3\\s2 0\\\\s0\\\\sfalse\\s4\\\\s1e-5\\\\s0\\\\s0\\\\s0\\s2\\\\sdefault\n', HO = '. HO 0 2 2 2 a 1 0 2 b 2 0 3 CustomCompositeElm\\s1\\s2 1\\\\sHI\\\\s0\\\\\\\\s0\\\\\\\\sfalse\\\\s4\\\\\\\\s1e-5\\\\\\\\s0\\\\\\\\s0\\\\\\\\s0\\\\s2\\\\\\\\sdefault\n';
+    const go = (k, def, line) => { X.load(X.put(def, [line], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const r = o[k] = { a: inst(), p: parts()[0] }, j = C.exportAsJson(); r.va = X.read(['A', 'B'], 100).v; X.load(''); C.importFromJson(j); C.setSimRunning(false); r.b = inst(); r.vb = X.read(['A', 'B'], 100).v; };
+    go('same', HI, '410 208 208 304 208 1 HI 0\\s0\\sfalse 4\\s1e-5\\s0\\s0\\s0 2\\sdefault\n');
+    // an open switch, a capacitor with a resistance (one more node inside), a diode of another model
+    go('three', '34 hi-d 0 1e-14 0 2 0 0\n' + HI, '410 208 208 304 208 1 HI 0\\s0\\sfalse 4\\s1e-5\\s0\\s0\\s500 2\\shi-d\n');
+    o.three.models = (JSON.parse(C.exportAsJson()).models || []).map((m) => m.name).sort();
+    go('open', HI, '410 208 208 304 208 1 HI 0\\s1\\sfalse 4\\s1e-5\\s0\\s0\\s0 2\\sdefault\n');
+    go('nested', HI + HO, '410 208 208 304 208 1 HO 1\\sHI\\s0\\\\s1\\\\sfalse\\s4\\\\s1e-5\\\\s0\\\\s0\\\\s0\\s2\\\\sdefault\n');
+    // a damaged or foreign list is left out; an unknown model is refused to an agent
+    const doc = JSON.parse(C.exportAsJson()), sub = Object.values(doc.elements).find((e) => e.type === 'Subcircuit'), was = sub.parts;
+    o.foreign = [[{}, {}], [{ type: 'Resistor', _flags: 1 }], [{ type: 'Subcircuit', parts: 5, properties: 3 }], 'x', [null]].map((p) => { sub.parts = p; C.importFromJson(JSON.stringify(doc)); C.setSimRunning(false); return inst().length; });
+    sub.parts = JSON.parse(JSON.stringify(was)); sub.parts[0].parts[2] = { type: 'Diode', properties: { model: 'no-such' } }; const a = H.agentCall('importCircuit', { circuit: JSON.stringify(doc) }); o.agent = [a.ok, JSON.stringify(a).includes('no-such')];
+    // what JSON has in the type alone: a waveform, a polarity; the model of a transistor of a Darlington pair
+    const line = (t) => { X.load(t); const a = inst().concat(C.exportCircuit().split('\n').filter((l) => /^400 /.test(l))), j = C.exportAsJson(); X.load(''); C.importFromJson(j); C.setSimRunning(false); const b = inst().concat(C.exportCircuit().split('\n').filter((l) => /^400 /.test(l))); return a.length === 1 && a[0] === b[0]; };
+    const one = (cls, d, i) => line('. TY 0 2 1 1 a 1 0 2 ' + cls + '\\s1' + (/Trans/.test(cls) ? '\\s2\\s3' : '') + ' ' + d.replace(/ /g, '\\\\s') + '\n410 208 208 304 208 1 TY ' + i.replace(/ /g, '\\s') + '\n');
+    o.types = [one('SquareRailElm', '0 2 40 5 0 0 0.5', '0 0 40 12 0 0 0.5'), one('RailElm', '0 0 40 5 0 0 0.5', '0 1 60 3 1 0 0.5'), one('NTransistorElm', '0 1 0 0 100 default', '0 -1 0 0 100 default'), line('32 rv-t 0 1e-13 0 0 1.5 0 0 2 1 1 0.01 0 1\n400 208 208 304 208 1 0\\s1\\s0\\s0\\s100\\srv-t 0\\s1\\s0\\s0\\s100\\srv-t 1\n')];
+    const dj = C.exportAsJson(); X.load(''); o.darlington = [(JSON.parse(dj).models || []).map((m) => m.name).join(), H.agentCall('importCircuit', { circuit: dj }).ok];
+    // an entry that changes the number of pins is left out
+    X.load('. PN 0 2 3 3 a 1 0 2 b 2 0 2 c 3 0 3 AndGateElm\\s1\\s2\\s3 0\\\\s2\\\\s0\\\\s5\n410 208 208 304 208 1 PN 0\\s2\\s0\\s5\n'); const g = JSON.parse(C.exportAsJson()), gl = inst()[0]; o.pins = [1, 5].map((n) => { Object.values(g.elements)[0].parts = [{ type: 'ANDGate', properties: { input_count: n } }]; C.importFromJson(JSON.stringify(g)); C.setSimRunning(false); X.step(5); return inst()[0] === gl; });
+    // an element of another class is not put in, and a nested subcircuit keeps what the outer definition gave it
+    X.load('412 208 208 304 208 1 4\\s2.87e-11\\s0\\s0.001\\s0 4\\s1e-13\\s0\\s0.001\\s0 0\\s0.0025\\s0\\s0 0\\s6.4\n'); const cr = JSON.parse(C.exportAsJson()), cl = inst()[0]; Object.values(cr.elements)[0].parts = [{ type: 'Resistor', model_type: 'Capacitor' }, {}, {}, {}]; C.importFromJson(JSON.stringify(cr)); C.setSimRunning(false); C.importCircuit(C.exportCircuit(), false); C.setSimRunning(false); o.pins.push(inst().length === 1 && inst()[0].split(' ').length === cl.split(' ').length);
+    X.load('. B2 0 2 2 2 a 1 0 2 b 2 0 3 ResistorElm\\s1\\s2 0\\\\s1000\n. B3 0 2 2 3 a 1 0 2 b 2 0 3 c 3 1 2 ResistorElm\\s1\\s2\\rResistorElm\\s2\\s3 0\\\\s1000\\s0\\\\s1000\n. NE 0 2 2 3 a 1 0 2 b 2 0 3 c 3 1 2 CustomCompositeElm\\s1\\s2\\s3 1\\\\sB3\\\\s0\\\\\\\\s2222\\\\s0\\\\\\\\s1000\n410 208 208 304 208 1 NE 1\\sB3\\s0\\\\s2222\\s0\\\\s1000\n410 208 400 304 400 1 B2 0\\s1000\n');
+    const ne = JSON.parse(C.exportAsJson()), nl = inst(); Object.values(ne.elements).find((e) => e.properties.model_name === 'NE').parts = [{ type: 'Subcircuit', properties: { model_name: 'B2' } }]; C.importFromJson(JSON.stringify(ne)); C.setSimRunning(false); o.nestedKept = [nl, inst()]; o.pins.push(nl.length === 2 && nl.join() === inst().join());
+    X.load(''); C.importCircuit(await H.fetchText('/circuitjs1/circuits/window-comparator.txt'), false); C.setSimRunning(false); const w = inst(), j = C.exportAsJson(); C.importFromJson(j); C.setSimRunning(false); o.example = JSON.stringify(w.map((l) => l.split(' ')[7])) === JSON.stringify(inst().map((l) => l.split(' ')[7])) && w.length === 2;
+    return o;`);
 
   // Create Subcircuit
   const create = async (name) => {
@@ -10587,6 +10615,8 @@ async function scenarioSubcircuitInner(s) {
     wiresOnly: near(out.wires.v, [2.5, 2.5]) && near(out.wires.pins[0], [2.5, -2.5]),
     parallel: near(out.parallel.v, [2.5, 2.5]) && out.parallel.pins.every((p) => near(p, [1.25, -1.25])),
     switchPosition: ['closed', 'opened', 'closedLater'].every((k) => out.position[k].every((o) => near(o.v, k === 'opened' ? [5, 0] : [2.5, 2.5]) && near(o.pins[0], k === 'opened' ? [0, 0] : [2.5, -2.5]))),
+    partsKept: ['same', 'three', 'open', 'nested'].every((k) => out.parts[k].a.length === 1 && out.parts[k].a[0] === out.parts[k].b[0] && near(out.parts[k].vb, out.parts[k].va)), partsOnlyChanged: out.parts.same.p === null && JSON.stringify(out.parts.three.p.map((p) => p.type || '')) === '["","Capacitor","Diode"]' && Object.keys(out.parts.open.p[0].properties).join() === 'state',
+    partsModels: out.parts.three.models.includes('hi-d'), partsForeign: out.parts.foreign.every((n) => n === 1), partsAgent: out.parts.agent[0] === false && out.parts.agent[1], partsComparator: out.parts.example, partsTypes: out.parts.types.every(Boolean), partsDarlington: out.parts.darlington.join() === 'rv-t,true', partsPins: out.parts.pins.every(Boolean),
     batteryShorted: out.battery > 0, noFalseLoop: out.noLoop.log === 0 && near([out.noLoop.v[1] - out.noLoop.v[0], out.noLoop.v[2] - out.noLoop.v[0]], [5, 0]),
     created: out.created.ok && out.created.def.length === 1 && split(out.created), createdOnlyWire: out.onlyWire.ok && near(out.onlyWire.v, [2.5, 2.5]) && near(out.onlyWire.pins[0], [2.5, -2.5]),
     nested: out.nested.ok && split(out.nested) && out.nested.defs.sort().join() === 'si-nest,si-two',

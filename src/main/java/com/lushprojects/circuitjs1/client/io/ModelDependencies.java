@@ -3,6 +3,7 @@ package com.lushprojects.circuitjs1.client.io;
 import com.lushprojects.circuitjs1.client.CustomCompositeModel;
 import com.lushprojects.circuitjs1.client.ElementIdRegistry;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CompositeElm;
 import com.lushprojects.circuitjs1.client.element.CompositeModelScan;
 
 import java.util.ArrayList;
@@ -133,10 +134,21 @@ public final class ModelDependencies {
     public static List<Ref> usedModels(CircuitElm elm, Map<String, List<Ref>> cache) {
         List<Ref> out = new ArrayList<>();
         List<String> seen = new ArrayList<>();
+        addUsedModels(elm, seen, out, cache);
+        return out;
+    }
+
+    private static void addUsedModels(CircuitElm elm, List<String> seen, List<Ref> out, Map<String, List<Ref>> cache) {
+        if (elm instanceof CompositeElm) {
+            // an instance may use other models inside than its definition does; the scan of a
+            // definition does not see those of a built-in composite
+            for (CircuitElm part : ((CompositeElm) elm).getParts()) {
+                addUsedModels(part, seen, out, cache);
+            }
+        }
         for (Ref r : refsOf(elm)) {
             closure(r, seen, out, cache);
         }
-        return out;
     }
 
     /**
@@ -149,9 +161,7 @@ public final class ModelDependencies {
         List<Ref> ordered = new ArrayList<>();
         Map<String, List<Ref>> cache = new HashMap<>();
         for (CircuitElm elm : elms) {
-            for (Ref r : refsOf(elm)) {
-                closure(r, seen, ordered, cache);
-            }
+            addUsedModels(elm, seen, ordered, cache);
         }
         List<Ref> out = new ArrayList<>();
         for (Ref r : ordered) {

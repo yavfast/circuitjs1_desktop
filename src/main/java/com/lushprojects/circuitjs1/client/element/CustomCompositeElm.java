@@ -221,6 +221,11 @@ public class CustomCompositeElm extends CompositeElm {
         applyModel(null);
     }
 
+    /** [SP_IOF_02_08] An instance of the same model with the settings of its definition. */
+    public CustomCompositeElm createAsDefined() {
+        return new CustomCompositeElm(circuitDocument, model);
+    }
+
     /** Builds the elements and posts of {@link #model} (from {@code st}, or its own element dumps). */
     private void applyModel(StringTokenizer st) {
         postCount = model.extList.size();

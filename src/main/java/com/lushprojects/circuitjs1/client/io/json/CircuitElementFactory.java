@@ -538,6 +538,12 @@ public class CircuitElementFactory {
             elm.applyJsonPinPositions(pinsMap);
         }
 
+        // [SP_IOF_02_08] settings of the elements inside a composite that its model does not have
+        JSONValue partsValue = elementJson.get("parts");
+        if (partsValue != null && partsValue.isArray() != null && elm instanceof CompositeElm) {
+            ((CompositeElm) elm).applyJsonParts((List<?>) jsonValueToObject(partsValue));
+        }
+
         // Apply simulation state (voltages, currents, internal state)
         JSONValue stateValue = elementJson.get("state");
         if (stateValue != null && stateValue.isObject() != null) {

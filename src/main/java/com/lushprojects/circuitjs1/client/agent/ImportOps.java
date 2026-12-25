@@ -339,6 +339,12 @@ final class ImportOps {
      * the element's fallback never registers the name.
      */
     private static void checkModelNames(JSONObject e, String key, Catalogue cat, List<Issue> issues, String subject) {
+        JSONArray parts = e.get("parts") == null ? null : e.get("parts").isArray(); // [SP_IOF_02_08]
+        for (int i = 0; parts != null && i < parts.size(); i++) {
+            if (parts.get(i).isObject() != null) {
+                checkModelNames(parts.get(i).isObject(), key + ".parts." + i, cat, issues, subject);
+            }
+        }
         JSONString type = e.get("type") == null ? null : e.get("type").isString();
         Catalogue.TypeInfo info = type == null ? null : cat.find(type.stringValue());
         JSONObject props = e.get("properties") == null ? null : e.get("properties").isObject();
