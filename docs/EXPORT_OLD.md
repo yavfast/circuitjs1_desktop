@@ -956,10 +956,35 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### SRAM (SRAMElm)
 ```
-413 <x> <y> <x2> <y2> <flags> [bits] [pin voltages...]
+413 <x> <y> <x2> <y2> <flags> [high_voltage] <address_bits> <data_bits> [runs...] -2
 ```
-- `bits`: Number of bits (if needsBits() returns true)
-- `pin voltages...`: Voltage for each pin that has state=true
+- `runs...`: the written cells, each run as `<address> <value> <value> ... -1`: the values from that address on.
+
+### ROM (ROMElm)
+```
+443 <x> <y> <x2> <y2> <flags> [high_voltage] <address_bits> <data_bits> [runs...] -2
+```
+- The fields are those of the SRAM.
+
+### Presettable Counter/Latch, 74177 (Counter74177Elm)
+```
+444 <x> <y> <x2> <y2> <flags> <bits> [high_voltage] <voltages of Q0...>
+```
+- `flags`: 2 single clock: bit 0 clocks the others, there is no CLK2.
+
+### Up/Down Counter, 74192/74193 (Counter74193Elm)
+```
+445 <x> <y> <x2> <y2> <flags> <bits> [high_voltage] <voltages of Qn...Q0>
+```
+- `flags`: 2 decade counter (74192), always 4 bits.
+
+### Ganged Multiplexer, 74157 (GangedMultiplexerElm)
+```
+446 <x> <y> <x2> <y2> <flags> [high_voltage] <count> [outputs]
+```
+- `flags`: 2 inverted outputs, 4 strobe pin.
+- `count`: Number of multiplexers, 1 to 16.
+- `outputs`: a digit (1 or 0) for each output, in the order of the pins; once they are known.
 
 ### Time Delay Relay (TimeDelayRelayElm)
 ```
@@ -1021,9 +1046,9 @@ The current path lies between the two points (I+, I−), the voltage input besid
 
 ### Counter (Alternate) (Counter2Elm)
 ```
-421 <x> <y> <x2> <y2> <flags> <max_state>
+421 <x> <y> <x2> <y2> <flags> <bits> [high_voltage] <voltages of Qn...Q0> <modulus>
 ```
-- `max_state`: Maximum state of the counter.
+- `modulus`: The number of states, 0 for all of them.
 
 ### Delay Buffer (DelayBufferElm)
 ```

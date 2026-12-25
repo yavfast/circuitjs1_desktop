@@ -26,6 +26,8 @@
 | TFlipFlopElm | ChipElm | T, CLK, optional R/S | Q, /Q | lastClock | 193 | TFlipFlopElm.java:28-160 |
 | CounterElm | ChipElm | CLK, R, optional U/D | bits × Q (MSB-first) | lastClock; counter value in pins[i].value | 164 | CounterElm.java:29-201 |
 | Counter2Elm | ChipElm | CLK, CLR, EnP, EnT, LOAD, bits × I | bits × Q, RCO | lastClock, carry | 421 | Counter2Elm.java:28-190 |
+| Counter74177Elm | ChipElm | bits × I, CLK1, optional CLK2, LOAD, CLR | bits × Q | lastClock (CLK1), lastRippleClock; pins[i].value | 444 | Counter74177Elm.java |
+| Counter74193Elm | ChipElm | bits × I, U, D, CLR, LD | bits × Q, CO, BO | lastClock (U), lastDown; pins[i].value | 445 | Counter74193Elm.java |
 | RingCounterElm | ChipElm | CLK, R, optional CE | bits × Q (one-hot) | lastClock; one-hot in pins[i].value; justLoaded | 163 | RingCounterElm.java:28-177 |
 | SeqGenElm | ChipElm | CLK, optional R | Q | int[] data, bitCount, bitPosition, clockstate | 188 | SeqGenElm.java:33-257 |
 | PisoShiftElm | ChipElm | LD, CLK, SER (new-bhvr), bits × D | Q | boolean[] data, dataIndex (circular), lastClock, loadState | 186 | PisoShiftElm.java:29-186 |
@@ -127,6 +129,25 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
   each resistor segment.
 - Optional ground pin (`FLAG_GROUND`).
 
+### 02_08. Counters 74177 and 74192/74193  {#SP_ELS_02_08}
+
+Both have 1 to 30 bits (JSON `bits`), a load and a clear that act on levels, not on clock edges, and the clear comes first.
+
+`Counter74177Elm` (JSON `PresettableCounter`):
+
+- Bit 0 changes when CLK1 falls; the bits above it are a counter of their own that counts when CLK2 falls. With flag 2 ("Single Clock", JSON `single_clock`), and with one bit, there is no CLK2 and bit 0 clocks the others.
+- CLR low clears. LOAD low takes the inputs over as long as it lasts, so the chip is also a latch.
+- Pins in the text line and in subcircuits: I0…, CLK1, CLK2, LOAD, CLR, Q0….
+
+`Counter74193Elm` (JSON `UpDownCounter`):
+
+- It counts up when U rises and down when D rises; the other clock rests high. When both rise in one step, it counts up.
+- CLR high clears, LD low loads.
+- CO is low while the number is the last one and U is low, BO while it is 0 and D is low: they are the clocks U and D of the next stage.
+- Flag 2 ("Decade Counter (74192)", JSON `decade`): 4 bits, 0 to 9. A number above 9, loaded from the inputs, goes on to 0 when it counts up (in Falstad's program 15 goes on to 6).
+- The first level of a clock after a load or a reset is no edge ([SP_ECH_02_03](./elements-chips.sp.md#SP_ECH_02_03)); Falstad's program counts it, so its runs begin with 1. CO and BO keep to their rule meanwhile.
+- Pins: Q*n*…Q0, I*n*…I0, U, D, CLR, LD, CO, BO.
+
 ## 03. Validation Rules  {#SP_ELS_03}
 
 - LatchElm / CounterElm / PisoShiftElm / RingCounterElm — `setChipEditValue`
@@ -189,6 +210,8 @@ Async R sets Q=0; async S sets Q=1. Q̄ = !Q maintained.
 | JKFlipFlop | J=K=1, two clocks | Q toggles each edge |
 | CounterElm 4-bit | 16 clocks | wraps to 0 |
 | Counter2Elm | LOAD high, CLK | loads parallel inputs |
+| Counter74177Elm, Counter74193Elm | the recorded runs of Falstad's program: counting, load, clear | the same curves (`falstad_curves`); live scenario `digital_chips` |
+| Counter74193Elm | two decades joined by CO and BO, 25 up, 30 down | 25, then 95 |
 | RingCounterElm | N clocks (N=bits) | one-hot returns to start |
 | PisoShiftElm | LOAD then shift | outputs bits serially |
 | SipoShiftElm | shift N bits | parallel outputs hold them |
@@ -202,6 +225,7 @@ Async R sets Q=0; async S sets Q=1. Q̄ = !Q maintained.
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §02_08 counters 74177 and 74192/74193 |
 | 2026-12-26 | §02_02 set, reset and enable pins of a latch; a monostable started by a falling edge (task_20261226_001836_logic-options) |
 | 2026-12-25 | §02_05, §02_06 position of the sequence generator and the pulse of a monostable in the text line (task_20261225_120500_unsaved-state) |
 | 2026-12-24 | Latches, shift registers and monostables take no false edge after a load; the guard lasts until the circuit has settled; the PISO register is in the JSON state |

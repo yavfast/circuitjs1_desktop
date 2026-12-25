@@ -261,6 +261,14 @@ public class SRAMElm extends ChipElm {
 
     int address;
 
+    boolean isOutputEnabled() {
+        return getNodeVoltage(1) < getThreshold() && !isWriteEnabled();
+    }
+
+    boolean isWriteEnabled() {
+        return getNodeVoltage(0) < getThreshold();
+    }
+
     public void stamp() {
         CircuitSimulator simulator = simulator();
         for (int i = 0; i != dataBits; i++) {
@@ -273,8 +281,8 @@ public class SRAMElm extends ChipElm {
 
     public void doStep() {
         int i;
-        boolean writeEnabled = getNodeVoltage(0) < getThreshold();
-        boolean outputEnabled = (getNodeVoltage(1) < getThreshold()) && !writeEnabled;
+        boolean outputEnabled = isOutputEnabled();
+        boolean writeEnabled = isWriteEnabled();
 
         // get address
         address = 0;
@@ -289,17 +297,21 @@ public class SRAMElm extends ChipElm {
             Pin p = pins[i + dataNodes];
             simulator.updateVoltageSource(0, getNode(internalNodes + i), p.voltSource, (data & (1 << (dataBits - 1 - i))) == 0 ? 0 : highVoltage);
 
-            // stamp resistor from internal voltage source to data pin.
-            // if output enabled, make it a small resistor.  otherwise large.
-            simulator.stampResistor(getNode(internalNodes + i), getNode(dataNodes + i), outputEnabled ? 1 : 1e8);
+            // a small resistor joins the internal voltage source with the data pin while the outputs
+            // are enabled; otherwise a large one to ground, so that a free pin does not show the data.
+            // While the memory is written the large one goes to the source: a pin that its driver lets
+            // go before the end of the write keeps the cell
+            if (outputEnabled || writeEnabled)
+                simulator.stampResistor(getNode(internalNodes + i), getNode(dataNodes + i), outputEnabled ? 1 : 1e8);
+            else
+                simulator.stampResistor(getNode(dataNodes + i), 0, 1e8);
         }
     }
 
     public void stepFinished() {
         int i;
         int data = 0;
-        boolean writeEnabled = getNodeVoltage(0) < getThreshold();
-        if (!writeEnabled)
+        if (!isWriteEnabled())
             return;
 
         // store data in RAM
@@ -359,7 +371,7 @@ public class SRAMElm extends ChipElm {
         if (contents instanceof String) {
             String unreadable = readContents((String) contents);
             if (unreadable != null)
-                CirSim.console("SRAM contents: \"" + unreadable + "\" is not a number, contents not changed");
+                CirSim.console(getJsonTypeName() + " contents: \"" + unreadable + "\" is not a number, contents not changed");
         }
         setupPins();
     }

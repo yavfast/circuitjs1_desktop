@@ -355,6 +355,7 @@ crc.txt CRC Generator and Checker
 debounce.txt Switch Debouncer
 quadrature.txt Quadrature Decoder
 sram.txt Static RAM
+rom-wave.txt Sine Wave from a ROM
 dram.txt Dynamic RAM
 charlieplex.txt Charlieplexed LEDs
 ledflasher.txt LED Flasher

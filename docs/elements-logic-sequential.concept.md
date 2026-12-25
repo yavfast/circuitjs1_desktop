@@ -53,7 +53,8 @@ Per-element name list (full catalog in SP_ELS):
 
 - Latch: `LatchElm`
 - Flip-flops: `DFlipFlopElm`, `JKFlipFlopElm`, `TFlipFlopElm`
-- Counters: `CounterElm`, `Counter2Elm`, `RingCounterElm`
+- Counters: `CounterElm`, `Counter2Elm`, `Counter74177Elm`,
+  `Counter74193Elm`, `RingCounterElm`
 - Shift registers: `PisoShiftElm`, `SipoShiftElm`
 - Sequence generator: `SeqGenElm`
 - Timing: `MonostableElm`, `TimerElm` (555)

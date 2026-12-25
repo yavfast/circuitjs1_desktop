@@ -87,6 +87,16 @@ class XmlTextTranslatorTest {
     }
 
     @Test
+    void digitalChips() {
+        becomes("<ctr193 x=\"0 0 64 0\" f=\"2\" bi=\"4\" v0=\"5\" v3=\"5\"/><gmux x=\"0 0 64 0\" f=\"6\" ct=\"2\"/>",
+                "445 0 0 64 0 2 4 5 0 0 5\n446 0 0 64 0 6 2");
+        // the places of its outputs depend on the second clock pin
+        becomes("<ctr177 x=\"0 0 64 0\" f=\"0\" bi=\"3\" v8=\"5\"/><ctr177 x=\"0 0 64 0\" f=\"2\" bi=\"3\" v7=\"5\"/><ctr177 x=\"0 0 64 0\" f=\"0\" bi=\"1\" v4=\"5\"/>",
+                "444 0 0 64 0 0 3 0 5 0\n444 0 0 64 0 2 3 0 5 0\n444 0 0 64 0 0 1 5");
+        becomes("<ROM x=\"0 0 64 0\" f=\"2\" ab=\"3\" db=\"4\">1: 9 6\n7: 15</ROM>", "443 0 0 64 0 0 3 4 1 9 6 -1 7 15 -1 -2");
+    }
+
+    @Test
     void wattmeters() {
         becomes("<WattmeterTrue x=\"96 96 192 96\" f=\"0\" w=\"48\" meter=\"1\"/><Wattmeter x=\"0 0 96 0\" f=\"0\" w=\"32\"/>",
                 "437 96 96 192 96 0 48 1\n420 0 0 96 0 0 32 0");
@@ -155,11 +165,11 @@ class XmlTextTranslatorTest {
 
     @Test
     void numbersOfElements() {
-        String body = "<rw x=\"0 0 64 64\" f=\"1\">0,0;64,0;64,64</rw><ROM x=\"0 0 64 0\" f=\"0\"/><r x=\"0 0 64 0\" f=\"0\" r=\"1\"/>";
+        String body = "<rw x=\"0 0 64 64\" f=\"1\">0,0;64,0;64,64</rw><IGBT x=\"0 0 64 0\" f=\"0\"/><r x=\"0 0 64 0\" f=\"0\" r=\"1\"/>";
         String lines = "w 0 0 64 0 1\nw 64 0 64 64 0\nr 0 0 64 0 0 1";
-        String rom = "- ROM is not available";
-        becomes(body + "<h t=\"1\" i1=\"0\" i2=\"2\"/>", lines + "\nh 1 0 2", rom);
-        becomes(body + "<h t=\"1\" i1=\"1\" i2=\"2\"/>", lines, rom, "~ hint about an element that is left out");
+        String igbt = "- IGBT is not available";
+        becomes(body + "<h t=\"1\" i1=\"0\" i2=\"2\"/>", lines + "\nh 1 0 2", igbt);
+        becomes(body + "<h t=\"1\" i1=\"1\" i2=\"2\"/>", lines, igbt, "~ hint about an element that is left out");
         XmlTextTranslator.Result r = translate(body + "<adj e=\"2\" ei=\"0\" en=\"Resistance (ohms)\" mn=\"1\" mx=\"9\" st=\"R\"/>"
                 + "<adj e=\"1\" ei=\"0\" en=\"x\" mn=\"1\" mx=\"9\" st=\"gone\"/>", false);
         assertEquals(2, r.getSliders().get(0).element);
@@ -193,8 +203,8 @@ class XmlTextTranslatorTest {
         becomes(r + "<o en=\"0\" sp=\"32\" f=\"xc0\" p=\"0\" xy2x=\"0\" xy2y=\"1\"><p v=\"0\" sc=\"2\"/><p v=\"8\" sc=\"0.5\"/></o>",
                 line + "o 0 32 0 x41003 2 0.1 0 1 0", "~ scope: a trace of a value that is not available");
         // an element with a scope whose trace is gone does not shift the others
-        becomes("<Scope x=\"0 0 64 64\" f=\"0\"><o en=\"1\" sp=\"8\" f=\"0\" p=\"0\"><p v=\"0\" sc=\"1\"/></o></Scope><ROM x=\"0 0 1 1\"/>" + r
-                + "<h t=\"1\" i1=\"2\" i2=\"2\"/>", line + "h 1 0 0", "- scope of an element that is left out", "- ROM is not available");
+        becomes("<Scope x=\"0 0 64 64\" f=\"0\"><o en=\"1\" sp=\"8\" f=\"0\" p=\"0\"><p v=\"0\" sc=\"1\"/></o></Scope><IGBT x=\"0 0 1 1\"/>" + r
+                + "<h t=\"1\" i1=\"2\" i2=\"2\"/>", line + "h 1 0 0", "- scope of an element that is left out", "- IGBT is not available");
     }
 
     @Test
@@ -210,8 +220,8 @@ class XmlTextTranslatorTest {
         becomes("<cc x=\"0 0 64 0\" f=\"0\" mo=\"gone\"/>", "", "- subcircuit 'gone' is not in the file");
         String self = "<ccm nm=\"s\" sx=\"1\" sy=\"1\"><ext nm=\"p\" nd=\"1\" ps=\"0\" sd=\"2\"/><cc nn=\"1\" x=\"0 0 1 1\" mo=\"s\"/></ccm>";
         becomes(self, "", "- subcircuit 's': subcircuit 's' contains itself");
-        becomes(half.replace("<r nn=\"1 2\"", "<ROM nn=\"1 2\"") + "<cc x=\"0 0 64 0\" f=\"0\" mo=\"half\"/>", "",
-                "- subcircuit 'half': ROM is not available", "- subcircuit 'half' could not be loaded");
+        becomes(half.replace("<r nn=\"1 2\"", "<IGBT nn=\"1 2\"") + "<cc x=\"0 0 64 0\" f=\"0\" mo=\"half\"/>", "",
+                "- subcircuit 'half': IGBT is not available", "- subcircuit 'half' could not be loaded");
     }
 
     @Test

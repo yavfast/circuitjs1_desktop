@@ -220,6 +220,8 @@ public class CircuitElementFactory {
         // Counters
         register("Counter", CounterElm::new);
         register("Counter2", Counter2Elm::new);
+        register("PresettableCounter", Counter74177Elm::new);
+        register("UpDownCounter", Counter74193Elm::new);
         register("RingCounter", RingCounterElm::new);
 
         // Logic I/O
@@ -235,11 +237,13 @@ public class CircuitElementFactory {
 
         // Multiplexers
         register("Multiplexer", MultiplexerElm::new);
+        register("GangedMultiplexer", GangedMultiplexerElm::new);
         register("DeMultiplexer", DeMultiplexerElm::new);
         register("SipoShift", SipoShiftElm::new);
         register("PisoShift", PisoShiftElm::new);
         register("SeqGen", SeqGenElm::new);
         register("SRAM", SRAMElm::new);
+        register("ROM", ROMElm::new);
 
         // Adders
         register("HalfAdder", HalfAdderElm::new);

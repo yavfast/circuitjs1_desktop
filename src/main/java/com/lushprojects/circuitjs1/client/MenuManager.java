@@ -537,11 +537,14 @@ public class MenuManager extends BaseCirSimDelegate {
         chipMenuBar.addItem(getClassCheckItem("Add 7 Segment LED", "SevenSegElm"));
         chipMenuBar.addItem(getClassCheckItem("Add 7 Segment Decoder", "SevenSegDecoderElm"));
         chipMenuBar.addItem(getClassCheckItem("Add Multiplexer", "MultiplexerElm"));
+        chipMenuBar.addItem(getClassCheckItem("Add Ganged Multiplexer (74157)", "GangedMultiplexerElm"));
         chipMenuBar.addItem(getClassCheckItem("Add Demultiplexer", "DeMultiplexerElm"));
         chipMenuBar.addItem(getClassCheckItem("Add SIPO shift register", "SipoShiftElm"));
         chipMenuBar.addItem(getClassCheckItem("Add PISO shift register", "PisoShiftElm"));
         chipMenuBar.addItem(getClassCheckItem("Add Counter", "CounterElm"));
         chipMenuBar.addItem(getClassCheckItem("Add Counter w/ Load", "Counter2Elm"));
+        chipMenuBar.addItem(getClassCheckItem("Add Presettable Counter/Latch (74177)", "Counter74177Elm"));
+        chipMenuBar.addItem(getClassCheckItem("Add Up/Down Counter (74192/74193)", "Counter74193Elm"));
         chipMenuBar.addItem(getClassCheckItem("Add Ring Counter", "DecadeElm"));
         chipMenuBar.addItem(getClassCheckItem("Add Latch", "LatchElm"));
         chipMenuBar.addItem(getClassCheckItem("Add Sequence generator", "SeqGenElm"));
@@ -552,6 +555,7 @@ public class MenuManager extends BaseCirSimDelegate {
                                                                                                       // break people's
                                                                                                       // saved shortcuts
         chipMenuBar.addItem(getClassCheckItem("Add Static RAM", "SRAMElm"));
+        chipMenuBar.addItem(getClassCheckItem("Add ROM", "ROMElm"));
         mainMenuBar.addItem(
                 SafeHtmlUtils.fromTrustedString(CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Digital Chips")),
                 chipMenuBar);

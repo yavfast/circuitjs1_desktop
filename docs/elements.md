@@ -497,6 +497,9 @@ All gates may have a propagation delay, Schmitt inputs and (not XOR and XNOR) in
 - **Multiplexer**
   - **Class:** `MultiplexerElm`
   - **Description:** Digital multiplexer (data selector)
+- **Ganged Multiplexer (74157)**
+  - **Class:** `GangedMultiplexerElm`
+  - **Description:** Bank of 1 to 16 two-input multiplexers with one select pin, optionally with inverted outputs and a strobe pin
 - **Demultiplexer**
   - **Class:** `DeMultiplexerElm`
   - **Description:** Digital demultiplexer (data distributor); its inactive outputs may be high, as in a 74139
@@ -516,6 +519,12 @@ All gates may have a propagation delay, Schmitt inputs and (not XOR and XNOR) in
 - **Counter w/ Load**
   - **Class:** `Counter2Elm`
   - **Description:** Counter with parallel load capability
+- **Presettable Counter/Latch (74177)**
+  - **Class:** `Counter74177Elm`
+  - **Description:** Two counters with clocks of their own, or one; an asynchronous load makes it a latch
+- **Up/Down Counter (74192/74193)**
+  - **Class:** `Counter74193Elm`
+  - **Description:** Counter with a clock for each direction, carry and borrow outputs for the next stage; binary or decade
 - **Ring Counter**
   - **Class:** `DecadeElm`
   - **Description:** Decade/ring counter
@@ -530,6 +539,9 @@ All gates may have a propagation delay, Schmitt inputs and (not XOR and XNOR) in
 - **Static RAM**
   - **Class:** `SRAMElm`
   - **Description:** Static random access memory
+- **ROM**
+  - **Class:** `ROMElm`
+  - **Description:** Memory whose contents are set in its dialog or read from a file
 
 ### Arithmetic
 - **Adder**

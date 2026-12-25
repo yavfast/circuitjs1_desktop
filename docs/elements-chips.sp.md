@@ -14,7 +14,7 @@
 >
 > Dense catalog, per-element contracts, stamping strategies and validation
 > rules for the seven Complex IC elements (ADC, DAC, Mux, DeMux,
-> SevenSegDecoder, SevenSeg, SRAM).
+> SevenSegDecoder, SevenSeg, SRAM, ROM, the bank of multiplexers).
 
 ## 01. Element Catalog  {#SP_ECH_01}
 
@@ -31,13 +31,15 @@
 | `SevenSegDecoderElm` | ChipElm | segments + 4 (+BI); 7, 14 or 16 segments | one per segment | pin values | 197 | `FLAG_ENABLE=2`, `FLAG_BLANK_F=4`, `FLAG_14_SEGMENTS=32`, `FLAG_16_SEGMENTS=64` |
 | `SevenSegElm` | ChipElm | `segmentCount` (+1 if diodes) | **0** | `Diode[]` | 157 | `baseSegmentCount ∈ {7,14,16}`, `extraSegment ∈ {NONE,DP,COLON}`, `diodeDirection ∈ {-1,0,1}` |
 | `SRAMElm` | ChipElm | `2 + addressBits + dataBits` | `dataBits` | `HashMap<Integer,Integer>`, address, internal nodes | 413 | `addressBits` (2..16), `dataBits` (2..16), contents |
+| `ROMElm` | SRAMElm | `1 + addressBits + dataBits` | `dataBits` | as SRAMElm | 443 | as SRAMElm |
+| `GangedMultiplexerElm` | ChipElm | `3 × count + 1 [+count invY] [+STR]` | `count` or `2 × count` | pin values | 446 | `count` (1..16, new: 4), `FLAG_INVERTED_OUTPUT=2`, `FLAG_STROBE=4` |
 
 Invariants:
-- All seven extend `ChipElm` and use `setupPins()` + `execute()` / overridden
+- All extend `ChipElm` and use `setupPins()` + `execute()` / overridden
   `doStep()`.
 - `isDigitalChip()==false` for ADC/DAC/SevenSegElm — suppresses the
   High-Logic-Voltage edit row.
-- Only `SRAMElm` and `SevenSegElm` (with diodes) declare
+- Only `SRAMElm`, `ROMElm` and `SevenSegElm` (with diodes) declare
   `nonLinear() == true`.
 - `SevenSegElm.getVoltageSourceCount() == 0` — passive display-only.
 
@@ -53,6 +55,7 @@ Invariants:
 - Little-endian select decoding: `sel = Σ(pins[outCount + i].value << i)`.
 - Mux: forward `pins[sel].value` to Q; strobe blanks output (active-high);
   `/Q` added via second voltage source when `FLAG_INVERTED_OUTPUT` set.
+- `GangedMultiplexerElm` (74157, 74158): `count` multiplexers of two inputs. S low takes A*n* to Y*n*, S high B*n*, for all together; STR high makes every Y low; the option adds an inverted output beside each Y. Pins in the text line and in subcircuits: A1, B1, A2, B2, …, S, Y1…, /Y1…, STR.
 - DeMux: clear all outputs, route input to `pins[sel]`. With "Keep Inactive Outputs High (74139)" the others are high; the input goes to the selected one as it is, so with the input low the selected output is the low one.
 - Decoder: the outputs a, b, … are the segments of `SevenSegElm` with the same number of segments, in its order; the digits 0–9 and A–F.
 
@@ -60,7 +63,10 @@ Invariants:
 
 - Storage: sparse `HashMap<Integer,Integer> map`; unwritten cells = 0.
 - Internal nodes: one per `dataBits`; bridged to external D-pin via
-  OE-gated resistor (1 Ω driven, 1e8 Ω Hi-Z).
+  1 Ω while the outputs are enabled; otherwise the pin has 1e8 Ω to ground, so
+  that a free pin is low and does not show the data. While WE is asserted the
+  1e8 Ω goes to the internal source: a pin that its driver lets go shortly
+  before the end of the write keeps the cell.
 - Read: push `highVoltage` per '1' bit to internal source.
 - Write: on `stepFinished`, if WE asserted, sample D-pins by threshold and
   `map.put(addr, data)`.
@@ -85,6 +91,10 @@ Invariants:
 - A pin name is written in the font of the chip, shrunk until it fits. In a chip wider than two cells a name on the left or right side has more room (`2.5 + width - 3` cells), except in a row where a pin of the top or bottom side has its name. A chip with a label in its middle has that room only without top and bottom pins.
 - The end point of a chip is not drawn. While a chip is placed, it goes at most one cell past the right side: farther out it would widen the bounds of the circuit (centring, image export).
 
+### 01_07. ROM  {#SP_ECH_01_07}
+
+`ROMElm` is an SRAM without the pin WE: only the dialog and the file change its contents ([§01_04](#SP_ECH_01_04), the same text, file button and JSON property `contents`). Pins in the text line and in subcircuits: OE (active low), A*n*…A0, D*n*…D0. An open OE is low, so the outputs are on. The options of Falstad's SRAM, which its dialog shows for the ROM too, change nothing there and are not read.
+
 ## 02. Contracts  {#SP_ECH_02}
 
 ### 02_01. Per-element Stamping Contract  {#SP_ECH_02_01}
@@ -99,7 +109,8 @@ Purpose: define how each element participates in MNA stamping.
 | DeMultiplexerElm | `2^sbc` VS; route per select | 2^sbc | no |
 | SevenSegDecoderElm | one VS per segment; update via execute | 7, 14, 16 | no |
 | SevenSegElm | no VS; optional diodes via stampNonLinear + doStep | 0 | yes (if diodes) |
-| SRAMElm | `dataBits` internal VS + per-bit switched resistor | dataBits | yes |
+| SRAMElm, ROMElm | `dataBits` internal VS + per-bit switched resistor | dataBits | yes |
+| GangedMultiplexerElm | 1 VS per output; update via execute | count, 2 × count | no |
 
 ### 02_02. Persistence  {#SP_ECH_02_02}
 
@@ -110,9 +121,9 @@ Inputs (all dumps):
 
 Per-element appended tokens:
 - ADC/DAC: `bits` (via ChipElm dump of highVoltage + bits).
-- Mux/DeMux: `selectBitCount`.
+- Mux/DeMux: `selectBitCount`; GangedMultiplexer: `count`.
 - SevenSeg: `baseSegmentCount extraSegment diodeDirection`.
-- SRAM: `addressBits dataBits` + runs `addr v0 v1 … -1` … terminator `-2`.
+- SRAM, ROM: `addressBits dataBits` + runs `addr v0 v1 … -1` … terminator `-2`.
 
 Errors:
 | Code | Condition | Guidance |
@@ -136,7 +147,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 - `PhaseCompElm` keeps its edge memory in `startIteration()` too. Conversions without state (DACElm, SRAM read, VCO, controlled sources) stay in `doStep()`.
 - **Load guard.** A saved circuit keeps the outputs of its chips but not the level of their clocks, and a clock or a reset that comes through other parts arrives some steps after the load. A chip that keeps state (`skipExecuteAfterLoad`) therefore does not run after a load (text, undo, paste, JSON state) until the circuit has settled: from the second finished step on, no node moved by a tenth of the chip's high level or more within a step. A circuit that keeps switching ends the guard after 20 steps. Then the chip takes the present levels as the previous ones: a clock that is high by then is not an edge. A real edge within the guard is not counted.
 - The guard is armed by `ChipElm` itself, for every chip; it holds the sequential chips of [SP_ELS](./elements-logic-sequential.sp.md) (except `TimerElm`; `SeqGenElm` when it was loaded with a position), `PhaseCompElm` when it was loaded with its flip-flops and a custom logic chip whose rules have a transition (`+`, `-`) or read an output, unless the file does not say which of its tri-state outputs were off (older files). Other chips compute from the first step, or from the second when their outputs are saved ([SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)), so that what they drive can settle.
-- `reset()` ends the load guard: the first Reset after a load gives the same run as every later one, and a clock that is high at t = 0 is an edge then.
+- `reset()` ends the load guard: the first Reset after a load gives the same run as every later one, and a clock that is high at t = 0 is an edge then. A chip whose clocks rest high (`Counter74193Elm`) arms the guard again (`guardAfterReset`), else every run would begin with a false count.
 
 ## 03. Validation Rules  {#SP_ECH_03}
 
@@ -180,7 +191,8 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 | SevenSegDecoderElm | BI asserted | — | all segments low |
 | SevenSegElm | common-cathode, seg high | diode=default-led | current > 0, brightness>0 |
 | SRAMElm | WE=0, D=0xA5 → WE=1, addr=7 | digital | map.get(7) == 0xA5 |
-| SRAMElm | OE deasserted | digital | D-pin high-Z, external drive ok |
+| SRAMElm | OE deasserted | digital | D-pin high-Z, external drive ok, a free pin is low |
+| ROMElm, GangedMultiplexerElm | every address; every combination of the inputs | digital | live scenario `digital_chips` |
 
 ### 05_02. Invariant Checks  {#SP_ECH_05_02}
 
@@ -212,6 +224,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 | Date | Change |
 |------|--------|
 | 2026-12-26 | Decoders for 14 and 16 segments, a demultiplexer as a 74139; a list in the dialog of a chip that nobody changed keeps its state (task_20261226_001836_logic-options) |
+| 2026-12-26 | §01_07 ROM; §01_03 bank of multiplexers 74157; §01_04 a disabled output of a memory is pulled down to ground, it showed the data through 1e8 Ω |
 | 2026-12-25 | §01_04: a reset keeps the contents of an SRAM (task_20261225_154900_run-repeats) |
 | 2026-12-24 | SRAM: logic voltage of the chip, contents in JSON, unreadable contents are refused, 16-bit files; OK without a change keeps the state of a chip |
 | 2026-12-25 | §02_03 sequence generator, phase comparator and tri-state custom logic under the load guard (task_20261225_120500_unsaved-state) |

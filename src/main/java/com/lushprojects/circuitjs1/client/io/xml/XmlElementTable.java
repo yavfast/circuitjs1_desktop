@@ -278,6 +278,8 @@ final class XmlElementTable {
         chip("Latch", "LatchElm", 168, "@bits=2 @hv @state=b,b").set(2);
         chip("ctr", "CounterElm", 164, "@bits=4 @hv @state=2,b in=false mo=0");
         chip("ctr2", "Counter2Elm", 421, "@bits=4 @hv @state=0,b mo=0");
+        chip("ctr177", "Counter74177Elm", 444, "@bits=4 @hv");
+        chip("ctr193", "Counter74193Elm", 445, "@bits=4 @hv @state=0,b");
         chip("RingCounter", "RingCounterElm", 163, "@bits=10 @hv @state=2,b");
         chip("PisoShift", "PisoShiftElm", 186, "@bits=8 @hv *dt=0")
                 .skipFlag(8, "parallel outputs").skipFlag(16, "inverted output").skipFlag(32, "clear input")
@@ -289,6 +291,7 @@ final class XmlElementTable {
         chip("HalfAdder", "HalfAdderElm", 195, "@hv");
         chip("FullAdder", "FullAdderElm", 196, "@bits2=4 @hv");
         chip("mux", "MultiplexerElm", 184, "@hv se=2").skipFlag(8, "bus").skip("im", "0", "bus");
+        chip("gmux", "GangedMultiplexerElm", 446, "@hv ct=1");
         chip("dmux", "DeMultiplexerElm", 185, "@hv se=2").skipFlag(8, "bus").skipFlag(32, "enable inputs").skip("om", "0", "bus");
         chip("ssd", "SevenSegElm", 157, "@hv ba=7 ex=0 di=0");
         chip("SevenSegDecoder", "SevenSegDecoderElm", 197, "@hv").warnFlag(8, "'148 font");
@@ -297,6 +300,8 @@ final class XmlElementTable {
         chip("SRAM", "SRAMElm", 413, "@hv ab=4 db=4").skipFlag(8, "separate data pins")
                 .skipFlag(16, "inverted output").skipFlag(32, "chip select input")
                 .warnFlag(2, "reload of the contents on reset");
+        // its flag bits are options of the SRAM, which its dialog shares
+        chip("ROM", "ROMElm", 443, "@hv ab=4 db=4").clear(2 | 8 | 16 | 32);
         chip("Timer", "TimerElm", 165, "@hv @state=5,1");
         chip("Monostable", "MonostableElm", 194, "@hv rt=false dl=0.01");
         chip("VCO", "VCOElm", 158, "@hv");
@@ -307,14 +312,10 @@ final class XmlElementTable {
         UNKNOWN.put("bs", "bus splitter");
         UNKNOWN.put("bli", "bus logic input");
         UNKNOWN.put("BusTransceiver", "bus transceiver");
-        UNKNOWN.put("ROM", "ROM");
         UNKNOWN.put("ins", "instruction display");
-        UNKNOWN.put("gmux", "ganged multiplexer");
         UNKNOWN.put("alatch", "addressable latch");
         UNKNOWN.put("ushift", "universal shift register");
         UNKNOWN.put("dcmp", "digital comparator");
-        UNKNOWN.put("ctr193", "74193 counter");
-        UNKNOWN.put("ctr177", "74177 counter");
         UNKNOWN.put("IGBT", "IGBT");
         UNKNOWN.put("Link", "link");
     }

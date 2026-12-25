@@ -939,7 +939,16 @@ public final class XmlTextTranslator {
                 }
                 break;
             }
-            case "SRAM":
+            // the place of its outputs depends on the pins before them
+            case "ctr177": {
+                int bits = chipBits(intValue(node, "bi", "4"));
+                int first = bits + (bits > 1 && (out.flags & 2) == 0 ? 4 : 3);
+                for (int i = 0; i < bits; i++) {
+                    out.add(number(node, "v" + (first + i), "0"));
+                }
+                break;
+            }
+            case "SRAM": case "ROM":
                 contents(node, (out.flags & 4) != 0, out);
                 break;
             case "dd": {
@@ -1144,7 +1153,7 @@ public final class XmlTextTranslator {
                 }
                 out.text.append(values).append(" -1");
             } catch (NumberFormatException e) {
-                ignored.add("SRAM: a line of the contents is not readable");
+                ignored.add(node.tag() + ": a line of the contents is not readable");
             }
         }
         out.add("-2");

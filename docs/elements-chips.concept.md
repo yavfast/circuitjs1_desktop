@@ -46,7 +46,7 @@ gate) override `doStep()` directly and opt into `nonLinear() == true`.
   to suppress the High-Logic-Voltage edit row; ADC/DAC use an explicit `V+`
   post instead, creating a **latent duality** with ChipElm's `highVoltage`
   field (a known issue).
-- SRAM is the only element with persistent editable user state; its dump
+- SRAM and ROM are the only elements with persistent editable user state; their dump
   embeds a run-length encoded `{address: values…}` stream terminated by
   numeric sentinels (`-1` = run end, `-2` = EOF).
 - SevenSegElm is the only chip with `getVoltageSourceCount() == 0` — it is
@@ -68,6 +68,9 @@ gate) override `doStep()` directly and opt into `nonLinear() == true`.
   hardcoded 16-row hex-capable truth table and optional blanking flags.
 - **`SevenSegElm`** — passive 7/14/16-segment display element with optional
   DP/colon and optional common-anode/common-cathode LED diode physics.
+- **`GangedMultiplexerElm`** — a bank of 2-to-1 multiplexers with one select
+  pin, as the 74157.
+- **`ROMElm`** — a memory that the circuit only reads.
 - **`SRAMElm`** — addressable static RAM with per-address HashMap backing,
   OE-gated bi-directional data bus, and inline editable contents dump.
 

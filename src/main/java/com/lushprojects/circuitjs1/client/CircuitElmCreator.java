@@ -239,6 +239,14 @@ public class CircuitElmCreator {
                 return new AnalogMuxElm(doc, x1, y1, x2, y2, f, st);
             case 441:
                 return new GyratorElm(doc, x1, y1, x2, y2, f, st);
+            case 443:
+                return new ROMElm(doc, x1, y1, x2, y2, f, st);
+            case 444:
+                return new Counter74177Elm(doc, x1, y1, x2, y2, f, st);
+            case 445:
+                return new Counter74193Elm(doc, x1, y1, x2, y2, f, st);
+            case 446:
+                return new GangedMultiplexerElm(doc, x1, y1, x2, y2, f, st);
             case 442:
                 return new NortonAmpElm(doc, x1, y1, x2, y2, f, st);
             case 421:
@@ -316,7 +324,7 @@ public class CircuitElmCreator {
             case 410: case 411: case 412: case 413: case 414: case 415: case 416: case 417: case 418: case 419:
             case 420: case 421: case 422: case 423: case 424: case 425: case 426: case 427: case 428: case 429:
             case 430: case 431: case 432: case 437: case 438: case 439: case 440:
-            case 441: case 442:
+            case 441: case 442: case 443: case 444: case 445: case 446:
                 return true;
             default:
                 return false;
@@ -376,7 +384,8 @@ public class CircuitElmCreator {
             "TimeDelayRelayElm", "DCMotorElm", "LDRElm", "ThermistorNTCElm", "UnijunctionElm", "ExtVoltageElm",
             "DecimalDisplayElm", "WattmeterElm", "PowerMeterElm", "Counter2Elm", "DelayBufferElm", "DataInputElm",
             "MotorProtectionSwitchElm", "DPDTSwitchElm", "CrossSwitchElm", "ControlledVoltageElm",
-            "ControlledCurrentElm", "BatteryElm", "XnorGateElm", "AnalogMuxElm", "GyratorElm", "NortonAmpElm"
+            "ControlledCurrentElm", "BatteryElm", "XnorGateElm", "AnalogMuxElm", "GyratorElm", "NortonAmpElm",
+            "ROMElm", "Counter74177Elm", "Counter74193Elm", "GangedMultiplexerElm"
     };
 
     /**
@@ -540,6 +549,14 @@ public class CircuitElmCreator {
                 return new XorGateElm(doc, x1, y1);
             case "XnorGateElm":
                 return new XnorGateElm(doc, x1, y1);
+            case "ROMElm":
+                return new ROMElm(doc, x1, y1);
+            case "Counter74177Elm":
+                return new Counter74177Elm(doc, x1, y1);
+            case "Counter74193Elm":
+                return new Counter74193Elm(doc, x1, y1);
+            case "GangedMultiplexerElm":
+                return new GangedMultiplexerElm(doc, x1, y1);
             case "AnalogMuxElm":
                 return new AnalogMuxElm(doc, x1, y1);
             case "GyratorElm":

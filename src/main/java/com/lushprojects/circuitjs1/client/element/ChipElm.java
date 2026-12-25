@@ -282,6 +282,20 @@ public abstract class ChipElm extends CircuitElm {
     void drawLabel(Graphics g, int x, int y) {
     }
 
+    /**
+     * Makes the pins `name`0, `name`1, … of a number, its highest bit in the row `pos`.
+     *
+     * @param first the first of their places in {@link #pins}
+     * @param highFirst whether the highest bit has that place; otherwise bit 0 has it
+     */
+    void makeBitPins(int count, int pos, int side, int first, String name, boolean output, boolean highFirst) {
+        for (int i = 0; i != count; i++) {
+            Pin p = new Pin(pos + count - 1 - i, side, name + i);
+            p.output = p.state = output;
+            pins[highFirst ? first + count - 1 - i : first + i] = p;
+        }
+    }
+
     int labelX, labelY;
 
     public void setPoints() {
@@ -475,6 +489,15 @@ public abstract class ChipElm extends CircuitElm {
         primeClockAfterLoad = false;
         executedAtStep = -1;
         outputsKnown = skipFirstRun = false;
+    }
+
+    /**
+     * [SP_ECH_02_03] The load guard also after a reset, for a chip whose clocks rest high: the first
+     * step of a run finds them low, and their first level would count as an edge.
+     */
+    void guardAfterReset() {
+        justLoaded = true;
+        stepsSinceLoad = 0;
     }
 
     /** The outputs of this chip have just been read from a text line. */
