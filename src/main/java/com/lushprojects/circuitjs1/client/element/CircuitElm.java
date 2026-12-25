@@ -1819,6 +1819,14 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     /**
+     * [SP_ELB_02_06] The name of a subcircuit that this element, or a part of it, is an instance of
+     * and that nothing defines, or null.
+     */
+    public String getMissingSubcircuit() {
+        return null;
+    }
+
+    /**
      * [SP_AGA_03_03] Retries an unresolved model name after the whole content is read (a model
      * line may follow the element). Never creates a catalogue entry.
      *

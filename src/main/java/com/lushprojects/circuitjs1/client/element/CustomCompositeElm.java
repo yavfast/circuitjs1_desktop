@@ -2,6 +2,7 @@ package com.lushprojects.circuitjs1.client.element;
 
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitModels;
+import com.lushprojects.circuitjs1.client.CirSim;
 
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.Button;
@@ -28,8 +29,8 @@ public class CustomCompositeElm extends CompositeElm {
     int inputCount, outputCount;
     CustomCompositeModel model;
     public static String lastModelName = "default";
-    /** [SP_AGA_03_03] Model name of the last JSON load that named no catalogue entry, else null. */
-    private String unresolvedModelName;
+    // [SP_ELB_02_06] "Missing definition": while model is null, the settings of the parts as the text line had them
+    private String savedParts = "";
     static final int FLAG_SMALL = 2;
 
     public CustomCompositeElm(CircuitDocument circuitDocument, int xx, int yy) {
@@ -66,7 +67,7 @@ public class CustomCompositeElm extends CompositeElm {
         // insert model name before the elements
         String s = super.dumpWithMask(0);
         s += " " + CustomLogicModel.escape(modelName);
-        s += dumpElements();
+        s += model != null ? dumpElements() : savedParts;
         return s;
     }
 
@@ -83,7 +84,7 @@ public class CustomCompositeElm extends CompositeElm {
                 modelStr += m;
             }
         }
-        if (model.isDumped())
+        if (model == null || model.isDumped())
             return modelStr;
 
         // dump our model
@@ -123,6 +124,16 @@ public class CustomCompositeElm extends CompositeElm {
         chip = new CustomCompositeChipElm(circuitDocument, getX(), getY());
         chip.setEndpoints(getX(), getY(), getX2(), getY2());
         chip.flags = (flags & (ChipElm.FLAG_FLIP_X | ChipElm.FLAG_FLIP_Y | ChipElm.FLAG_FLIP_XY));
+        if (model == null) {
+            chip.setSize((flags & FLAG_SMALL) != 0 ? 1 : 2);
+            chip.setLabel(modelName + "?");
+            chip.sizeX = chip.sizeY = 2;
+            chip.allocPins(0);
+            chip.setPoints();
+            Rectangle r = chip.geom().getBoundingBox();
+            geom().getBoundingBox().setBounds(r.x, r.y, r.width, r.height);
+            return;
+        }
         if (getX2() - getX() > model.sizeX * 16 && this == circuitEditor().dragElm)
             flags &= ~FLAG_SMALL;
         chip.setSize((flags & FLAG_SMALL) != 0 ? 1 : 2);
@@ -195,11 +206,92 @@ public class CustomCompositeElm extends CompositeElm {
 
     public void updateModels(StringTokenizer st) {
         CustomCompositeModel named = CustomCompositeModel.getModelWithName(modelName);
-        if (named == null)
+        if (named == null) {
+            if (model == null)
+                keepPlace(st);
             return;
+        }
+        boolean wasMissing = getMissingSubcircuit() != null;
+        if (wasMissing && model != null && st == null)
+            // the definition of a part may be there now; the settings are those of the same parts only
+            savedParts = hasPartsOf(named.nodeList) ? dumpElements() : "";
         // [SP_SHM_02_07] the session's subcircuit keeps its inner models in a circuit that has others of their names
         model = ModelTransfer.forBoundCircuit(named);
-        applyModel(st);
+        if (st != null)
+            applyModel(hasParts(st) ? st : null);
+        else if (wasMissing)
+            applyFoundModel();
+        else
+            applyModel(null);
+    }
+
+    /** @return true when the next field of a text line belongs to a part, not to the description */
+    private static boolean hasParts(StringTokenizer st) {
+        String next = st.peekToken();
+        return next != null && !next.startsWith("#");
+    }
+
+    /**
+     * [SP_ELB_02_06] "Missing definition": the element stays in the circuit without parts and pins.
+     *
+     * @param st the settings of its parts, or null to leave those it has
+     */
+    private void keepPlace(StringTokenizer st) {
+        if (st != null) {
+            StringBuilder parts = new StringBuilder();
+            while (hasParts(st))
+                parts.append(' ').append(st.nextToken());
+            savedParts = parts.toString();
+        }
+        fitPins(0);
+        setPoints();
+    }
+
+    /** The definition is there now: it takes the settings the line had, when they are of the same parts. */
+    private void applyFoundModel() {
+        int savedFlags = flags;
+        // RULE_ERR_003: the settings may be those of another definition of that name
+        for (String parts : new String[] { savedParts, "" }) {
+            try {
+                applyModel(parts.isEmpty() ? null : new StringTokenizer(parts, " "));
+                return;
+            } catch (RuntimeException e) {
+                CirSim.console("Subcircuit '" + modelName + "' could not be built (" + e + ")");
+            }
+        }
+        model = null;
+        flags = savedFlags;
+        keepPlace(null);
+    }
+
+    /** Takes the subcircuit of that name as its definition has it; without one it keeps its place under the name. */
+    private void chooseModel(String name) {
+        modelName = name;
+        savedParts = "";
+        model = null;
+        updateModels();
+    }
+
+    @Override
+    void fitPins(int count) {
+        if (model != null)
+            return;
+        postCount = count;
+        loadEmpty(count);
+        allocNodes();
+    }
+
+    @Override
+    public void stamp() {
+        super.stamp();
+        // an inner node of the definition around it may have nothing else on it: tied like an open pin
+        for (int i = 0; model == null && i < postCount; i++)
+            simulator().stampResistor(getNode(i), 0, 1e8);
+    }
+
+    @Override
+    public String getMissingSubcircuit() {
+        return model == null ? modelName : super.getMissingSubcircuit();
     }
 
     /**
@@ -223,18 +315,36 @@ public class CustomCompositeElm extends CompositeElm {
 
     /** [SP_IOF_02_08] An instance of the same model with the settings of its definition. */
     public CustomCompositeElm createAsDefined() {
-        return new CustomCompositeElm(circuitDocument, model);
+        return model == null ? new CustomCompositeElm(circuitDocument, 0, 0, modelName)
+                : new CustomCompositeElm(circuitDocument, model);
     }
 
     /** Builds the elements and posts of {@link #model} (from {@code st}, or its own element dumps). */
     private void applyModel(StringTokenizer st) {
+        if (st != null) {
+            buildParts(st);
+            return;
+        }
+        // the saved settings of an instance are finite, a definition that names itself is not
+        if (!building.add(model.name))
+            throw new IllegalArgumentException("subcircuit contains itself");
+        try {
+            flags |= FLAG_ESCAPE; // definitions are written with escape()
+            buildParts(new StringTokenizer(model.elmDump, " "));
+        } finally {
+            building.remove(model.name);
+        }
+    }
+
+    /** The subcircuits that are being built with the settings of their definitions. */
+    private static final java.util.HashSet<String> building = new java.util.HashSet<>();
+
+    private void buildParts(StringTokenizer st) {
         postCount = model.extList.size();
         int externalNodes[] = new int[postCount];
         int i;
         for (i = 0; i != postCount; i++)
             externalNodes[i] = model.extList.get(i).node;
-        if (st == null)
-            st = new StringTokenizer(model.elmDump, " ");
         loadComposite(st, model.nodeList, externalNodes);
         allocNodes();
         setPoints();
@@ -248,13 +358,15 @@ public class CustomCompositeElm extends CompositeElm {
 
     public EditInfo getEditInfo(int n) {
         // the subcircuits of built-in chips (~...) cannot be changed; "default" only stands for a choice
-        if (model.isInternal())
+        if (model != null && model.isInternal())
             n += 2;
 
         if (n == 0) {
             EditInfo ei = new EditInfo(EditInfo.makeLink("subcircuits.html", "Model Name"), 0, -1, -1);
             models = CustomCompositeModel.getModelList();
             ei.choice = new Choice();
+            if (model == null)
+                ei.choice.add(modelName + " (" + Locale.LS("missing") + ")");
             int i;
             for (i = 0; i != models.size(); i++) {
                 CustomCompositeModel ccm = models.get(i);
@@ -264,6 +376,8 @@ public class CustomCompositeElm extends CompositeElm {
             }
             return ei;
         }
+        if (model == null)
+            return null;
         if (n == 1) {
             EditInfo ei = new EditInfo("", 0, -1, -1);
             ei.button = new Button(Locale.LS("Edit Pin Layout"));
@@ -278,13 +392,17 @@ public class CustomCompositeElm extends CompositeElm {
     }
 
     public void setEditValue(int n, EditInfo ei) {
-        if (model.isInternal())
+        if (model != null && model.isInternal())
             n += 2;
         if (n == 0) {
-            model = models.get(ei.choice.getSelectedIndex());
-            lastModelName = modelName = model.name;
-            updateModels();
-            setPoints();
+            // a missing definition is the first choice
+            int index = ei.choice.getSelectedIndex() - (model == null ? 1 : 0);
+            if (index < 0)
+                return;
+            boolean wasMissing = model == null;
+            lastModelName = models.get(index).name;
+            chooseModel(lastModelName);
+            ei.newDialog = wasMissing || model == null; // the list has the missing one or not, and other rows
             return;
         }
         if (n == 1) {
@@ -307,6 +425,11 @@ public class CustomCompositeElm extends CompositeElm {
 
     public void getInfo(String[] arr) {
         super.getInfo(arr);
+        if (model == null) {
+            arr[0] = "subcircuit (" + modelName + ")";
+            arr[1] = Locale.LS("The definition of a subcircuit is missing");
+            return;
+        }
         if (model.isInternal())
             arr[0] = model.name.substring(1);
         else
@@ -347,21 +470,10 @@ public class CustomCompositeElm extends CompositeElm {
         super.applyJsonProperties(properties);
         // input_count/output_count are informational only (never assigned; derived from the model)
         String name = CircuitModels.loadedName(ModelSpecCodec.SUBCIRCUIT, getJsonString(properties, "model_name", modelName));
-        unresolvedModelName = null;
         if (name.equals(modelName))
             return;
-        if (CustomCompositeModel.getModelWithName(name) == null) {
-            // [SP_AGA_03_03] reported by an import with a report (value_adjusted on openFile)
-            unresolvedModelName = name;
-            // JSON does not carry subcircuit models; keep the current model rather than
-            // leaving model == null (which would break setPoints/getInfo)
-            if (circuitDocument != null && cirSim() != null)
-                cirSim().log("JSON import: subcircuit model '" + name + "' not found, using '" + modelName + "'");
-            return;
-        }
         // same rebuild as the text constructor, using the model's default element dump
-        modelName = name;
-        updateModels();
+        chooseModel(name);
     }
 
     // [SP_AGA_03_03] "Model names": `model_name` names a subcircuit model of the session
@@ -372,6 +484,13 @@ public class CustomCompositeElm extends CompositeElm {
 
     @Override
     public String getUnresolvedModelName() {
-        return unresolvedModelName;
+        return model == null ? modelName : null;
+    }
+
+    @Override
+    public boolean retryUnresolvedModel() {
+        if (getMissingSubcircuit() != null)
+            updateModels();
+        return getMissingSubcircuit() == null;
     }
 }

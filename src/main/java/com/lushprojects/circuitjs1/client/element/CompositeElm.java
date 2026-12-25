@@ -122,6 +122,8 @@ public abstract class CompositeElm extends CircuitElm {
                 StringTokenizer stCe = new StringTokenizer(dumpedCe, useEscape() ? " " : "_");
                 int flags = parseInt(stCe.nextToken());
                 newce = CircuitElmCreator.createCe(circuitDocument, tint, 0, 0, 0, 0, flags, stCe);
+                if (newce instanceof CompositeElm)
+                    ((CompositeElm) newce).fitPins(stModel.countTokens());
             }
             if (newce instanceof GroundElm)
                 ((GroundElm) newce).setOldStyle();
@@ -252,6 +254,44 @@ public abstract class CompositeElm extends CircuitElm {
 
         // dump new circuits with escape()
         flags |= FLAG_ESCAPE;
+    }
+
+    /** @return true when the parts were built from that node list */
+    boolean hasPartsOf(String nodeList) {
+        return nodeList.equals(partNodes);
+    }
+
+    /** No parts, and {@code pins} pins with nothing on them. */
+    void loadEmpty(int pins) {
+        compElmList = new ArrayList<>();
+        voltageSources = new ArrayList<>();
+        compNodeList = new ArrayList<>();
+        sharedPost = new int[pins];
+        for (int i = 0; i < pins; i++) {
+            compNodeList.add(new CircuitNode());
+            sharedPost[i] = i;
+        }
+        numPosts = numNodes = pins;
+        nodes = new int[pins];
+        posts = new Point[pins];
+        pinReach = null;
+    }
+
+    /**
+     * [SP_ELB_02_06] "Missing definition": a part that does not know its pins gets as many as the
+     * definition around it connects.
+     */
+    void fitPins(int count) {
+    }
+
+    @Override
+    public String getMissingSubcircuit() {
+        for (CircuitElm ce : compElmList) {
+            String name = ce.getMissingSubcircuit();
+            if (name != null)
+                return name;
+        }
+        return null;
     }
 
     private void setupSharedPosts(int[] externalNodes) {
@@ -720,9 +760,11 @@ public abstract class CompositeElm extends CircuitElm {
             String before = part.dump();
             int posts = part.getPostCount();
             applyPartSettings(typed, entry);
+            if (typed instanceof CompositeElm)
+                ((CompositeElm) typed).fitPins(posts);
             // the model says what is on each pin: a part with another number of them stays as it was
             if (typed.getPostCount() != posts)
-                typed = restorePart(part, before);
+                typed = restorePart(part, before, posts);
             compElmList.set(i, typed);
             changed = true;
         }
@@ -732,12 +774,15 @@ public abstract class CompositeElm extends CircuitElm {
         }
     }
 
-    private CircuitElm restorePart(CircuitElm part, String dump) {
+    private CircuitElm restorePart(CircuitElm part, String dump, int posts) {
         StringTokenizer st = new StringTokenizer(dump, " ");
         for (int i = 0; i < 5; i++)
             st.nextToken(); // the type and the ends
         int flags = parseInt(st.nextToken());
-        return CircuitElmCreator.createCe(circuitDocument, part.getDumpType(), 0, 0, 0, 0, flags, st);
+        CircuitElm restored = CircuitElmCreator.createCe(circuitDocument, part.getDumpType(), 0, 0, 0, 0, flags, st);
+        if (restored instanceof CompositeElm)
+            ((CompositeElm) restored).fitPins(posts);
+        return restored;
     }
 
     private static void applyPartSettings(CircuitElm part, java.util.Map<?, ?> entry) {

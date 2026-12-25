@@ -209,7 +209,10 @@ JSON:
 - **Wire with both ends on one node** (`CircuitSimulator.stampWire`): it carries no current instead of making the matrix singular.
 - **An external pin on a node that no inner element uses** is accepted only when another pin is on that node; ground (node 0) is never a pin.
 - **Labels.** A model holds a `LabeledNodeElm` for every label that an expression of its elements names; it has no effect but the name ([SP_ESRC_02_07](./elements-sources.sp.md#SP_ESRC_02_07)). It counts as a use of its node, so a pin may be read by an expression alone. Other labels are not kept.
-- **Contains itself.** An inner subcircuit is built from its saved state, which is finite, so a definition that names itself ends in a load error of that element, not in endless building. Create Subcircuit cannot make one: an inner model of the new name moves to a free name ([SP_SHM_02_07](./shared-models.sp.md#SP_SHM_02_07)).
+- **Contains itself.** An inner subcircuit is built from its saved state, which is finite, so a definition that names itself ends in a load error of that element, not in endless building. Create Subcircuit cannot make one: an inner model of the new name moves to a free name ([SP_SHM_02_07](./shared-models.sp.md#SP_SHM_02_07)). An instance saved without the settings of its parts takes those of the definition; a definition reached again on that way is the same load error.
+- **Missing definition.** An instance of a subcircuit that nothing defines stays in the circuit: a box with the name and `?`, no parts, no pins. The text format writes back its line as it was read. JSON keeps the name, the place and the description; the settings of its parts are left out. The validation warns "The definition of a subcircuit is missing" with the name (`getMissingSubcircuit`), also when the instance is a part of another subcircuit. There it has the pins that the outer definition connects, each tied to ground through 100 MΩ.
+    - It is built with its saved settings as soon as the models of the circuit are looked up again and the name is defined: by a later line of the same text, by "Import subcircuits only", by a model edit. Settings that do not fit the definition are left out, and so are those of an outer subcircuit whose own definition has other parts now.
+    - The edit dialog offers the subcircuits to choose from. Create Subcircuit refuses a circuit or a selection that holds such an instance: what its pins connect is not known.
 
 ### 02_07. Ideal outputs and contacts  {#SP_ELB_02_07}
 
@@ -355,4 +358,5 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | 2026-12-24 | §02_06 elements inside a composite: no geometry, pins on one inner node, inner wires; §02_02 `hasWires`, `isWireBetween` (task_20261224_144800_subcircuit-inner) |
 | 2026-12-24 | §02_07 (new) ideal outputs and contacts (task_20261224_194100_validation-messages) |
 | 2026-12-25 | §02_05, §03_01, §05_01, §06: `getDumpType()` is abstract; an element with no text-format type answers `NO_DUMP_TYPE`, and the default `hasDumpLine()` reads that answer; the default that throws is gone. §01_04: `GraphicElm` is abstract; `AntennaElm` is not its subclass (it extends `RailElm`). (task_20261225_082000_dumptype-abstract) |
+| 2026-12-25 | §02_06 an instance without a definition keeps its place (task_20261225_101200_missing-subcircuit) |
 | 2026-12-25 | §02_02 `getUnknownReference`, §02_06 labels that expressions name, an open pin beside one that leads to ground (was "Matrix error") (task_20261225_084800_two-terminal-sources) |

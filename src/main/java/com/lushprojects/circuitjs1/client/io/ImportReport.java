@@ -143,15 +143,18 @@ public final class ImportReport {
      * (error) on a strict report, else {@link #VALUE_ADJUSTED} (warning).
      *
      * @param where "line 12" or "element D1" (start of the message)
+     * @param missingSubcircuit the element keeps its place without pins, else it has a fallback model
      * @param line  1-based text line, or 0
      * @param key   JSON element key, or null
      */
-    public void addUnresolvedModel(String where, String modelName, int line, String key) {
+    public void addUnresolvedModel(String where, String modelName, boolean missingSubcircuit, int line, String key) {
         String message = where + ": model '" + EchoText.clip(modelName) + "' is neither in the session model catalogue nor defined by the content";
         if (strictModels) {
             items.add(new Item(INVALID_VALUE, Severity.ERROR, message, line, key));
         } else {
-            items.add(new Item(VALUE_ADJUSTED, Severity.WARNING, message + "; it simulates with a fallback model", line, key));
+            items.add(new Item(VALUE_ADJUSTED, Severity.WARNING, message
+                    + (missingSubcircuit ? "; it is kept without pins until the subcircuit is defined" : "; it simulates with a fallback model"),
+                    line, key));
         }
     }
 

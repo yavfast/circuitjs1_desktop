@@ -17,7 +17,7 @@
 
 - **Return trigger:** next; before the next packaged release.
 - **Relevant docs:** [C_SHM](../../docs/shared-models.concept.md) · [C_IOF](../../docs/io-framework.concept.md) · [C_DSP](../../docs/dialog-specialized.concept.md)
-- **Status note:** rows 1, 2 and 4–7 done on 2026-12-24 in [task_20261224_093730_models-overwritten](../tasks/task_20261224_093730_models-overwritten.md): models belong to the circuit ([C_SHM_DEC_01](../../docs/shared-models.concept.md#C_SHM_DEC_01)). Row 3 (a missing subcircuit definition) is TD_20261224_101500_missing-subcircuit-model.
+- **Status note:** rows 1, 2 and 4–7 done on 2026-12-24 in [task_20261224_093730_models-overwritten](../tasks/task_20261224_093730_models-overwritten.md): models belong to the circuit ([C_SHM_DEC_01](../../docs/shared-models.concept.md#C_SHM_DEC_01)). Row 3 (a missing subcircuit definition) done on 2026-12-25 in [task_20261225_101200_missing-subcircuit](../tasks/task_20261225_101200_missing-subcircuit.md).
 
 | What the user sees | Where | Upstream | Effort | Certainty |
 |---|---|---|---|---|

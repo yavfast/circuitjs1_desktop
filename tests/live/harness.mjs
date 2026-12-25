@@ -10594,6 +10594,41 @@ async function scenarioSubcircuitInner(s) {
     X.load(''); C.importCircuit(await H.fetchText('/circuitjs1/circuits/window-comparator.txt'), false); C.setSimRunning(false); const w = inst(), j = C.exportAsJson(); C.importFromJson(j); C.setSimRunning(false); o.example = JSON.stringify(w.map((l) => l.split(' ')[7])) === JSON.stringify(inst().map((l) => l.split(' ')[7])) && w.length === 2;
     return o;`);
 
+  // [SP_ELB_02_06] "Missing definition": the element stays, and comes back with its settings when the definition is there
+  out.missing = await E(String.raw`const o = {}, inst = () => C.exportCircuit().split('\n').filter((l) => l.startsWith('410 ')), stop = () => C.setSimRunning(false), el = () => C.getElements().find((e) => e.getType() === 'CustomCompositeElm'), m = (e, p) => { for (const k in e) if (k.startsWith(p)) return e[k].bind(e); };
+    const line = '410 208 208 304 272 1 MS 0\\s1\\sfalse 0\\s1000 # my note', def = (n) => '. ' + n + ' 0 2 2 2 a 1 0 2 b 2 0 3 SwitchElm\\s1\\s3\\rResistorElm\\s3\\s2 0\\\\s0\\\\sfalse\\s0\\\\s500\n', res = 'r 100 400 200 400 0 1000\n', r = o.kept = {};
+    X.load(res + line + '\n' + X.at([208, 208], 'A')); X.step(5); r.text = inst()[0] === line; r.count = C.getElements().length; r.pins = m(el(), 'getPostCount__')();
+    const info = Array(20).fill(null); m(el(), 'getInfo__')(info); r.info = info[0].includes('MS') && !!info[1];
+    C.importCircuit(C.exportCircuit(), false); stop(); r.again = inst()[0] === line;
+    const j = C.exportAsJson(); C.importFromJson(j); stop(); r.json = inst()[0] === '410 208 208 304 272 1 MS # my note';
+    X.load(res + line + '\n'); const ei = m(el(), 'getEditInfo__')(0); for (const k in ei) if (/_choice$/.test(k)) { m(el(), 'setEditValue__I')(0, ei); } r.edit = inst()[0] === line && !m(el(), 'getEditInfo__')(1);
+    C.importCircuit(def('MS'), true); stop(); r.found = inst()[0]; r.foundPins = m(el(), 'getPostCount__')();
+    // the definition after the element; one with other parts; none of the settings in the line
+    const late = (l, d) => { X.load(res + l + '\n' + d); return inst()[0]; };
+    r.late = [late(line.replace('MS', 'ML'), def('ML')), late('410 208 208 304 272 1 MO 0\\s1\\sfalse', def('MO')), late('410 208 208 304 272 1 MN', def('MN')), (X.load(def('MB') + '410 208 208 304 272 1 MB\n'), inst()[0])];
+    // missing inside another one: its pins are open, the rest works
+    const outer = '. MX 0 2 2 2 a 1 0 2 b 2 0 3 ResistorElm\\s1\\s2\\rCustomCompositeElm\\s1\\s2\\s3 0\\\\s1000\\s1\\\\sMI\\\\s0\\\\\\\\s7\n', inner = '410 208 208 304 208 1 MX 0\\s1000 1\\sMI\\s0\\\\s77';
+    X.load(X.put(outer, [inner + '\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); r.nested = [inst()[0] === inner, X.read(['A', 'B']).v, C.exportCircuit().includes(outer.trim())]; const nj = C.exportAsJson(); C.importFromJson(nj); stop(); r.nested.push(X.read(['A', 'B']).v);
+    // the inner definition last: used with the settings of the line, and saved
+    const lastInner = '410 208 208 304 208 1 MY 0\\s1000 1\\sML2\\s0\\\\s1\\\\sfalse\\s0\\\\s888', outerY = '. MY 0 2 2 2 a 1 0 2 b 2 0 3 ResistorElm\\s1\\s3\\rCustomCompositeElm\\s3\\s2 0\\\\s1000\\s1\\\\sML2\\\\s0\\\\\\\\s0\\\\\\\\sfalse\\\\s0\\\\\\\\s777\n';
+    X.load(outerY + lastInner + '\n' + def('ML2')); r.innerLast = [inst()[0] === lastInner, C.exportCircuit().includes('. ML2 ')];
+    const y3 = (t) => t.replaceAll('MY', 'MZ').replaceAll('ML2', 'ML3'); X.load(y3(outerY) + y3(lastInner) + '\n'); C.importCircuit(def('ML3'), true); stop(); r.innerLast.push(inst()[0] === y3(lastInner));
+    // through JSON a part keeps the other missing name its line has; a new outer definition takes no settings of the old one
+    X.load(y3(outerY).replace('MZ', 'MJ') + y3(lastInner).replace('MZ', 'MJ').replace('ML3', 'MK3') + '\n' + res); C.importFromJson(C.exportAsJson()); stop(); X.step(20); r.innerJson = [inst()[0].includes('MK3'), C.getSimInfo().time > 0 && !C.getSimInfo().stopMessage];
+    X.load(y3(outerY).replace('MZ', 'MV').replaceAll('ML3', 'ML4') + y3(lastInner).replace('MZ', 'MV').replace('ML3', 'ML4') + '\n'); C.importCircuit(def('ML4') + y3(outerY).replace('MZ', 'MV').replaceAll('ML3', 'ML4').replace('ResistorElm\\s1', 'CapacitorElm\\s1').replace('0\\\\s1000', '4\\\\s1e-6\\\\s0\\\\s0\\\\s0'), true); stop(); r.innerJson.push(inst()[0]);
+    // a line of the oldest format, whose settings do not fit
+    X.load(res + '410 208 208 304 272 0 MW 0_1_false\n'); r.old = [inst()[0]]; C.importCircuit(def('MW'), true); stop(); r.old.push(inst()[0]);
+    // several choices in one edit dialog
+    X.load(def('MA1') + def('MA2') + line.replace('MS', 'MQ') + '\n410 208 408 304 472 1 MA1\n410 208 508 304 572 1 MA2\n'); const dm = m(m(el(), 'getCircuitDocument')(), 'getDialogManager')(); m(dm, 'showEditElementDialog')(el()); await new Promise((f) => setTimeout(f, 150));
+    const list = () => Array.from(document.querySelectorAll('.gwt-DialogBox select')).find((q) => Array.from(q.options).some((x) => x.text === 'MA2')); r.choices = [];
+    for (const n of ['MA1', 'MA2', 'default', 'MA1']) { const q = list(); q.selectedIndex = Array.from(q.options).findIndex((x) => x.text === n); q.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((f) => setTimeout(f, 100)); r.choices.push(inst().find((l) => l.startsWith('410 208 208')).split(' ')[6]); } r.choices.push(list().options[0].text !== 'MQ'); m(dm, 'closeDialog')();
+    // a definition that names itself, also without settings in the line
+    const t0 = performance.now(); X.load('. MSELF 0 2 1 1 a 1 0 2 CustomCompositeElm\\s1 1\\\\sMSELF\n410 208 208 304 208 1 MSELF\n' + res); r.self = C.getElements().length === 1 && performance.now() - t0 < 2000;
+    const a = H.agentCall('importCircuit', { circuit: '$ 1 0.000005 10 50 5 50 5e-11\n' + res + line.replace('MS', 'MQ') + '\n' }); r.agent = [a.ok, a.issues[0].code, a.issues[0].message.includes("'MQ'")];
+    X.load(res + line.replace('MS', 'MQ') + '\n'); return r;`);
+  await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); out.missing.cut = await s.call('count'); await s.key('KeyZ', { ctrl: true }); await sleep(150);
+  out.missing.undo = await E(`return C.exportCircuit().split('\\n').filter((l) => l.startsWith('410 '))[0];`);
+
   // Create Subcircuit
   const create = async (name) => {
     await s.call('clickMenuPath', [menuTexts('File'), menuTexts('Create Subcircuit...')]);
@@ -10611,6 +10646,10 @@ async function scenarioSubcircuitInner(s) {
   await E(`X.load(X.put('', ['410 208 208 304 208 1 si-two 0\\\\s1000\\n'], [['x', 'y']]));`);
   out.nested = { ok: await create('si-nest') };
   Object.assign(out.nested, await E(`const line = C.exportCircuit().split('\\n').find((l) => l.startsWith('410 ')); X.load(X.put('', ['410 208 208 304 208 1 si-nest ' + line.split(' ').slice(5).join(' ').replace(/\\\\/g, '\\\\\\\\').replace(/ /g, '\\\\s') + '\\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const o = X.read(['A', 'B']); o.defs = C.exportCircuit().split('\\n').filter((l) => l.startsWith('. ')).map((l) => l.split(' ')[1]); return o;`));
+  // not from an element without a definition: what is on its pins is not known
+  const alertsBefore = s.dialogs.length;
+  await E(`X.load('410 208 208 304 272 1 MQ 0\\s1000\\n207 200 200 152 200 4 one\\nr 200 200 296 200 0 1000\\n207 296 200 344 200 4 two\\n');`);
+  out.missing.created = [await create('si-missing'), s.dialogs.length - alertsBefore];
   // under the name of the subcircuit inside: the inner one gets a free name
   await E(`X.load(X.put('', ['410 208 208 304 208 1 si-two 0\\\\s1000\\n'], [['x', 'y']]));`);
   out.selfName = { ok: await create('si-two') };
@@ -10638,7 +10677,13 @@ async function scenarioSubcircuitInner(s) {
     nested: out.nested.ok && split(out.nested) && out.nested.defs.sort().join() === 'si-nest,si-two',
     selfName: out.selfName.ok && out.selfName.st.join() === 'si-two,si-two-2' && out.selfName.asked === 1,
     selfFile: out.selfFile.quick && out.selfFile.types.join() === 'ResistorElm',
-    noAlerts: out.alerts === 0, noExceptions: s.exceptions.length === exMark,
+    noAlerts: out.alerts === 1,
+    missingKept: out.missing.text && out.missing.count === 3 && out.missing.pins === 0 && out.missing.info && out.missing.again && out.missing.json && out.missing.edit,
+    missingFound: out.missing.found === '410 208 208 304 272 1 MS 0\\s1\\sfalse 0\\s1000 # my note' && out.missing.foundPins === 2,
+    missingLate: out.missing.late.join('|') === ['ML 0\\s1\\sfalse 0\\s1000 # my note', 'MO 0\\s0\\sfalse 0\\s500', 'MN 0\\s0\\sfalse 0\\s500', 'MB 0\\s0\\sfalse 0\\s500'].map((l) => '410 208 208 304 272 1 ' + l).join('|'),
+    missingInnerLast: out.missing.innerLast.every(Boolean), missingInnerJson: out.missing.innerJson[0] && out.missing.innerJson[1] && / MV 4\\s(1e-6|0\.000001)\\s/.test(out.missing.innerJson[2]), missingOld: out.missing.old.join('|') === '410 208 208 304 272 0 MW 0_1_false|410 208 208 304 272 1 MW 0\\s0\\sfalse 0\\s500', missingChoices: out.missing.choices.join() === 'MA1,MA2,default,MA1,true',
+    missingNested: out.missing.nested[0] && out.missing.nested[2] && near(out.missing.nested[1], [10 / 3, 5 / 3]) && near(out.missing.nested[3], [10 / 3, 5 / 3]), missingSelf: out.missing.self,
+    missingAgent: out.missing.agent.join() === 'false,invalid_value,true', missingUndo: out.missing.cut === 0 && out.missing.undo === '410 208 208 304 272 1 MQ 0\\s1\\sfalse 0\\s1000 # my note', missingCreate: out.missing.created.join() === ',1', noExceptions: s.exceptions.length === exMark,
   };
   const failed = Object.keys(checks).filter((k) => !checks[k]);
   for (const o of [out.shared]) { delete o.text; delete o.json; }

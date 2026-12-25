@@ -177,6 +177,8 @@
 "Output Voltage"="Вихідна напруга"
 "unknown name"="невідома назва"
 "Unknown name in an expression"="Невідома назва у виразі"
+"The definition of a subcircuit is missing"="Бракує визначення підсхеми"
+"missing"="бракує"
 "Add Current-Controlled Current Source (CCCS)"="Додати джерело струму, кероване струмом"
 "Add Current-Controlled Voltage Source (CCVS)"="Додати джерело напруги, кероване струмом"
 "Add Darlington Pair (NPN)"="Додати пару Дарлінгтона (NPN)"

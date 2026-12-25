@@ -533,9 +533,11 @@ public class CircuitElementFactory {
         // The pins may follow the properties (the model of a custom logic chip or a subcircuit,
         // the bit count of a chip): with other names the start and the end were looked up under
         // names of the default pins, so look them up again.
-        if (pinsMap != null && elm.getPostCount() > 1 && !firstPins.equals(firstPinNames(elm))) {
+        if (pinsMap != null && elm.getPostCount() != 1 && !firstPins.equals(firstPinNames(elm))) {
             elm.setEndpoints(x1, y1, x2, y2);
-            elm.applyJsonPinPositions(pinsMap);
+            if (elm.getPostCount() > 1) {
+                elm.applyJsonPinPositions(pinsMap);
+            }
         }
 
         // [SP_IOF_02_08] settings of the elements inside a composite that its model does not have

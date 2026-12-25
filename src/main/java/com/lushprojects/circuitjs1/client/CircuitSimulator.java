@@ -1314,6 +1314,10 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             if (name != null) {
                 warn("Unknown name in an expression", ": " + name, ce);
             }
+            String subcircuit = ce.getMissingSubcircuit();
+            if (subcircuit != null) {
+                warn("The definition of a subcircuit is missing", ": " + subcircuit, ce);
+            }
         }
         return valid;
     }
@@ -1786,6 +1790,12 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         for (CircuitElm ce : elmList) {
             if (sel && !ce.isSelected()) {
                 continue;
+            }
+            if (ce.getUnresolvedModelName() != null && ce.getMissingSubcircuit() != null) {
+                // [SP_ELB_02_06] what is on its pins is not known
+                return new CompositeBuild(null, new CustomCompositeModel.BuildProblem(
+                        Locale.LS("The definition of a subcircuit is missing") + ": " + ce.getMissingSubcircuit(),
+                        "the definition of subcircuit " + ce.getMissingSubcircuit() + " is missing"));
             }
             if (ce instanceof LabeledNodeElm) {
                 LabeledNodeElm lne = (LabeledNodeElm) ce;

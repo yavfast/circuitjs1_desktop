@@ -176,7 +176,7 @@ Processing (each case that applies to ce):
 
 - **Fault.** Under recovery: `sim.warn(message, ce)`, stabilizers on, return true; else `sim.stop`, return false. The element is drawn in red, last ([SP_EDI_02_04](./canvas-editor.sp.md#SP_EDI_02_04)). A later message of the same analysis (singular matrix, no convergence) is recorded and does not replace the shown one, which names the cause.
 - **One pass.** `validateCircuit` goes on after a repaired capacitor and asks for one new analysis for all of them. A capacitor with resistance is never repaired, so the analyses end.
-- **Names.** `validateCircuit` then warns "Unknown name in an expression" with the element and the name (`getUnknownReference`); the simulation goes on, the name reads 0.
+- **Names.** `validateCircuit` then warns "Unknown name in an expression" with the element and the name (`getUnknownReference`); the simulation goes on, the name reads 0. In the same way it warns "The definition of a subcircuit is missing" ([SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)).
 - **Limit.** Contacts inside a subcircuit are not checked for loops; a loop there still gives an unnamed matrix message.
 
 ## 03. Validation Rules  {#SP_NET_03}

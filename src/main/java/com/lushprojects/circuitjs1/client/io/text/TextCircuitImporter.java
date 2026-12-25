@@ -134,7 +134,8 @@ public class TextCircuitImporter implements CircuitImporter {
         java.util.List<String> stillNames = new java.util.ArrayList<>();
         for (int i = 0; i < unresolvedModels.size(); i++) {
             CircuitElm elm = unresolvedModels.get(i);
-            String name = elm.getUnresolvedModelName();
+            // the definition of a part of the element may be the missing one
+            String name = elm.getUnresolvedModelName() != null ? elm.getUnresolvedModelName() : elm.getMissingSubcircuit();
             if (!elm.retryUnresolvedModel() && report != null) {
                 still.add(elm);
                 stillLines.add(unresolvedLines.get(i));
@@ -151,8 +152,8 @@ public class TextCircuitImporter implements CircuitImporter {
 
         // reported after the IDs are settled, so each item names its element
         for (int i = 0; i < still.size(); i++) {
-            report.addUnresolvedModel(where(stillLines.get(i)), stillNames.get(i), stillLines.get(i),
-                    still.get(i).getElementId());
+            report.addUnresolvedModel(where(stillLines.get(i)), stillNames.get(i),
+                    still.get(i).getMissingSubcircuit() != null, stillLines.get(i), still.get(i).getElementId());
         }
     }
 
@@ -527,7 +528,7 @@ public class TextCircuitImporter implements CircuitImporter {
         }
 
         // [SP_AGA_03_03] "Model names": decided after the last line (a model line may follow)
-        if (report != null && element.getUnresolvedModelName() != null) {
+        if (element.getMissingSubcircuit() != null || (report != null && element.getUnresolvedModelName() != null)) {
             unresolvedModels.add(element);
             unresolvedLines.add(lineNumber);
         }
