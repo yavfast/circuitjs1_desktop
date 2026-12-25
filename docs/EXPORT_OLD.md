@@ -181,10 +181,12 @@ t <x> <y> <x2> <y2> <flags> <pnp> <Vbe> <Vbc> <beta> <modelName>
 
 ### Probe (ProbeElm)
 ```
-p <x> <y> <x2> <y2> <flags> <meter> <scale>
+p <x> <y> <x2> <y2> <flags> <meter> <scale> <resistance> [label]
 ```
 - `meter`: Meter type (0=V, 1=RMS, 2=Max, 3=Min, 4=Peak-to-peak, 5=Binary, 6=Frequency, 7=Period, 8=Pulse width, 9=Duty cycle)
 - `scale`: Display scale
+- `resistance`: Resistance of the voltmeter, 0 for none
+- `label`: Optional name, escaped; `v(label)` in the expressions of controlled sources
 
 ### Switch (SwitchElm)
 ```
@@ -571,9 +573,11 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Ammeter (AmmeterElm)
 ```
-370 <x> <y> <x2> <y2> <flags>
+370 <x> <y> <x2> <y2> <flags> <meter> <scale> [label]
 ```
-- No additional parameters (acts as current meter)
+- `meter`: 0=current, 1=RMS
+- `scale`: Display scale
+- `label`: Optional name, escaped; `i(label)` in the expressions of controlled sources
 
 ### Analog Switch (AnalogSwitchElm)
 ```
@@ -752,6 +756,18 @@ O <x> <y> <x2> <y2> <flags> <scale>
 215 <x> <y> <x2> <y2> <flags> <gain>
 ```
 - `gain`: Current gain.
+
+### Controlled Voltage Source (ControlledVoltageElm)
+```
+431 <x> <y> <x2> <y2> <flags> <expression>
+```
+- `expression`: The voltage from the first terminal to the second one, escaped. Reads the circuit by name: `v(label)`, `v(a,b)`, `v(voltmeter)`, `i(ammeter)`, `dvdt(name)`, `didt(name)`.
+
+### Controlled Current Source (ControlledCurrentElm)
+```
+432 <x> <y> <x2> <y2> <flags> <expression>
+```
+- `expression`: The current from the first terminal to the second one, as above.
 
 ### Ohmmeter (OhmMeterElm)
 ```

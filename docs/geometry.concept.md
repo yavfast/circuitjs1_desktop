@@ -88,11 +88,12 @@ elements that draw filled shapes (arrows, triangles) and passed to
 - Public mutable fields on `Point`, `Rectangle`, `Polygon` (AWT-compatible).
 - `Rectangle` query API (`contains`, `intersects`, `union`).
 - `Polygon.addPoint` for incremental polyline / polygon building.
-- `IntPair.getFirst/getSecond` for composite keys (used only by
-  `CompositeElm`).
+- `IntPair.getFirst/getSecond` for composite keys (nothing uses the class
+  at present).
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
+| 2026-12-25 | §4.2: `CompositeElm` no longer uses `IntPair` (task_20261225_084800_two-terminal-sources) |

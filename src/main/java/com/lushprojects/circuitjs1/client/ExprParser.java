@@ -1,7 +1,13 @@
 package com.lushprojects.circuitjs1.client;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class ExprParser {
     String text;
+    // the text as written: names keep their case
+    private final String original;
+    private final List<ExprReference> references = new ArrayList<>();
     String token;
     int pos;
     int tlen;
@@ -195,6 +201,69 @@ public class ExprParser {
         return e;
     }
 
+    private boolean isBracketNext() {
+        skipSpaces();
+        return pos < tlen && text.charAt(pos) == '(';
+    }
+
+    private void skipSpaces() {
+        while (pos < tlen && original.charAt(pos) == ' ')
+            pos++;
+    }
+
+    // [SP_EXP_02_08] the names after v, i, dvdt or didt: the token is the bracket, pos is after it
+    private Expr parseReference(boolean current, boolean rate) {
+        if (!token.equals("(")) {
+            setError("expected (, got " + token);
+            return new Expr(Expr.E_VAL, 0);
+        }
+        Expr e = reference(scanName(), current, rate);
+        if (!current && pos < tlen && original.charAt(pos) == ',') {
+            pos++;
+            e = new Expr(e, reference(scanName(), false, rate), Expr.E_SUB);
+        }
+        if (pos < tlen && original.charAt(pos) == ')')
+            pos++;
+        else
+            setError("expected ) after a name");
+        getToken();
+        return e;
+    }
+
+    // a name ends at ',' or ')'; in double quotes it may hold them
+    private String scanName() {
+        skipSpaces();
+        int start = pos;
+        String name;
+        if (pos < tlen && original.charAt(pos) == '"') {
+            int end = original.indexOf('"', pos + 1);
+            if (end < 0) {
+                setError("expected \" after a name");
+                end = tlen;
+            }
+            name = original.substring(pos + 1, end);
+            pos = Math.min(end + 1, tlen);
+            skipSpaces();
+        } else {
+            while (pos < tlen && original.charAt(pos) != ',' && original.charAt(pos) != ')')
+                pos++;
+            name = original.substring(start, pos).trim();
+        }
+        if (name.isEmpty())
+            setError("missing name in v() or i()");
+        return name;
+    }
+
+    private Expr reference(String name, boolean current, boolean rate) {
+        ExprReference ref = new ExprReference(name, current);
+        int slot = references.indexOf(ref);
+        if (slot < 0) {
+            slot = references.size();
+            references.add(ref);
+        }
+        return new Expr(rate ? Expr.E_REFDT : Expr.E_REF, slot);
+    }
+
     Expr parseTerm() {
         if (skip("(")) {
             Expr e = parse();
@@ -203,6 +272,13 @@ public class ExprParser {
         }
         if (skip("t"))
             return new Expr(Expr.E_T);
+        // the ninth input is also called i, and its rate didt: only a bracket makes them names
+        boolean rate = token.equals("dvdt") || token.equals("didt");
+        if (token.equals("v") || ((rate || token.equals("i")) && isBracketNext())) {
+            boolean current = !token.equals("v") && !token.equals("dvdt");
+            getToken();
+            return parseReference(current, rate);
+        }
         if (token.length() == 1) {
             char c = token.charAt(0);
             if (c >= 'a' && c <= 'i') {
@@ -298,11 +374,17 @@ public class ExprParser {
     }
 
     public ExprParser(String s) {
+        original = s;
         text = s.toLowerCase();
         tlen = text.length();
         pos = 0;
         err = null;
         getToken();
+    }
+
+    /** @return the quantities the parsed expression reads by name, in the order of their slots */
+    public List<ExprReference> getReferences() {
+        return references;
     }
 
     public String gotError() {

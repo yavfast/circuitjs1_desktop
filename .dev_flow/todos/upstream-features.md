@@ -158,6 +158,7 @@
   - Names resolve inside the subcircuit they stand in.
   - Do TD_20261224_093025_newton-convergence first.
 - **Return trigger:** developer picks it, or the next planning.
+- **Status note:** done on 2026-12-25 in [task_20261225_084800_two-terminal-sources](../tasks/task_20261225_084800_two-terminal-sources.md). The operators `&`, `|`, `>>` of upstream expressions are not taken: no circuit uses them.
 
 ### TD_20261224_093025_digital-chips — More digital chips
 

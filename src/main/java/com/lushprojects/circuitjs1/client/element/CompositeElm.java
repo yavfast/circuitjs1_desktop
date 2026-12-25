@@ -5,14 +5,14 @@ import com.lushprojects.circuitjs1.client.CircuitElmCreator;
 import com.lushprojects.circuitjs1.client.CircuitNode;
 import com.lushprojects.circuitjs1.client.CircuitNodeLink;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
-import com.lushprojects.circuitjs1.client.IntPair;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map.Entry;
-import java.util.Vector;
 
 // Circuit element made up of a composition of other circuit elements
 // Using this will be (relatively) inefficient in terms of simulation performance because
@@ -230,8 +230,7 @@ public abstract class CompositeElm extends CircuitElm {
                 voltageSources.add(vsRecord);
             }
         }
-        connectionMap = null;
-        groundConnectionMap = null;
+        pinReach = null;
 
         // dump new circuits with escape()
         flags |= FLAG_ESCAPE;
@@ -308,6 +307,17 @@ public abstract class CompositeElm extends CircuitElm {
         return dumpStr;
     }
 
+    @Override
+    public String getUnknownReference(List<CircuitElm> siblings) {
+        // the names of the parts are those of the subcircuit
+        for (CircuitElm ce : compElmList) {
+            String name = ce.getUnknownReference(compElmList);
+            if (name != null)
+                return name;
+        }
+        return null;
+    }
+
     // dump subset of elements (some of them may not have any state, and/or may be very long, so we avoid dumping them for brevity)
     public String dumpWithMask(int mask) {
         String dumpStr = super.dump();
@@ -326,101 +336,78 @@ public abstract class CompositeElm extends CircuitElm {
         return dumpStr;
     }
 
-    // are n1 and n2 connected internally somehow?
-    public boolean getConnectionSlow(int n1, int n2) {
-        ArrayList<Integer> connectedNodes = new ArrayList<>();
-
-        // keep list of nodes connected to n1
-        connectedNodes.add(innerNode(n1));
-        n2 = innerNode(n2);
-        int i;
-        for (i = 0; i < connectedNodes.size(); i++) {
-            // next node in list
-            int n = connectedNodes.get(i);
-            if (n == n2)
-                return true;
-
-            // find all elements connected to n
-            ArrayList<CircuitNodeLink> cnLinks = compNodeList.get(n).links;
-            for (int j = 0; j < cnLinks.size(); j++) {
-                CircuitNodeLink link = cnLinks.get(j);
-                CircuitElm lelm = link.elm;
-                // loop through all other nodes this element has
-                for (int k = 0; k != lelm.getConnectionNodeCount(); k++)
-                    // are they connected?
-                    if (k != link.num && lelm.getConnection(link.num, k)) {
-                        int kn = lelm.getConnectionNode(k);
-                        if (kn == 0)
-                            return true;
-                        int m;
-                        // find local node number (kn is global) and add it to list
-                        for (m = 0; m != nodes.length; m++)
-                            if (nodes[m] == kn && !connectedNodes.contains(innerNode(m)))
-                                connectedNodes.add(innerNode(m));
-                    }
-            }
-        }
-        return false;
+    /** Where the ways inside lead from a pin. */
+    private static class PinReach {
+        boolean[] nodes; // by local node
+        boolean modelGround; // node 0 of the model
+        boolean ground; // node 0 or a grounded part
     }
 
-    HashMap<IntPair, Boolean> connectionMap;
-    HashMap<Integer, Boolean> groundConnectionMap;
+    // by post; it depends on the parts alone, not on what is on the pins outside
+    private PinReach[] pinReach;
 
-    public boolean getConnection(int n1, int n2) {
-        if (connectionMap == null)
-            connectionMap = new HashMap<IntPair, Boolean>();
-        IntPair key = new IntPair(n1, n2);
-        Boolean result = connectionMap.get(key);
-        if (result != null)
-            return result;
-        result = getConnectionSlow(n1, n2);
-        connectionMap.put(key, result);
+    private PinReach getPinReach(int post) {
+        if (pinReach == null)
+            pinReach = findPinReach();
+        return pinReach[post];
+    }
+
+    private PinReach[] findPinReach() {
+        // the local node of each post of the parts, -1 for the ground of the model
+        HashMap<CircuitElm, int[]> partNodes = new HashMap<>();
+        for (CircuitElm ce : compElmList) {
+            int[] local = new int[ce.getConnectionNodeCount()];
+            Arrays.fill(local, -1);
+            partNodes.put(ce, local);
+        }
+        for (int n = 0; n < numNodes; n++)
+            for (CircuitNodeLink link : compNodeList.get(n).links) {
+                int[] local = partNodes.get(link.elm);
+                if (link.num < local.length)
+                    local[link.num] = n;
+            }
+        PinReach[] result = new PinReach[numPosts];
+        for (int i = 0; i < numPosts; i++)
+            result[i] = sharedPost[i] == i ? findPinReach(i, partNodes) : result[sharedPost[i]];
         return result;
+    }
+
+    private PinReach findPinReach(int post, HashMap<CircuitElm, int[]> partNodes) {
+        PinReach reach = new PinReach();
+        reach.nodes = new boolean[numNodes];
+        ArrayList<Integer> found = new ArrayList<>();
+        reach.nodes[post] = true;
+        found.add(post);
+        for (int i = 0; i < found.size(); i++) {
+            for (CircuitNodeLink link : compNodeList.get(found.get(i)).links) {
+                if (link.elm.hasGroundConnection(link.num))
+                    reach.ground = true;
+                int[] local = partNodes.get(link.elm);
+                for (int k = 0; k < local.length; k++) {
+                    if (k == link.num || (local[k] >= 0 && reach.nodes[local[k]]) || !link.elm.getConnection(link.num, k))
+                        continue;
+                    if (local[k] < 0) {
+                        reach.ground = reach.modelGround = true;
+                        continue;
+                    }
+                    reach.nodes[local[k]] = true;
+                    found.add(local[k]);
+                }
+            }
+        }
+        return reach;
+    }
+
+    // are n1 and n2 connected internally somehow?
+    public boolean getConnection(int n1, int n2) {
+        PinReach reach = getPinReach(n1);
+        // a way to ground joins n1 only to the pins that lead to ground too
+        return reach.nodes[innerNode(n2)] || (reach.modelGround && getPinReach(n2).modelGround);
     }
 
     // is n1 connected to ground somehow?
     public boolean hasGroundConnection(int n1) {
-        if (groundConnectionMap == null)
-            groundConnectionMap = new HashMap<Integer, Boolean>();
-        Integer key = n1;
-        Boolean result = groundConnectionMap.get(key);
-        if (result != null)
-            return result;
-        result = hasGroundConnectionSlow(n1);
-        groundConnectionMap.put(key, result);
-        return result;
-    }
-
-    public boolean hasGroundConnectionSlow(int n1) {
-        Vector<Integer> connectedNodes = new Vector<Integer>();
-
-        // keep list of nodes connected to n1
-        connectedNodes.add(innerNode(n1));
-        int i;
-        for (i = 0; i < connectedNodes.size(); i++) {
-            // next node in list
-            int n = connectedNodes.get(i);
-            // find all elements connected to n
-            ArrayList<CircuitNodeLink> cnLinks = compNodeList.get(n).links;
-            for (int j = 0; j < cnLinks.size(); j++) {
-                CircuitNodeLink link = cnLinks.get(j);
-                CircuitElm lelm = link.elm;
-                if (lelm.hasGroundConnection(link.num))
-                    return true;
-                // loop through all other nodes this element has
-                for (int k = 0; k != lelm.getConnectionNodeCount(); k++)
-                    // are they connected?
-                    if (k != link.num && lelm.getConnection(link.num, k)) {
-                        int kn = lelm.getConnectionNode(k);
-                        int m;
-                        // find local node number (kn is global) and add it to list
-                        for (m = 0; m != nodes.length; m++)
-                            if (nodes[m] == kn && !connectedNodes.contains(innerNode(m)))
-                                connectedNodes.add(innerNode(m));
-                    }
-            }
-        }
-        return false;
+        return getPinReach(n1).ground;
     }
 
     public void reset() {

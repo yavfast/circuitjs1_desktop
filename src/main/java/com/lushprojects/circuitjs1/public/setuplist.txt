@@ -414,9 +414,18 @@ wilkinson.txt Wilkinson Divider
 tllight.txt Light Switch
 -
 +Controlled Sources
+cs-resistor.txt CCS Resistor
+cs-varyresistor.txt CCS Varying Resistor
+cs-opamp.txt CVS Op-Amp
 cs-opamprail.txt VCVS Op-Amp With Rails
 cs-multiplier.txt VCVS Multiplier
+cs-fullrectifier.txt CVS Full Rectifier
+cs-ramp.txt CVS Voltage Ramp
+cs-currentadder.txt CCS Current Adder
 cs-integrator.txt CVS Integrator
+cs-diff.txt CVS Differentiator
+cs-varinduct.txt CVS Variable Inductor
+cs-varicap.txt CCS Variable Capacitor
 -
 +Subcircuits
 fullrect-sc.txt Full Rectifier

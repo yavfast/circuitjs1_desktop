@@ -22,7 +22,6 @@ package com.lushprojects.circuitjs1.client.element;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
-import com.lushprojects.circuitjs1.client.ExprState;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
@@ -36,17 +35,11 @@ public class CCVSElm extends VCCSElm {
     public CCVSElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                    StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
-//	    exprString = CustomLogicModel.unescape(st.nextToken());
-//	    inputCount = 2;
-//	    parseExpr();
-        setupPins();
     }
 
     public CCVSElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
-        exprString = "2*a";
-        parseExpr();
-//	    setupPins();
+        setExpr("2*a");
     }
 
     int inputPairCount;
@@ -65,9 +58,7 @@ public class CCVSElm extends VCCSElm {
         pins[i * 2] = new Pin(0, SIDE_E, "V+");
         pins[i * 2].output = true;
         pins[i * 2 + 1] = new Pin(1, SIDE_E, "V-");
-        exprState = new ExprState(inputPairCount);
-        lastCurrents = new double[inputPairCount];
-        lastSlopes = new double[inputPairCount];
+        setupFunction(inputPairCount);
         allocNodes();
     }
 
@@ -96,87 +87,48 @@ public class CCVSElm extends VCCSElm {
 		simulator.stampVoltageSource(getNode(inputCount + 1), getNode(inputCount), vn2);
     }
 
-    double lastCurrents[];
-
-    double getSolvedInput(int n) {
+    @Override
+    public double getPinInput(int n) {
         return pins[n * 2 + 1].current;
     }
 
-    double getLastInput(int n) {
-        return lastCurrents[n];
+    @Override
+    public boolean hasCurrentPins() {
+        return true;
     }
 
-    void setExprInput(int n, double value) {
-        setCurrentExprValue(n, value);
+    @Override
+    public void stampPinSlope(int n, double slope) {
+        stampCurrentSlope(pins[n * 2 + 1].voltSource, slope);
+    }
+
+    // get the currents of the connected voltage sources
+    private void readSpiceInputs() {
+        for (int i = 0; isSpiceStyle() && i != inputPairCount; i++)
+            pins[i * 2 + 1].current = voltageSources[i].getCurrent();
+    }
+
+    @Override
+    public void stampVoltageSlope(int plus, int minus, double slope) {
+        int vn = outputVS + simulator().nodeList.size();
+        simulator().stampMatrix(vn, plus, -slope);
+        simulator().stampMatrix(vn, minus, slope);
+    }
+
+    @Override
+    public void stampCurrentSlope(int source, double slope) {
+        int nodes = simulator().nodeList.size();
+        simulator().stampMatrix(outputVS + nodes, source + nodes, -slope);
     }
 
     public void doStep() {
-        // converged yet?
-        double convergeLimit = getConvergeLimit() * .1;
-        boolean inputsSettled = true;
-
-        int i;
-        if (isSpiceStyle()) {
-            for (i = 0; i != inputPairCount; i++)
-                pins[i * 2 + 1].current = voltageSources[i].getCurrent();
-        }
-
-        CircuitSimulator simulator = simulator();
-        for (i = 0; i != inputPairCount; i++) {
-            double cur = pins[i * 2 + 1].current;
-            if (Math.abs(cur - lastCurrents[i]) > convergeLimit)
-				simulator.converged = inputsSettled = false;
-        }
-
-        int vno = outputVS + simulator().nodeList.size();
-        if (expr != null) {
-            // calculate output
-            for (i = 0; i != inputPairCount; i++)
-                setCurrentExprValue(i, pins[i * 2 + 1].current);
-            exprState.t = simulator().t;
-            exprState.timeStep = simulator().timeStep;
-            double v0 = expr.eval(exprState);
-            checkOutputConverged(v0, 1e-6, inputsSettled);
-            double rs = v0;
-
-            for (i = 0; i != inputPairCount; i++) {
-                double cur = pins[i * 2 + 1].current;
-                double dv = cur - lastCurrents[i];
-                int vni = pins[i * 2 + 1].voltSource + simulator().nodeList.size();
-                if (Math.abs(dv) < 1e-9)
-                    dv = 1e-9;
-                setCurrentExprValue(i, cur);
-                double v = expr.eval(exprState);
-                setCurrentExprValue(i, cur - dv);
-                double v2 = expr.eval(exprState);
-                double dx = (v - v2) / dv;
-                if (Math.abs(dx) < 1e-6)
-                    dx = sign(dx, 1e-6);
-				simulator.stampMatrix(vno, vni, -dx);
-                // adjust right side
-                rs -= dx * cur;
-                lastSlopes[i] = dx;
-                //if (sim.subIterations > 1)
-                //sim.console("ccedx " + i + " " + cur + " " + dx + " " + rs + " " + sim.subIterations + " " + sim.t);
-                setCurrentExprValue(i, cur);
-            }
-			simulator.stampRightSide(vno, rs);
-            lastOffset = rs;
-        }
-
-        for (i = 0; i != inputPairCount; i++)
-            lastCurrents[i] = pins[i * 2 + 1].current;
+        readSpiceInputs();
+        function.solve(simulator(), 1e-6, false);
+        simulator().stampRightSide(outputVS + simulator().nodeList.size(), function.getOffset());
     }
 
     public void stepFinished() {
-        exprState.updateLastValues(getNodeVoltage(inputCount) - getNodeVoltage(inputCount + 1));
-    }
-
-    void setCurrentExprValue(int n, double cur) {
-        // set i to current for backward compatibility
-        if (n == 0 && inputPairCount < 9)
-            exprState.values[8] = cur;
-        exprState.values[n] = cur;
+        function.stepFinished(getNodeVoltage(inputCount) - getNodeVoltage(inputCount + 1));
     }
 
     public int getPostCount() {
@@ -237,6 +189,7 @@ public class CCVSElm extends VCCSElm {
     // was never called, so a SPICE-style source never found its input voltage sources)
     @Override
     public void setParentList(ArrayList<CircuitElm> elmList) {
+        super.setParentList(elmList);
         int i, j;
         if (!isSpiceStyle())
             return;
@@ -270,20 +223,12 @@ public class CCVSElm extends VCCSElm {
             arr[i++] = pins[j].text + " = " + getCurrentText(-pins[j].current);
         arr[i++] = pins[j].text + " = " + getVoltageText(getNodeVoltage(j)) + "; " + pins[j + 1].text + " = " + getVoltageText(getNodeVoltage(j + 1));
         arr[i++] = "I = " + getCurrentText(pins[j].current);
-        arr[i++] = null;
+        function.addUnknownInfo(arr, i);
     }
 
     @Override
     public String getJsonTypeName() {
         return "CCVS";
-    }
-
-    @Override
-    public java.util.Map<String, Object> getJsonProperties() {
-        java.util.Map<String, Object> props = super.getJsonProperties();
-        props.put("expression", exprString);
-        props.put("input_count", inputCount);
-        return props;
     }
 
     @Override

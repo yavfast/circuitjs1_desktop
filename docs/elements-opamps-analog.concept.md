@@ -3,7 +3,7 @@
 > **Code:** C_EOA
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-25
 > **Author:** OnboardDocGen
 >
 > **Depends on:** [C_ELB](./element-base.concept.md), [C_GEO](./geometry.concept.md), expression-engine concept
@@ -66,7 +66,7 @@ OpAmp `doStep` (three-branch piecewise linear):
     compare vd to lastvd; if |Δvd| > 0.1 or out-of-rail: converged=false
     random jitter to break limit cycles
 
-VCCS-family `doStep`:
+VCCS-family `doStep` (`SourceFunction`, shared with the two-terminal controlled sources):
 
     for each input i: exprState.values[i] = V_i
     evaluate v0 = expr.eval(exprState)

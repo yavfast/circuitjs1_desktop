@@ -36,6 +36,8 @@ public class AmmeterElm extends CircuitElm {
 
     int meter;
     int scale;
+    /** Optional name: drawn before the reading, i(label) in the expressions of controlled sources. */
+    String label = "";
     final int AM_VOL = 0;
     final int AM_RMS = 1;
     private final WaveformMeter wave = new WaveformMeter(1e-15);
@@ -53,12 +55,15 @@ public class AmmeterElm extends CircuitElm {
         meter = Integer.parseInt(st.nextToken());
         try {
             scale = Integer.parseInt(st.nextToken());
+            if (st.hasMoreTokens())
+                label = unescape(st.nextToken());
         } catch (Exception e) {
         }
     }
 
     public String dump() {
-        return dumpValues(super.dump(), meter, scale);
+        String s = dumpValues(super.dump(), meter, scale);
+        return label.isEmpty() ? s : dumpValues(s, escape(label));
     }
 
     public String getMeter() {
@@ -155,7 +160,7 @@ public class AmmeterElm extends CircuitElm {
                 break;
         }
 
-        drawValues(graphics, s, width);
+        drawValues(graphics, label.isEmpty() ? s : label + " " + s, width);
         drawPosts(graphics);
     }
 
@@ -229,6 +234,11 @@ public class AmmeterElm extends CircuitElm {
         if (n == 2) {
             return EditInfo.createCheckbox("Circular Symbol", drawAsCircle());
         }
+        if (n == 3) {
+            EditInfo ei = new EditInfo("Label", 0, -1, -1);
+            ei.text = label;
+            return ei;
+        }
         return null;
     }
 
@@ -239,6 +249,8 @@ public class AmmeterElm extends CircuitElm {
             scale = ei.choice.getSelectedIndex();
         if (n == 2)
             flags = ei.changeFlag(flags, FLAG_CIRCLE);
+        if (n == 3)
+            label = ei.textf.getText().trim();
     }
 
     @Override
@@ -252,6 +264,16 @@ public class AmmeterElm extends CircuitElm {
         props.put("mode", meter == AM_VOL ? "current" : "rms");
         props.put("scale", scale == SCALE_AUTO ? "auto" : scale == 1 ? "A" : scale == 2 ? "mA" : "uA");
         props.put("circular_symbol", drawAsCircle());
+        if (!label.isEmpty())
+            props.put("label", label);
+        return props;
+    }
+
+    // [SP_AGA_03_03] keys getJsonProperties() writes only when they differ from these defaults
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("label", "");
         return props;
     }
 
@@ -274,6 +296,7 @@ public class AmmeterElm extends CircuitElm {
             scale = SCALE_MU;
         boolean circle = getJsonBoolean(properties, "circular_symbol", drawAsCircle());
         flags = circle ? (flags | FLAG_CIRCLE) : (flags & ~FLAG_CIRCLE);
+        label = getJsonString(properties, "label", "").trim();
     }
 
     @Override

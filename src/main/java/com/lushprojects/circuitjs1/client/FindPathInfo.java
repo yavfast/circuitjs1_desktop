@@ -4,6 +4,8 @@ import static com.lushprojects.circuitjs1.client.CirSim.console;
 
 import com.lushprojects.circuitjs1.client.element.CapacitorElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.ControlledCurrentElm;
+import com.lushprojects.circuitjs1.client.element.ControlledVoltageElm;
 import com.lushprojects.circuitjs1.client.element.CurrentElm;
 import com.lushprojects.circuitjs1.client.element.GroundElm;
 import com.lushprojects.circuitjs1.client.element.InductorElm;
@@ -85,6 +87,11 @@ public class FindPathInfo {
         return false;
     }
 
+    // the voltage between the posts is given
+    private static boolean isVoltageSource(CircuitElm ce) {
+        return ce instanceof VoltageElm || ce instanceof ControlledVoltageElm;
+    }
+
     boolean checkElm(int n1, CircuitElm ce) {
         if (ce == firstElm) {
             return (contactPost1 >= 0 && checkOtherContacts(n1, ce)) || (outputPost >= 0 && checkIdealOutputs(n1, ce));
@@ -100,7 +107,7 @@ public class FindPathInfo {
         }
         if (type == VOLTAGE) {
             // when checking for voltage loops, we only care about voltage sources/wires/ground
-            if (!(ce.hasWires() || ce instanceof VoltageElm || ce instanceof GroundElm)) {
+            if (!(ce.hasWires() || isVoltageSource(ce) || ce instanceof GroundElm)) {
                 return false;
             }
         }
@@ -110,7 +117,7 @@ public class FindPathInfo {
         }
         if (type == CAP_V) {
             // checking for capacitor/voltage source loops
-            if (!(ce.hasWires() || ce.isIdealCapacitor() || ce instanceof VoltageElm)) {
+            if (!(ce.hasWires() || ce.isIdealCapacitor() || isVoltageSource(ce))) {
                 return false;
             }
         }
@@ -256,6 +263,11 @@ public class FindPathInfo {
             cur.setBroken(!fpi.findPath(ce.getNode(0)));
         }
 
+        if (ce instanceof ControlledCurrentElm) {
+            FindPathInfo fpi = new FindPathInfo(simulator, FindPathInfo.INDUCT, ce, ce.getNode(1));
+            ((ControlledCurrentElm) ce).setBroken(!fpi.findPath(ce.getNode(0)));
+        }
+
         if (ce instanceof VCCSElm) {
             VCCSElm cur = (VCCSElm) ce;
             FindPathInfo fpi = new FindPathInfo(simulator, FindPathInfo.INDUCT, ce, cur.getOutputNode(0));
@@ -264,7 +276,7 @@ public class FindPathInfo {
 
         // look for voltage source or wire loops.  we do this for voltage sources
         if (ce.getPostCount() == 2) {
-            if (ce instanceof VoltageElm) {
+            if (isVoltageSource(ce)) {
                 if (hasLoop(simulator, FindPathInfo.VOLTAGE, ce)) {
                     return reportFault(simulator, SOURCE_LOOP, ce);
                 }

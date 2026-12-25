@@ -489,6 +489,8 @@ public class MenuManager extends BaseCirSimDelegate {
                 .addItem(getClassCheckItem("Add Current-Controlled Voltage Source (CCVS)", "CCVSElm"));
         activeBlocMenuBar
                 .addItem(getClassCheckItem("Add Current-Controlled Current Source (CCCS)", "CCCSElm"));
+        activeBlocMenuBar.addItem(getClassCheckItem("Add Controlled Voltage Source", "ControlledVoltageElm"));
+        activeBlocMenuBar.addItem(getClassCheckItem("Add Controlled Current Source", "ControlledCurrentElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Optocoupler", "OptocouplerElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Time Delay Relay", "TimeDelayRelayElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add LM317", "CustomCompositeElm:~LM317-v2"));

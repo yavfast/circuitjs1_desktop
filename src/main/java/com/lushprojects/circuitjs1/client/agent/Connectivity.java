@@ -10,6 +10,7 @@ import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.DocumentScope;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.ControlledCurrentElm;
 import com.lushprojects.circuitjs1.client.element.CurrentElm;
 import com.lushprojects.circuitjs1.client.element.GroundElm;
 import com.lushprojects.circuitjs1.client.element.LabeledNodeElm;
@@ -629,7 +630,9 @@ final class Connectivity {
         // unselected switch throw is legitimate). An ohmmeter with open probes is a valid reading.
         if (nets.analysed) {
             for (CircuitElm elm : elms) {
-                if (elm instanceof CurrentElm && !(elm instanceof OhmMeterElm) && ((CurrentElm) elm).isBroken()) {
+                boolean broken = elm instanceof ControlledCurrentElm ? ((ControlledCurrentElm) elm).isBroken()
+                        : elm instanceof CurrentElm && !(elm instanceof OhmMeterElm) && ((CurrentElm) elm).isBroken();
+                if (broken) {
                     String id = elm.getElementId();
                     issues.add(Issue.of(IssueCode.CURRENT_SOURCE_NO_PATH, "Current source " + id
                             + " has no current path (an open circuit, or in series with another current source); the"

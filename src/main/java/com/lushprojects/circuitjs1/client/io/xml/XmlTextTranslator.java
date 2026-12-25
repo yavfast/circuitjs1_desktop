@@ -22,12 +22,14 @@ package com.lushprojects.circuitjs1.client.io.xml;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.ExprParser;
+import com.lushprojects.circuitjs1.client.ExprReference;
 
 /**
  * Turns a circuit saved as XML by Falstad 4.0+ into the lines of the text format
@@ -363,6 +365,8 @@ public final class XmlTextTranslator {
         StringBuilder pins = new StringBuilder();
         StringBuilder nodes = new StringBuilder();
         StringBuilder elements = new StringBuilder();
+        // the labels that expressions name, with their nodes
+        Map<String, String> namedNodes = new LinkedHashMap<>();
         int pinCount = 0;
         for (XmlNode child : node.children()) {
             String tag = child.tag();
@@ -394,18 +398,14 @@ public final class XmlTextTranslator {
                 throw new Unsupported(XmlElementTable.unknownName(tag) + " is not available");
             }
             Fields fields = simple.equals("w") ? new Fields() : fields(row, child);
-            if (nodes.length() > 0) {
-                nodes.append('\r');
-                elements.append(' ');
-            }
-            nodes.append(row.className);
-            for (String post : posts) {
-                nodes.append(' ').append(post);
-            }
-            elements.append(escape(fields.toString()));
+            addInner(nodes, elements, row.className, String.join(" ", posts), fields.toString());
+            findNamedNodes(node, child, namedNodes);
             if (elements.length() > MAX_SUBCIRCUIT_LENGTH) {
                 throw new Unsupported("it is too large");
             }
+        }
+        for (Map.Entry<String, String> label : namedNodes.entrySet()) {
+            addInner(nodes, elements, "LabeledNodeElm", label.getValue(), "4 " + escape(label.getKey()));
         }
         if (pinCount == 0 || nodes.length() == 0) {
             throw new Unsupported("it has no pins or no elements");
@@ -413,6 +413,49 @@ public final class XmlTextTranslator {
         line(". " + escape(name) + " " + intValue(node, "f", "0") + " " + intValue(node, "sx", "2") + " " + intValue(node, "sy", "2")
                 + " " + pinCount + pins + " " + escape(nodes.toString()) + " " + escape(elements.toString()), place(node));
         return elements.toString();
+    }
+
+    private static void addInner(StringBuilder nodes, StringBuilder elements, String className, String posts, String text) {
+        if (nodes.length() > 0) {
+            nodes.append('\r');
+            elements.append(' ');
+        }
+        nodes.append(className).append(' ').append(posts);
+        elements.append(escape(text));
+    }
+
+    /**
+     * An expression in a subcircuit has two node numbers for each name it reads ({@code rn}). The
+     * names of meters are found by their labels; a name of a node becomes a label.
+     */
+    private static void findNamedNodes(XmlNode subcircuit, XmlNode source, Map<String, String> namedNodes) {
+        String numbers = string(source, "rn", "").trim();
+        if (numbers.isEmpty()) {
+            return;
+        }
+        ExprParser parser = new ExprParser(string(source, "ex", ""));
+        parser.parseExpression();
+        String[] rn = numbers.split(" +");
+        int i = 0;
+        for (ExprReference ref : parser.getReferences()) {
+            if (i + 1 >= rn.length || !isWhole(rn[i])) {
+                return;
+            }
+            if (!ref.current && !isMeterBetween(subcircuit, ref.name, rn[i], rn[i + 1])) {
+                namedNodes.put(ref.name, rn[i]);
+            }
+            i += 2;
+        }
+    }
+
+    private static boolean isMeterBetween(XmlNode subcircuit, String label, String node1, String node2) {
+        for (XmlNode child : subcircuit.children()) {
+            if (child.tag().equals("p") && label.equals(string(child, "lb", ""))
+                    && (node1 + " " + node2).equals(string(child, "nn", "").trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Elements a subcircuit does not need: the pins name their nodes, node 0 is the ground. */
@@ -622,7 +665,7 @@ public final class XmlTextTranslator {
         }
     }
 
-    /** Newer versions have more functions, such as {@code v(node)}; an unread one would count as zero. */
+    /** Newer versions have more functions, such as {@code a>>b}; an unread one would count as zero. */
     private void checkExpression(String name, String expression) {
         ExprParser parser = new ExprParser(expression);
         parser.parseExpression();

@@ -3,11 +3,11 @@
 > **Code:** SP_EXP
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_EXP](./expression-engine.concept.md)
 > **Depends on specs:** — (Layer 0; known leak to `CirSim.console`)
-> **Used by specs:** `VCVSElm`, `VCCSElm`, `CCVSElm`, `CCCSElm` specs (populated at Layer 2)
+> **Used by specs:** [SP_EOA](./elements-opamps-analog.sp.md), [SP_ESRC](./elements-sources.sp.md)
 > **Plan:** [expression-engine.plan.md](./expression-engine.plan.md)
 >
 > AST, parser, and runtime-state contracts for the custom-source mini-language.
@@ -62,6 +62,9 @@ Fields:
 Invariants:
 - `values.length == lastValues.length == 9`.
 - `values[4] = Math.E` at construction; `reset()` does **not** restore it.
+- `refValues`, `lastRefValues`: the quantities read by name, one slot per
+  entry of `ExprParser.getReferences()`, in this and in the previous step;
+  sized by `setReferenceCount(n)`.
 
 ## 02. Contracts  {#SP_EXP_02}
 
@@ -115,6 +118,25 @@ restore `values[4] = Math.E`.
   `(x0,y0),(x1,y1),…`.
 - `Expr.posmod(double, double)` — always-positive modulo.
 
+### 02_08. Names of the circuit  {#SP_EXP_02_08}
+
+    v(name)  v(name1,name2)  i(name)  dvdt(name)  dvdt(name1,name2)  didt(name)
+
+- `ExprParser.getReferences()` → `ExprReference {name, current}` in the order of
+  first use. One name read twice, or read and differentiated, is one entry;
+  `v(a,b)` is `v(a) − v(b)`, two entries.
+- A name is taken from the text as written: case kept, spaces inside kept, spaces
+  around cut, up to `,` or `)`. A name with these characters stands in double
+  quotes: `v("a,b")`.
+- `i` and `didt` without `(` stay the ninth input and its rate; `i(` and `didt(` are
+  names. `i` takes one name.
+- Nodes: `E_REF = 4` reads `refValues[value]`, `E_REFDT = 5` the rate
+  `(refValues − lastRefValues) / timeStep` with the floor of `E_DADT`.
+- `ExprState.changeReferences(before, now)`, for an expression changed while the circuit
+  runs: a quantity both read keeps its last value; the rate of a new one is 0 for one step.
+  Before the first step all last values are 0, however the element got its expression.
+- Errors: no name, a missing bracket or quote, two names in `i()`.
+
 ## 03. Validation Rules  {#SP_EXP_03}
 
 - Parser rejects leftover tokens with a concrete error message.
@@ -143,6 +165,8 @@ restore `values[4] = Math.E`.
 | parseExpression | trailing garbage | `"1+2)"` | err set |
 | eval | ternary lazy | `"t>0 ? a/t : 0"` with t=0 | 0, no divide |
 | eval | pwl | `pwl(t, 0,0, 1,1, 2,0)` at t=0.5 | 0.5 |
+| parseExpression | `v(In)+v(in)-i(a)+dvdt(in)` | valid | references `In`, `in`, `a` (current); three slots |
+| parseExpression | `i+didt` | valid | no references: the ninth input |
 | updateLastValues | — | values[0]=5 | lastValues[0] becomes 5 next step |
 
 ### 05_02. Invariant Checks  {#SP_EXP_05_02}
@@ -171,3 +195,4 @@ restore `values[4] = Math.E`.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
+| 2026-12-25 | §02_08: names of the circuit, their rate after an edit (task_20261225_084800_two-terminal-sources) |

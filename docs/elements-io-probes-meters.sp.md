@@ -3,7 +3,7 @@
 > **Code:** SP_EIO
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_EIO](./elements-io-probes-meters.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md)
@@ -110,6 +110,8 @@ Processing logic:
         stampVoltageSource(node0, node1, voltSource, 0)
     calculateCurrent():
         current = voltSources[voltSource]   # row current from MNA solve
+
+**Label.** `ProbeElm` and `AmmeterElm` have an optional `label`: drawn before the reading (alone when the voltmeter shows no value) and read by the expressions of controlled sources as `v(label)` and `i(label)` ([SP_ESRC_02_07](./elements-sources.sp.md#SP_ESRC_02_07)). It is the last, escaped field of the text line and the JSON key `label`, both written only when it is not empty.
 
 ### 02_03. DataRecorder Buffer  {#SP_EIO_02_03}
 
@@ -234,3 +236,4 @@ newly built circuit the output starts low. That is a crossing, and a trigger on 
 | 2026-12-24 | Readings of the voltmeter, test point and ammeter by simulated time over whole periods; mode `average` |
 | 2026-12-24 | DataInputElm: a file without numbers, sample length; DecimalDisplayElm: wide numbers |
 | 2026-12-24 | §02_04, §04_02: the stop trigger stops at a crossing, not at a level that holds; required duration and count |
+| 2026-12-25 | §02_02: label of the voltmeter and the ammeter (task_20261225_084800_two-terminal-sources) |

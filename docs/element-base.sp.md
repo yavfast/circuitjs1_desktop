@@ -150,6 +150,7 @@ Invariants:
 | `hasWires()` | `isWireEquivalent()` | Search for voltage loops and shorts. |
 | `isWireBetween(int n1, int n2)` | wire-equivalent and connected | The same: two posts joined with no resistance inside. |
 | `isIdealCapacitor()` | false | Matrix optimization. |
+| `getUnknownReference(List siblings)` | null | Validation: a name of an expression that no sibling has, as `v(name)`; a composite asks its parts. |
 | `canViewInScope()` | `postCount ≤ 2` | Scope binding. |
 | `canFlipX/Y/XY()` | true/true/true | Editor flip support. |
 
@@ -203,9 +204,11 @@ JSON:
 
 - **No geometry.** `CompositeElm.loadComposite` creates the inner elements from their dumps and never calls `setPoints()` on them. What an element needs to simulate (arrays per pole, input states) is created with the element or on first use, never in `setPoints()` alone. Every element type works inside a subcircuit as it does alone.
 - **Pins on one inner node.** Several external pins may name the same node of the model. The first of them carries the node; every other one gets a node of its own outside and an ideal wire to the first one: a voltage source of 0 V that the composite counts in `getVoltageSourceCount()`. So each pin has its own current, and wires outside may join the pins too. (A closed ring of such wires through several subcircuits is a loop without resistance, as a ring of ammeters is.) `getConnection` and `hasGroundConnection` treat the pins as one node.
+- **An open pin.** `getConnection(n1, n2)` holds when a way inside leads from n1 to n2, or from both to the model's ground; `hasGroundConnection(n)` when one leads to the ground or to a grounded part. A pin that nothing inside connects (an input of a gate or of a controlled source, a name in an expression) is therefore found unconnected while nothing outside is on it, and is tied to ground through 100 MΩ like any other open input. The answer comes from the nodes of the model alone, never from what is on the pins outside, because it is found once for an instance (one search per pin) and the wiring may change later.
 - **Wires and closed switches.** The solver takes them out of a circuit; inside a composite one that joins two different nodes is such an ideal wire too. A switch follows its present position, which the saved state of an instance may change against the definition.
 - **Wire with both ends on one node** (`CircuitSimulator.stampWire`): it carries no current instead of making the matrix singular.
 - **An external pin on a node that no inner element uses** is accepted only when another pin is on that node; ground (node 0) is never a pin.
+- **Labels.** A model holds a `LabeledNodeElm` for every label that an expression of its elements names; it has no effect but the name ([SP_ESRC_02_07](./elements-sources.sp.md#SP_ESRC_02_07)). It counts as a use of its node, so a pin may be read by an expression alone. Other labels are not kept.
 - **Contains itself.** An inner subcircuit is built from its saved state, which is finite, so a definition that names itself ends in a load error of that element, not in endless building. Create Subcircuit cannot make one: an inner model of the new name moves to a free name ([SP_SHM_02_07](./shared-models.sp.md#SP_SHM_02_07)).
 
 ### 02_07. Ideal outputs and contacts  {#SP_ELB_02_07}
@@ -352,3 +355,4 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | 2026-12-24 | §02_06 elements inside a composite: no geometry, pins on one inner node, inner wires; §02_02 `hasWires`, `isWireBetween` (task_20261224_144800_subcircuit-inner) |
 | 2026-12-24 | §02_07 (new) ideal outputs and contacts (task_20261224_194100_validation-messages) |
 | 2026-12-25 | §02_05, §03_01, §05_01, §06: `getDumpType()` is abstract; an element with no text-format type answers `NO_DUMP_TYPE`, and the default `hasDumpLine()` reads that answer; the default that throws is gone. §01_04: `GraphicElm` is abstract; `AntennaElm` is not its subclass (it extends `RailElm`). (task_20261225_082000_dumptype-abstract) |
+| 2026-12-25 | §02_02 `getUnknownReference`, §02_06 labels that expressions name, an open pin beside one that leads to ground (was "Matrix error") (task_20261225_084800_two-terminal-sources) |

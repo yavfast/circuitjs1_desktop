@@ -39,6 +39,8 @@ public class ProbeElm extends CircuitElm {
     int units;
     int scale;
     double resistance;
+    /** Optional name: drawn before the reading, v(label) in the expressions of controlled sources. */
+    String label = "";
     private final VoltageReadings readings = new VoltageReadings();
 
     public ProbeElm(CircuitDocument circuitDocument, int xx, int yy) {
@@ -61,6 +63,8 @@ public class ProbeElm extends CircuitElm {
             meter = VoltageReadings.savedMode(Integer.parseInt(st.nextToken())); // get meter type from saved dump
             scale = Integer.parseInt(st.nextToken());
             resistance = Double.parseDouble(st.nextToken());
+            if (st.hasMoreTokens())
+                label = unescape(st.nextToken());
         } catch (Exception e) {
         }
     }
@@ -70,7 +74,8 @@ public class ProbeElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), meter, scale, resistance);
+        String s = dumpValues(super.dump(), meter, scale, resistance);
+        return label.isEmpty() ? s : dumpValues(s, escape(label));
     }
 
     Point center;
@@ -95,8 +100,11 @@ public class ProbeElm extends CircuitElm {
             if (this == circuitEditor().plotYElm)
                 layoutCentered(out, "Y", center.x, center.y, true, f, 0);
         }
-        if (mustShowVoltage())
-            layoutValue(out, readings.text(meter, getVoltageDiff(), scale), drawAsCircle() ? circleSize + 3 : 4, 0, true);
+        String reading = mustShowVoltage() ? readings.text(meter, getVoltageDiff(), scale) : "";
+        if (!label.isEmpty())
+            reading = (label + " " + reading).trim();
+        if (!reading.isEmpty())
+            layoutValue(out, reading, drawAsCircle() ? circleSize + 3 : 4, 0, mustShowVoltage());
         double len = (highlighted || mustShowVoltage()) ? 16 : (getDn() - 32);
         if (drawAsCircle())
             len = circleSize * 2;
@@ -212,6 +220,11 @@ public class ProbeElm extends CircuitElm {
         }
         if (n == 4)
             return new EditInfo("Series Resistance (0 = infinite)", resistance);
+        if (n == 5) {
+            EditInfo ei = new EditInfo("Label", 0, -1, -1);
+            ei.text = label;
+            return ei;
+        }
 
         return null;
     }
@@ -232,6 +245,8 @@ public class ProbeElm extends CircuitElm {
             flags = ei.changeFlag(flags, FLAG_CIRCLE);
         if (n == 4)
             resistance = ei.value;
+        if (n == 5)
+            label = ei.textf.getText().trim();
     }
 
     @Override
@@ -248,6 +263,8 @@ public class ProbeElm extends CircuitElm {
         props.put("circular_symbol", drawAsCircle());
         if (resistance != 0)
             props.put("series_resistance", getJsonUnitText(resistance, "Ohm"));
+        if (!label.isEmpty())
+            props.put("label", label);
         return props;
     }
 
@@ -256,6 +273,7 @@ public class ProbeElm extends CircuitElm {
     public java.util.Map<String, Object> getJsonConditionalProperties() {
         java.util.Map<String, Object> props = super.getJsonConditionalProperties();
         props.put("series_resistance", getJsonUnitText(0, "Ohm"));
+        props.put("label", "");
         return props;
     }
 
@@ -279,6 +297,7 @@ public class ProbeElm extends CircuitElm {
         // series_resistance is only exported when non-zero, so an absent key means 0 (= infinite),
         // which is also the text-format default
         resistance = getJsonDouble(properties, "series_resistance", 0);
+        label = getJsonString(properties, "label", "").trim();
     }
 
     @Override

@@ -891,7 +891,7 @@ These rules are computed on every `getConnectivity` and for the delta of every m
 | source_or_wire_loop | error | The last analysis reported a voltage-source/wire loop, as a stop or as a recovery-mode warning ([§03_06](#SP_AGA_03_06)) |
 | ground_path_no_resistance | error | The last analysis reported a path with no resistance from a rail, a logic input or the output of a gate, chip or op-amp to ground or to another of them, as a stop or a recovery-mode warning ([§03_06](#SP_AGA_03_06)); the culprit is in `elements` |
 | wire_loop | warning | The last analysis reported a loop made only of wires ([§03_06](#SP_AGA_03_06)): one wire of it is shown without current; node voltages and all other currents stay valid |
-| current_source_no_path | warning | A current source (an ohmmeter excepted) for which the analysis found no current path — open, or in series with another current source; the simulator stamps 100 MΩ in its place, so it drives no current |
+| current_source_no_path | warning | A current source, independent or controlled with two terminals (an ohmmeter excepted), for which the analysis found no current path — open, or in series with another current source; the simulator stamps 100 MΩ in its place, so it drives no current |
 
 The text layout issues `text_overlap` and `text_not_covered` are not connectivity issues. Only the separate `checkLayout` call reports them ([§02_16](#SP_AGA_02_16), [§03_13](#SP_AGA_03_13)).
 
@@ -1628,3 +1628,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-24 | Stop trigger of a run: fires at a crossing ([SP_EIO_02_04](./elements-io-probes-meters.sp.md#SP_EIO_02_04)) |
 | 2026-12-24 | §01_10, §02_13: undo and redo of an edit leave the view alone (SP_UND_02_05) |
 | 2026-12-24 | §03_05, §03_06: `ground_path_no_resistance` covers outputs and joined sources; `wire_loop` states what is shown (task_20261224_194100_validation-messages) |
+| 2026-12-25 | §03_05: `current_source_no_path` covers the controlled current source with two terminals (task_20261225_084800_two-terminal-sources) |

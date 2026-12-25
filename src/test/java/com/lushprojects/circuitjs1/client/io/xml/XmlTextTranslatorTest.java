@@ -193,8 +193,19 @@ class XmlTextTranslatorTest {
         becomes("<r x=\"0 0 64 0\" r=\"5\" tol=\"1\"/><v x=\"0 0 0 64\" maxv=\"5\" ir=\"0.5\"/><l x=\"0 0 0 64\" l=\"1\" isat=\"0\"/>",
                 "r 0 0 64 0 0 5\nv 0 0 0 64 4 0 40 5 0 0 .5\nl 0 0 0 64 0 1 0 0", "~ <r>: the attribute \"tol\" is ignored",
                 "~ Voltage: the internal resistance is ignored");
-        becomes("<VCVS x=\"0 0 64 0\" ic=\"2\" ex=\"2*v(out)\"/>", "212 0 0 64 0 0 2 2*v(out)",
-                "~ VCVS: the expression \"2*v(out)\" cannot be read here");
+        becomes("<VCVS x=\"0 0 64 0\" ic=\"2\" ex=\"8>>b\"/>", "212 0 0 64 0 0 2 8>>b",
+                "~ VCVS: the expression \"8>>b\" cannot be read here");
+    }
+
+    @Test
+    void namesInExpressions() {
+        becomes("<cv x=\"0 0 64 0\" ex=\"dvdt(my node)\"/><ci x=\"0 0 64 0\" ex=\"i(a)\"/><Ammeter x=\"0 0 64 0\" f=\"3\" lb=\"a\"/>",
+                "431 0 0 64 0 0 dvdt(my\\snode)\n432 0 0 64 0 0 i(a)\n370 0 0 64 0 3 0 0 a");
+        // a model has no labels: the node of v(vm) comes by number, the voltmeter m has its label
+        becomes("<ccm nm=\"c\" sx=\"1\" sy=\"1\"><ext nm=\"p\" nd=\"1\" ps=\"0\" sd=\"2\"/><ci nn=\"1 0\" rn=\"3 0 1 2\" x=\"0 0 1 1\" ex=\"v(vm)*v(m)\"/>"
+                + "<p nn=\"1 2\" x=\"0 0 1 1\" lb=\"m\"/></ccm>",
+                ". c 0 1 1 1 p 1 0 2 ControlledCurrentElm\\s1\\s0\\rProbeElm\\s1\\s2\\rLabeledNodeElm\\s3 "
+                        + "0\\\\sv(vm)*v(m)\\s0\\\\s0\\\\s0\\\\s0\\\\sm\\s4\\\\svm");
     }
 
     @Test

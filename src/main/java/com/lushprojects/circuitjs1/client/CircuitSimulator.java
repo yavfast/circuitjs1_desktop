@@ -223,14 +223,19 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     }
 
     public void warn(String message, CircuitElm ce) {
-        String ls = Locale.LS(message);
-        recordEvent(message, ls, false, ce);
+        warn(message, "", ce);
+    }
+
+    /** @param detail what the message is about, shown after it and not translated */
+    private void warn(String message, String detail, CircuitElm ce) {
+        String ls = Locale.LS(message) + detail;
+        recordEvent(message + detail, ls, false, ce);
         if (FindPathInfo.isWiringFault(warningKey) && !FindPathInfo.isWiringFault(message)) {
             return; // what follows from the wiring fault must not hide the message that names its cause
         }
         if (warningMessage == null || !warningMessage.equals(ls) || warningElm != ce) {
             warningMessage = ls;
-            warningKey = message;
+            warningKey = message + detail;
             warningElm = ce;
             console(ls);
         }
@@ -1304,6 +1309,12 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                 valid = false;
             }
         }
+        for (CircuitElm ce : elmList) {
+            String name = ce.getUnknownReference(elmList);
+            if (name != null) {
+                warn("Unknown name in an expression", ": " + name, ce);
+            }
+        }
         return valid;
     }
 
@@ -1831,12 +1842,18 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         // output all the elements
         StringBuilder nodeDumpBuilder = new StringBuilder();
         StringBuilder dumpBuilder = new StringBuilder();
+        java.util.HashSet<String> keptLabels = new java.util.HashSet<>();
         for (CircuitElm ce : elmList) {
             if (sel && !ce.isSelected()) {
                 continue;
             }
+            // [SP_ELB_02_06] of the labels only those that an expression names are part of the model
+            if (ce instanceof LabeledNodeElm && (keptLabels.contains(((LabeledNodeElm) ce).text)
+                    || !isNamed((LabeledNodeElm) ce, sel) || !keptLabels.add(((LabeledNodeElm) ce).text))) {
+                continue;
+            }
             // don't need these elements dumped
-            if (ce instanceof WireElm || ce instanceof LabeledNodeElm || ce instanceof ScopeElm) {
+            if (ce instanceof WireElm || ce instanceof ScopeElm) {
                 continue;
             }
             if (ce instanceof GraphicElm || ce instanceof GroundElm) {
@@ -1884,6 +1901,16 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         }
 
         return new CompositeBuild(CustomCompositeModel.createDetached(nodeDump, dump, extList), null);
+    }
+
+    /** Whether an expression of the circuit, or of its selected elements, reads the voltage of a label. */
+    private boolean isNamed(LabeledNodeElm label, boolean selected) {
+        for (CircuitElm ce : elmList) {
+            if ((!selected || ce.isSelected()) && ce.readsVoltage(label.text)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean converged; // TODO: Add checkConverged()

@@ -3,7 +3,7 @@
 > **Code:** SP_NET
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_NET](./netlist-graph.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_GEO](./geometry.sp.md)
@@ -157,7 +157,8 @@ Processing (each case that applies to ce):
         fp = INDUCT without elm-match; IF no path: ce.setBroken(true)
     VCCSElm:
         fp over output-current path; IF none: ce.broken = true
-    2-post VoltageElm:
+    ControlledCurrentElm: as CurrentElm
+    2-post VoltageElm, ControlledVoltageElm:
         fp = VOLTAGE; IF loop found: fault "Voltage source/wire loop with no resistance!"
     each post j with ce.isIdealOutput(j) (SP_ELB_02_07: rail, logic input, output of a gate, chip or op-amp):
         fp = VOLTAGE from the post to ground
@@ -175,6 +176,7 @@ Processing (each case that applies to ce):
 
 - **Fault.** Under recovery: `sim.warn(message, ce)`, stabilizers on, return true; else `sim.stop`, return false. The element is drawn in red, last ([SP_EDI_02_04](./canvas-editor.sp.md#SP_EDI_02_04)). A later message of the same analysis (singular matrix, no convergence) is recorded and does not replace the shown one, which names the cause.
 - **One pass.** `validateCircuit` goes on after a repaired capacitor and asks for one new analysis for all of them. A capacitor with resistance is never repaired, so the analyses end.
+- **Names.** `validateCircuit` then warns "Unknown name in an expression" with the element and the name (`getUnknownReference`); the simulation goes on, the name reads 0.
 - **Limit.** Contacts inside a subcircuit are not checked for loops; a loop there still gives an unnamed matrix message.
 
 ## 03. Validation Rules  {#SP_NET_03}
@@ -242,3 +244,4 @@ Per analyze pass:
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-05 | §02_01: a merge re-points the smaller key group (was a scan of the whole node map per merge; PL_AGA backlog "importCircuit scales"). |
 | 2026-12-24 | §02_03 a ring of wires is cut at a wire that closes it, without a message; §02_04 ideal outputs, contacts in a loop, capacitors with resistance left alone, one pass (task_20261224_194100_validation-messages) |
+| 2026-12-25 | §02_04 controlled sources with two terminals, unknown names (task_20261225_084800_two-terminal-sources) |

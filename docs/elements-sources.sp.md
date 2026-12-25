@@ -3,7 +3,7 @@
 > **Code:** SP_ESRC
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_ESRC](./elements-sources.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_WFM](./waveforms.sp.md), [SP_GEO](./geometry.sp.md)
@@ -11,7 +11,7 @@
 > **Plan:** [elements-sources.plan.md](./elements-sources.plan.md)
 > **Backing analysis:** [.dev_flow/onboard/analysis/domain-core__cat-sources.md](../.dev_flow/onboard/analysis/domain-core__cat-sources.md)
 >
-> Catalog and contracts for the 11 source elements.
+> Catalog and contracts for the 13 source elements.
 
 ## 01. Data Structures  {#SP_ESRC_01}
 
@@ -30,6 +30,9 @@
 | NoiseElm | RailElm | 1 | 1 | WF_NOISE | `'R'` (waveform=6 discriminator) | maxV, bias | NoiseElm.java:27-48 |
 | CurrentElm | CircuitElm (not VoltageElm) | 2 | 0 | — | `'i'` (105) | currentValue | CurrentElm.java:30-174 |
 | SweepElm | CircuitElm (not VoltageElm) | 1 | 1 | — (custom phase accumulator) | 170 | minF, maxF, maxV, sweepTime, FLAG_LOG=1, FLAG_BIDIR=2 | SweepElm.java:30-310 |
+| ControlledSourceElm (base) | CircuitElm | 2 | — | — | — | exprString | ControlledSourceElm.java |
+| ControlledVoltageElm | ControlledSourceElm | 2 | 1 | — | 431 | expression of the voltage, `v(in)` | ControlledVoltageElm.java |
+| ControlledCurrentElm | ControlledSourceElm | 2 | 0 | — | 432 | expression of the current, `.001*v(in)` | ControlledCurrentElm.java |
 
 Fixed structural contract from `VoltageElm`:
 - Posts: 2; Pin names: `{minus, plus}` (post 1 is driven `voltage` above post 0; [SP_AGA_DEC_06](./agent-api.sp.md#SP_AGA_DEC_06); JSON 2.0 `positive`/`negative` are import aliases for post 0/1). `CurrentElm`: `{in, out}` (current leaves at `out`); `OhmMeterElm`: `{com, probe}`; `RailElm` and subclasses: `{output}`.
@@ -93,6 +96,28 @@ Fixed structural contract from `VoltageElm`:
 - JSON state preserves `frequency`, `freqTime`, `dir`, `v` so sweep
   resumes mid-cycle after import.
 
+### 02_06. Controlled source with two terminals  {#SP_ESRC_02_06}
+
+- Text line `431|432 x1 y1 x2 y2 flags expression` (escaped); JSON `ControlledVoltageSource`, `ControlledCurrentSource` with `expression`; pins `{minus, plus}` and `{in, out}`, as the independent sources. ID prefixes `CV`, `CI`.
+- **Voltage:** V(1) − V(0) is the expression. `stamp()`: non-linear row and `stampVoltageSource(node0, node1, vs)`. It takes part in the search for source loops as `VoltageElm` does ([SP_NET_02_04](./netlist-graph.sp.md#SP_NET_02_04)).
+- **Current:** the expression flows from post 0 to post 1 inside the source (the arrow). Without a current path it is 100 MΩ and carries 0. For the current path of other sources and inductors it is a path, as VCCS: `v(x)/1000` is a resistor. The price: two of them in series that disagree are not found, and the node between them goes to an enormous voltage. The agent is told of a source without a path as of an independent one (`current_source_no_path`).
+- `doStep()`: `SourceFunction.solve` ([SP_EOA_02_02](./elements-opamps-analog.sp.md#SP_EOA_02_02)) with no inputs of its own.
+- Edit row 0 is the expression, linked to the help page; an error in it is told as in VCCS.
+- Info box: the expression, V, I, P, and each name nothing has.
+
+### 02_07. What a name means  {#SP_ESRC_02_07}
+
+`SourceFunction.resolve(siblings)`, called by `setParentList` before every stamp; siblings are the elements of the circuit, or of the subcircuit the source is in.
+
+| Name | Searched in this order | Value |
+|------|------------------------|-------|
+| `v(x)` | `LabeledNodeElm` with the text `x`; voltmeter with the label `x` | node voltage; V(0) − V(1) of the voltmeter |
+| `i(x)` | ammeter with the label `x` | its current, from post 0 to post 1 |
+
+- Exact comparison, case counts. The first of several meters with one label is taken.
+- Not found: the value is 0 and the validation warns "Unknown name in an expression", naming the source, or the subcircuit instance that holds it.
+- Renaming a label or a meter does not change the expressions that name it.
+
 ## 03. Validation Rules  {#SP_ESRC_03}
 
 - `VoltageElm` dump-ctor wraps token parsing in try/catch; falls back
@@ -135,6 +160,11 @@ Waveform type editor-slot-1 change:
 | VarRailElm | slider change | `doStep` updates VS every step |
 | CurrentElm | no path | broken=true → 100MΩ stand-in |
 | SweepElm | log sweep minF→maxF | frequency multiplicatively advances |
+| ControlledCurrentElm | `v(x)/1000` across node x | the current of a 1 kΩ resistor |
+| ControlledVoltageElm | `i(a)*100` with an ammeter `a` | the voltage follows the ammeter in the same step |
+| both, VCVS, VCCS, CCVS, CCCS | an unknown name | 0, one warning that names the source |
+| both | in a subcircuit, made by Create Subcircuit | reads the labels inside; a label of the same text outside changes nothing |
+| both | the nine `cs-*` circuits of Falstad's program | the recorded curves |
 | NoiseElm | random samples | `noiseValue` latched per step |
 
 ### 05_02. Invariant Checks  {#SP_ESRC_05_02}
@@ -149,3 +179,4 @@ Waveform type editor-slot-1 change:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-25 | §02_06, §02_07: controlled sources with two terminals, what a name in an expression means (task_20261225_084800_two-terminal-sources) |

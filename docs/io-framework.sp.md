@@ -387,6 +387,7 @@ Rules:
 - A 2-D plot draws the first trace along X and the second along Y here: the traces of `xy2x` and `xy2y` are written first, and the two scale fields of the line are the scales of those traces, whatever their units. When the trace of an axis is left out, the other traces are shown over time. Its brightness and colour channels (`xy2br`, `xy2r`, `xy2g`, `xy2b`) are ignored and named.
 - A slider's parameter is the edit field whose name equals `en`, first exactly, then without the part in brackets; the elements exist when the `38` line is read, so the index is looked up then.
 - A value stays one field: `+` is removed from exponents, line breaks and tabs in texts become spaces, a field takes one number, only the contents of a shift register or a sequence generator (`dt`) are a list. Limits against damaged files: 64 bits of a chip, 100 coils, 2,000,000 characters of a subcircuit's inner elements.
+- Names in expressions inside a subcircuit come with node numbers (`rn`, two per name). A voltage name that no voltmeter of the subcircuit has on these nodes becomes a label element of the model on the first node ([SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)).
 - Saved state is read: pin voltages of chips, `vG vS vD` of a MOSFET or JFET, `vd` of an op-amp.
 - An element line the text importer does not take shifts the numbers after it: the scopes, scope elements, sliders and the hint are then left out and this is told.
 - The inner state of a subcircuit (`ix` children) is not read: it starts from its model's state.
@@ -502,3 +503,4 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | 2026-12-24 | createFromJson: the pin positions are applied again when the properties changed the names of the first two pins (SP_ELB_02_05) |
 | 2026-12-24 | Falstad XML, read only: 01_08 document, 02_07 translation; `isReadOnly` formats. |
 | 2026-12-25 | 01_08, 02_07: axes of a 2-D plot; its brightness and colour are named as ignored (task_20261225_074600_examples-and-curves) |
+| 2026-12-25 | 02_07: names in expressions of a subcircuit (task_20261225_084800_two-terminal-sources) |

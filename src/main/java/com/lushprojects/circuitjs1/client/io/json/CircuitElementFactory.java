@@ -170,6 +170,8 @@ public class CircuitElementFactory {
         register("VCCS", VCCSElm::new);
         register("CCVS", CCVSElm::new);
         register("CCCS", CCCSElm::new);
+        register("ControlledVoltageSource", ControlledVoltageElm::new);
+        register("ControlledCurrentSource", ControlledCurrentElm::new);
         register("CC2", CC2Elm::new);
         register("CC2Neg", CC2NegElm::new);
 

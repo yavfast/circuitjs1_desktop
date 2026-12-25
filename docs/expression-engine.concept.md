@@ -3,13 +3,13 @@
 > **Code:** C_EXP
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-25
 > **Author:** onboard
 >
 > **Depends on:** none (Layer 0 leaf; with a known back-reference to
 > `CirSim.console` for error logging)
-> **Used by:** four custom-source elements — `VCVSElm`, `VCCSElm`, `CCVSElm`,
-> `CCCSElm`
+> **Used by:** the controlled sources — `VCVSElm`, `VCCSElm`, `CCVSElm`,
+> `CCCSElm`, `ControlledVoltageElm`, `ControlledCurrentElm`
 > **Spike:** —
 > **Specification:** [SP_EXP](./expression-engine.sp.md)
 > **Plan:** [expression-engine.plan.md](./expression-engine.plan.md)
@@ -36,6 +36,12 @@ ternary `? :`.
 - Zero project-internal dependencies except one leak (`Expr.eval` calls
   `CirSim.console("unknown\n")` on bad opcode).
 - Identifier vocabulary is fixed at parse time (no user-defined functions).
+- **Names of the circuit.** `v(name)`, `v(name1,name2)`, `i(name)` and their
+  rates `dvdt(…)`, `didt(…)` read a labeled node, a voltmeter or an ammeter.
+  The parser only lists the names; what they mean is found by the element that
+  owns the expression ([C_ESRC_03_01](./elements-sources.concept.md#C_ESRC_03_01)),
+  so this layer stays free of elements. Names keep their case, all the rest
+  is case-insensitive.
 - Opcode constants are **positionally significant**: variable blocks are
   laid out contiguously so `eval` can compute slot index via subtraction:
   `E_A = 50`, `E_DADT = E_A + 10 = 60`, `E_LASTA = E_DADT + 10 = 70`.
@@ -119,3 +125,4 @@ Eval is a recursive tree walk:
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
+| 2026-12-25 | §1.2: names of the circuit in expressions (task_20261225_084800_two-terminal-sources) |

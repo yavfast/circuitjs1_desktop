@@ -148,7 +148,7 @@ final class XmlElementTable {
     }
 
     static {
-        for (String name : "x f nn ix bi mm key lb cr op ar co th ls si dm vd vD vG vS em sx".split(" ")) {
+        for (String name : "x f nn rn ix bi mm key lb cr op ar co th ls si dm vd vD vG vS em sx".split(" ")) {
             SILENT.add(name);
         }
 
@@ -163,8 +163,8 @@ final class XmlElementTable {
         add("b", "BoxElm", "b", "");
         add("Line", "LineElm", "423", "");
         add("O", "OutputElm", "O", "sc=0");
-        add("p", "ProbeElm", "p", "me=0 sc=0 re=0");
-        add("Ammeter", "AmmeterElm", "370", "me=0 sc=0");
+        add("p", "ProbeElm", "p", "me=0 sc=0 re=0 $lb=");
+        add("Ammeter", "AmmeterElm", "370", "me=0 sc=0 $lb=");
         add("TestPoint", "TestPointElm", "368", "");
         add("Wattmeter", "WattmeterElm", "420", "w=32").warn("meter", "0", "reading other than the power");
         add("OhmMeter", "OhmMeterElm", "216", "cu=0.01");
@@ -230,6 +230,8 @@ final class XmlElementTable {
         chip("VCCS", "VCCSElm", 213, "@hv ic=2 $ex=.1*(a-b)");
         chip("CCVS", "CCVSElm", 214, "@hv ic=2 $ex=2*a");
         chip("CCCS", "CCCSElm", 215, "@hv ic=2 $ex=2*a");
+        add("cv", "ControlledVoltageElm", "431", "$ex=v(in)");
+        add("ci", "ControlledCurrentElm", "432", "$ex=.001*v(in)");
 
         add("T", "TransformerElm", "T", "in=4 ra=1 c0=0 c1=0 co=0.999").warn("isat", "0", "saturation");
         add("tt", "TappedTransformerElm", "169", "in=4 ra=1 c0=0 c1=0 c2=0 co=0.99");
@@ -303,8 +305,6 @@ final class XmlElementTable {
         UNKNOWN.put("dcmp", "digital comparator");
         UNKNOWN.put("ctr193", "74193 counter");
         UNKNOWN.put("ctr177", "74177 counter");
-        UNKNOWN.put("cv", "controlled voltage source");
-        UNKNOWN.put("ci", "controlled current source");
         UNKNOWN.put("nor", "Norton amplifier");
         UNKNOWN.put("Battery", "battery");
         UNKNOWN.put("Gyrator", "gyrator");

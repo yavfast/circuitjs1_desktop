@@ -387,6 +387,13 @@ This document provides a comprehensive list of all available circuit elements in
   - **Class:** `CCCSElm`
   - **Description:** Current-controlled current source
 
+- **Controlled Voltage Source**
+  - **Class:** `ControlledVoltageElm`
+  - **Description:** Two-terminal voltage source whose expression reads labeled nodes, voltmeters and ammeters by name
+- **Controlled Current Source**
+  - **Class:** `ControlledCurrentElm`
+  - **Description:** Two-terminal current source whose expression reads labeled nodes, voltmeters and ammeters by name
+
 ### Isolation and Protection
 - **Optocoupler**
   - **Class:** `OptocouplerElm`

@@ -21,7 +21,6 @@ package com.lushprojects.circuitjs1.client.element;
 
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
-import com.lushprojects.circuitjs1.client.ExprState;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 
 public class VCVSElm extends VCCSElm {
@@ -44,9 +43,7 @@ public class VCVSElm extends VCCSElm {
         pins[inputCount] = new Pin(0, SIDE_E, "V+");
         pins[inputCount].output = true;
         pins[inputCount + 1] = new Pin(1, SIDE_E, "V-");
-        lastVolts = new double[inputCount];
-        lastSlopes = new double[inputCount];
-        exprState = new ExprState(inputCount);
+        setupFunction(inputCount);
         allocNodes();
     }
 
@@ -60,59 +57,26 @@ public class VCVSElm extends VCCSElm {
         simulator().stampVoltageSource(getNode(inputCount + 1), getNode(inputCount), pins[inputCount].voltSource);
     }
 
-    public void doStep() {
-        int i;
-        // converged yet?
-        double convergeLimit = getConvergeLimit();
-        boolean inputsSettled = true;
-        for (i = 0; i != inputCount; i++) {
-            if (Math.abs(getNodeVoltage(i) - lastVolts[i]) > convergeLimit)
-                simulator().converged = inputsSettled = false;
-//        	if (Double.isNaN(getNodeVoltage(i)))
-//        	    setNodeVoltageDirect(i, 0);
-        }
+    @Override
+    public void stampVoltageSlope(int plus, int minus, double slope) {
         int vn = pins[inputCount].voltSource + simulator().nodeList.size();
-        if (expr != null) {
-            // calculate output
-            for (i = 0; i != inputCount; i++)
-                exprState.values[i] = getNodeVoltage(i);
-            exprState.t = simulator().t;
-            exprState.timeStep = simulator().timeStep;
-            double v0 = expr.eval(exprState);
-            checkOutputConverged(v0, 1e-6, inputsSettled);
-            double rs = v0;
+        simulator().stampMatrix(vn, plus, -slope);
+        simulator().stampMatrix(vn, minus, slope);
+    }
 
-            // calculate and stamp output derivatives
-            for (i = 0; i != inputCount; i++) {
-                double vi = getNodeVoltage(i);
-                double dv = vi - lastVolts[i];
-                if (Math.abs(dv) < 1e-6)
-                    dv = 1e-6;
-                exprState.values[i] = vi;
-                double v = expr.eval(exprState);
-                exprState.values[i] = vi - dv;
-                double v2 = expr.eval(exprState);
-                double dx = (v - v2) / dv;
-                if (Math.abs(dx) < 1e-6)
-                    dx = sign(dx, 1e-6);
-//        	    if (sim.subIterations > 1)
-//        		sim.console("ccedx " + i + " " + dx + " v " + v + " v2 " + v2 + " dv " + dv + " lv " + lastVolts[i] + " " + getNodeVoltage(i) + " " + sim.subIterations + " " + sim.t);
-                simulator().stampMatrix(vn, getNode(i), -dx);
-                // adjust right side
-                rs -= dx * vi;
-                lastSlopes[i] = dx;
-                exprState.values[i] = vi;
-            }
-            simulator().stampRightSide(vn, rs);
-            lastOffset = rs;
-        }
+    @Override
+    public void stampCurrentSlope(int source, double slope) {
+        int nodes = simulator().nodeList.size();
+        simulator().stampMatrix(pins[inputCount].voltSource + nodes, source + nodes, -slope);
+    }
 
-        for (i = 0; i != inputCount; i++)
-            lastVolts[i] = getNodeVoltage(i);
+    public void doStep() {
+        function.solve(simulator(), 1e-6, false);
+        simulator().stampRightSide(pins[inputCount].voltSource + simulator().nodeList.size(), function.getOffset());
     }
 
     public void stepFinished() {
-        exprState.updateLastValues(getNodeVoltage(inputCount) - getNodeVoltage(inputCount + 1));
+        function.stepFinished(getNodeVoltage(inputCount) - getNodeVoltage(inputCount + 1));
     }
 
     public int getPostCount() {
@@ -141,14 +105,6 @@ public class VCVSElm extends VCCSElm {
     @Override
     public String getJsonTypeName() {
         return "VCVS";
-    }
-
-    @Override
-    public java.util.Map<String, Object> getJsonProperties() {
-        java.util.Map<String, Object> props = super.getJsonProperties();
-        props.put("expression", exprString);
-        props.put("input_count", inputCount);
-        return props;
     }
 }
 

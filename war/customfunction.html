@@ -44,6 +44,18 @@ ramps to 5 over 100ms, then stays at 5.
 <tt>dadt</tt>, <tt>dbdt</tt>, etc. are equal to the time derivative of <tt>a</tt>, <tt>b</tt>, etc.
 <tt>lasta</tt>, <tt>lastb</tt>, etc. are equal to the value of <tt>a</tt>, <tt>b</tt>, etc. in the previous timestep.
 <tt>lastoutput</tt> is equal to value of the output function in the previous timestep.
+</p><p>
+An expression can also read the circuit by name.  The controlled voltage and current sources with two terminals have no inputs, so this
+is how they get their values; the other controlled sources can use names too.
+<ul>
+<li><tt>v(name)</tt> is the voltage of the labeled node <tt>name</tt>, or the voltage shown by the voltmeter with that label.
+<li><tt>v(name1,name2)</tt> is the difference <tt>v(name1)-v(name2)</tt>.
+<li><tt>i(name)</tt> is the current of the ammeter with the label <tt>name</tt>.
+<li><tt>dvdt(name)</tt>, <tt>didt(name)</tt> are the time derivatives of these.
+</ul>
+Upper and lower case letters are different in names.  Put a name that has a comma or a bracket in double quotes: <tt>v("a,b")</tt>.  Inside
+a subcircuit, names are those of the labels and meters of the subcircuit.  A name that nothing has reads 0, and a warning is shown.
+</p><p>
 Examples:
 <ul>
 <li><a href="circuitjs.html?cct=$+1+0.000005+10.20027730826997+58+5+50%0A213+464+288+528+288+0+2+-(a-b)/1000%0Aw+464+288+464+240+0%0Aw+464+240+560+240+0%0Aw+560+240+560+288+0%0Aw+464+320+464+368+0%0Aw+464+368+560+368+0%0Aw+560+368+560+320+1%0Ag+464+368+464+400+0%0AR+464+240+464+176+0+0+40+5+0+0+0.5%0A">Resistor</a>

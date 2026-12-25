@@ -44,6 +44,7 @@ import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.dialog.Editable;
 
 import java.util.ArrayList;
+import java.util.List;
 
 // circuit element class
 public abstract class CircuitElm extends BaseCircuitElm implements Editable {
@@ -598,6 +599,19 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     public void setParentList(ArrayList<CircuitElm> elmList) {
+    }
+
+    /**
+     * [SP_ESRC_02_07] A name of this element's expression that none of the siblings has, as the
+     * expression writes it, or null. The siblings are the elements of the circuit or of a subcircuit.
+     */
+    public String getUnknownReference(List<CircuitElm> siblings) {
+        return null;
+    }
+
+    /** @return true when this element's expression reads the voltage {@code v(name)} */
+    public boolean readsVoltage(String name) {
+        return false;
     }
 
     // stamp matrix values for linear elements.

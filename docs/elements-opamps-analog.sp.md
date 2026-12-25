@@ -3,7 +3,7 @@
 > **Code:** SP_EOA
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_EOA](./elements-opamps-analog.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_GEO](./geometry.sp.md), expression-engine spec
@@ -62,9 +62,11 @@ this way.
 
 ### 02_02. VCCS-family finite-difference Jacobian  {#SP_EOA_02_02}
 
+One class, `SourceFunction`, holds the expression, its state and the linearization of all controlled sources, also of the two-terminal ones ([SP_ESRC_02_06](./elements-sources.sp.md#SP_ESRC_02_06)). Its inputs are the pins of the element, then the names of the expression ([SP_ESRC_02_07](./elements-sources.sp.md#SP_ESRC_02_07)): a voltage between two nodes or the current of an ammeter. The element stamps the slopes (`stampPinSlope`, `stampVoltageSlope`, `stampCurrentSlope`) and the rest.
+
 For each Newton iteration:
 
-1. Set `exprState.values[i] = V_i` for every input `i ∈ [0..inputCount)`.
+1. Set `exprState.values[i] = V_i` for every input `i ∈ [0..inputCount)`, and the value of every name.
 2. Evaluate `v0 = expr.eval(exprState)`.
 3. For each input i: `Δv = v − lastV`, at least 1e-6 V (1e-9 A for a
    current input),
@@ -193,3 +195,4 @@ Schmitt state machine — see 02_04. VCO direction flip — see 02_06.
 | 2026-12-24 | §02_01: output overload past 1000 A. §02_02: the output check, finer current difference; §05_01 rows |
 | 2026-12-24 | A text line with `FLAG_GAIN` but no gain value has the gain 100000 |
 | 2026-12-24 | §02_05: the real op-amp can be mirrored in every direction |
+| 2026-12-25 | §02_02: one class for the output function, names as inputs (task_20261225_084800_two-terminal-sources) |

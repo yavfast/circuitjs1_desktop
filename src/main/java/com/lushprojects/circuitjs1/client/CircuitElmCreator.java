@@ -249,6 +249,10 @@ public class CircuitElmCreator {
                 return new DPDTSwitchElm(doc, x1, y1, x2, y2, f, st);
             case 430:
                 return new CrossSwitchElm(doc, x1, y1, x2, y2, f, st);
+            case 431:
+                return new ControlledVoltageElm(doc, x1, y1, x2, y2, f, st);
+            case 432:
+                return new ControlledCurrentElm(doc, x1, y1, x2, y2, f, st);
         }
         return null;
     }
@@ -299,7 +303,7 @@ public class CircuitElmCreator {
             case 400: case 401: case 402: case 403: case 404: case 405: case 406: case 407: case 408: case 409:
             case 410: case 411: case 412: case 413: case 414: case 415: case 416: case 417: case 418: case 419:
             case 420: case 421: case 422: case 423: case 424: case 425: case 426: case 427: case 428: case 429:
-            case 430:
+            case 430: case 431: case 432:
                 return true;
             default:
                 return false;
@@ -358,7 +362,8 @@ public class CircuitElmCreator {
             "OpAmpRealElm", "CustomCompositeElm", "AudioInputElm", "CrystalElm", "SRAMElm",
             "TimeDelayRelayElm", "DCMotorElm", "LDRElm", "ThermistorNTCElm", "UnijunctionElm", "ExtVoltageElm",
             "DecimalDisplayElm", "WattmeterElm", "Counter2Elm", "DelayBufferElm", "DataInputElm",
-            "MotorProtectionSwitchElm", "DPDTSwitchElm", "CrossSwitchElm"
+            "MotorProtectionSwitchElm", "DPDTSwitchElm", "CrossSwitchElm", "ControlledVoltageElm",
+            "ControlledCurrentElm"
     };
 
     /**
@@ -607,6 +612,10 @@ public class CircuitElmCreator {
                 return new CCVSElm(doc, x1, y1);
             case "CCCSElm":
                 return new CCCSElm(doc, x1, y1);
+            case "ControlledVoltageElm":
+                return new ControlledVoltageElm(doc, x1, y1);
+            case "ControlledCurrentElm":
+                return new ControlledCurrentElm(doc, x1, y1);
             case "OhmMeterElm":
                 return new OhmMeterElm(doc, x1, y1);
             case "ScopeElm":

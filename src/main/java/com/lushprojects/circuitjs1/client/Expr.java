@@ -67,6 +67,10 @@ public class Expr {
                 return value;
             case E_T:
                 return es.t;
+            case E_REF:
+                return es.refValues[(int) value];
+            case E_REFDT:
+                return es.getRefChange((int) value) / rateStep(es);
             case E_SIN:
                 return Math.sin(left.eval(es));
             case E_COS:
@@ -150,17 +154,17 @@ public class Expr {
             default:
                 if (type >= E_LASTA)
                     return es.lastValues[type - E_LASTA];
-                if (type >= E_DADT) {
-                    double dt = es.timeStep;
-                    if (dt == 0)
-                        dt = 1e-12;
-                    return (es.values[type - E_DADT] - es.lastValues[type - E_DADT]) / dt;
-                }
+                if (type >= E_DADT)
+                    return (es.values[type - E_DADT] - es.lastValues[type - E_DADT]) / rateStep(es);
                 if (type >= E_A)
                     return es.values[type - E_A];
                 CirSim.console("unknown\n");
         }
         return 0;
+    }
+
+    private static double rateStep(ExprState es) {
+        return es.timeStep == 0 ? 1e-12 : es.timeStep;
     }
 
     static double pwl(ExprState es, Vector<Expr> args) {
@@ -197,6 +201,9 @@ public class Expr {
     static final int E_ADD = 1;
     static final int E_SUB = 2;
     static final int E_T = 3;
+    // a quantity read by name and its rate; value holds the index into ExprState.refValues
+    static final int E_REF = 4;
+    static final int E_REFDT = 5;
     static final int E_VAL = 6;
     static final int E_MUL = 7;
     static final int E_DIV = 8;

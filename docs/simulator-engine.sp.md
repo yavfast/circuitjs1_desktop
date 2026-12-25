@@ -279,7 +279,7 @@ decrements by 1 after 30 calm frames.
 | Diode full-wave rectifier | load, run 100 ms | no stops, waveform rectified |
 | Singular matrix (floating node) | unconnected R, run | stabilizers engage, not stopped |
 | Reset after convergence stop | load bad ckt, stop, resetAction | setSimRunning(true) succeeds |
-| Same curves as Falstad's program | live scenario `falstad_curves`: 41 circuits of its regression tests, which hold 75 kinds of elements, run from a reset | each recorded value within 1 % of the curve's span of the window's highest value here, or of a neighbour window's |
+| Same curves as Falstad's program | live scenario `falstad_curves`: 45 circuits of its regression tests, which hold 75 kinds of elements, run from a reset | each recorded value within 1 % of the curve's span of the window's highest value here, or of a neighbour window's |
 
 Known differences from its recordings, not in that scenario: a P-channel MOSFET counts drain and source the other way; a JFET has a gate-drain junction as well as a gate-source one, so its gate leakage is double; an edge may fall one step later; chaotic circuits part with time.
 

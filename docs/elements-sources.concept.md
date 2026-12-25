@@ -3,7 +3,7 @@
 > **Code:** C_ESRC
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-25
 > **Author:** OnboardDocGen
 >
 > **Depends on:** [C_ELB](./element-base.concept.md), [C_WFM](./waveforms.concept.md), [C_GEO](./geometry.concept.md), [C_RND](./rendering-primitives.concept.md)
@@ -53,8 +53,10 @@ Per-element name list (full catalog in SP_ESRC):
   `ExtVoltageElm`, `NoiseElm`
 - Current source: `CurrentElm`
 - Frequency sweep: `SweepElm`
+- Controlled, two terminals: `ControlledVoltageElm`, `ControlledCurrentElm`
+  (`ControlledSourceElm`)
 
-Total: 11 concrete elements.
+Total: 13 concrete elements.
 
 ### 2.2. Data Flows  {#C_ESRC_02_02}
 
@@ -98,6 +100,20 @@ Maintains its own `frequency`, `freqTime` (phase accumulator), `fadd` /
 `fmul` (per-step coefficients), and `dir` (+1 / -1 for bidirectional
 sweeps). `startIteration` computes `v = sin(freqTime)·maxV`, advances
 phase, and updates frequency (linear fadd, log fmul).
+
+**Controlled source with two terminals:** drawn as a diamond, as in textbooks.
+It has no input pins: its expression reads the circuit by name, `v(label)`,
+`v(voltmeter)` and `i(ammeter)`. A name is searched among the elements the
+source stands with: the circuit, or the subcircuit it is part of. The source
+keeps the element found and reads its voltage or current as solved, and stamps
+the slope against its nodes or its current row. The solver has one matrix, so a
+name needs no node, no link and no connection of its own. The function is solved
+by the class all controlled sources share ([SP_EOA_02_02](./elements-opamps-analog.sp.md#SP_EOA_02_02)),
+so names work in VCVS, VCCS, CCVS and CCCS too.
+
+**Names in a subcircuit:** a model has no labels, only node numbers. Create
+Subcircuit therefore keeps the labels that an expression of the model names, as
+elements of the model; names inside never meet names outside.
 
 **Adjustable slider (VarRailElm):** Creates `Adjustable` entry in
 `circuitDocument.adjustableManager` keyed by `(this, EDIT_VOLTAGE=3)`;
@@ -143,3 +159,4 @@ path.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-25 | Two-terminal controlled sources, names in expressions (task_20261225_084800_two-terminal-sources) |
