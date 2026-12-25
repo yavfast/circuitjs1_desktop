@@ -31,11 +31,15 @@ import com.lushprojects.circuitjs1.client.ColorSettings;
 import com.lushprojects.circuitjs1.client.CustomCompositeModel;
 import com.lushprojects.circuitjs1.client.MenuManager;
 import com.lushprojects.circuitjs1.client.ScopeManager;
+import com.lushprojects.circuitjs1.client.SymbolFlags;
 import com.lushprojects.circuitjs1.client.dialog.ControlsDialog;
 import com.lushprojects.circuitjs1.client.element.AudioInputElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import com.lushprojects.circuitjs1.client.element.DataInputElm;
+import com.lushprojects.circuitjs1.client.element.JfetElm;
+import com.lushprojects.circuitjs1.client.element.MosfetElm;
+import com.lushprojects.circuitjs1.client.element.TransistorElm;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
@@ -94,6 +98,30 @@ public final class ImportLifecycle {
     }
 
     /**
+     * [SP_ETR_02_05] To be called before the elements of a content are built; run the result after
+     * them. A paste does not change the look of the transistors and MOSFETs the circuit has.
+     */
+    public static Runnable keepSymbolLook(CircuitDocument document, int flags) {
+        boolean transistors = false, mosfets = false;
+        if ((flags & CircuitConst.RC_RETAIN) != 0) {
+            for (CircuitElm elm : document.simulator.elmList) {
+                transistors |= elm instanceof TransistorElm;
+                mosfets |= elm instanceof MosfetElm && !(elm instanceof JfetElm);
+            }
+        }
+        final boolean keepTransistors = transistors, keepMosfets = mosfets;
+        final SymbolFlags look = document.symbolFlags.copy();
+        return () -> {
+            if (keepTransistors) {
+                document.symbolFlags.transistor = look.transistor;
+            }
+            if (keepMosfets) {
+                document.symbolFlags.mosfet = look.mosfet;
+            }
+        };
+    }
+
+    /**
      * Reset circuit state to default values. New content takes the circuit's own models away
      * ([SP_SHM_02_06]); {@code report} (may be null) gets the action that puts them back. An
      * undo/redo restore has put back its snapshot's before the load.
@@ -101,6 +129,7 @@ public final class ImportLifecycle {
     public static void resetCircuitState(CircuitDocument document, ImportReport report) {
         if (!document.isRestoringElementIds()) {
             CircuitModels.replaceContent(report == null ? null : report::addModelRestorer);
+            document.symbolFlags.set(new SymbolFlags()); // [SP_ETR_02_05] the look of the circuit before goes with it
         }
         CirSim cirSim = document.getCirSim();
         CircuitSimulator simulator = document.simulator;

@@ -169,6 +169,10 @@ public final class ModelDependencies {
             closure(r, seen, refs, cache);
         }
         closure(new Ref(ModelSpecCodec.SUBCIRCUIT, subcircuit), seen, refs, cache);
+        return linesOf(refs);
+    }
+
+    private static String linesOf(List<Ref> refs) {
         StringBuilder lines = new StringBuilder();
         for (Ref r : refs) {
             Object entry = ModelSpecCodec.entry(r.kind, r.name);
@@ -177,6 +181,13 @@ public final class ModelDependencies {
             }
         }
         return lines.toString();
+    }
+
+    /** The lines a text export still has to write for the subcircuit {@code name}: the models its definition uses first. */
+    public static String linesToDump(String name) {
+        List<Ref> refs = new ArrayList<>();
+        closure(new Ref(ModelSpecCodec.SUBCIRCUIT, name), new ArrayList<>(), refs, new HashMap<>());
+        return linesOf(refs);
     }
 
     /** @return the models an element uses: its direct references and their closure, each once */

@@ -41,6 +41,7 @@ import com.lushprojects.circuitjs1.client.Polygon;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
+import com.lushprojects.circuitjs1.client.SymbolFlags;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.dialog.Editable;
 
@@ -182,6 +183,32 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
 
     protected DisplaySettings displaySettings() {
         return circuitDocument.getDisplaySettings();
+    }
+
+    /** @return the look that the transistors and MOSFETs of the circuit share ([SP_ETR_02_05]) */
+    protected SymbolFlags symbolFlags() {
+        return circuitDocument != null ? circuitDocument.symbolFlags : new SymbolFlags();
+    }
+
+    /**
+     * [SP_ETR_02_05] To be called after a change of {@link #symbolFlags()}: the elements of the circuit
+     * take it at once. {@code draw()} would do it too, but not in a tab that is not shown, and a
+     * save writes the flags of each element.
+     */
+    protected void symbolFlagsChanged() {
+        for (CircuitElm elm : simulator().elmList) {
+            if (elm instanceof TransistorElm || elm instanceof MosfetElm)
+                elm.setPoints();
+        }
+    }
+
+    /**
+     * [SP_ETR_02_05] A loaded element gives the look it was saved with to its circuit; for an element
+     * whose class shares one.
+     *
+     * @param savedFlags the flags of the saved element
+     */
+    public void takeSymbolFlags(int savedFlags) {
     }
 
     private double currentMult() {

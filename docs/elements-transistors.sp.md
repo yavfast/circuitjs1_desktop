@@ -188,10 +188,25 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 - BJT / MOSFET symmetry under N↔P via `pnp` flag.
 - Darlington sum-over-children post/vs counts yield 3 external / 0 vs.
 
+### 02_05. The look a circuit shares  {#SP_ETR_02_05}
+
+All transistors of a circuit are drawn alike, and so are its MOSFETs: `CircuitDocument.symbolFlags`
+(`SymbolFlags`) holds the circle of the transistors and the digital symbol and hidden bulk of the MOSFETs
+and JFETs, as flag bits. An element takes them in `setPoints()`, and in `draw()` when they changed.
+
+- **Set by** the element dialog, in the circuit of the element, whose elements take it at once, also when
+  another tab is shown (a save writes the flags of each element); by a load, from the saved flags of the last
+  such element (`takeSymbolFlags`; text line, JSON `_flags`). A JFET says nothing of the MOSFETs.
+- **Not by** the parts of a subcircuit or of a built-in composite, nor by a paste into a circuit that has such
+  elements: the pasted ones take its look. Into a circuit without any, they bring theirs.
+- A new tab and new content start with the default look. An Undo restores the flags with the text; an agent's rejected call
+  puts them back (`DocumentSnapshot`).
+
 ## Changelog
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | §02_05: the look of transistors and MOSFETs belongs to the circuit, not to the session |
 | 2026-12-24 | §02_04: MOSFETs and JFETs save their voltages in the text format; all transistors start from the saved ones |
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §01_04: triode slopes named. §03: gmin escalation follows the transistor's own convergence; §05_01 row |

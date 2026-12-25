@@ -31,6 +31,7 @@ import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Polygon;
 import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
+import com.lushprojects.circuitjs1.client.SymbolFlags;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
@@ -49,22 +50,13 @@ public class MosfetElm extends CircuitElm {
     double vt;
     // beta = 1/(RdsON*(Vgs-Vt))
     double beta;
-    static int globalFlags;
 
-    /**
-     * @return the session-wide MOSFET display flags (digital symbol, hidden bulk), which every
-     *         MOSFET adopts in setPoints and a text load sets from the loaded MOSFETs
-     */
-    public static int getGlobalFlags() {
-        return globalFlags;
+    @Override
+    public void takeSymbolFlags(int savedFlags) {
+        symbolFlags().mosfet = savedFlags & FLAGS_GLOBAL;
     }
 
-    /** Restores the session-wide MOSFET display flags (background-document scope, agent rollback). */
-    public static void setGlobalFlags(int flags) {
-        globalFlags = flags;
-    }
-
-    // "digital" is the session-wide display setting (globalFlags), copied onto every MOSFET in
+    // "digital" is a setting of the whole circuit (symbolFlags), copied onto every MOSFET in
     // setPoints: exported, but not applied per element from the key
     @Override
     public java.util.Set<String> getJsonReadOnlyProperties() {
@@ -108,7 +100,7 @@ public class MosfetElm extends CircuitElm {
             beta = parseDouble(st.nextToken());
         } catch (Exception e) {
         }
-        globalFlags = flags & (FLAGS_GLOBAL);
+        takeSymbolFlags(flags);
         allocNodes(); // make sure nodeStates has the right number of elements when hasBodyTerminal()
                       // is true
         loadedVoltages = readVoltages(st);
@@ -239,8 +231,8 @@ public class MosfetElm extends CircuitElm {
     }
 
     public void draw(Graphics g) {
-        // pick up global flags changes
-        if ((flags & FLAGS_GLOBAL) != globalFlags)
+        // the look of the circuit changed
+        if ((flags & FLAGS_GLOBAL) != symbolFlags().mosfet)
             setPoints();
 
         setBbox(geom().getPoint1(), geom().getPoint2(), hs);
@@ -379,9 +371,9 @@ public class MosfetElm extends CircuitElm {
         double dn = getDn();
         int dsign = getDsign();
 
-        // these two flags apply to all mosfets
+        // these two flags apply to all MOSFETs of the circuit
         flags &= ~FLAGS_GLOBAL;
-        flags |= globalFlags;
+        flags |= symbolFlags().mosfet;
 
         // find the coordinates of the various points we need to draw
         // the MOSFET.
@@ -720,9 +712,10 @@ public class MosfetElm extends CircuitElm {
         if (n == 1 && ei.value > 0)
             beta = lastBeta = ei.value;
         if (n == 2) {
-            globalFlags = (!ei.checkbox.getState()) ? (globalFlags | FLAG_HIDE_BULK)
-                    : (globalFlags & ~(FLAG_HIDE_BULK | FLAG_DIGITAL));
-            // setPoints();
+            SymbolFlags look = symbolFlags();
+            look.mosfet = (!ei.checkbox.getState()) ? (look.mosfet | FLAG_HIDE_BULK)
+                    : (look.mosfet & ~(FLAG_HIDE_BULK | FLAG_DIGITAL));
+            symbolFlagsChanged();
             ei.newDialog = true;
         }
         if (n == 3) {
@@ -730,8 +723,8 @@ public class MosfetElm extends CircuitElm {
             // setPoints();
         }
         if (n == 4 && !showBulk()) {
-            globalFlags = (ei.checkbox.getState()) ? (globalFlags | FLAG_DIGITAL) : (globalFlags & ~FLAG_DIGITAL);
-            // setPoints();
+            symbolFlags().mosfet = ei.changeFlag(symbolFlags().mosfet, FLAG_DIGITAL);
+            symbolFlagsChanged();
         }
         if (n == 4 && showBulk()) {
             flags = ei.changeFlag(flags, FLAG_BODY_DIODE);
@@ -837,8 +830,8 @@ public class MosfetElm extends CircuitElm {
         super.applyJsonProperties(properties);
         vt = getJsonDouble(properties, "threshold_voltage", vt);
         beta = getJsonDouble(properties, "beta", getDefaultBeta());
-        // a present false clears the bit; FLAG_DIGITAL is overridden by the session-wide MOSFET
-        // display setting on the next setPoints (globalFlags)
+        // a present false clears the bit; FLAG_DIGITAL is overridden by the setting of
+        // the whole circuit on the next setPoints (symbolFlags)
         applyJsonFlagProperty(properties, "digital", FLAG_DIGITAL);
         applyJsonFlagProperty(properties, "body_diode", FLAG_BODY_DIODE);
         applyJsonFlagProperty(properties, "body_terminal", FLAG_BODY_TERMINAL);

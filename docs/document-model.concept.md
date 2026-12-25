@@ -118,7 +118,7 @@ Operation on a background document (dump, agent contract)
        ├─ op()      (onanalyze/ontimestep skipped; console → target.logBuffer)
        ├─ setCircuitArea; target.scopeManager.setupScopes()
        └─ finally: target.saveUIState; swap back; bound options/view/area;
-                   refreshSessionWidgets; re-attach sliders; MOSFET flags
+                   refreshSessionWidgets; re-attach sliders
 
 Load circuit
   └─ CircuitLoader.readCircuit(data, flags)

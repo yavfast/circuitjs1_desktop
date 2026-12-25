@@ -7,6 +7,7 @@ import com.lushprojects.circuitjs1.client.CircuitNodeLink;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
+import com.lushprojects.circuitjs1.client.SymbolFlags;
 import com.lushprojects.circuitjs1.client.io.json.CircuitElementFactory;
 
 import java.util.ArrayList;
@@ -156,6 +157,16 @@ public abstract class CompositeElm extends CircuitElm {
                 ? withoutPlace(entry) : entry;
     }
 
+    /** Builds a part from its settings; a part, never drawn, does not change the look of the circuit's own transistors. */
+    private CircuitElm createPart(int type, int flags, StringTokenizer st) {
+        SymbolFlags look = symbolFlags().copy();
+        try {
+            return CircuitElmCreator.createCe(circuitDocument, type, 0, 0, 0, 0, flags, st);
+        } finally {
+            symbolFlags().set(look);
+        }
+    }
+
     public void loadComposite(StringTokenizer stIn, String model, int[] externalNodes) {
         StringTokenizer modelLinet = new StringTokenizer(model, "\r");
         compElmList = new ArrayList<>();
@@ -172,7 +183,7 @@ public abstract class CompositeElm extends CircuitElm {
                     dumpedCe = partSettings(tint, CustomLogicModel.unescape(dumpedCe));
                 StringTokenizer stCe = new StringTokenizer(dumpedCe, useEscape() ? " " : "_");
                 int flags = parseInt(stCe.nextToken());
-                newce = CircuitElmCreator.createCe(circuitDocument, tint, 0, 0, 0, 0, flags, stCe);
+                newce = createPart(tint, flags, stCe);
                 if (newce instanceof CompositeElm)
                     ((CompositeElm) newce).fitPins(stModel.countTokens());
             }
@@ -899,7 +910,7 @@ public abstract class CompositeElm extends CircuitElm {
         for (int i = 0; i < 5; i++)
             st.nextToken(); // the type and the ends
         int flags = parseInt(st.nextToken());
-        CircuitElm restored = CircuitElmCreator.createCe(circuitDocument, part.getDumpType(), 0, 0, 0, 0, flags, st);
+        CircuitElm restored = createPart(part.getDumpType(), flags, st);
         if (restored instanceof CompositeElm)
             ((CompositeElm) restored).fitPins(posts);
         return restored;

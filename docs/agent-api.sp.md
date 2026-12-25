@@ -1504,7 +1504,7 @@ Its `font` equals the SVG font by parsed style, weight, size and family. Equal c
 | `PMOS` (body diode, default) | D / S | post 2 | post 2 | `gate`, `source`, `drain` | `gate`, `drain`, `source` | **11.43 V** → 0.0003 V | −11.94 mA |
 | `PMOS` `body_diode: false` | D / S | — (symmetric) | post 2 | `gate`, `source`, `drain` | `gate`, `drain`, `source` | 0.0001 V → 0.0001 V | −11.94 mA |
 | `PMOS` `body_terminal` | D / S, B | post 3 `body` (symmetric) | post 2 | `gate`, `source`, `drain`, `body` | `gate`, `drain`, `source`, `body` | 0.0003 V → 0.0003 V | −11.94 mA |
-| `PMOS` digital symbol / hidden bulk (session-wide display flags) | D / S | — (no body diode) | post 2 | as default | as default | symmetric (by code) | as above |
+| `PMOS` digital symbol / hidden bulk (the look of the circuit, [SP_ETR_02_05](./elements-transistors.sp.md#SP_ETR_02_05)) | D / S | — (no body diode) | post 2 | as default | as default | symmetric (by code) | as above |
 | `NJFET` | none (symmetric drawing) | — | post 1 | `gate`, `source`, `drain` | unchanged | 12.00 V → 12.00 V (gate −6 V) | +9.16 mA at Vgs = 0 |
 | `PJFET` | none (symmetric drawing) | — | post 2 | `gate`, `source`, `drain` | `gate`, `drain`, `source` | 0.0003 V → 0.0003 V (gate 18 V) | −9.16 mA at Vgs = 0 |
 | `TransistorNPN` / `TransistorPNP`, `DarlingtonPNP` (confirmation) | B, C, E | — | — | `base`, `collector`, `emitter` | unchanged | collector at the load rail; PNP on: −11.34 mA into the collector | Darlington: no element quantities (composite) |

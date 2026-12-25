@@ -55,16 +55,10 @@ public class TransistorElm extends CircuitElm {
     final int FLAG_FLIP = 1;
     final int FLAG_CIRCLE = 2;
     final int FLAGS_GLOBAL = FLAG_CIRCLE;
-    static int globalFlags;
 
-    /** @return the session-wide display flags of transistors (the circle), as {@link MosfetElm#getGlobalFlags} */
-    public static int getGlobalFlags() {
-        return globalFlags;
-    }
-
-    /** Restores the session-wide display flags of transistors, as {@link MosfetElm#setGlobalFlags}. */
-    public static void setGlobalFlags(int flags) {
-        globalFlags = flags;
+    @Override
+    public void takeSymbolFlags(int savedFlags) {
+        symbolFlags().transistor = savedFlags & FLAGS_GLOBAL;
     }
 
     int badIters;
@@ -119,7 +113,7 @@ public class TransistorElm extends CircuitElm {
         } else {
             modelName = "default";
         }
-        globalFlags = flags & (FLAGS_GLOBAL);
+        takeSymbolFlags(flags);
         setup();
     }
 
@@ -179,7 +173,7 @@ public class TransistorElm extends CircuitElm {
     Point circleCenter;
 
     boolean hasCircle() {
-        return (globalFlags & FLAG_CIRCLE) != 0;
+        return (symbolFlags().transistor & FLAG_CIRCLE) != 0;
     }
 
     /** [SP_AGA_03_13] the pin letters B, C, E of a horizontal transistor, transient: only while highlighted */
@@ -195,8 +189,8 @@ public class TransistorElm extends CircuitElm {
     }
 
     public void draw(Graphics g) {
-        // pick up global flags changes
-        if ((flags & FLAGS_GLOBAL) != globalFlags)
+        // the look of the circuit changed
+        if ((flags & FLAGS_GLOBAL) != symbolFlags().transistor)
             setPoints();
 
         ElmGeometry geom = geom();
@@ -269,9 +263,9 @@ public class TransistorElm extends CircuitElm {
     Point rect[], coll[], emit[], base;
 
     public void setPoints() {
-        // these flags apply to all transistors
+        // these flags apply to all transistors of the circuit
         flags &= ~FLAGS_GLOBAL;
-        flags |= globalFlags;
+        flags |= symbolFlags().transistor;
 
         super.setPoints();
         ElmGeometry geom = geom();
@@ -718,7 +712,8 @@ public class TransistorElm extends CircuitElm {
             setPoints();
         }
         if (n == 2) {
-            globalFlags = ei.changeFlag(globalFlags, FLAG_CIRCLE);
+            symbolFlags().transistor = ei.changeFlag(symbolFlags().transistor, FLAG_CIRCLE);
+            symbolFlagsChanged();
             return;
         }
         if (n == 3) {

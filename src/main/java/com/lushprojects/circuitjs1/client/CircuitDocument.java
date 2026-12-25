@@ -70,6 +70,9 @@ public class CircuitDocument {
         void cancel();
     }
 
+    /** [SP_ETR_02_05] The look its transistors and MOSFETs share. */
+    public final SymbolFlags symbolFlags = new SymbolFlags();
+
     /** [SP_SHM_01_05] The models this circuit holds as its own. */
     private final CircuitModels models = new CircuitModels();
 

@@ -18,8 +18,6 @@ import com.lushprojects.circuitjs1.client.ExtListEntry;
 import com.lushprojects.circuitjs1.client.element.ChipElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
-import com.lushprojects.circuitjs1.client.element.MosfetElm;
-import com.lushprojects.circuitjs1.client.element.TransistorElm;
 import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
 import com.lushprojects.circuitjs1.client.io.ModelDependencies;
 import com.lushprojects.circuitjs1.client.io.ModelDependencies.Ref;
@@ -347,8 +345,7 @@ final class ModelOps {
      * Builds the elements of {@code m} once, as a {@code Subcircuit} of it would, in the call's
      * target document, and discards them. The earlier definitions of the call are registered for
      * the trial, and every catalogue entry the trial creates or rewrites (legacy forward-drop
-     * diodes, fallback logic models, those registrations) is put back afterwards, as are the
-     * session-wide display flags of transistors ([SP_AGA_03_08] R1).
+     * diodes, fallback logic models, those registrations) is put back afterwards.
      *
      * @return null, or the reason when building throws (its message)
      */
@@ -359,8 +356,6 @@ final class ModelOps {
         for (String k : ModelSpecCodec.KINDS) {
             before.put(k, ModelSpecCodec.names(k));
         }
-        // a transistor's load constructor sets the session-wide display flags from its dump
-        int mosfetFlags = MosfetElm.getGlobalFlags(), transistorFlags = TransistorElm.getGlobalFlags();
         DiodeModel.beginFallbackRecording(restorers::add);
         CustomLogicModel.beginFallbackRecording(restorers::add);
         String reason = null;
@@ -375,8 +370,6 @@ final class ModelOps {
             // [SP_AGA_01_13] any exception while building is invalid_value, never internal_error
             reason = "the model does not load (" + (t.getMessage() != null ? EchoText.clip(t.getMessage()) : t.getClass().getName()) + ")";
         } finally {
-            MosfetElm.setGlobalFlags(mosfetFlags);
-            TransistorElm.setGlobalFlags(transistorFlags);
             DiodeModel.endFallbackRecording();
             CustomLogicModel.endFallbackRecording();
             for (int i = restorers.size() - 1; i >= 0; i--) {

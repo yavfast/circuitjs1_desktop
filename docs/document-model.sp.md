@@ -26,6 +26,7 @@
 | scopeManager | ScopeManager | yes | new | scope traces |
 | undoManager | UndoManager | yes | new | undo stack |
 | models | CircuitModels | yes | new | the models the circuit holds as its own ([SP_SHM_01_05](./shared-models.sp.md#SP_SHM_01_05)); `getModels()`, bound with the document |
+| symbolFlags | SymbolFlags | yes | new, all 0 | the look its transistors and MOSFETs share ([SP_ETR_02_05](./elements-transistors.sp.md#SP_ETR_02_05)) |
 | adjustableManager | AdjustableManager | yes | new | sliders |
 | circuitEditor | CircuitEditor | yes | new | selection / drag / mouse |
 | circuitLoader | CircuitLoader | yes | new | format adapter |
@@ -198,7 +199,7 @@ Processing:
         bound = sim.getActiveDocument()
         if target == bound: return op()
         if target not open: throw IllegalArgumentException
-        remember sliders-detached flag, Save-item state, renderer.circuitArea, MosfetElm global flags
+        remember sliders-detached flag, Save-item state, renderer.circuitArea
         bound.saveUIState(mm, sim)
         if sim.visibleWhileBound == null: sim.visibleWhileBound = bound   // outermost scope
         documentManager.swapActiveSilently(target)     // fields only: no setActive, no listeners
@@ -210,7 +211,7 @@ Processing:
             return result
         finally:
             target.saveUIState(mm, sim)
-            documentManager.swapActiveSilently(bound); restore visibleWhileBound, MOSFET flags
+            documentManager.swapActiveSilently(bound); restore visibleWhileBound
             renderer.circuitArea = saved; bound.applyOptionWidgets; bound.applyViewState(sim, false)
             sim.refreshSessionWidgets(saveAllowed)   // time-step bar, power bar, Undo/Redo, edit items, Save, title
             sliders.setDetached(saved flag)
@@ -296,3 +297,4 @@ Tab selection: `[inactive] --setActiveDocument--> [active]`; `[inactive] --Docum
 | 2026-10-02 | PL_AGA Phase 10 propagate: §01_01 new fields (document number, display title, agent state, voltage range, hint), corrected toggle defaults, busy invariant; §02_01 ctor time-step defaults; §02_02 restoreUIState via `syncTimeStepBar`/`applyViewState` + `enableUndoRedo`; §02_03 `cancelAgentRun` + `DocumentScope` dump replaces the temporary switch; §02_04 `displayTitle`; §02_05 report overload; new §02_07 `discardDocument`, §02_08 `DocumentScope`; §04 busy and stop-trigger transitions; §05 checks. |
 | 2026-12-23 | §02_04: `restoreSession` sets the window title. |
 | 2026-12-24 | §02_04, §05_03: the session keeps the modified state of every document. |
+| 2026-12-25 | §01_01 `symbolFlags`; `DocumentScope` keeps no MOSFET flags. |

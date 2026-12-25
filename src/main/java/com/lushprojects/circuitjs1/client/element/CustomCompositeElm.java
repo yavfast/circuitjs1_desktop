@@ -98,6 +98,14 @@ public class CustomCompositeElm extends CompositeElm {
         if (model == null || model.isDumped())
             return modelStr;
 
+        // the models that only the definition names: the parts of this instance may have others
+        String lines = ModelDependencies.linesToDump(modelName);
+        if (!modelStr.isEmpty() && !lines.isEmpty())
+            modelStr += "\n";
+        modelStr += lines;
+        if (model.isDumped())
+            return modelStr;
+
         // dump our model
         if (!modelStr.isEmpty())
             modelStr += "\n";
@@ -496,9 +504,8 @@ public class CustomCompositeElm extends CompositeElm {
      * @return the name of the subcircuit whose definition fails ({@code m} or one it uses), or null
      */
     public static String findBrokenDefinition(CircuitDocument circuitDocument, CustomCompositeModel m) {
-        // elements register or change models, and transistors set the session's display flags
+        // elements register or change models
         CircuitModels.Snapshot models = circuitDocument.getModels().snapshot();
-        int mosfetFlags = MosfetElm.getGlobalFlags(), transistorFlags = TransistorElm.getGlobalFlags();
         try {
             if (ModelDependencies.containsItself(m, m.name))
                 return m.name;
@@ -508,8 +515,6 @@ public class CustomCompositeElm extends CompositeElm {
             CirSim.console("Subcircuit '" + m.name + "' cannot be built (" + e + ")");
             return e instanceof BrokenDefinition ? ((BrokenDefinition) e).name : m.name;
         } finally {
-            MosfetElm.setGlobalFlags(mosfetFlags);
-            TransistorElm.setGlobalFlags(transistorFlags);
             models.restore();
         }
     }

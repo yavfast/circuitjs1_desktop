@@ -133,7 +133,9 @@ public class TextCircuitImporter implements CircuitImporter {
         boolean isSubcircuitMode = (flags & RC_SUBCIRCUITS) != 0;
         unresolvedModels.clear();
         unresolvedLines.clear();
+        Runnable keepLook = ImportLifecycle.keepSymbolLook(document, flags);
         parseCircuitLines(data, document, isSubcircuitMode, flags);
+        keepLook.run();
         // [SP_AGA_03_03] "Model names": a model defined anywhere in the content resolves; only
         // names neither the session nor the content define are reported (a report is given)
         java.util.List<CircuitElm> still = new java.util.ArrayList<>();

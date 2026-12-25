@@ -144,7 +144,9 @@ public class JsonCircuitImporter implements CircuitImporter {
             }
 
             // 2. Parse elements
+            Runnable keepLook = ImportLifecycle.keepSymbolLook(document, flags);
             int elementCount = parseElements(root, document, (flags & CircuitConst.RC_RETAIN) == 0);
+            keepLook.run();
 
             // 3. Create auto-wires from connected_to references
             int wireCount = createAutoWires(root, document);
@@ -569,6 +571,11 @@ public class JsonCircuitImporter implements CircuitImporter {
                         "element " + EchoText.clip(elementId) + " of type " + EchoText.clip(jsonType) + " could not be created", elementId);
                 skipped++;
                 continue;
+            }
+
+            JSONValue savedFlags = elementJson.get("_flags");
+            if (savedFlags != null && savedFlags.isNumber() != null) {
+                elm.takeSymbolFlags((int) savedFlags.isNumber().doubleValue());
             }
 
             // [SP_AGA_03_03] "Model names": JSON carries no model definitions; the element fell

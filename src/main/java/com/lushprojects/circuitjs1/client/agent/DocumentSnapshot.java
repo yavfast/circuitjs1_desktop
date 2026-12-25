@@ -2,9 +2,8 @@ package com.lushprojects.circuitjs1.client.agent;
 
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.SymbolFlags;
 import com.lushprojects.circuitjs1.client.UndoManager;
-import com.lushprojects.circuitjs1.client.element.MosfetElm;
-import com.lushprojects.circuitjs1.client.element.TransistorElm;
 
 import java.util.Map;
 
@@ -18,8 +17,8 @@ import java.util.Map;
  *     undo load. It is also the entry the agent transaction pushes as its pre-mutation state
  *     ({@link AgentTransaction}), so a snapshot never needs a second capture.</li>
  * <li>The ID counters (an import resets them; a restore must not leave them lower than before),
- *     the modified flag and the session-wide MOSFET display flags (a text load of a MOSFET
- *     rewrites them).</li>
+ *     the modified flag and the look of transistors and MOSFETs (a text load of one rewrites
+ *     it, [SP_ETR_02_05]).</li>
  * </ul>
  * The session model catalogue entries a text import changes are restored by the import's
  * {@code ImportReport} before the snapshot ({@link Mutation}).
@@ -33,15 +32,13 @@ final class DocumentSnapshot {
     final UndoManager.UndoItem entry;
     private final Map<String, Integer> idCounters;
     private final boolean modified;
-    private final int mosfetGlobalFlags;
-    private final int transistorGlobalFlags;
+    private final SymbolFlags symbolFlags;
 
     private DocumentSnapshot(CircuitDocument doc) {
         entry = doc.undoManager.captureState();
         idCounters = doc.captureIdCounters();
         modified = doc.circuitInfo.isModified();
-        mosfetGlobalFlags = MosfetElm.getGlobalFlags();
-        transistorGlobalFlags = TransistorElm.getGlobalFlags();
+        symbolFlags = doc.symbolFlags.copy();
     }
 
     /** Captures the state of {@code doc}, which must be bound. */
@@ -51,11 +48,9 @@ final class DocumentSnapshot {
 
     /** Puts {@code doc} (bound) back into the captured state; the undo/redo stacks are untouched. */
     void restore(CirSim sim, CircuitDocument doc) {
-        TransistorElm.setGlobalFlags(transistorGlobalFlags);
-        MosfetElm.setGlobalFlags(mosfetGlobalFlags);
+        doc.symbolFlags.set(symbolFlags);
         doc.undoManager.restoreState(entry);
-        TransistorElm.setGlobalFlags(transistorGlobalFlags);
-        MosfetElm.setGlobalFlags(mosfetGlobalFlags);
+        doc.symbolFlags.set(symbolFlags);
         doc.restoreIdCounters(idCounters);
         sim.setUnsavedChanges(modified);
     }
