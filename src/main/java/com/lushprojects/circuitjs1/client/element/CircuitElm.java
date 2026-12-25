@@ -1454,6 +1454,11 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         simulator().stampWire(n1, n2, vs, inWireLoop ? LOOP_CONTACT_RESISTANCE : 0);
     }
 
+    /** Ties a node that may have nothing else on it to ground through 100 MOhm. */
+    void stampOpenPin(int node) {
+        simulator().stampResistor(node, 0, 1e8);
+    }
+
     public boolean isIdealCapacitor() {
         return false;
     }
@@ -1823,6 +1828,14 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
      * and that nothing defines, or null.
      */
     public String getMissingSubcircuit() {
+        return null;
+    }
+
+    /**
+     * [SP_ELB_02_06] The name of a part whose number of pins is not that in the definition of its
+     * subcircuit, or null.
+     */
+    public String getMisfitPart() {
         return null;
     }
 

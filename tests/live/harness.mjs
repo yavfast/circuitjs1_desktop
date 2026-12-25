@@ -10638,6 +10638,25 @@ async function scenarioSubcircuitInner(s) {
   await E(`X.load('r 200 200 296 200 0 1000\\ng 296 200 296 216 0 0\\n207 200 200 152 200 4 one\\n207 200 200 200 152 4 two\\n');`);
   out.created = { ok: await create('si-two') };
   Object.assign(out.created, await E(`X.load(X.put('', ['410 208 208 304 208 1 si-two 0\\\\s1000\\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0)); const o = X.read(['A', 'B']); o.def = C.exportCircuit().split('\\n').filter((l) => l.startsWith('. ')); return o;`));
+  // the definition around a part lists more or fewer pins than the part has now
+  out.misfit = await E(String.raw`const R = (n) => 'ResistorElm\\s' + n, k = '0\\\\s1000', el = () => C.getElements().find((e) => e.getType() === 'CustomCompositeElm');
+    const two = '. MFI 0 2 2 2 a 1 0 2 b 2 0 3 ' + R('1\\s2') + ' ' + k + '\n', one = '. MFI 0 2 1 1 a 1 0 2 ' + R('1\\s0') + ' ' + k + '\n', three = '. MFI 0 2 2 3 a 1 0 2 b 2 0 3 c 3 1 3 ' + R('1\\s2') + '\\r' + R('2\\s3') + ' ' + k + '\\s' + k + '\n';
+    const outer = '. MFO 0 2 2 2 a 1 0 2 b 2 0 3 ' + R('1\\s3') + '\\rCustomCompositeElm\\s3\\s2 ' + k + '\\s1\\\\sMFI\\\\s0\\\\\\\\s1000\n';
+    const text = X.put(two + outer, ['410 208 208 304 208 1 MFO 0\\s1000 1\\sMFI\\s0\\\\s1000\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0), r = {};
+    const read = () => { const e = el(), mark = H.logCount(); const o = X.read(['A', 'B'], 1); for (const p in e) if (p.startsWith('getMisfitPart')) o.part = e[p]() || null; o.stop = C.getSimInfo().stopMessage || C.getSimInfo().errorMessage || ''; o.warned = H.logsSince(mark).filter((l) => /pins of a part|Виводи елемента/.test(l)).length; return o; };
+    X.load(text); r.two = read();
+    for (const [n, d] of [['one', one], ['three', three]]) { X.load(text); C.importCircuit(d, true); C.setSimRunning(false); r[n] = read(); X.load(C.exportCircuit()); r[n + 'Text'] = read(); H.importJson(C.exportAsJson()); C.setSimRunning(false); r[n + 'Json'] = read(); }
+    // settings of more or fewer parts than there are: those of the definition, the note stays
+    const line = () => C.exportCircuit().split('\n').find((l) => l.startsWith('410 '));
+    r.unfit = ['MFI 0\\s1 0\\s2 # my note', 'MFO 0\\s1 # my note', 'MFO 0\\s2000 1\\sMFI\\s0\\\\s1\\s0\\\\s2 # my note'].map((l) => { X.load(two + outer + '410 208 208 304 208 1 ' + l + '\n'); return line(); });
+    const a = H.agentCall('importCircuit', { circuit: two + outer + '410 208 208 304 208 1 MFO 0\\s1\n' });
+    r.agent = JSON.stringify(a);
+    r.model = JSON.stringify(H.agentCall('importCircuit', { circuit: two + outer.replace('s1000\n', 's1\\\\s0\\\\\\\\s2\n').replace('MFO', 'MFP') + '410 208 208 304 208 1 MFP\n' }));
+    // the definition after the line; a broken subcircuit named by the settings alone
+    r.late = JSON.stringify(H.agentCall('importCircuit', { circuit: '410 208 208 304 208 1 MFL 0\\s300\n' + three.replace('MFI', 'MFL') }));
+    r.lateInner = JSON.stringify(H.agentCall('importCircuit', { circuit: '410 208 208 304 208 1 MFN 1\\sMFM\\s0\\\\s300\n' + three.replace('MFI', 'MFM') + '. MFN 0 2 2 2 a 1 0 2 b 2 0 3 CustomCompositeElm\\s1\\s2 1\\\\sMFM\n' }));
+    X.load('. MFS 0 2 1 1 a 1 0 2 CustomCompositeElm\\s1 1\\\\sMFS\n. MFG 0 2 1 1 a 1 0 2 ' + R('1\\s0') + ' ' + k + '\n. MFH 0 2 1 1 a 1 0 2 CustomCompositeElm\\s1 1\\\\sMFG\\\\s0\\\\\\\\s1000\n410 208 208 304 208 1 MFH 1\\sMFS\n'); r.broken = line();
+    return r;`);
   // two pins and a wire, nothing else
   await E(`X.load('w 200 200 296 200 0\\n207 200 200 152 200 4 one\\n207 296 200 344 200 4 two\\n');`);
   out.onlyWire = { ok: await create('si-wire') };
@@ -10682,6 +10701,10 @@ async function scenarioSubcircuitInner(s) {
     missingFound: out.missing.found === '410 208 208 304 272 1 MS 0\\s1\\sfalse 0\\s1000 # my note' && out.missing.foundPins === 2,
     missingLate: out.missing.late.join('|') === ['ML 0\\s1\\sfalse 0\\s1000 # my note', 'MO 0\\s0\\sfalse 0\\s500', 'MN 0\\s0\\sfalse 0\\s500', 'MB 0\\s0\\sfalse 0\\s500'].map((l) => '410 208 208 304 272 1 ' + l).join('|'),
     missingInnerLast: out.missing.innerLast.every(Boolean), missingInnerJson: out.missing.innerJson[0] && out.missing.innerJson[1] && / MV 4\\s(1e-6|0\.000001)\\s/.test(out.missing.innerJson[2]), missingOld: out.missing.old.join('|') === '410 208 208 304 272 0 MW 0_1_false|410 208 208 304 272 1 MW 0\\s0\\sfalse 0\\s500', missingChoices: out.missing.choices.join() === 'MA1,MA2,default,MA1,true',
+    ...Object.fromEntries(['one', 'three'].map((n) => ['misfit_' + n, ['', 'Text', 'Json'].every((k) => { const o = out.misfit[n + k]; return o.part === 'MFI' && o.stop === '' && o.warned > 0 && near(o.pins[0], n === 'one' ? [5 / 3, 0] : [1.25, -1.25]); })])),
+    unfitSettings: out.misfit.unfit.join('|') === ['MFI 0\\s1000 # my note', 'MFO 0\\s1000 1\\sMFI\\s0\\\\s1000 # my note', 'MFO 0\\s2000 1\\sMFI\\s0\\\\s1000 # my note'].map((l) => '410 208 208 304 208 1 ' + l).join('|'), unfitAgent: [out.misfit.agent, out.misfit.model, out.misfit.late, out.misfit.lateInner].every((a) => /"ok":false/.test(a) && /do not fit/.test(a)),
+    unfitBroken: out.misfit.broken === '410 208 208 304 208 1 MFH 1\\sMFG\\s0\\\\s1000',
+    misfitNone: out.misfit.two.part === null && out.misfit.two.warned === 0 && near(out.misfit.two.pins[0], [1.25, -1.25]),
     missingNested: out.missing.nested[0] && out.missing.nested[2] && near(out.missing.nested[1], [10 / 3, 5 / 3]) && near(out.missing.nested[3], [10 / 3, 5 / 3]), missingSelf: out.missing.self,
     missingAgent: out.missing.agent.join() === 'false,invalid_value,true', missingUndo: out.missing.cut === 0 && out.missing.undo === '410 208 208 304 272 1 MQ 0\\s1\\sfalse 0\\s1000 # my note', missingCreate: out.missing.created.join() === ',1', noExceptions: s.exceptions.length === exMark,
   };

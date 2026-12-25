@@ -24,6 +24,7 @@ headers if they drift.
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
 | [dumptype-abstract](task_20261225_082000_dumptype-abstract.md) | review | done | main | 2026-12-25 |
+| [inner-pin-count](task_20261225_104500_inner-pin-count.md) | review | done | main | 2026-12-25 |
 | [missing-subcircuit](task_20261225_101200_missing-subcircuit.md) | review | done | main | 2026-12-25 |
 | [dialog-tab-and-old-led](task_20261225_100000_dialog-tab-and-old-led.md) | review | done | main | 2026-12-25 |
 | [json-parts](task_20261225_092700_json-parts.md) | review | done | main | 2026-12-25 |

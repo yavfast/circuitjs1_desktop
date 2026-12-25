@@ -135,6 +135,9 @@ public abstract class CompositeElm extends CircuitElm {
     // what connectParts() was called with
     private String partNodes;
     private int[] pinNodes;
+    // [SP_ELB_02_06] "Pins that do not fit": the nodes such a pin leaves open, and the first part with one
+    private ArrayList<CircuitNode> openNodes = new ArrayList<>();
+    private CircuitElm misfitPart;
 
     /**
      * Builds the nodes and voltage sources from the parts as they are now: their settings decide
@@ -151,13 +154,30 @@ public abstract class CompositeElm extends CircuitElm {
 
         compNodeList = new ArrayList<>();
         voltageSources = new ArrayList<>();
+        openNodes = new ArrayList<>();
+        misfitPart = null;
+        ArrayList<CircuitNode> unlistedNodes = new ArrayList<>();
 
         for (CircuitElm newce : compElmList) {
             StringTokenizer stModel = new StringTokenizer(modelLinet.nextToken(), " +\t\n\r\f");
             stModel.nextToken(); // the type
+            int postCount = newce.getPostCount();
+            if (stModel.countTokens() != postCount && misfitPart == null)
+                misfitPart = newce;
             int thisPost = 0;
             while (stModel.hasMoreTokens()) {
                 int nodeOfThisPost = parseInt(stModel.nextToken());
+
+                if (thisPost >= postCount) {
+                    // the part has no such pin; the node stays, a pin of this element may be on it
+                    if (nodeOfThisPost != 0) {
+                        cn = compNodeHash.get(nodeOfThisPost);
+                        if (cn == null)
+                            compNodeHash.put(nodeOfThisPost, cn = new CircuitNode());
+                        openNodes.add(cn);
+                    }
+                    continue;
+                }
 
                 // node = 0 means ground
                 if (nodeOfThisPost == 0) {
@@ -179,6 +199,15 @@ public abstract class CompositeElm extends CircuitElm {
                 }
                 thisPost++;
             }
+            for (; thisPost < postCount; thisPost++) {
+                cnLink = new CircuitNodeLink();
+                cnLink.num = thisPost;
+                cnLink.elm = newce;
+                cn = new CircuitNode();
+                cn.links.add(cnLink);
+                unlistedNodes.add(cn);
+                openNodes.add(cn);
+            }
         }
 
         // Flatten compNodeHash in to compNodeList
@@ -198,6 +227,7 @@ public abstract class CompositeElm extends CircuitElm {
             int key = entry.getKey();
             compNodeList.add(compNodeHash.get(key));
         }
+        compNodeList.addAll(unlistedNodes);
 
         // allocate more nodes for sub-elements' internal nodes
         for (int i = 0; i != compElmList.size(); i++) {
@@ -266,6 +296,8 @@ public abstract class CompositeElm extends CircuitElm {
         compElmList = new ArrayList<>();
         voltageSources = new ArrayList<>();
         compNodeList = new ArrayList<>();
+        openNodes = new ArrayList<>();
+        misfitPart = null;
         sharedPost = new int[pins];
         for (int i = 0; i < pins; i++) {
             compNodeList.add(new CircuitNode());
@@ -288,6 +320,19 @@ public abstract class CompositeElm extends CircuitElm {
     public String getMissingSubcircuit() {
         for (CircuitElm ce : compElmList) {
             String name = ce.getMissingSubcircuit();
+            if (name != null)
+                return name;
+        }
+        return null;
+    }
+
+    @Override
+    public String getMisfitPart() {
+        if (misfitPart != null)
+            return misfitPart instanceof CustomCompositeElm ? ((CustomCompositeElm) misfitPart).modelName
+                    : misfitPart.getJsonTypeName();
+        for (CircuitElm ce : compElmList) {
+            String name = ce.getMisfitPart();
             if (name != null)
                 return name;
         }
@@ -518,6 +563,8 @@ public abstract class CompositeElm extends CircuitElm {
             } else
                 stampContact(nodes[sharedPost[vsr.post]], nodes[vsr.post], vsr.vsNode);
         }
+        for (CircuitNode open : openNodes)
+            stampOpenPin(nodes[compNodeList.indexOf(open)]);
     }
 
     public void startIteration() {

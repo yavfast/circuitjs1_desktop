@@ -178,6 +178,7 @@
 "unknown name"="невідома назва"
 "Unknown name in an expression"="Невідома назва у виразі"
 "The definition of a subcircuit is missing"="Бракує визначення підсхеми"
+"The pins of a part do not fit the definition of its subcircuit"="Виводи елемента не відповідають визначенню підсхеми, у якій він стоїть"
 "missing"="бракує"
 "Add Current-Controlled Current Source (CCCS)"="Додати джерело струму, кероване струмом"
 "Add Current-Controlled Voltage Source (CCVS)"="Додати джерело напруги, кероване струмом"

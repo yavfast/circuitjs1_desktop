@@ -37,6 +37,7 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.TransistorModel;
 import com.lushprojects.circuitjs1.client.dialog.ControlsDialog;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import com.lushprojects.circuitjs1.client.io.CircuitFormat;
 import com.lushprojects.circuitjs1.client.io.CircuitImporter;
 import com.lushprojects.circuitjs1.client.io.ImportLifecycle;
@@ -140,6 +141,9 @@ public class TextCircuitImporter implements CircuitImporter {
                 still.add(elm);
                 stillLines.add(unresolvedLines.get(i));
                 stillNames.add(name);
+            } else {
+                // the definition came after the line
+                reportLeftOutSettings(elm, unresolvedLines.get(i));
             }
         }
         unresolvedModels.clear();
@@ -268,6 +272,16 @@ public class TextCircuitImporter implements CircuitImporter {
             // A line whose parsing throws counts as failed (SP_AGA_03_04)
             reportItem(ImportReport.ELEMENT_SKIPPED, ImportReport.Severity.ERROR,
                     where(lineNumber) + ": the line could not be parsed");
+        }
+    }
+
+    /** [SP_ELB_02_06] "Settings that do not fit" */
+    private void reportLeftOutSettings(CircuitElm element, int line) {
+        String unfit = element instanceof CustomCompositeElm ? ((CustomCompositeElm) element).getLeftOutSettings() : null;
+        if (unfit != null && report != null) {
+            report.addModelLineProblem(where(line) + ": the settings of the parts of subcircuit '" + EchoText.clip(unfit)
+                    + "' do not fit its definition; those of the definition are used",
+                    "Give one entry per part in the order of the definition, or no entries for the settings of the definition.", line);
         }
     }
 
@@ -532,6 +546,8 @@ public class TextCircuitImporter implements CircuitImporter {
             unresolvedModels.add(element);
             unresolvedLines.add(lineNumber);
         }
+
+        reportLeftOutSettings(element, lineNumber);
 
         // Parse description from remaining tokens
         CircuitElmCreator.readDescription(element, tokenizer);

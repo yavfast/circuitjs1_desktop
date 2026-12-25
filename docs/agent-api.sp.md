@@ -861,6 +861,7 @@ Errors: only the common ones of [§02](#SP_AGA_02): `unknown_document` (Document
   |---|---|---|
   | Element the factory cannot create; unknown or unparseable line | `import_element_skipped` | error (rejects the import) |
   | Element naming an unknown model ([§03_03](#SP_AGA_03_03)) | `invalid_value` (importCircuit) / `value_adjusted` (openFile) | error / warning |
+  | Text line of a subcircuit whose settings do not fit its definition ([SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)) | `invalid_value` (importCircuit) / `value_adjusted` (openFile) | error / warning |
   | Scope beyond the 20 slots | `scope_limit` | warning |
   | Auto-wire whose target is missing | `import_wire_skipped` | warning |
   | Invalid simulation setting (kept at its default) | `import_setting_invalid` | warning |
@@ -1631,3 +1632,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-25 | §03_05: `current_source_no_path` covers the controlled current source with two terminals (task_20261225_084800_two-terminal-sources) |
 | 2026-12-25 | §01_13, §03_03: the content of `importCircuit` may name an internal model, so exports of `ledflasher`, `relayctr`, `joule-thief` and `traffic` import again (task_20261225_100000_dialog-tab-and-old-led) |
 | 2026-12-25 | §03_03: `openFile` keeps a `Subcircuit` whose definition is missing, without pins (task_20261225_101200_missing-subcircuit) |
+| 2026-12-25 | §03_04: a subcircuit line whose settings do not fit its definition (task_20261225_104500_inner-pin-count) |

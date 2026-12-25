@@ -1318,6 +1318,10 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             if (subcircuit != null) {
                 warn("The definition of a subcircuit is missing", ": " + subcircuit, ce);
             }
+            String part = ce.getMisfitPart();
+            if (part != null) {
+                warn("The pins of a part do not fit the definition of its subcircuit", ": " + part, ce);
+            }
         }
         return valid;
     }

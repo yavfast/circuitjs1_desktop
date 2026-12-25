@@ -212,17 +212,23 @@ public class CustomCompositeElm extends CompositeElm {
             return;
         }
         boolean wasMissing = getMissingSubcircuit() != null;
-        if (wasMissing && model != null && st == null)
+        boolean otherParts = false;
+        if (wasMissing && model != null && st == null) {
             // the definition of a part may be there now; the settings are those of the same parts only
-            savedParts = hasPartsOf(named.nodeList) ? dumpElements() : "";
+            otherParts = !hasPartsOf(named.nodeList);
+            savedParts = otherParts ? "" : dumpElements();
+        }
         // [SP_SHM_02_07] the session's subcircuit keeps its inner models in a circuit that has others of their names
         model = ModelTransfer.forBoundCircuit(named);
         if (st != null)
-            applyModel(hasParts(st) ? st : null);
+            applySettings(readParts(st));
         else if (wasMissing)
             applyFoundModel();
-        else
+        else {
+            settingsLeftOut = false;
             applyModel(null);
+        }
+        settingsLeftOut |= otherParts;
     }
 
     /** @return true when the next field of a text line belongs to a part, not to the description */
@@ -237,27 +243,76 @@ public class CustomCompositeElm extends CompositeElm {
      * @param st the settings of its parts, or null to leave those it has
      */
     private void keepPlace(StringTokenizer st) {
-        if (st != null) {
-            StringBuilder parts = new StringBuilder();
-            while (hasParts(st))
-                parts.append(' ').append(st.nextToken());
-            savedParts = parts.toString();
-        }
+        if (st != null)
+            savedParts = readParts(st);
         fitPins(0);
         setPoints();
+    }
+
+    private static String readParts(StringTokenizer st) {
+        StringBuilder parts = new StringBuilder();
+        while (hasParts(st))
+            parts.append(' ').append(st.nextToken());
+        return parts.toString();
+    }
+
+    // the settings the element was given are not of the parts its definition has
+    private boolean settingsLeftOut;
+
+    /**
+     * [SP_ELB_02_06] "Settings that do not fit": the name of the subcircuit whose saved settings
+     * this element, or a part of it, was built without, or null.
+     */
+    public String getLeftOutSettings() {
+        if (settingsLeftOut)
+            return modelName;
+        for (CircuitElm ce : compElmList) {
+            String name = ce instanceof CustomCompositeElm ? ((CustomCompositeElm) ce).getLeftOutSettings() : null;
+            if (name != null)
+                return name;
+        }
+        return null;
+    }
+
+    /** Builds the parts with these settings, or as the definition has them when they are of other parts. */
+    private void applySettings(String parts) {
+        settingsLeftOut = false;
+        int savedFlags = flags;
+        if (!parts.isEmpty()) {
+            if (new StringTokenizer(parts, " ").countTokens() == new StringTokenizer(model.nodeList, "\r").countTokens()) {
+                try {
+                    applyModel(new StringTokenizer(parts, " "));
+                    return;
+                } catch (RuntimeException e) {
+                    // inside a definition that is being built only the outermost instance tries again
+                    if (e instanceof BrokenDefinition && !building.isEmpty())
+                        throw e;
+                    CirSim.console("Subcircuit '" + modelName + "': " + e);
+                }
+            }
+            settingsLeftOut = true;
+            flags = savedFlags;
+            CirSim.console("The settings of subcircuit '" + modelName + "' are of other parts and were left out");
+        }
+        applyModel(null);
+    }
+
+    /** The definition does not build with its own settings either: nothing to fall back to. */
+    private static class BrokenDefinition extends IllegalArgumentException {
+        BrokenDefinition(RuntimeException cause) {
+            super(cause.getMessage() != null ? cause.getMessage() : cause.toString());
+        }
     }
 
     /** The definition is there now: it takes the settings the line had, when they are of the same parts. */
     private void applyFoundModel() {
         int savedFlags = flags;
         // RULE_ERR_003: the settings may be those of another definition of that name
-        for (String parts : new String[] { savedParts, "" }) {
-            try {
-                applyModel(parts.isEmpty() ? null : new StringTokenizer(parts, " "));
-                return;
-            } catch (RuntimeException e) {
-                CirSim.console("Subcircuit '" + modelName + "' could not be built (" + e + ")");
-            }
+        try {
+            applySettings(savedParts);
+            return;
+        } catch (RuntimeException e) {
+            CirSim.console("Subcircuit '" + modelName + "' could not be built (" + e + ")");
         }
         model = null;
         flags = savedFlags;
@@ -286,7 +341,7 @@ public class CustomCompositeElm extends CompositeElm {
         super.stamp();
         // an inner node of the definition around it may have nothing else on it: tied like an open pin
         for (int i = 0; model == null && i < postCount; i++)
-            simulator().stampResistor(getNode(i), 0, 1e8);
+            stampOpenPin(getNode(i));
     }
 
     @Override
@@ -327,10 +382,14 @@ public class CustomCompositeElm extends CompositeElm {
         }
         // the saved settings of an instance are finite, a definition that names itself is not
         if (!building.add(model.name))
-            throw new IllegalArgumentException("subcircuit contains itself");
+            throw new BrokenDefinition(new IllegalArgumentException("subcircuit contains itself"));
         try {
             flags |= FLAG_ESCAPE; // definitions are written with escape()
             buildParts(new StringTokenizer(model.elmDump, " "));
+        } catch (BrokenDefinition e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new BrokenDefinition(e);
         } finally {
             building.remove(model.name);
         }
