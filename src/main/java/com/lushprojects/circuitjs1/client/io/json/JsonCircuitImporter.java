@@ -573,7 +573,9 @@ public class JsonCircuitImporter implements CircuitImporter {
 
             // [SP_AGA_03_03] "Model names": JSON carries no model definitions; the element fell
             // back (a copy of its previous model registered under the name; a subcircuit keeps its place)
-            if (report != null && elm.getUnresolvedModelName() != null) {
+            if (report != null && elm.getBrokenSubcircuit() != null) {
+                report.addBrokenSubcircuit("element " + EchoText.clip(elementId), elm.getBrokenSubcircuit(), 0, elementId);
+            } else if (report != null && elm.getUnresolvedModelName() != null) {
                 report.addUnresolvedModel("element " + EchoText.clip(elementId), elm.getUnresolvedModelName(),
                         elm.getMissingSubcircuit() != null, 0, elementId);
                 if (!report.isUserLoad()) {

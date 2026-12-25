@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client.io;
 
+import com.lushprojects.circuitjs1.client.CatalogueModel;
 import com.lushprojects.circuitjs1.client.CustomCompositeModel;
 import com.lushprojects.circuitjs1.client.ElementIdRegistry;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
@@ -93,11 +94,12 @@ public final class ModelDependencies {
 
     /** @return the models the element dumps of {@code m} reference directly, in dump order */
     public static List<Ref> innerRefsOf(CustomCompositeModel m) {
+        return m == null || m.nodeList == null ? new ArrayList<>() : refsIn(m.nodeList, m.elmDump, null);
+    }
+
+    private static List<Ref> refsIn(String nodeList, String settings, CompositeModelScan.Resolver nested) {
         final List<Ref> out = new ArrayList<>();
-        if (m == null || m.nodeList == null) {
-            return out;
-        }
-        CompositeModelScan.scan(m.nodeList, m.elmDump, null, new CompositeModelScan.Listener() {
+        CompositeModelScan.scan(nodeList, settings, nested, new CompositeModelScan.Listener() {
             @Override
             public void reference(String catalogue, String n) {
                 String kind = ModelSpecCodec.kindOfCatalogue(catalogue);
@@ -148,6 +150,33 @@ public final class ModelDependencies {
             }
         }
         out.add(r);
+    }
+
+    /**
+     * The lines a text export still has to write for a subcircuit without built parts
+     * ([SP_ELB_02_06] "A definition that cannot be built"): the models it uses first, then its own.
+     *
+     * @param settings the settings of the parts of the instance; they may name other models
+     */
+    public static String linesToDump(String subcircuit, String nodeList, String settings) {
+        List<Ref> refs = new ArrayList<>();
+        List<String> seen = new ArrayList<>();
+        Map<String, List<Ref>> cache = new HashMap<>();
+        for (Ref r : refsIn(nodeList, settings, name -> {
+            CustomCompositeModel m = CustomCompositeModel.findEntry(name);
+            return m == null ? null : m.nodeList;
+        })) {
+            closure(r, seen, refs, cache);
+        }
+        closure(new Ref(ModelSpecCodec.SUBCIRCUIT, subcircuit), seen, refs, cache);
+        StringBuilder lines = new StringBuilder();
+        for (Ref r : refs) {
+            Object entry = ModelSpecCodec.entry(r.kind, r.name);
+            if (entry != null && !ModelSpecCodec.isBuiltIn(entry) && !((CatalogueModel) entry).isDumped()) {
+                lines.append(lines.length() == 0 ? "" : "\n").append(((CatalogueModel) entry).dump());
+            }
+        }
+        return lines.toString();
     }
 
     /** @return the models an element uses: its direct references and their closure, each once */

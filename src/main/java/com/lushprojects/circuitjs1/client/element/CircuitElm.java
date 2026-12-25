@@ -1849,9 +1849,17 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
 
     /**
      * [SP_ELB_02_06] The name of a subcircuit that this element, or a part of it, is an instance of
-     * and that nothing defines, or null.
+     * and that has no definition it can be built from, or null.
      */
     public String getMissingSubcircuit() {
+        return null;
+    }
+
+    /**
+     * [SP_ELB_02_06] The same as {@link #getMissingSubcircuit()} for a subcircuit whose definition
+     * is there and cannot be built, or null.
+     */
+    public String getBrokenSubcircuit() {
         return null;
     }
 

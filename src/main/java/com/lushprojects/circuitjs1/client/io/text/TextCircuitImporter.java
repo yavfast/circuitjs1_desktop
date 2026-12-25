@@ -162,6 +162,11 @@ public class TextCircuitImporter implements CircuitImporter {
 
         // reported after the IDs are settled, so each item names its element
         for (int i = 0; i < still.size(); i++) {
+            String broken = still.get(i).getBrokenSubcircuit();
+            if (broken != null) {
+                report.addBrokenSubcircuit(where(stillLines.get(i)), broken, stillLines.get(i), still.get(i).getElementId());
+                continue;
+            }
             report.addUnresolvedModel(where(stillLines.get(i)), stillNames.get(i),
                     still.get(i).getMissingSubcircuit() != null, stillLines.get(i), still.get(i).getElementId());
         }

@@ -26,6 +26,16 @@ class ModelCatalogueTest {
         }
 
         @Override
+        public String dump() {
+            return modelLine();
+        }
+
+        @Override
+        public boolean isDumped() {
+            return false;
+        }
+
+        @Override
         public String modelLine() {
             return "34 " + name + " " + value;
         }

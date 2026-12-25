@@ -1314,8 +1314,12 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             if (name != null) {
                 warn("Unknown name in an expression", ": " + name, ce);
             }
+            String broken = ce.getBrokenSubcircuit();
+            if (broken != null) {
+                warn("The definition of a subcircuit cannot be built", ": " + broken, ce);
+            }
             String subcircuit = ce.getMissingSubcircuit();
-            if (subcircuit != null) {
+            if (subcircuit != null && !subcircuit.equals(broken)) {
                 warn("The definition of a subcircuit is missing", ": " + subcircuit, ce);
             }
             String part = ce.getMisfitPart();
@@ -1805,9 +1809,11 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             }
             if (ce.getUnresolvedModelName() != null && ce.getMissingSubcircuit() != null) {
                 // [SP_ELB_02_06] what is on its pins is not known
+                boolean broken = ce.getBrokenSubcircuit() != null;
                 return new CompositeBuild(null, new CustomCompositeModel.BuildProblem(
-                        Locale.LS("The definition of a subcircuit is missing") + ": " + ce.getMissingSubcircuit(),
-                        "the definition of subcircuit " + ce.getMissingSubcircuit() + " is missing"));
+                        Locale.LS(broken ? "The definition of a subcircuit cannot be built" : "The definition of a subcircuit is missing")
+                                + ": " + ce.getMissingSubcircuit(),
+                        "the definition of subcircuit " + ce.getMissingSubcircuit() + (broken ? " cannot be built" : " is missing")));
             }
             if (ce instanceof LabeledNodeElm) {
                 LabeledNodeElm lne = (LabeledNodeElm) ce;

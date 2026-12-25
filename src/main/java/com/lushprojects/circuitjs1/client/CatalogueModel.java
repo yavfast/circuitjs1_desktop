@@ -9,6 +9,12 @@ public interface CatalogueModel {
     /** @return the model line {@code dump()} writes, without marking the model exported */
     String modelLine();
 
+    /** @return the model line; the running export has written it then */
+    String dump();
+
+    /** @return true when the running export has written this model */
+    boolean isDumped();
+
     /**
      * Takes the values of a model line in place.
      *

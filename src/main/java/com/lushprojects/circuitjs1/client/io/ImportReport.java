@@ -159,6 +159,17 @@ public final class ImportReport {
     }
 
     /**
+     * [SP_ELB_02_06] "A definition that cannot be built": an element that keeps its place without
+     * pins; the severity is that of an unresolved model name.
+     */
+    public void addBrokenSubcircuit(String where, String name, int line, String key) {
+        items.add(new Item(strictModels ? INVALID_VALUE : VALUE_ADJUSTED, strictModels ? Severity.ERROR : Severity.WARNING,
+                where + ": the definition of subcircuit '" + EchoText.clip(name) + "' cannot be built"
+                        + (strictModels ? "" : "; the element is kept without pins"),
+                line, key, "Check the elements, nodes and pins of the definition; a subcircuit cannot contain itself."));
+    }
+
+    /**
      * [SP_AGA_03_11] "No dialogs": a model line whose content the model cannot use as written (a
      * logic rule line that does not parse) — {@link #INVALID_VALUE} (error) on a create-only
      * report (agent content), else {@link #VALUE_ADJUSTED} (warning: the model loads as the

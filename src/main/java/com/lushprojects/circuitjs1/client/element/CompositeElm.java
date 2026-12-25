@@ -384,6 +384,16 @@ public abstract class CompositeElm extends CircuitElm {
     }
 
     @Override
+    public String getBrokenSubcircuit() {
+        for (CircuitElm ce : compElmList) {
+            String name = ce.getBrokenSubcircuit();
+            if (name != null)
+                return name;
+        }
+        return null;
+    }
+
+    @Override
     public String getMisfitPart() {
         if (misfitPart != null)
             return misfitPart instanceof CustomCompositeElm ? ((CustomCompositeElm) misfitPart).modelName

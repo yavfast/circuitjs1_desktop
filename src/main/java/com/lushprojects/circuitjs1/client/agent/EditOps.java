@@ -581,6 +581,7 @@ final class EditOps {
                             + spec.type.type + " could not be created (edits[" + e.index + "]).",
                             "Check its points and properties against describeType.").elements(spec.subject));
                 }
+                refuseBrokenSubcircuit(elm, spec.subject, e.index);
                 elm.setCircuitDocument(doc);
                 String id = spec.id != null ? spec.id : doc.nextElementId(elm.getIdPrefix());
                 elm.setElementId(id);
@@ -630,6 +631,9 @@ final class EditOps {
                 SetEdit s = (SetEdit) e;
                 CircuitElm elm = byId.get(s.id);
                 set(elm, s, cat, warnings);
+                if (s.patch.containsKey("model_name")) {
+                    refuseBrokenSubcircuit(elm, s.id, e.index);
+                }
                 sliders |= elm instanceof HasBuiltInSlider || elm instanceof HasControlWidget;
                 touched.add(s.id);
             } else if (e instanceof DescribeEdit) {
@@ -768,6 +772,16 @@ final class EditOps {
             issue.elements(f);
         }
         return issue;
+    }
+
+    /** [SP_ELB_02_06] "A definition that cannot be built": a file may hold one, an edit does not choose it. */
+    private static void refuseBrokenSubcircuit(CircuitElm elm, String subject, int index) {
+        String broken = elm.getBrokenSubcircuit();
+        if (broken != null) {
+            throw new Mutation.Rejected(Issue.of(IssueCode.INVALID_VALUE, "Element " + subject + ": the definition of subcircuit '"
+                    + EchoText.clip(broken) + "' cannot be built (edits[" + index + "]).",
+                    "Define it anew under another name with defineModel, or choose another model.").elements(subject));
+        }
     }
 
     /** [SP_AGA_02_04] {@code set} steps 1-5. */

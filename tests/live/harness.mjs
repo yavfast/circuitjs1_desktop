@@ -10924,7 +10924,7 @@ async function scenarioSubcircuitInner(s) {
     const list = () => Array.from(document.querySelectorAll('.gwt-DialogBox select')).find((q) => Array.from(q.options).some((x) => x.text === 'MA2')); r.choices = [];
     for (const n of ['MA1', 'MA2', 'default', 'MA1']) { const q = list(); q.selectedIndex = Array.from(q.options).findIndex((x) => x.text === n); q.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((f) => setTimeout(f, 100)); r.choices.push(inst().find((l) => l.startsWith('410 208 208')).split(' ')[6]); } r.choices.push(list().options[0].text !== 'MQ'); m(dm, 'closeDialog')();
     // a definition that names itself, also without settings in the line
-    const t0 = performance.now(); X.load('. MSELF 0 2 1 1 a 1 0 2 CustomCompositeElm\\s1 1\\\\sMSELF\n410 208 208 304 208 1 MSELF\n' + res); r.self = C.getElements().length === 1 && performance.now() - t0 < 2000;
+    const t0 = performance.now(); X.load('. MSELF 0 2 1 1 a 1 0 2 CustomCompositeElm\\s1 1\\\\sMSELF\n410 208 208 304 208 1 MSELF\n' + res); r.self = C.getElements().length === 2 && performance.now() - t0 < 2000;
     const a = H.agentCall('importCircuit', { circuit: '$ 1 0.000005 10 50 5 50 5e-11\n' + res + line.replace('MS', 'MQ') + '\n' }); r.agent = [a.ok, a.issues[0].code, a.issues[0].message.includes("'MQ'")];
     X.load(res + line.replace('MS', 'MQ') + '\n'); return r;`);
   await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); out.missing.cut = await s.call('count'); await s.key('KeyZ', { ctrl: true }); await sleep(150);
@@ -11007,6 +11007,35 @@ async function scenarioSubcircuitInner(s) {
     start('BDX'); C.importCircuit(def('BDX', S1, ['1 BDY']) + good('BDY', 9), true); C.setSimRunning(false); r.order = known('BDX');
     return r;`);
   out.brokenAlerts = s.dialogs.splice(brokenMark).map((d) => d.message);
+  // [SP_ELB_02_06] "A definition that cannot be built": a file with one keeps the element and the definition
+  out.brokenFile = await E(String.raw`const pin = '2 a 1 0 2 b 2 0 3', def = (n, nodes, dumps, pins = pin) => '. ' + n + ' 0 2 2 ' + pins + ' ' + nodes.join('\\r').replaceAll(' ', '\\s') + ' ' + dumps.map((d) => d.replaceAll(' ', '\\\\s')).join('\\s') + '\n', r = { kinds: {} }, R2 = ['ResistorElm 1 2'], S1 = ['CustomCompositeElm 1 2'], bad = '2 a 1 0 2 b 9 0 3';
+    const line = (n, parts = '') => '410 208 208 304 208 1 ' + n + parts + '\n', res = 'r 100 400 200 400 0 1000\n', text = () => C.exportCircuit().split('\n').filter((l) => /^(410|34|\.) /.test(l)).sort().join('\n'), sorted = (t) => t.trim().split('\n').sort().join('\n'), stop = () => C.setSimRunning(false);
+    const m = (e, p) => { for (const k in e) if (k.startsWith(p)) return e[k].bind(e); }, sub = () => C.getElements().find((e) => e.getType() === 'CustomCompositeElm'), broken = () => m(sub(), 'getBrokenSubcircuit')(), dio = '34 bf-d 0 1e-9 0 2 0 0\n', outer = def('BFO', ['CustomCompositeElm 1 3', 'ResistorElm 3 2'], ['1 BFA', '0 10']);
+    for (const [k, d] of [['self', def('BFA', S1, ['1 BFA'])], ['cycle', def('BFB', S1, ['1 BFA']) + def('BFA', S1, ['1 BFB'])], ['pin', def('BFA', R2, ['0 5'], bad)], ['unknownClass', dio + def('BFA', ['DiodeElm 1 2', 'NoSuchElm 1 2'], ['2 bf-d', '0'])], ['fewSettings', def('BFA', ['ResistorElm 1 3', 'ResistorElm 3 2'], ['0 5'])]]) {
+      r.kinds[k] = [d + line('BFA'), line('BFA') + d, d + outer + line('BFO', ' 1\\sBFA 0\\s10')].map((t) => { X.load(res + t); X.step(20); const same = text() === sorted(t), name = broken(), i = C.getSimInfo(), again = C.exportCircuit(); X.load(again); const kept = text() === sorted(t); C.importFromJson(C.exportAsJson()); stop(); return same && kept && text() === sorted(t) && name === 'BFA' && i.time > 0 && !i.stopMessage && !i.errorMessage; }); }
+    // its settings come back with a definition that can be built
+    const good = def('BFA', R2, ['0 5']), own = line('BFA', ' 0\\s77'); X.load(res + def('BFA', R2, ['0 5'], bad) + own); r.own = text().includes(own.trim()); C.importCircuit(good, true); stop(); r.repaired = [broken() || '', text() === sorted(good + own)];
+    // the program tells what is wrong, and the edit dialog has the name once
+    X.load(res + def('BFA', R2, ['0 5'], bad) + own); const n0 = H.logCount(); X.step(5); r.told = H.logsSince(n0).some((l) => /cannot be built|неможливо побудувати/.test(l) && l.includes('BFA')); r.notMissing = !H.logsSince(n0).some((l) => /is missing|Бракує визначення/.test(l));
+    // a diode model that only the settings of the element name
+    const d2 = '34 bf-e 0 3e-9 0 2 0 0\n', D1 = ['DiodeElm 1 2'], ownD = line('BFA', ' 2\\sbf-e'), all = dio + d2 + def('BFA', D1, ['2 bf-d'], bad) + ownD; X.load(res + all); r.ownModel = [text() === sorted(all)]; X.load(C.exportCircuit()); C.importCircuit(def('BFA', D1, ['2 bf-d']), true); stop(); r.ownModel.push(text() === sorted(d2 + def('BFA', D1, ['2 bf-d']) + ownD) || text());
+    X.load(res + dio + d2 + def('BFA', D1, ['2 bf-d'], bad) + line('BFA', ' 2_bf-e').replace(' 1 BFA', ' 0 BFA')); r.ownModel.push(text().includes('34 bf-e '));
+    // settings that fit no definition so far wait for one that has as many parts, also after a change of the values
+    const one = (v) => def('BFA', R2, ['0 ' + v]), waits = line('BFA', ' 0\\s5 0\\s7'); r.waits = [[], [one(2000)]].map((more) => { X.load(res + one(1000) + waits); for (const t of [...more, def('BFA', ['ResistorElm 1 3', 'ResistorElm 3 2'], ['0 1', '0 2'])]) C.importCircuit(t, true); stop(); return text().includes(waits.trim()); });
+    // the settings of the element can be built, the definition cannot: it works, and JSON has the circuit
+    const full = def('BFA', ['ResistorElm 1 3', 'ResistorElm 3 2'], ['0 5']) + line('BFA', ' 0\\s5 0\\s7'); X.load(res + full); r.full = [text() === sorted(full), m(sub(), 'getPostCount__')() === 2, !broken()]; const fj = C.exportAsJson(); C.importFromJson(fj || '{}'); stop(); r.full.push(text() === sorted(full.replace(' 0\\s5 0\\s7', '')) && broken() === 'BFA');
+    // two definitions change places: both can be built, the old one cannot any more
+    const sw = (n) => def(n, ['SwitchElm 1 2'], ['0 1 false']); X.load(res + sw('BFB') + sw('BFC') + def('BFA', S1, ['1 BFB']) + line('BFA')); C.importCircuit(def('BFA', S1, ['1 BFC']) + def('BFB', S1, ['1 BFA']), true); stop(); r.swapped = [broken() || '', text().includes('1 BFA 1\\sBFC'), text()];
+    X.load(res + def('BFA', R2, ['0 5'], bad) + own); X.step(5);
+    const info = Array(20).fill(null); m(sub(), 'getInfo__')(info); r.info = /cannot be built|неможливо побудувати/.test(info[1]);
+    const dm = m(m(sub(), 'getCircuitDocument')(), 'getDialogManager')(); m(dm, 'showEditElementDialog')(sub()); await new Promise((f) => setTimeout(f, 150)); const q = Array.from(document.querySelectorAll('.gwt-DialogBox select')).find((x) => Array.from(x.options).some((y) => y.text === 'BFA')); r.choice = [q.options[q.selectedIndex].text, Array.from(q.options).filter((x) => x.text.includes('BFA')).length]; m(dm, 'closeDialog')();
+    const a = H.agentCall('importCircuit', { circuit: '$ 1 0.000005 10 50 5 50 5e-11\n' + res + (def('BFA', R2, ['0 5'], bad) + own).replaceAll('BFA', 'BFQ') }); r.agent = [a.ok, a.issues[0].code, /'BFQ' cannot be built/.test(a.issues[0].message)];
+    const add = H.agentCall('applyEdits', { edits: [{ op: 'add', element: { type: 'Subcircuit', start: { x: 50, y: 50 }, end: { x: 56, y: 50 }, properties: { model_name: 'BFA' } } }] }); r.agentAdd = [add.ok, add.issues[0].code, C.getElements().length === 2];
+    return r;`);
+  await s.call('focus'); await s.key('KeyA', { ctrl: true }); await s.key('Delete'); out.brokenFile.cut = await s.call('count'); await s.key('KeyZ', { ctrl: true }); await sleep(150);
+  out.brokenFile.undo = await E(String.raw`return C.exportCircuit().split('\n').filter((l) => /^(410|\.) /.test(l)).join('\n');`);
+  await s.key('KeyA', { ctrl: true }); await s.key('KeyC', { ctrl: true }); await s.key('Delete'); await s.key('KeyV', { ctrl: true }); await sleep(200);
+  out.brokenFile.pasted = await E(String.raw`return C.exportCircuit().split('\n').filter((l) => /^(410|\.) /.test(l)).map((l) => l.replace(/^410 \S+ \S+ \S+ \S+/, '410')).join('\n');`);
   // two pins and a wire, nothing else
   await E(`X.load('w 200 200 296 200 0\\n207 200 200 152 200 4 one\\n207 296 200 344 200 4 two\\n');`);
   out.onlyWire = { ok: await create('si-wire') };
@@ -11045,7 +11074,7 @@ async function scenarioSubcircuitInner(s) {
     created: out.created.ok && out.created.def.length === 1 && split(out.created), createdOnlyWire: out.onlyWire.ok && near(out.onlyWire.v, [2.5, 2.5]) && near(out.onlyWire.pins[0], [2.5, -2.5]),
     nested: out.nested.ok && split(out.nested) && out.nested.defs.sort().join() === 'si-nest,si-two',
     selfName: out.selfName.ok && out.selfName.st.join() === 'si-two,si-two-2' && out.selfName.asked === 1,
-    selfFile: out.selfFile.quick && out.selfFile.types.join() === 'ResistorElm',
+    selfFile: out.selfFile.quick && out.selfFile.types.join() === 'CustomCompositeElm,ResistorElm',
     noAlerts: out.alerts === 1,
     missingKept: out.missing.text && out.missing.count === 3 && out.missing.pins === 0 && out.missing.info && out.missing.again && out.missing.json && out.missing.edit,
     missingFound: out.missing.found === '410 208 208 304 272 1 MS 0\\s1\\sfalse 0\\s1000 # my note' && out.missing.foundPins === 2,
@@ -11053,11 +11082,15 @@ async function scenarioSubcircuitInner(s) {
     missingInnerLast: out.missing.innerLast.every(Boolean), missingInnerJson: out.missing.innerJson[0] && out.missing.innerJson[1] && / MV 4\\s(1e-6|0\.000001)\\s/.test(out.missing.innerJson[2]), missingOld: out.missing.old.join('|') === '410 208 208 304 272 0 MW 0_1_false|410 208 208 304 272 1 MW 0\\s0\\sfalse 0\\s500', missingChoices: out.missing.choices.join() === 'MA1,MA2,default,MA1,true',
     ...Object.fromEntries(['one', 'three'].map((n) => ['misfit_' + n, ['', 'Text', 'Json'].every((k) => { const o = out.misfit[n + k]; return o.part === 'MFI' && o.stop === '' && o.warned > 0 && near(o.pins[0], n === 'one' ? [5 / 3, 0] : [1.25, -1.25]); })])),
     unfitSettings: out.misfit.unfit.join('|') === ['MFI 0\\s1000 # my note', 'MFO 0\\s1000 1\\sMFI\\s0\\\\s1000 # my note', 'MFO 0\\s2000 1\\sMFI\\s0\\\\s1000 # my note'].map((l) => '410 208 208 304 208 1 ' + l).join('|'), unfitAgent: [out.misfit.agent, out.misfit.model, out.misfit.late, out.misfit.lateInner].every((a) => /"ok":false/.test(a) && /do not fit/.test(a)),
-    unfitBroken: out.misfit.broken === '410 208 208 304 208 1 MFH 1\\sMFG\\s0\\\\s1000',
+    unfitBroken: out.misfit.broken === '410 208 208 304 208 1 MFH 1\\sMFS',
     changedUnrelated: out.changed.unrelated && out.changed.runs, changedDialog: out.changed.dialog[0] && /^34 ch-d \d+ 1e-9 3 /.test(out.changed.dialog[1]) && out.changed.dialog[2],
     changedValues: out.changed.keptRuns && [out.changed.kept, out.changed.taken, out.changed.other].join('|') === ['0 0 false,0 2000,4 0.000001 0 0 0,2 ch-d', '0 1 false,0 3000,4 0.000001 0 0 0,2 ch-d', '0 70'].map((l) => l.replace(/ /g, '\\s').replace(/,/g, ' ')).join('|'),
     changedNested: out.changed.nested.map((l) => /s0\\s([123]000)\\s4/.exec(l)[1]).join() === '2000,3000,2000,3000,3000', changedDeep: out.changed.deep.join() === '1000/1000,3000/3000,1000/1000,3000/3000,1000/1000,2000/2000', changedLogic: out.changed.latch.every((l) => l.endsWith('\\s5')), changedLate: ['s1000', 's3000', 's77'].every((v, i) => out.changed.late[i].includes('0\\' + v)) && out.changed.late[0].endsWith('2\\sch-d'),
     ...Object.fromEntries(['self', 'pin', 'samePartsPin', 'unknownClass', 'fewSettings', 'cycle', 'innerBroken'].map((k) => { const b = out.brokenDef[k]; return ['broken_' + k, b[0] && b[1] && near(b[2], [3.75, 1.25]) && b[3] === '' && b[4] && b[5]]; })),
+    ...Object.fromEntries(['self', 'cycle', 'pin', 'unknownClass', 'fewSettings'].map((k) => ['brokenFile_' + k, out.brokenFile.kinds[k].every(Boolean)])),
+    brokenFileOwn: out.brokenFile.own && out.brokenFile.repaired.join() === ',true', brokenFileTold: out.brokenFile.told && out.brokenFile.notMissing && out.brokenFile.info, brokenFileChoice: out.brokenFile.choice.join() === 'BFA,1',
+    brokenFileModel: out.brokenFile.ownModel.join() === 'true,true,true', changedWaits: out.brokenFile.waits.every(Boolean), brokenFileFull: out.brokenFile.full.every(Boolean), brokenFileSwapped: out.brokenFile.swapped.slice(0, 2).join() === ',true',
+    brokenFileAgent: out.brokenFile.agent.join() === 'false,invalid_value,true', brokenFileAgentAdd: out.brokenFile.agentAdd.join() === 'false,invalid_value,true', brokenFileUndo: out.brokenFile.cut === 0 && out.brokenFile.undo === '. BFA 0 2 2 2 a 1 0 2 b 9 0 3 ResistorElm\\s1\\s2 0\\\\s5\n410 208 208 304 208 1 BFA 0\\s77', brokenFilePaste: out.brokenFile.pasted === '. BFA 0 2 2 2 a 1 0 2 b 9 0 3 ResistorElm\\s1\\s2 0\\\\s5\n410 1 BFA 0\\s77',
     brokenNewName: out.brokenDef.newName, brokenJson: out.brokenDef.json, brokenOrder: out.brokenDef.order, brokenCame: out.brokenDef.came.map(Number).join() === '1e-9,0.005', brokenTrial: out.brokenDef.trial, brokenTold: out.brokenAlerts.length === 11 && out.brokenAlerts.every((m) => /cannot be built|неможливо побудувати/.test(m)) && /BDA/.test(out.brokenAlerts[0]) && /BDN/.test(out.brokenAlerts[7]),
     misfitNone: out.misfit.two.part === null && out.misfit.two.warned === 0 && near(out.misfit.two.pins[0], [1.25, -1.25]),
     missingNested: out.missing.nested[0] && out.missing.nested[2] && near(out.missing.nested[1], [10 / 3, 5 / 3]) && near(out.missing.nested[3], [10 / 3, 5 / 3]), missingSelf: out.missing.self,
