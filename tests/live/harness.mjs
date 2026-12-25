@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -8278,6 +8278,8 @@ const LAYOUT_CALIBRATION = {
   "butter10loaud.txt": [{ pair: "C5|R1", text: "497.9nF", drawing: "over symbol" }],
   "capmult.txt": [{ pair: "C1|TEX3", text: "100nF", drawing: "touching text" }],
   "cappar.txt": [{ pair: "C2|W1", text: "200μF", drawing: "crossed" }],
+  "cs-opamprail.txt": [{ pair: "V2|W1", text: "+10V", drawing: "crossed" }],
+  "thermostat.txt": [{ pair: "C1|W5", text: "100nF", drawing: "crossed" }, { pair: "GND1|V2", text: "+12V", drawing: "over symbol" }],
   "chaos1.txt": [{ pair: "GND1|OUT1", text: "вихід", drawing: "over symbol" }],
   "chaos2.txt": [{ pair: "R10|TEX3", text: "R1", drawing: "over symbol" }],
   "chua.txt": [{ pair: "C3|W32", text: "100nF", drawing: "crossed" }, { pair: "R5|R6", text: "2.2k", drawing: "over symbol" }],
@@ -11784,6 +11786,40 @@ async function scenarioWiringFaults(s) {
   report('NET.wiring_faults', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- falstad_curves
+// falstad_curves: 41 circuits run as they do on falstad.com (SP_SIM_05_03). The fixture holds the circuits of its
+// regression tests and the curves its own build recorded: from a reset, the highest value of each window of time steps.
+// A recorded value must lie within 1 % of the curve's span of what this build gives in that window or one beside it
+// (an edge may fall on the other side of a window's end).
+async function scenarioFalstadCurves(s) {
+  await resetApp(s);
+  const circuits = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'falstad_curves.json'), 'utf8'));
+  const out = {}, failed = [];
+  for (const c of circuits) {
+    let r;
+    try {
+      r = await s.eval(`(() => { const C = CircuitJS1, c = ${JSON.stringify(c)};
+        C.setSimRunning(false); C.importCircuit(c.text, false); C.setSimRunning(false); C.resetSimulation(); C.setSimRunning(false);
+        const E = C.getElements(), P = c.probes.map((p) => ({ ...p, e: E[p.element], got: [], max: -Infinity }));
+        for (let i = 1; i <= c.steps; i++) {
+          C.stepSimulation();
+          for (const p of P) {
+            p.max = Math.max(p.max, p.value === 'V' ? p.e.getVoltageDiff() : p.e.getCurrent());
+            if (i % p.window === 0) { p.got.push(p.max); p.max = -Infinity; }
+          }
+        }
+        return { stop: C.getSimInfo().stopMessage || '', probes: P.map((p) => { const bad = [];
+          p.reference.forEach((x, j) => { const k = p.first + j * p.stride, near = p.got.slice(k - 1, k + 2), tol = 0.01 * p.span + 2e-3 * Math.abs(x);
+            if (near.length < 3 || !(x >= Math.min(...near) - tol && x <= Math.max(...near) + tol)) bad.push([k, x, p.got[k]]); });
+          return { what: p.e.getType() + ' ' + p.value, bad: bad.length, of: p.reference.length, first: bad[0] }; }) }; })()`);
+    } catch (e) { r = { error: String(e.message || e) }; }
+    out[c.name] = r;
+    if (r.error || r.stop || r.probes.some((p) => p.bad)) failed.push(`${c.name}: ${r.error || r.stop || r.probes.filter((p) => p.bad).map((p) => `${p.what} ${p.bad}/${p.of} from ${JSON.stringify(p.first)}`).join('; ')}`);
+  }
+  fs.writeFileSync(path.join(OUT_DIR, 'falstad_curves.json'), JSON.stringify(out, null, 2));
+  report('SIM.falstad_curves', failed.length === 0, { circuits: circuits.length, failed });
+}
+
 // ---------------------------------------------------------------- xml_import
 // xml_import: circuits saved as XML by Falstad 4.0 and later load as text circuits do; what is not available is named
 // (SP_IOF_01_08, SP_IOF_02_07); a scope of power with a flagged trace survives a reload (SP_IOF_01_05).
@@ -12168,7 +12204,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -12212,7 +12248,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, xml_import: scenarioXmlImport, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

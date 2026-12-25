@@ -144,6 +144,10 @@ public final class XmlTextTranslator {
     // scope flags: those of the XML that mean something else in the text format, and those of the
     // text format that say which fields its line has
     private static final int SCOPE_MAN_SCALE = 16;
+    private static final int SCOPE_SHOW_I = 1;
+    private static final int SCOPE_SHOW_V = 2;
+    private static final int SCOPE_2D = 64;
+    private static final int SCOPE_XY = 128;
     private static final int SCOPE_FOREIGN = 32 | 2048 | 1 << 18 | 1 << 19 | 1 << 21 | 1 << 22 | 1 << 23 | 1 << 24;
     private static final int SCOPE_PLOTS = 4096;
     private static final int SCOPE_PLOT_FLAGS = 1 << 18;
@@ -1073,26 +1077,34 @@ public final class XmlTextTranslator {
         int flags = scopeFlags(node.attribute("f"));
         boolean manual = (flags & SCOPE_MAN_SCALE) != 0;
         String[] scale = { "5", "0.1" };
+        String[] axes = { "5", "5" };
         StringBuilder traces = new StringBuilder();
         int count = 0;
         int firstElement = -1;
         String firstValue = "0";
         String self = intValue(node, "en", "-1");
-        for (XmlNode plot : node.children()) {
-            if (!plot.tag().equals("p")) {
-                continue;
-            }
+        List<XmlNode> plots = plots(node, (flags & SCOPE_2D) != 0);
+        for (int i = 0; i < plots.size(); i++) {
+            XmlNode plot = plots.get(i);
             int number = Integer.parseInt(intValue(plot, "e", self));
             int element = number < 0 || number >= numbers.size() ? -1 : numbers.get(number);
             String value = intValue(plot, "v", "0");
             int unit = element < 0 ? UNIT_NONE : unit(tags.get(number), Integer.parseInt(value));
             if (unit == UNIT_NONE) {
                 ignored.add(element < 0 ? "scope: a trace of an element that is left out" : "scope: a trace of a value that is not available");
+                if (i < 2 && (flags & SCOPE_2D) != 0) {
+                    // without one of its axes the plot would show an unrelated pair: the other traces go over time,
+                    // where a voltage or a current is drawn only when its flag is set
+                    flags = flags & ~(SCOPE_2D | SCOPE_XY) | SCOPE_SHOW_V | SCOPE_SHOW_I;
+                }
                 continue;
             }
             String sc = number(plot, "sc", "5");
             if (unit != UNIT_OTHER) {
                 scale[unit] = sc;
+            }
+            if (count < 2) {
+                axes[count] = sc;
             }
             if (count == 0) {
                 firstElement = element;
@@ -1113,6 +1125,10 @@ public final class XmlTextTranslator {
         if (count == 0) {
             return null;
         }
+        if ((flags & SCOPE_2D) != 0) {
+            // the two fields are the scales of the axes there, whatever their units
+            scale = axes;
+        }
         flags = flags & ~SCOPE_FOREIGN | SCOPE_PLOTS | SCOPE_PLOT_FLAGS;
         String divisions = "";
         if (manual) {
@@ -1132,6 +1148,36 @@ public final class XmlTextTranslator {
         return "o " + firstElement + " " + intValue(node, "sp", "64") + " " + firstValue + " x" + Integer.toHexString(flags) + " "
                 + scale[UNIT_V] + " " + scale[UNIT_A] + " " + intValue(node, "p", "0") + " " + count + divisions + traces + trigger
                 + (text == null || text.trim().isEmpty() ? "" : " " + escape(string(node, "x", "")));
+    }
+
+    /** The traces of a scope. A 2-D plot draws its second trace over its first one here, so the ones of its axes go first. */
+    private List<XmlNode> plots(XmlNode scope, boolean plot2d) {
+        List<XmlNode> plots = new ArrayList<>();
+        for (XmlNode child : scope.children()) {
+            if (child.tag().equals("p")) {
+                plots.add(child);
+            }
+        }
+        if (!plot2d) {
+            return plots;
+        }
+        for (String channel : new String[] { "xy2br", "xy2r", "xy2g", "xy2b" }) {
+            if (Integer.parseInt(intValue(scope, channel, "-1")) >= 0) {
+                ignored.add("scope: the brightness and colour of the 2-D plot are ignored");
+            }
+        }
+        int x = Integer.parseInt(intValue(scope, "xy2x", "0"));
+        int y = Integer.parseInt(intValue(scope, "xy2y", "1"));
+        if (x < 0 || y < 0 || x >= plots.size() || y >= plots.size()) {
+            return plots;
+        }
+        XmlNode first = plots.get(x);
+        XmlNode second = plots.get(y);
+        plots.remove(first);
+        plots.remove(second);
+        plots.add(0, first);
+        plots.add(1, second);
+        return plots;
     }
 
     private static int scopeFlags(String f) {

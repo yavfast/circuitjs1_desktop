@@ -3,7 +3,7 @@
 > **Code:** SP_MEN
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_MEN](./menus-actions.concept.md)
 > **Depends on specs:** SP_UTL, SP_DRT, SP_IOF, SP_DOC, [SP_EDI](./canvas-editor.sp.md)
@@ -85,6 +85,15 @@ Emits the `$` header line: `dots`, `smallGrid`, `!volts`, `power`, `!showValues`
 
 `doPopupMenu` opens the menu of a docked scope, an element, a scope element or the empty canvas at the mouse, one at a time (`showContextPanel`). It is measured first and moved left and up so that all of it is in the window; the menu of the empty canvas also leaves room for its submenus (400 × 450 px).
 
+### 02_05. Circuits menu  {#SP_MEN_02_05}
+
+`CircuitLoader.processSetupList` builds the menu from `public/setuplist.txt`: `+title` opens a submenu, `-` closes it, `#` is a comment, `file title` is an example of `public/circuits/` (`>` before the file: the circuit loaded at the start). Titles are translated by `Locale.LS`.
+
+Rules for an example:
+- Saved in the text format of this program, not in another program's: agents and the MCP resource `circuitjs://examples/{path}` serve the file as it is.
+- Loads without a warning, needs no element or option this program lacks, and runs without a stop.
+- Has a line in `setuplist.txt` and a Ukrainian title in `locale_uk.txt`.
+
 ## 03. Validation Rules  {#SP_MEN_03}
 
 - Menu + item values must be interned string literals (enforced by convention; breaks silently otherwise).
@@ -132,3 +141,4 @@ Emits the `$` header line: `dots`, `smallGrid`, `!volts`, `power`, `!showValues`
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-23 | §02_01: printing waits for the picture. |
 | 2026-12-24 | §02_04: a context menu is moved into the window. |
+| 2026-12-25 | §02_05: the Circuits menu and what an example must meet; 53 examples of Falstad's program added |

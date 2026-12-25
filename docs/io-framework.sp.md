@@ -3,7 +3,7 @@
 > **Code:** SP_IOF
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_IOF](./io-framework.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_MDS](./math-dsp.sp.md)
@@ -182,7 +182,7 @@ Root `<cir>`: attributes `f ts ic cb pb vr mts` are the options of the `$` line;
 |-----|---------|-----------|
 | any with `x="x1 y1 x2 y2"` (not a reserved tag) | element, `f` = flags | element line, by the row of `XmlElementTable` |
 | `rw` | routed wire, points `x,y;x,y;…` as contents | one `w` line per segment |
-| `o` | scope: `en` element, `sp` speed, `f` flags (decimal or `0x`), `p` position, `md` divisions, `x` label, trigger; children `p`: `v` value, `e` element, `sc` scale, `f` plot flags (hex), `ms`/`mp` manual scale and position | `o` line with per-plot flags and, when manual, per-plot scale |
+| `o` | scope: `en` element, `sp` speed, `f` flags (decimal or `0x`), `p` position, `md` divisions, `x` label, trigger, `xy2x`/`xy2y` traces of the axes of a 2-D plot (default 0 and 1); children `p`: `v` value, `e` element, `sc` scale, `f` plot flags (hex), `ms`/`mp` manual scale and position | `o` line with per-plot flags and, when manual, per-plot scale |
 | `adj` | slider: `e`, `en` parameter name, `ei`, `mn`, `mx`, `st`, `ss` shared slider | `38` line |
 | `h` | hint `t i1 i2` | `h` line |
 | `dm` `tm` `clm` | diode, transistor, logic model | `34`, `32`, `!` lines |
@@ -384,6 +384,7 @@ Rules:
 - Left out, `import_element_skipped` (ERROR): unknown tag; an option of the row's `skip` list; a bus (`bo="2"`); an element without four whole coordinates; a subcircuit that holds one of these or a bus pin, and every element that uses it.
 - Ignored, `value_adjusted` (WARNING): an unknown or `warn` attribute that is not at its neutral value; a scope plot, slider or hint of a left-out element; a slider whose parameter this program does not have.
 - Element numbers of `en`, `e`, `i1`, `i2` count the element children of `<cir>` from 0; each is mapped to the number of its (first) text line. With `RC_RETAIN` scopes, sliders and hints are dropped, as a paste of text has none.
+- A 2-D plot draws the first trace along X and the second along Y here: the traces of `xy2x` and `xy2y` are written first, and the two scale fields of the line are the scales of those traces, whatever their units. When the trace of an axis is left out, the other traces are shown over time. Its brightness and colour channels (`xy2br`, `xy2r`, `xy2g`, `xy2b`) are ignored and named.
 - A slider's parameter is the edit field whose name equals `en`, first exactly, then without the part in brackets; the elements exist when the `38` line is read, so the index is looked up then.
 - A value stays one field: `+` is removed from exponents, line breaks and tabs in texts become spaces, a field takes one number, only the contents of a shift register or a sequence generator (`dt`) are a list. Limits against damaged files: 64 bits of a chip, 100 coils, 2,000,000 characters of a subcircuit's inner elements.
 - Saved state is read: pin voltages of chips, `vG vS vD` of a MOSFET or JFET, `vd` of an op-amp.
@@ -500,3 +501,4 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | 2026-10-04 | PL_AGA Phase 14: JSON 2.2 — `models` section (export through `ModelDependencies` + `ModelSpecCodec.encode`; import `defineModels` create-only on agent content, editor overwrite otherwise; `RC_SUBCIRCUITS` imports subcircuit entries and their dependencies), the `Scope` element's `scope` property (`JsonScopeCodec`, shared with `scopes`). |
 | 2026-12-24 | createFromJson: the pin positions are applied again when the properties changed the names of the first two pins (SP_ELB_02_05) |
 | 2026-12-24 | Falstad XML, read only: 01_08 document, 02_07 translation; `isReadOnly` formats. |
+| 2026-12-25 | 01_08, 02_07: axes of a 2-D plot; its brightness and colour are named as ignored (task_20261225_074600_examples-and-curves) |

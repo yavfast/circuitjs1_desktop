@@ -3,7 +3,7 @@
 > **Code:** SP_SHM
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_SHM](./shared-models.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_EIC](./edit-info-contract.sp.md)
@@ -37,7 +37,7 @@ File: `client/DiodeModel.java`. Implements: `Editable`, `Comparable<DiodeModel>`
 
 Constants: `vt = 0.025865` (SPICE thermal voltage at 27 °C).
 
-Built-in catalog (seeded in `createModelMap`): `spice-default`, `default`, `default-zener`, `old-default-led`, `default-led`, `1N5711`, `1N5712`, `1N34`, `1N4004`, `1N4148`, `x2n2646-emitter`, plus internal diodes for TL431/LM317 macros.
+Built-in catalog (seeded in `createModelMap`): `spice-default`, `default`, `default-zener`, `old-default-led`, `default-led`, `1N5711`, `1N5712`, `BAT85`, `1N34`, `1N4004`, `1N4148`, `x2n2646-emitter`, plus internal diodes for TL431/LM317 macros.
 
 Dump token: `"34 "`.
 
@@ -322,4 +322,5 @@ The change adds no file format: files, clipboard text and JSON keep their form, 
 | Date | Change |
 |------|--------|
 | 2026-12-24 | §01_05, §02_06–§02_08: session and circuit tiers, loading rule, moving subcircuits with their inner models, naming and replacing; §04_02 stored inner models; §06 |
+| 2026-12-25 | §01_01: built-in diode `BAT85`, a built-in of Falstad's program that its circuits name |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |

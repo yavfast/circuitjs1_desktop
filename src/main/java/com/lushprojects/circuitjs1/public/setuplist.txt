@@ -87,6 +87,7 @@ ladder.txt LC Ladder
 -
 phaseseq.txt Phase-Sequence Network
 lissa.txt Lissajous Figures
+3phasewye.txt 3-Phase Wye-Wye Balanced Load
 -
 +Diodes
 diodevar.txt Diode
@@ -94,6 +95,7 @@ diodecurve.txt Diode I/V Curve
 rectify.txt Half-Wave Rectifier
 fullrect.txt Full-Wave Rectifier
 fullrectf.txt Full-Wave Rectifier w/ Filter
+rectifier-3phase.txt Three-Phase Rectifier
 diodelimit.txt Diode Limiter
 +Zener Diodes
 zeneriv.txt I/V Curve
@@ -122,6 +124,7 @@ amp-invert.txt Inverting Amplifier
 amp-noninvert.txt Noninverting Amplifier
 amp-follower.txt Follower
 amp-diff.txt Differential Amplifier
+instrumentation-amp.txt Instrumentation Amplifier
 amp-sum.txt Summing Amplifier
 logconvert.txt Log Amplifier
 classd.txt Class-D Amplifier
@@ -146,12 +149,16 @@ gyrator.txt Gyrator
 capmult.txt Capacitance Multiplier
 howland.txt Howland Current Source
 itov.txt I-to-V Converter
+lockin.txt Lock-in Amplifier
 delta-pwm.txt Delta PWM Encoder
 opamp-regulator.txt Voltage Regulator
 opint.txt 741 Internals
 opint-invert-amp.txt 741 (inverting amplifier)
 opint-slew.txt 741 Slew Rate
 opint-current.txt 741 Current Limits
+lm393.txt LM393 Comparator Internals
+window-comparator.txt Window Comparator
+bouncing-ball.txt Bouncing Ball (Analog Computer)
 +Chaotic Circuits
 rossler.txt Rossler
 vilnius.txt Vilnius
@@ -172,16 +179,19 @@ multivib-bi.txt Bistable Multivib (Flip-Flop)
 multivib-mono.txt Monostable Multivib (One-Shot)
 -
 ceamp.txt Common-Emitter Amplifier
+cascode.txt Cascode Amplifier
 phasesplit.txt Unity-Gain Phase Splitter
 schmitt.txt Schmitt Trigger
 currentsrc.txt Current Source
 currentsrcramp.txt Current Source Ramp
 mirror.txt Current Mirror
 darlington.txt Darlington Pair
+foldback.txt Foldback Current Limiter
 +Differential Amplifiers
 trans-diffamp.txt Differential Input
 trans-diffamp-common.txt Common-Mode Input
 trans-diffamp-cursrc.txt Common-Mode w/Current Source
+diffamp-active.txt Resistor vs. Current Mirror Load
 -
 +Push-Pull Follower
 pushpullxover.txt Simple, with distortion
@@ -194,6 +204,7 @@ eclosc.txt Emitter-Coupled LC Oscillator
 crystalosc2.txt Crystal Oscillator
 -
 gilbertcell.txt Gilbert Cell Multiplier
+am-receiver.txt Superheterodyne AM Receiver
 rmsconverter.txt True RMS Converter
 joule-thief.txt Joule Thief
 transrectifier.txt Full-Wave Rectifier
@@ -217,9 +228,12 @@ samplenhold.txt Sample-and-Hold
 delayrc.txt Delayed Buffer
 leadingedge.txt Leading-Edge Detector
 switchfilter.txt Switchable Filter
+soft-power-switch.txt Soft-Latching Power Switch
+bootstrap.txt Half Bridge with Bootstrap
 voltinvert.txt Voltage Inverter
 invertamp.txt Inverter Amplifier
 inv-osc.txt Inverter Oscillator
+ring-osc.txt Ring Oscillator
 crystalosc.txt CMOS Crystal Oscillator
 -
 +555 Timer Chip
@@ -232,6 +246,7 @@ crystalosc.txt CMOS Crystal Oscillator
 555sequencer.txt Pulse Sequencer
 555schmitt.txt Schmitt Trigger (inverting)
 555missing.txt Missing Pulse Detector
+555dutycycle.txt Adjustable Duty Cycle Oscillator
 -
 +Active Filters
 filt-vcvs-lopass.txt VCVS Low-Pass Filter
@@ -278,9 +293,9 @@ cmosmsff.txt CMOS Master-Slave Flip-Flop
 eclnor.txt ECL NOR/OR
 -
 +Ternary
+3-invert.txt Complement (F210)
 3-cgand.txt CGAND
 3-cgor.txt CGOR
-3-invert.txt Complement (F210)
 3-f211.txt F211
 3-f220.txt F220
 3-f221.txt F221
@@ -288,21 +303,27 @@ eclnor.txt ECL NOR/OR
 -
 +Combinational Logic
 xor.txt Exclusive OR
+parity.txt Parity Generator
+hamming.txt Hamming Error Correction
 halfadd.txt Half Adder
 fulladd.txt Full Adder
 decoder.txt 1-of-4 Decoder
 priencoder.txt Priority Encoder
+mux8.txt 8-to-1 Mux (logic)
 mux3state.txt 2-to-1 Mux
 majority.txt Majority Logic
 digcompare.txt 2-Bit Comparator
+barrel-shifter.txt Barrel Shifter
 7segdecoder.txt 7-Segment LED Decoder
 brentkung.txt Brent-Kung Adder
 alu74181.txt 74181 ALU
+multiplier4.txt Multiplier
 -
 +Sequential Logic
 +Flip-Flops
 nandff.txt SR Flip-Flop
 clockedsrff.txt Clocked SR Flip-Flop
+d-latch.txt D Latch
 masterslaveff.txt Master-Slave Flip-Flop
 edgedff.txt Edge-Triggered D Flip-Flop
 jkff.txt JK Flip-Flop
@@ -311,6 +332,7 @@ jkff.txt JK Flip-Flop
 counter.txt 4-Bit Ripple Counter
 counter8.txt 8-Bit Ripple Counter
 synccounter.txt Synchronous Counter
+counter-load.txt Counter with Load
 updownctr.txt Up/Down Counter
 deccounter.txt Decimal Counter
 graycode.txt Gray Code Counter
@@ -324,36 +346,59 @@ unishiftreg.txt Universal
 -
 divideby2.txt Divide-by-2
 divideby3.txt Divide-by-3
-ledflasher.txt LED Flasher
-traffic.txt Traffic Light
+crc.txt CRC Generator and Checker
+debounce.txt Switch Debouncer
+quadrature.txt Quadrature Decoder
 sram.txt Static RAM
 dram.txt Dynamic RAM
+charlieplex.txt Charlieplexed LEDs
+ledflasher.txt LED Flasher
+traffic.txt Traffic Light
 -
 +Analog/Digital
-flashadc.txt Flash ADC
-deltasigma.txt Delta-Sigma ADC
-hfadc.txt Half-Flash (Subranging) ADC
 dac.txt Binary-Weighted DAC
 r2rladder.txt R-2R Ladder DAC
 swtreedac.txt Switch-Tree DAC
+flashadc.txt Flash ADC
+deltasigma.txt Delta-Sigma ADC
+hfadc.txt Half-Flash (Subranging) ADC
+saradc.txt Successive-Approximation ADC
+dual-slope-adc.txt Dual-Slope ADC
 digsine.txt Digital Sine Wave
 qam-256.txt QAM-256 Modulator/Demodulator
+rs485.txt RS-485 vs. Single Wire
 -
 +Power Converters
 conv-boost.txt Boost Converter
 conv-buck.txt Buck Converter
+conv-buck-feedback.txt Buck Converter with Feedback
 conv-buckboost.txt Buck-Boost Converter
 conv-cuk.txt Ćuk Converter
 conv-sepic.txt SEPIC Converter
+conv-flyback.txt Flyback Converter with Feedback
+inverter-sine.txt Sine-Wave Inverter
 -
 +Phase-Locked Loops
-xorphasedet.txt XOR Phase Detector
 pll.txt Type I PLL
+xorphasedet.txt XOR Phase Detector
 phasecomp.txt Phase Comparator (Type II)
 phasecompint.txt Phase Comparator Internals
 pll2.txt Type II PLL
 pll2a.txt Type II PLL (fast)
 freqdouble.txt Frequency Doubler
+fm-mod.txt FM Modulator
+fm-mod-pll.txt FM Modulator with Drift Correction
+fm-demod.txt FM Demodulator
+tone-decoder.txt Two-Tone Decoder
+-
++Audio
+adsr.txt Envelope Generator (ADSR)
+moog-ladder.txt Moog Ladder Filter
+moog-envelope.txt Moog Ladder Filter with Envelope
+fuzz.txt Diode-Clipping Fuzz
+compressor.txt Compressor
+baxandall.txt Baxandall Tone Control
+bbd.txt Bucket Brigade Delay
 -
 +Transmission Lines
 tl.txt Simple TL
@@ -365,7 +410,17 @@ tlmatch1.txt Impedance Matching (L-Section)
 tlmatch2.txt Impedance Matching (Shunt Stub)
 tlfreq.txt Stub Frequency Response
 tllopass.txt Low-Pass Filter
+wilkinson.txt Wilkinson Divider
 tllight.txt Light Switch
+-
++Controlled Sources
+cs-opamprail.txt VCVS Op-Amp With Rails
+cs-multiplier.txt VCVS Multiplier
+cs-integrator.txt CVS Integrator
+-
++Subcircuits
+fullrect-sc.txt Full Rectifier
+adder4-sc.txt Full Adder (nested)
 -
 +Misc Devices
 +JFETs
@@ -398,6 +453,7 @@ triodeamp.txt Amplifier
 +Silicon-Controlled Rectifiers
 scr.txt SCR
 scractrig.txt AC Trigger
+scr-crowbar.txt Crowbar Overvoltage Protection
 -
 +Current Conveyor
 cc2.txt CCII+
@@ -420,7 +476,7 @@ spark-marx.txt Marx Generator
 ota-vca.txt OTA Voltage Controlled Amplifier (VCA)
 ota-vcf-single.txt OTA Single Stage VCF (low pass)
 ota-ringmod.txt OTA Ring Modulator
-ota-gain.txt LM137000 Gain Oddity
+ota-gain.txt LM13700 Gain Oddity
 -
 +Light Bulb
 lightbulb.txt Light Bulb
@@ -430,10 +486,15 @@ wienbridge.txt Wien Bridge Oscillator
 varactor.txt Varactor
 varactorvco.txt VCO
 -
++Motors
+h-bridge.txt H-Bridge Motor Driver
+3motor.txt 3-Phase Motor
+star-delta.txt Star-Delta Motor Starter
+-
 ledarray.txt LED Array
 triacdimmer.txt DIAC/TRIAC Dimmer
 ujtosc.txt Unijunction Oscillator
-3motor.txt 3-Phase Motor
 latchingrelay.txt Latching Relay
+thermostat.txt Thermostat
 -
 blank.txt Blank Circuit

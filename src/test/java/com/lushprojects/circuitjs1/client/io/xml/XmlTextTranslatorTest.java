@@ -154,6 +154,16 @@ class XmlTextTranslatorTest {
                 line + "o 0 32 0 x6c1012 5 0.1 0 1 6 0 1 3 1 0 1 0.5 0 0.5 0");
         becomes(r + "<o en=\"0\" sp=\"32\" f=\"0\" p=\"0\"><p v=\"8\" sc=\"2\"/><p v=\"0\" sc=\"2\"/></o>", line + "o 0 32 0 x41000 2 0.1 0 1 0",
                 "~ scope: a trace of a value that is not available");
+        // the traces of the axes of a 2-D plot come first; other scopes keep their order
+        String plots = "<p v=\"0\" sc=\"2\"/><p v=\"3\" sc=\"0.5\"/><p v=\"7\" sc=\"4\"/></o>";
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"xc0\" p=\"0\" xy2x=\"2\" xy2y=\"0\" xy2br=\"1\">" + plots, line + "o 0 32 7 x410c0 4 2 0 3 0 4 0 0 0 0 0 3",
+                "~ scope: the brightness and colour of the 2-D plot are ignored");
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"xc0\" p=\"0\" xy2x=\"1\" xy2y=\"9\">" + plots, line + "o 0 32 0 x410c0 2 0.5 0 3 0 0 0 3 0 0 7 4");
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"xc0\" p=\"0\" xy2x=\"1\" xy2y=\"0\">" + plots, line + "o 0 32 3 x410c0 0.5 2 0 3 0 0 0 0 0 0 7 4");
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"xc0\" p=\"0\" xy2x=\"1\" xy2y=\"1\">" + plots, line + "o 0 32 3 x410c0 0.5 0.5 0 4 0 0 0 3 0 0 0 0 0 7 4");
+        // without the trace of an axis the rest goes over time
+        becomes(r + "<o en=\"0\" sp=\"32\" f=\"xc0\" p=\"0\" xy2x=\"0\" xy2y=\"1\"><p v=\"0\" sc=\"2\"/><p v=\"8\" sc=\"0.5\"/></o>",
+                line + "o 0 32 0 x41003 2 0.1 0 1 0", "~ scope: a trace of a value that is not available");
         // an element with a scope whose trace is gone does not shift the others
         becomes("<Scope x=\"0 0 64 64\" f=\"0\"><o en=\"1\" sp=\"8\" f=\"0\" p=\"0\"><p v=\"0\" sc=\"1\"/></o></Scope><ROM x=\"0 0 1 1\"/>" + r
                 + "<h t=\"1\" i1=\"2\" i2=\"2\"/>", line + "h 1 0 0", "- scope of an element that is left out", "- ROM is not available");

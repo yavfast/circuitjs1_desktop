@@ -596,7 +596,7 @@
 "LED Flasher"="LED intermitente"
 "LED array"="matriz de LEDs"
 "LED"="LED"
-"LM137000 Gain Oddity"="LM137000 Gain Oddity"
+"LM13700 Gain Oddity"="LM13700 Gain Oddity"
 "LRC Circuit"="Circuito RLCf
 "Label"="Etiqueta"
 "Label"="Etiqueta"

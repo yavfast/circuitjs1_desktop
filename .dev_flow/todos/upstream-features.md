@@ -42,6 +42,18 @@
   - Some examples need buses or elements that are not here: take the ones that load without warnings.
   - The recorded curves come from another solver build: agree on a tolerance before treating a difference as a defect.
 - **Return trigger:** after TD_20261224_093025_import-xml.
+- **Status note:** done on 2026-12-25 in [task_20261225_074600_examples-and-curves](../tasks/task_20261225_074600_examples-and-curves.md): 53 examples and 41 recorded circuits. Left: 34 examples, each with the elements it needs (list in the task file); add them with those elements.
+
+### TD_20261225_081500_upstream-example-updates — Examples that upstream has changed
+
+- **Idea:** 38 examples of both programs were changed upstream; take over the changes that make them better.
+- **Source:** `2cc39cb5` relays with realistic models (9 circuits), `b2bf3175` audio filters without aliasing (6), `b96f6306` Zener curve without kiloamperes, `a8533190` OTA and UJT speeds and scopes, `55b2a7ed` triode amplifier, `77237451` delta-sigma · `origin/dev-ts`, `ts/public/circuits`
+- **Scope / suggested phase:** Standard, size S — implement
+- **Relevant docs:** [SP_MEN_02_05](../../docs/menus-actions.sp.md#SP_MEN_02_05)
+- **For pickup:**
+  - Some live scenarios use these circuits by name: run them after a change.
+  - Logarithmic sliders of seven examples wait for TD_20261224_093025_slider-options.
+- **Return trigger:** developer picks it, or the next planning.
 
 ### TD_20261224_093025_device-models — MOSFET and BJT models
 

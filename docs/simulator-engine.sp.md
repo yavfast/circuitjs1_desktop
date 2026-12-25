@@ -3,7 +3,7 @@
 > **Code:** SP_SIM
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_SIM](./simulator-engine.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_MDS](./math-dsp.sp.md), [SP_SHM](./shared-models.sp.md)
@@ -279,6 +279,9 @@ decrements by 1 after 30 calm frames.
 | Diode full-wave rectifier | load, run 100 ms | no stops, waveform rectified |
 | Singular matrix (floating node) | unconnected R, run | stabilizers engage, not stopped |
 | Reset after convergence stop | load bad ckt, stop, resetAction | setSimRunning(true) succeeds |
+| Same curves as Falstad's program | live scenario `falstad_curves`: 41 circuits of its regression tests, which hold 75 kinds of elements, run from a reset | each recorded value within 1 % of the curve's span of the window's highest value here, or of a neighbour window's |
+
+Known differences from its recordings, not in that scenario: a P-channel MOSFET counts drain and source the other way; a JFET has a gate-drain junction as well as a gate-source one, so its gate leakage is double; an edge may fall one step later; chaotic circuits part with time.
 
 ### 05_04. Edge Cases  {#SP_SIM_05_04}
 
@@ -296,4 +299,5 @@ decrements by 1 after 30 calm frames.
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-05 | §02_02: `analyseNodes` (node allocation without the stamp), linear `findUnconnectedNodes` (PL_AGA backlog "importCircuit scales"). |
 | 2026-10-05 | PL_SLV delivered: §01_01 Matrix fields replaced by `linearSystem` (SP_SLV), §02_02 stamp order and errors, §02_03 Newton pseudocode, §02_05 reset and §05_02 invariant name the solver operations. |
+| 2026-12-25 | §05_03: curves recorded by Falstad's program (task_20261225_074600_examples-and-curves) |
 | 2026-12-24 | §02_02 errors: a ring of wires is no warning; wiring faults name the element (task_20261224_194100_validation-messages) |
