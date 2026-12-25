@@ -131,6 +131,7 @@ false level on its wires, for a step or for good.
   | RelayCoilElm | average current, time since the last transition; only when the first is not zero |
   | TimerElm | output (1/0), suppressed trigger (1/0); only when one of them is 1 |
   | SparkGapElm, DiacElm, SCRElm | 1; only while the element conducts (TriacElm has its state among the parameters) |
+  | SCRElm, TriacElm, second model | control state of the switch, when it is not zero; with a junction capacitance also the voltage across it ([SP_EDS_02_05](./elements-diodes-semis.sp.md#SP_EDS_02_05)) |
   | DCMotorElm | angle, coil current, speed |
   | ThreePhaseMotorElm | angle, speed, the five coil currents |
   | MotorProtectionSwitchElm | heat of the three poles |

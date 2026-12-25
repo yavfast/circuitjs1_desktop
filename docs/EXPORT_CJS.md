@@ -1487,8 +1487,8 @@ Agent API ([agent-api.sp.md §02_05](./agent-api.sp.md#SP_AGA_02_05)) показ
 | `TransistorNPN/PNP` | `ib`, `ic`, `ie` | Струми бази, колектора, емітера |
 | `NMOSFET/PMOSFET` | `ids` | Струм стоку |
 | `NJFET/PJFET` | `gateCurrentGS`, `gateCurrentGD` | Струми затвору |
-| `SCR` | `lastvac`, `lastvag`, `aresistance` | Стан тиристора |
-| `Triac` | `on`, `aresistance` | Стан симістора |
+| `SCR` | `lastvac`, `lastvag`, `aresistance`; друга модель: `switch_state`, `junction_voltage` замість `aresistance` | Стан тиристора |
+| `Triac` | `on`, `aresistance`; друга модель: `switch_state`, `junction_voltage` замість `aresistance` | Стан симістора |
 | `Diac` | `on` | Чи проводить диністор |
 | `Triode` | `currentp`, `currentg`, `currentc` | Струми аноду, сітки, катоду |
 | `VaractorDiode` | `capvoltdiff`, `capacitance`, `capCurrent` | Стан варикапа |

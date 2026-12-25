@@ -195,8 +195,12 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
     private final BarStep barStep = new BarStep();
 
     void executeSlider() {
-        renderer().needsAnalysis();
         EditInfo ei = elm.getEditInfo(editItem);
+        if (ei == null) {
+            // the element has this value with another of its options only
+            return;
+        }
+        renderer().needsAnalysis();
         double before = ei.value;
         ei.value = getSliderValue();
         ei.fromSlider = true;

@@ -27,14 +27,23 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 // 1,3 = variable resistor
 // 3,0 = back-to-back diodes
 // 2,1 = resistor
+//
+// The original model turns on and off once a time step and can go on doing so forever when neither
+// is consistent. The second model (FLAG_V2) uses a ThyristorSwitch for the variable resistor, which
+// can settle part way on, and has gate junctions and one more internal node:
+// 2,4 = gate series resistance
+// 4,1 = back-to-back diodes
+// 0,4 = junction capacitance
 // MT1 and MT2 are nodes 1 and 0 (instead of 0 and 1) so that MT1 will be at the bottom when drawn bottom-to-top
 
 import com.lushprojects.circuitjs1.client.Diode;
 import com.lushprojects.circuitjs1.client.Font;
 import com.lushprojects.circuitjs1.client.Graphics;
+import com.lushprojects.circuitjs1.client.JunctionCapacitor;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Polygon;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
+import com.lushprojects.circuitjs1.client.ThyristorSwitch;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
 public class TriacElm extends CircuitElm {
@@ -42,14 +51,29 @@ public class TriacElm extends CircuitElm {
     final int mt2node = 0;
     final int gnode = 2;
     final int mtinode = 3;
+    final int gjnode = 4;
+    final int FLAG_V2 = 2;
+    // the text line has the junction capacitance
+    final int FLAG_CAPACITANCE = 4;
 
-    Diode diode03, diode30;
+    Diode diode03, diode30, gateDiode41, gateDiode14;
     boolean state;
+    private final ThyristorSwitch v2switch = new ThyristorSwitch(simulator());
+    private final JunctionCapacitor junction = new JunctionCapacitor(simulator());
 
     public TriacElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
         setDefaults();
         setup();
+    }
+
+    @Override
+    int getDefaultFlags() {
+        return FLAG_V2;
+    }
+
+    private boolean isV2() {
+        return (flags & FLAG_V2) != 0;
     }
 
     public TriacElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
@@ -61,6 +85,16 @@ public class TriacElm extends CircuitElm {
         cresistance = Double.parseDouble(st.nextToken());
         state = keepsState = parseBool(st.nextToken());
         setup();
+        if ((f & FLAG_CAPACITANCE) != 0 && st.hasMoreTokens())
+            junction.setCapacitance(parseDouble(st.nextToken(), 0));
+        if (isV2()) {
+            double[] saved = readSavedState(st, 1);
+            v2switch.setState(saved != null ? saved[0] : 0);
+            saved = readSavedState(st, 1);
+            if (saved != null)
+                junction.setVoltage(saved[0]);
+            state = v2switch.isOn();
+        }
     }
 
     void setDefaults() {
@@ -74,6 +108,24 @@ public class TriacElm extends CircuitElm {
         diode03.setupForDefaultModel();
         diode30 = new Diode(simulator());
         diode30.setupForDefaultModel();
+        gateDiode41 = new Diode(simulator());
+        gateDiode41.setupForDefaultModel();
+        gateDiode14 = new Diode(simulator());
+        gateDiode14.setupForDefaultModel();
+    }
+
+    /** Another model in the running circuit: what conducts goes on conducting. */
+    private void setV2(boolean v2) {
+        if (v2 == isV2())
+            return;
+        if (v2) {
+            v2switch.setState(state ? ThyristorSwitch.X_MAX : 0);
+            junction.reset();
+        } else {
+            state = keepsState = v2switch.isOn();
+        }
+        flags = v2 ? (flags | FLAG_V2) : (flags & ~FLAG_V2);
+        allocNodes();
     }
 
     public boolean nonLinear() {
@@ -84,6 +136,10 @@ public class TriacElm extends CircuitElm {
         super.reset();
         diode03.reset();
         diode30.reset();
+        gateDiode41.reset();
+        gateDiode14.reset();
+        v2switch.setState(0);
+        junction.reset();
         i1 = i2 = ig = 0;
         state = keepsState = false;
         curcount_1 = curcount_2 = curcount_g = 0;
@@ -93,9 +149,19 @@ public class TriacElm extends CircuitElm {
         return 206;
     }
 
+    @Override
+    protected int getDumpFlags() {
+        int f = super.getDumpFlags();
+        return junction.getCapacitance() > 0 ? f | FLAG_CAPACITANCE : f & ~FLAG_CAPACITANCE;
+    }
+
     public String dump() {
+        flags = getDumpFlags();
         // "true"/"false" as in the original format (Boolean.parseBoolean readers); parseBool also takes 1/0
-        return dumpValues(super.dump(), triggerI, holdingI, cresistance, String.valueOf(state));
+        String line = dumpValues(super.dump(), triggerI, holdingI, cresistance, String.valueOf(state));
+        if (junction.getCapacitance() > 0)
+            line = dumpValues(line, junction.getCapacitance());
+        return isV2() ? SCRElm.dumpSwitchState(line, v2switch, junction) : line;
     }
 
     /**
@@ -257,7 +323,7 @@ public class TriacElm extends CircuitElm {
     }
 
     public int getInternalNodeCount() {
-        return 1;
+        return isV2() ? 2 : 1;
     }
 
     double aresistance;
@@ -270,14 +336,43 @@ public class TriacElm extends CircuitElm {
         simulator().stampResistor(getNode(gnode), getNode(mt1node), cresistance);
         diode03.stamp(getNode(mt2node), getNode(mtinode));
         diode30.stamp(getNode(mtinode), getNode(mt2node));
+        if (isV2()) {
+            simulator().stampResistor(getNode(gnode), getNode(gjnode), SCRElm.GATE_SERIES_RESISTANCE);
+            gateDiode41.stamp(getNode(gjnode), getNode(mt1node));
+            gateDiode14.stamp(getNode(mt1node), getNode(gjnode));
+            junction.stamp(getNode(mt2node), getNode(gjnode));
+        }
     }
 
     @Override
     public void stepFinished() {
         keepsState = false;
+        if (isV2()) {
+            v2switch.stepFinished();
+            junction.stepFinished(getJunctionVoltage());
+            state = v2switch.isOn();
+        }
+    }
+
+    @Override
+    public void stepFailed() {
+        if (isV2()) {
+            v2switch.startIteration();
+            aresistance = v2switch.getResistance();
+            calculateCurrent();
+        }
+    }
+
+    private double getJunctionVoltage() {
+        return getNodeVoltage(mt2node) - getNodeVoltage(gjnode);
     }
 
     public void startIteration() {
+        if (isV2()) {
+            v2switch.startIteration();
+            aresistance = v2switch.getResistance();
+            return;
+        }
         if (!keepsState) {
             if (Math.abs(i2) < holdingI)
                 state = false;
@@ -290,6 +385,20 @@ public class TriacElm extends CircuitElm {
     public void doStep() {
         diode03.doStep(getNodeVoltage(mt2node) - getNodeVoltage(mtinode));
         diode30.doStep(getNodeVoltage(mtinode) - getNodeVoltage(mt2node));
+        if (isV2()) {
+            double vd = getNodeVoltage(mt2node) - getNodeVoltage(mtinode);
+            double vgd = getNodeVoltage(gjnode) - getNodeVoltage(mt1node);
+            gateDiode41.doStep(vgd);
+            gateDiode14.doStep(-vgd);
+            junction.doStep(getNode(mt2node), getNode(gjnode), getJunctionVoltage());
+            // gate current of either direction triggers it, and so does the current of the junction
+            // capacitance
+            double icap = junction.getCurrent();
+            v2switch.doStep(Math.abs(ig + icap) / triggerI + Math.abs(i2 - icap) / holdingI,
+                    diode03.isSettled(vd) && diode30.isSettled(-vd)
+                            && gateDiode41.isSettled(vgd) && gateDiode14.isSettled(-vgd));
+            aresistance = v2switch.getResistance();
+        }
         simulator().stampResistor(getNode(mtinode), getNode(mt1node), aresistance);
     }
 
@@ -310,6 +419,11 @@ public class TriacElm extends CircuitElm {
         else
             i2 = (getNodeVoltage(mtinode) - getNodeVoltage(mt1node)) / aresistance;
         ig = -(getNodeVoltage(mt1node) - getNodeVoltage(gnode)) / cresistance;
+        if (isV2()) {
+            ig += (getNodeVoltage(gnode) - getNodeVoltage(gjnode)) / SCRElm.GATE_SERIES_RESISTANCE;
+            junction.calculateCurrent(getJunctionVoltage());
+            i2 += junction.getCurrent();
+        }
         i1 = -i2 - ig;
     }
 
@@ -325,6 +439,10 @@ public class TriacElm extends CircuitElm {
             return new EditInfo("Holding Current (A)", holdingI, 0, 0);
         if (n == 2)
             return new EditInfo("Gate-MT1 Resistance (ohms)", cresistance, 0, 0);
+        if (n == 3)
+            return EditInfo.createCheckbox("V2 Model", isV2());
+        if (n == 4 && isV2())
+            return new EditInfo("Junction Capacitance (F)", junction.getCapacitance(), 0, 0);
         return null;
     }
 
@@ -335,6 +453,12 @@ public class TriacElm extends CircuitElm {
             holdingI = ei.value;
         if (n == 2 && ei.value > 0)
             cresistance = ei.value;
+        if (n == 3) {
+            setV2(ei.checkbox.getState());
+            ei.newDialog = true;
+        }
+        if (n == 4)
+            junction.setCapacitance(ei.value);
     }
 
     public boolean canViewInScope() {
@@ -354,6 +478,10 @@ public class TriacElm extends CircuitElm {
         super.setCircuitDocument(circuitDocument);
         diode03.setSimulator(circuitDocument.simulator);
         diode30.setSimulator(circuitDocument.simulator);
+        gateDiode41.setSimulator(circuitDocument.simulator);
+        gateDiode14.setSimulator(circuitDocument.simulator);
+        v2switch.setSimulator(circuitDocument.simulator);
+        junction.setSimulator(circuitDocument.simulator);
     }
 
     // with the end on the axis the side of the gate is not in the end, and a flip would keep it
@@ -379,6 +507,12 @@ public class TriacElm extends CircuitElm {
     }
 
     @Override
+    public void applyJsonFlags(int jsonFlags) {
+        setV2((jsonFlags & FLAG_V2) != 0);
+        super.applyJsonFlags(jsonFlags);
+    }
+
+    @Override
     public String getJsonTypeName() {
         return "Triac";
     }
@@ -389,6 +523,9 @@ public class TriacElm extends CircuitElm {
         props.put("trigger_current", getJsonUnitText(triggerI, "A"));
         props.put("holding_current", getJsonUnitText(holdingI, "A"));
         props.put("gate_resistance", getJsonUnitText(cresistance, "Ohm"));
+        props.put("v2_model", isV2());
+        if (isV2() || junction.getCapacitance() > 0)
+            props.put("junction_capacitance", getJsonUnitText(junction.getCapacitance(), "F"));
         return props;
     }
 
@@ -405,6 +542,8 @@ public class TriacElm extends CircuitElm {
         v = getJsonDouble(properties, "gate_resistance", cresistance);
         if (v > 0)
             cresistance = v;
+        setV2(getJsonBoolean(properties, "v2_model", isV2()));
+        junction.setCapacitance(getJsonDouble(properties, "junction_capacitance", junction.getCapacitance()));
     }
 
     @Override
@@ -426,7 +565,9 @@ public class TriacElm extends CircuitElm {
         }
         // Export TRIAC state
         state.put("on", this.state);
-        if (Double.isFinite(aresistance)) {
+        if (isV2()) {
+            SCRElm.putSwitchState(state, v2switch, junction);
+        } else if (Double.isFinite(aresistance)) {
             state.put("aresistance", aresistance);
         }
         return state;
@@ -437,7 +578,13 @@ public class TriacElm extends CircuitElm {
         super.applyJsonState(stateMap);
         if (stateMap != null) {
             this.state = keepsState = getJsonBoolean(stateMap, "on", false);
-            aresistance = getJsonDouble(stateMap, "aresistance", this.state ? .01 : 10e5);
+            if (isV2()) {
+                v2switch.setState(getJsonDouble(stateMap, "switch_state",
+                        this.state ? ThyristorSwitch.X_MAX : 0));
+                junction.setVoltage(getJsonDouble(stateMap, "junction_voltage", Double.NaN));
+            } else {
+                aresistance = getJsonDouble(stateMap, "aresistance", this.state ? .01 : 10e5);
+            }
         }
     }
 }

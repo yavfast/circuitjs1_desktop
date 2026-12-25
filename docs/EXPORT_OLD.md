@@ -229,22 +229,26 @@ s <x> <y> <x2> <y2> <flags> <position> <momentary>
 
 ### Triac (TriacElm)
 ```
-206 <x> <y> <x2> <y2> <flags> <triggerCurrent> <holdingCurrent> <cresistance> <state>
+206 <x> <y> <x2> <y2> <flags> <triggerCurrent> <holdingCurrent> <cresistance> <state> [<junctionCapacitance>] [<switchState> [<junctionVoltage>]]
 ```
+- `flags`: 2 = second model, 4 = the junction capacitance is written
 - `triggerCurrent`: Trigger current
 - `holdingCurrent`: Holding current
 - `cresistance`: Resistance
 - `state`: true/false
+- `switchState`, `junctionVoltage`: second model only, state of the simulation ([SP_EDS_02_05](./elements-diodes-semis.sp.md#SP_EDS_02_05))
 
 ### SCR (Silicon Controlled Rectifier) (SCRElm)
 ```
-177 <x> <y> <x2> <y2> <flags> <V_ac> <V_ag> <triggerCurrent> <holdingCurrent> <gateResistance>
+177 <x> <y> <x2> <y2> <flags> <V_ac> <V_ag> <triggerCurrent> <holdingCurrent> <gateResistance> [<junctionCapacitance>] [<state> [<junctionVoltage>]]
 ```
+- `flags`: 1 = the gate follows the drawn line, 2 = second model, 4 = the junction capacitance is written
 - `V_ac`: Anode-Cathode voltage
 - `V_ag`: Anode-Gate voltage
 - `triggerCurrent`: Trigger current
 - `holdingCurrent`: Holding current
 - `gateResistance`: Gate resistance
+- `state`: original model: 1 while it conducts; second model: its control state ([SP_EDS_02_05](./elements-diodes-semis.sp.md#SP_EDS_02_05))
 
 ### Relay (RelayElm)
 ```

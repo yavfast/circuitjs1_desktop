@@ -211,8 +211,8 @@ final class XmlElementTable {
         add("f", "MosfetElm", "f", "");
         add("j", "JfetElm", "j", "");
         add("dar", "DarlingtonElm", "400", "");
-        add("SCR", "SCRElm", "177", "#0 #0 tr=0.01 ho=0.0082 gr=50").warn("cj", "0", "junction capacitance");
-        add("Triac", "TriacElm", "206", "ti=0.01 hi=0.0082 cr=50 st=false").warn("cj", "0", "junction capacitance");
+        add("SCR", "SCRElm", "177", "#0 #0 tr=0.01 ho=0.0082 gr=50 cj=0 sx=0 vd=NaN").set(4);
+        add("Triac", "TriacElm", "206", "ti=0.01 hi=0.0082 cr=50 st=false cj=0 sx=0 vd=NaN").set(4);
         add("Diac", "DiacElm", "203", "ron=500 roff=1e8 bd=30 hc=0.01");
         add("Triode", "TriodeElm", "173", "mu=93 kg=680");
         add("Unijunction", "UnijunctionElm", "417", "");

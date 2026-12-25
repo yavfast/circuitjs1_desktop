@@ -302,13 +302,13 @@ This document provides a comprehensive list of all available circuit elements in
 ### Thyristors
 - **SCR**
   - **Class:** `SCRElm`
-  - **Description:** Silicon controlled rectifier
+  - **Description:** Silicon controlled rectifier. New ones have the second model, which settles with a load on the cathode; saved ones keep theirs (checkbox V2 Model)
 - **DIAC**
   - **Class:** `DiacElm`
   - **Description:** Bidirectional trigger diode
 - **TRIAC**
   - **Class:** `TriacElm`
-  - **Description:** Bidirectional thyristor
+  - **Description:** Bidirectional thyristor, with the same two models as the SCR
 
 ### Vacuum Tubes
 - **Triode**

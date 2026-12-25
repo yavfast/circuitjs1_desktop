@@ -224,6 +224,11 @@ public class Diode {
         }
     }
 
+    /** True when the last {@link #doStep} took this voltage as it is, or close to it. */
+    public boolean isSettled(double voltdiff) {
+        return Math.abs(voltdiff - lastvoltdiff) < .01;
+    }
+
     public double calculateCurrent(double voltdiff) {
         if (voltdiff >= 0 || zvoltage == 0)
             return leakage * (Math.exp(clamp(voltdiff * vdcoef, -700, 700)) - 1);

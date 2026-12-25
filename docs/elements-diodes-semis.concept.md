@@ -97,7 +97,13 @@ a low on-value (0.01–500 Ω) and 1e6–1e8 Ω off. SCR: inequality
 `−icmult·ic + ia·iamult > 1` recomputed in `doStep` (stateless).
 Triac: explicit `boolean state`, persisted in dump; updated in
 `startIteration` via gate/holding current thresholds. Diac: voltage-
-triggered state, NOT persisted (issue — see plan backlog).
+triggered state, saved while it conducts.
+
+A switch between two values has no solution in a circuit where neither fits.
+The second model of the SCR and the triac, the default of new elements,
+therefore lets the resistance follow a control state smoothly
+(`ThyristorSwitch`, [SP_EDS_02_05](./elements-diodes-semis.sp.md#SP_EDS_02_05));
+circuits saved with the original one keep it.
 
 **Composite semis (Unijunction, Optocoupler):** Extend `CompositeElm`;
 build themselves from a hard-coded sub-netlist string via
@@ -142,3 +148,4 @@ Every element implements `nonLinear()`, `stamp()`, `doStep()`,
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-25 | §3.1: the second model of the SCR and the triac |

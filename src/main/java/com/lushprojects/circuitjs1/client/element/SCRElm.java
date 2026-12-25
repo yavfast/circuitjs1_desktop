@@ -27,13 +27,23 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 // 0, 3 = variable resistor
 // 3, 1 = diode
 // 2, 1 = 50 ohm resistor
+//
+// The original model switches the variable resistor between two values in every iteration. That
+// does not converge when neither is consistent (a load on the cathode: turning on takes away the
+// gate current). The second model (FLAG_V2) has a gate junction and one more internal node:
+// 2, 4 = gate series resistance
+// 4, 1 = diode
+// 0, 4 = junction capacitance
+// Its resistor is a ThyristorSwitch, which can settle part way on.
 
 import com.lushprojects.circuitjs1.client.Diode;
 import com.lushprojects.circuitjs1.client.Font;
 import com.lushprojects.circuitjs1.client.Graphics;
+import com.lushprojects.circuitjs1.client.JunctionCapacitor;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Polygon;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
+import com.lushprojects.circuitjs1.client.ThyristorSwitch;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
 public class SCRElm extends CircuitElm {
@@ -41,16 +51,31 @@ public class SCRElm extends CircuitElm {
     final int cnode = 1;
     final int gnode = 2;
     final int inode = 3;
+    final int gjnode = 4;
     final int FLAG_GATE_FIX = 1;
+    final int FLAG_V2 = 2;
+    // the text line has the junction capacitance
+    final int FLAG_CAPACITANCE = 4;
     private static final double ON_RESISTANCE = .0105;
-    Diode diode;
+    static final double GATE_SERIES_RESISTANCE = 5;
+    Diode diode, gateDiode;
+    private final ThyristorSwitch v2switch = new ThyristorSwitch(simulator());
+    private final JunctionCapacitor junction = new JunctionCapacitor(simulator());
     int dir;
 
     public SCRElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
         setDefaults();
-        flags |= FLAG_GATE_FIX;
         setup();
+    }
+
+    @Override
+    int getDefaultFlags() {
+        return FLAG_GATE_FIX | FLAG_V2;
+    }
+
+    private boolean isV2() {
+        return (flags & FLAG_V2) != 0;
     }
 
     public SCRElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
@@ -66,11 +91,20 @@ public class SCRElm extends CircuitElm {
             triggerI = parseDouble(st.nextToken());
             holdingI = parseDouble(st.nextToken());
             gresistance = parseDouble(st.nextToken());
+            if ((f & FLAG_CAPACITANCE) != 0)
+                junction.setCapacitance(parseDouble(st.nextToken()));
         } catch (Exception e) {
         }
         setup();
         double[] saved = readSavedState(st, 1);
-        setConducting(saved != null && saved[0] != 0);
+        if (!isV2()) {
+            setConducting(saved != null && saved[0] != 0);
+        } else if (saved != null) {
+            v2switch.setState(saved[0]);
+            saved = readSavedState(st, 1);
+            if (saved != null)
+                junction.setVoltage(saved[0]);
+        }
     }
 
     void setDefaults() {
@@ -82,7 +116,24 @@ public class SCRElm extends CircuitElm {
     void setup() {
         diode = new Diode(simulator());
         diode.setupForDefaultModel();
+        gateDiode = new Diode(simulator());
+        gateDiode.setupForDefaultModel();
         aresistance = 1; // to avoid divide by zero
+    }
+
+    /** Another model in the running circuit: what conducts goes on conducting. */
+    private void setV2(boolean v2) {
+        if (v2 == isV2())
+            return;
+        if (v2) {
+            v2switch.setState(isConducting() ? ThyristorSwitch.X_MAX : 0);
+            junction.reset();
+        } else {
+            aresistance = 1;
+            setConducting(v2switch.isOn());
+        }
+        flags = v2 ? (flags | FLAG_V2) : (flags & ~FLAG_V2);
+        allocNodes();
     }
 
     public boolean nonLinear() {
@@ -92,6 +143,9 @@ public class SCRElm extends CircuitElm {
     public void reset() {
         super.reset();
         diode.reset();
+        gateDiode.reset();
+        v2switch.setState(0);
+        junction.reset();
         ia = ic = ig = 0;
         aresistance = 1;
         keepsState = false;
@@ -102,10 +156,31 @@ public class SCRElm extends CircuitElm {
         return 177;
     }
 
+    @Override
+    protected int getDumpFlags() {
+        int f = super.getDumpFlags();
+        return junction.getCapacitance() > 0 ? f | FLAG_CAPACITANCE : f & ~FLAG_CAPACITANCE;
+    }
+
     public String dump() {
+        flags = getDumpFlags();
         String line = dumpValues(super.dump(), (getNodeVoltage(anode) - getNodeVoltage(cnode)),
                 (getNodeVoltage(anode) - getNodeVoltage(gnode)), triggerI, holdingI, gresistance);
+        if (junction.getCapacitance() > 0)
+            line = dumpValues(line, junction.getCapacitance());
+        if (isV2())
+            return dumpSwitchState(line, v2switch, junction);
         return isConducting() ? dumpValues(line, 1) : line;
+    }
+
+    /**
+     * [SP_ELC_02_06] Adds what the second model of an SCR or a triac keeps between steps: the state
+     * of its switch and, with a junction capacitance, the voltage across it.
+     */
+    static String dumpSwitchState(String line, ThyristorSwitch v2switch, JunctionCapacitor junction) {
+        if (junction.getCapacitance() > 0 && !Double.isNaN(junction.getVoltage()))
+            return dumpValues(line, v2switch.getState(), junction.getVoltage());
+        return v2switch.getState() > 0 ? dumpValues(line, v2switch.getState()) : line;
     }
 
     /**
@@ -127,6 +202,14 @@ public class SCRElm extends CircuitElm {
     @Override
     public void stepFinished() {
         keepsState = false;
+        if (isV2()) {
+            v2switch.stepFinished();
+            junction.stepFinished(getJunctionVoltage());
+        }
+    }
+
+    private double getJunctionVoltage() {
+        return getNodeVoltage(anode) - getNodeVoltage(gjnode);
     }
 
     // that of the last finished step; the latch reads the currents, which are computed with it
@@ -134,11 +217,16 @@ public class SCRElm extends CircuitElm {
 
     @Override
     public void startIteration() {
+        if (isV2()) {
+            v2switch.startIteration();
+            aresistance = v2switch.getResistance();
+        }
         startResistance = aresistance;
     }
 
     @Override
     public void stepFailed() {
+        v2switch.startIteration();
         aresistance = startResistance;
         calculateCurrent();
     }
@@ -267,6 +355,12 @@ public class SCRElm extends CircuitElm {
         drawPosts(g);
     }
 
+    /** [SP_SCP_02_06] The voltage from anode to cathode with {@link #getCurrent()}. */
+    @Override
+    public boolean canViewInScope() {
+        return true;
+    }
+
     /** The current of the anode. */
     public double getCurrent() {
         return ia;
@@ -293,7 +387,7 @@ public class SCRElm extends CircuitElm {
     }
 
     public int getInternalNodeCount() {
-        return 1;
+        return isV2() ? 2 : 1;
     }
 
     public double getPower() {
@@ -310,9 +404,32 @@ public class SCRElm extends CircuitElm {
         simulator().stampNonLinear(getNode(inode));
         simulator().stampResistor(getNode(gnode), getNode(cnode), gresistance);
         diode.stamp(getNode(inode), getNode(cnode));
+        if (isV2()) {
+            simulator().stampResistor(getNode(gnode), getNode(gjnode), GATE_SERIES_RESISTANCE);
+            gateDiode.stamp(getNode(gjnode), getNode(cnode));
+            junction.stamp(getNode(anode), getNode(gjnode));
+        }
+    }
+
+    private void doStepV2() {
+        double vd = getNodeVoltage(inode) - getNodeVoltage(cnode);
+        double vgd = getNodeVoltage(gjnode) - getNodeVoltage(cnode);
+        diode.doStep(vd);
+        gateDiode.doStep(vgd);
+        junction.doStep(getNode(anode), getNode(gjnode), getJunctionVoltage());
+        // the current of the junction capacitance triggers it as the gate current does
+        double icap = junction.getCurrent();
+        v2switch.doStep((ig + icap) / triggerI + (ia - icap) / holdingI,
+                diode.isSettled(vd) && gateDiode.isSettled(vgd));
+        aresistance = v2switch.getResistance();
+        simulator().stampResistor(getNode(anode), getNode(inode), aresistance);
     }
 
     public void doStep() {
+        if (isV2()) {
+            doStepV2();
+            return;
+        }
         double vac = getNodeVoltage(anode) - getNodeVoltage(cnode); // typically negative
         double vag = getNodeVoltage(anode) - getNodeVoltage(gnode); // typically positive
         if (Math.abs(vac - lastvac) > .01 ||
@@ -368,6 +485,11 @@ public class SCRElm extends CircuitElm {
         }
         ig = (getNodeVoltage(gnode) - getNodeVoltage(cnode)) / gr;
         ia = (getNodeVoltage(anode) - getNodeVoltage(inode)) / ar;
+        if (isV2()) {
+            ig += (getNodeVoltage(gnode) - getNodeVoltage(gjnode)) / GATE_SERIES_RESISTANCE;
+            junction.calculateCurrent(getJunctionVoltage());
+            ia += junction.getCurrent();
+        }
         ic = -ig - ia;
     }
 
@@ -378,6 +500,10 @@ public class SCRElm extends CircuitElm {
             return new EditInfo("Holding Current (A)", holdingI, 0, 0);
         if (n == 2)
             return new EditInfo("Gate Resistance (ohms)", gresistance, 0, 0);
+        if (n == 3)
+            return EditInfo.createCheckbox("V2 Model", isV2());
+        if (n == 4 && isV2())
+            return new EditInfo("Junction Capacitance (F)", junction.getCapacitance(), 0, 0);
         return null;
     }
 
@@ -388,6 +514,12 @@ public class SCRElm extends CircuitElm {
             holdingI = ei.value;
         if (n == 2 && ei.value > 0)
             gresistance = ei.value;
+        if (n == 3) {
+            setV2(ei.checkbox.getState());
+            ei.newDialog = true;
+        }
+        if (n == 4)
+            junction.setCapacitance(ei.value);
     }
 
     // if point1 and point2 are in line, then we don't know which way the gate
@@ -417,6 +549,15 @@ public class SCRElm extends CircuitElm {
     public void setCircuitDocument(com.lushprojects.circuitjs1.client.CircuitDocument circuitDocument) {
         super.setCircuitDocument(circuitDocument);
         diode.setSimulator(circuitDocument.simulator);
+        gateDiode.setSimulator(circuitDocument.simulator);
+        v2switch.setSimulator(circuitDocument.simulator);
+        junction.setSimulator(circuitDocument.simulator);
+    }
+
+    @Override
+    public void applyJsonFlags(int jsonFlags) {
+        setV2((jsonFlags & FLAG_V2) != 0);
+        super.applyJsonFlags(jsonFlags);
     }
 
     @Override
@@ -430,6 +571,9 @@ public class SCRElm extends CircuitElm {
         props.put("trigger_current", getJsonUnitText(triggerI, "A"));
         props.put("holding_current", getJsonUnitText(holdingI, "A"));
         props.put("gate_resistance", getJsonUnitText(gresistance, "Ohm"));
+        props.put("v2_model", isV2());
+        if (isV2() || junction.getCapacitance() > 0)
+            props.put("junction_capacitance", getJsonUnitText(junction.getCapacitance(), "F"));
         return props;
     }
 
@@ -446,6 +590,8 @@ public class SCRElm extends CircuitElm {
         v = getJsonDouble(properties, "gate_resistance", gresistance);
         if (v > 0)
             gresistance = v;
+        setV2(getJsonBoolean(properties, "v2_model", isV2()));
+        junction.setCapacitance(getJsonDouble(properties, "junction_capacitance", junction.getCapacitance()));
     }
 
     @Override
@@ -472,10 +618,19 @@ public class SCRElm extends CircuitElm {
         if (Double.isFinite(lastvag)) {
             state.put("lastvag", lastvag);
         }
-        if (Double.isFinite(aresistance)) {
+        if (isV2()) {
+            putSwitchState(state, v2switch, junction);
+        } else if (Double.isFinite(aresistance)) {
             state.put("aresistance", aresistance);
         }
         return state;
+    }
+
+    static void putSwitchState(java.util.Map<String, Object> state, ThyristorSwitch v2switch,
+            JunctionCapacitor junction) {
+        state.put("switch_state", v2switch.getState());
+        if (junction.getCapacitance() > 0 && !Double.isNaN(junction.getVoltage()))
+            state.put("junction_voltage", junction.getVoltage());
     }
 
     @Override
@@ -484,8 +639,13 @@ public class SCRElm extends CircuitElm {
         if (state != null) {
             lastvac = getJsonDouble(state, "lastvac", 0);
             lastvag = getJsonDouble(state, "lastvag", 0);
-            aresistance = getJsonDouble(state, "aresistance", 1);
-            setConducting(isConducting());
+            if (isV2()) {
+                v2switch.setState(getJsonDouble(state, "switch_state", 0));
+                junction.setVoltage(getJsonDouble(state, "junction_voltage", Double.NaN));
+            } else {
+                aresistance = getJsonDouble(state, "aresistance", 1);
+                setConducting(isConducting());
+            }
         }
     }
 }

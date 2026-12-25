@@ -848,11 +848,13 @@ d 256 160 320 160 0 default
 
 ### 22.7. SCR (Silicon Controlled Rectifier)
 **Код:** `177`
-**Формат:** `177 <x> <y> <x2> <y2> <flags> <V_ac> <V_ag> <triggerCurrent> <holdingCurrent> <gateResistance>`
+**Формат:** `177 <x> <y> <x2> <y2> <flags> <V_ac> <V_ag> <triggerCurrent> <holdingCurrent> <gateResistance> [<junctionCapacitance>] [<state> [<junctionVoltage>]]`  
+**Прапорці:** `2` — друга модель (V2), `4` — рядок містить ємність переходу.
 
 ### 22.8. Тристор (Triac)
 **Код:** `206`
-**Формат:** `206 <x> <y> <x2> <y2> <flags> <triggerCurrent> <holdingCurrent> <cresistance> <state>`
+**Формат:** `206 <x> <y> <x2> <y2> <flags> <triggerCurrent> <holdingCurrent> <cresistance> <state> [<junctionCapacitance>] [<switchState> [<junctionVoltage>]]`  
+**Прапорці:** `2` — друга модель (V2), `4` — рядок містить ємність переходу.
 
 ### 22.9. DIAC
 **Код:** `203`
