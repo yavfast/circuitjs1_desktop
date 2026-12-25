@@ -20,7 +20,7 @@
 
 | Element | Extends | Inputs (pins) | Outputs (pins) | Internal state | Dump type | File:lines |
 |---|---|---|---|---|---|---|
-| LatchElm | ChipElm | bits × I + Ld | bits × O | lastClock (level of Ld); per-output pins[i].state | 168 | LatchElm.java:27-129 |
+| LatchElm | ChipElm | bits × I + Ld, optional R, S, 1–2 × /IE and /OE | bits × O | lastClock (level of Ld); per-output pins[i].state | 168 | LatchElm.java:27-129 |
 | DFlipFlopElm | ChipElm | D, CLK, optional R/S | Q, /Q | lastClock, justLoaded | 155 | DFlipFlopElm.java:28-202 |
 | JKFlipFlopElm | ChipElm | J, CLK, K, optional R | Q, /Q | lastClock, justLoaded | 156 | JKFlipFlopElm.java:28-189 |
 | TFlipFlopElm | ChipElm | T, CLK, optional R/S | Q, /Q | lastClock | 193 | TFlipFlopElm.java:28-160 |
@@ -30,7 +30,7 @@
 | SeqGenElm | ChipElm | CLK, optional R | Q | int[] data, bitCount, bitPosition, clockstate | 188 | SeqGenElm.java:33-257 |
 | PisoShiftElm | ChipElm | LD, CLK, SER (new-bhvr), bits × D | Q | boolean[] data, dataIndex (circular), lastClock, loadState | 186 | PisoShiftElm.java:29-186 |
 | SipoShiftElm | ChipElm | D, CLK | bits × Q | lastClock; shift reg in pins[i].value | 189 | SipoShiftElm.java:29-138 |
-| MonostableElm | ChipElm | CLK (trigger) | Q, /Q | lastClock (level of the input), triggered, lastRisingEdge (double), delay (double), retriggerable | 194 | MonostableElm.java:29-162 |
+| MonostableElm | ChipElm | CLK (trigger) | Q, /Q | lastClock (level of the input), triggered, lastRisingEdge (double), delay (double), retriggerable, FLAG_INVERT_TRIGGER=2 | 194 | MonostableElm.java:29-162 |
 | TimerElm (555) | ChipElm | DIS, TRIG, THRES, VCC, CTL, RST, optional GND | OUT | out, triggerSuppressed; no lastClock (analog comparator) | 165 | TimerElm.java:28-270 |
 | HalfAdderElm | ChipElm | A, B | S, C | none (combinational) | 195 | HalfAdderElm.java:26-78 |
 | FullAdderElm | ChipElm | bits × A, bits × B, Cin | bits × S, Cout | none (combinational ripple-carry in single timestep) | 196 | FullAdderElm.java:27-125 |
@@ -53,6 +53,18 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
 - Default: edge-triggered. Copy inputs to outputs only when
   `pins[loadPin].value && !lastClock`.
 - `FLAG_NO_EDGE`: transparent latch. Copy as long as Ld is high.
+- Options, all off by default; the bits are the ones of Falstad's program:
+
+  | Flag | Pin | Does |
+  |---|---|---|
+  | 8 | R | all bits 0 while it is high; with flag 128 ("Invert Reset") while it is low |
+  | 16 | S | all bits 1 while it is high; it comes before R, and R before a load |
+  | 32, 64: 1 or 2 pins of each | /IE | a load happens only when every one is low |
+  | | /OE | the outputs are on only when every one is low |
+
+- With /OE pins each bit is a source at an inner node. 1 Ω joins it with its pin while the outputs are on; a pin that is off has 100 MΩ to ground. The bits are kept and can change while the outputs are off, and it is the bits that a file saves, not the voltages of the pins.
+- A change of these options keeps the bits.
+- Pins in the text line and in subcircuits: I…, O…, Ld, R, S, /IE…, /OE….
 
 ### 02_03. Counter variants  {#SP_ELS_02_03}
 
@@ -161,7 +173,7 @@ Async R sets Q=0; async S sets Q=1. Q̄ = !Q maintained.
 
 | State | Event | Next |
 |-------|-------|------|
-| idle | rising edge | triggered, start timer |
+| idle | rising edge (with "Invert Trigger", flag 2, a falling one; a circle at the input) | triggered, start timer |
 | triggered (retriggerable) | rising edge | restart timer |
 | triggered (non-retriggerable) | rising edge | ignore |
 | triggered | `t > lastRisingEdge + delay` | idle |
@@ -190,6 +202,7 @@ Async R sets Q=0; async S sets Q=1. Q̄ = !Q maintained.
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §02_02 set, reset and enable pins of a latch; a monostable started by a falling edge (task_20261226_001836_logic-options) |
 | 2026-12-25 | §02_05, §02_06 position of the sequence generator and the pulse of a monostable in the text line (task_20261225_120500_unsaved-state) |
 | 2026-12-24 | Latches, shift registers and monostables take no false edge after a load; the guard lasts until the circuit has settled; the PISO register is in the JSON state |
 | 2026-12-24 | Chips read their inputs and run `execute()` once per time step, not on every Newton iteration; Reset ends the load guard |

@@ -233,6 +233,8 @@ public class CircuitElmCreator {
                 return new PowerMeterElm(doc, x1, y1, x2, y2, f, st);
             case 438:
                 return new BatteryElm(doc, x1, y1, x2, y2, f, st);
+            case 439:
+                return new XnorGateElm(doc, x1, y1, x2, y2, f, st);
             case 421:
                 return new Counter2Elm(doc, x1, y1, x2, y2, f, st);
             case 422:
@@ -307,7 +309,7 @@ public class CircuitElmCreator {
             case 400: case 401: case 402: case 403: case 404: case 405: case 406: case 407: case 408: case 409:
             case 410: case 411: case 412: case 413: case 414: case 415: case 416: case 417: case 418: case 419:
             case 420: case 421: case 422: case 423: case 424: case 425: case 426: case 427: case 428: case 429:
-            case 430: case 431: case 432: case 437: case 438:
+            case 430: case 431: case 432: case 437: case 438: case 439:
                 return true;
             default:
                 return false;
@@ -367,7 +369,7 @@ public class CircuitElmCreator {
             "TimeDelayRelayElm", "DCMotorElm", "LDRElm", "ThermistorNTCElm", "UnijunctionElm", "ExtVoltageElm",
             "DecimalDisplayElm", "WattmeterElm", "PowerMeterElm", "Counter2Elm", "DelayBufferElm", "DataInputElm",
             "MotorProtectionSwitchElm", "DPDTSwitchElm", "CrossSwitchElm", "ControlledVoltageElm",
-            "ControlledCurrentElm", "BatteryElm"
+            "ControlledCurrentElm", "BatteryElm", "XnorGateElm"
     };
 
     /**
@@ -529,6 +531,8 @@ public class CircuitElmCreator {
                 return new OrGateElm(doc, x1, y1);
             case "XorGateElm":
                 return new XorGateElm(doc, x1, y1);
+            case "XnorGateElm":
+                return new XnorGateElm(doc, x1, y1);
             case "DFlipFlopElm":
                 return new DFlipFlopElm(doc, x1, y1);
             case "JKFlipFlopElm":

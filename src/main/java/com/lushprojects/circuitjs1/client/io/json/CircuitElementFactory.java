@@ -327,8 +327,7 @@ public class CircuitElementFactory {
         register("ORGate", OrGateElm::new);      // legacy: "OrGate"
         register("NORGate", NorGateElm::new);    // legacy: "NorGate"
         register("XORGate", XorGateElm::new);    // legacy: "XorGate"
-        // No "XNORGate": there is no XNOR element (XorGateElm never inverts), and mapping the
-        // name to XorGateElm imported an XNOR as a plain XOR. An unknown type is reported instead.
+        register("XNORGate", XnorGateElm::new);
         // MOSFETs: NMosfet/PMosfet inherit MosfetElm.getJsonTypeName() => NMOS/PMOS.
         register("NMOS", NMosfetElm::new);       // legacy: "MosfetN" / "NMosfet"
         register("PMOS", PMosfetElm::new);       // legacy: "MosfetP" / "PMosfet"

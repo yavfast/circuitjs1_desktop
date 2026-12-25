@@ -781,6 +781,21 @@ public final class XmlTextTranslator {
                     out.add(number(node, "ir", "0"));
                 }
                 break;
+            case "And": case "Nand": case "Or": case "Nor": case "Xor": case "Xnor":
+                used.add("pd");
+                if (!isNeutral(node.attribute("pd"), "0")) {
+                    out.add(number(node, "pd", "0"));
+                }
+                break;
+            case "SevenSegDecoder": {
+                used.add("sgt");
+                int kind = Integer.parseInt(intValue(node, "sgt", "0"));
+                if (kind < 0 || kind > 2) {
+                    throw new Unsupported("SevenSegDecoder with sgt=" + kind + " is not available");
+                }
+                out.flags |= kind == 0 ? 0 : kind == 1 ? 1 << 5 : 1 << 6;
+                break;
+            }
             case "Battery":
                 used.add("soc");
                 out.add(number(node, "soc", number(node, "isoc", "1")));

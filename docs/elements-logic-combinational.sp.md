@@ -20,13 +20,14 @@
 
 | Element | Extends | Posts (in→out) | V-src | Int.nodes | Dump-type | Parameters | File:lines |
 |---|---|---|---|---|---|---|---|
-| GateElm (abstract) | CircuitElm | N+1 (N in, 1 out) | 1 | 0 | — | inputCount, highVoltage, FLAG_SMALL=1, FLAG_SCHMITT=2, FLAG_INVERT_INPUTS=4 | GateElm.java:32-386 |
+| GateElm (abstract) | CircuitElm | N+1 (N in, 1 out) | 1 | 0 | — | inputCount, highVoltage, FLAG_SMALL=1, FLAG_SCHMITT=2, FLAG_INVERT_INPUTS=4, FLAG_DEMORGAN=8, propagationDelay (s) | GateElm.java:32-386 |
 | AndGateElm | GateElm | N+1 | 1 | 0 | 150 | inherited | AndGateElm.java:28-128 |
 | NandGateElm | AndGateElm | N+1 | 1 | 0 | 151 | inherited, isInverting=true | NandGateElm.java:26-54 |
 | OrGateElm | GateElm | N+1 | 1 | 0 | 152 | inherited | OrGateElm.java:28-152 |
 | NorGateElm | OrGateElm | N+1 | 1 | 0 | 153 | inherited, isInverting=true | NorGateElm.java:26-54 |
 | XorGateElm | OrGateElm | N+1 | 1 | 0 | 154 | inherited; hides FLAG_INVERT_INPUTS row | XorGateElm.java:27-72 |
-| InverterElm | CircuitElm | 2 (in, out) | 1 | 0 | `'I'` (73) | slewRate (V/ns), highVoltage | InverterElm.java:31-207 |
+| XnorGateElm | XorGateElm | N+1 | 1 | 0 | 439 | inherited, isInverting=true | XnorGateElm.java |
+| InverterElm | CircuitElm | 2 (in, out) | 1 | 0 | `'I'` (73) | slewRate (V/ns), highVoltage, FLAG_DEMORGAN=8 | InverterElm.java:31-207 |
 | InvertingSchmittElm | CircuitElm | 2 (in, out) | 1 | 0 | 183 | slewRate, lowerTrigger, upperTrigger, logicOnLevel, logicOffLevel | InvertingSchmittElm.java:33-247 |
 | TriStateElm | CircuitElm | 3 (in, out, enable) | 1 | 1 | 180 | r_on, r_off, r_off_ground, highVoltage; FLAG_FLIP, FLAG_FLIP_X, FLAG_FLIP_Y | TriStateElm.java:32-293 |
 | DelayBufferElm | CircuitElm | 2 (in, out) | 1 | 0 | 422 | delay (s), threshold (V), highVoltage | DelayBufferElm.java:32-203 |
@@ -46,11 +47,12 @@ Invariants:
 | `abstract boolean calcFunction()` | yes | AND/OR/XOR fold of `getInput(i)` |
 | `abstract String getGateName()` | yes | info-panel label |
 | `boolean isInverting()` | no (default false) | NAND/NOR bubble |
-| `String getGateText()` | no | European-style text ("&", "≥1", "=1") |
-| `void drawGatePolygon(g)` | no | custom body shape |
-| `int getLeadAdjustment(int)` | no | OR-style staggered leads |
+| `boolean isAndFunction()` | yes | body of an AND or of an OR gate, and its IEC text ("&", "≥1") |
+| `boolean hasDeMorganSymbol()` | no (default true) | XOR and XNOR have no second symbol |
+| `String getGateText()` | no | IEC text of another gate ("=1") |
 
-Dump format: `super.dump() + inputCount + lastOutputVoltage + highVoltage`.
+Dump format: `super.dump() + inputCount + lastOutputVoltage + highVoltage`, then with a delay
+[`propagationDelay` [the time left until the output changes]] ([§02_08](#SP_ELC_02_08)).
 `setupVolts()` re-seeds input voltages on load so `lastOutput` remains
 stable.
 
@@ -65,6 +67,7 @@ stable.
 | XOR | `f=false; f ^= getInput(i)` | XorGateElm.java:45-51 |
 | NAND | AND, then `isInverting` negates | inherited |
 | NOR | OR, then `!f` | inherited |
+| XNOR | XOR, then `!f`: high for an even number of high inputs | inherited |
 
 `inputCount` editable 1–8; change calls `allocNodes(); setupVolts();
 setPoints()`. Pins laid vertically with even-count zero-skip.
@@ -121,6 +124,7 @@ false level on its wires, for a step or for good.
   |---|---|
   | InverterElm | output voltage |
   | SchmittElm, InvertingSchmittElm | output voltage, state (1/0) |
+  | AND, OR, … gates with a delay | time until the output changes; only when a change is on its way |
   | DelayBufferElm | output voltage, time until the output follows the input (-1: it has) |
   | MultiplexerElm, DeMultiplexerElm, HalfAdderElm, FullAdderElm, SevenSegDecoderElm, ADCElm | one string with a digit (1/0) per output, in pin order |
   | CustomLogicElm with tri-state outputs | after the output voltages one string, 1 = this output is off |
@@ -183,6 +187,28 @@ false level on its wires, for a step or for good.
   stand in every file, link and undo step; without them the line settles again
   within a few delays. The JSON state has them up to 1000 steps.
 
+### 02_07. De Morgan symbols  {#SP_ELC_02_07}
+
+A gate has two symbols of the same function: `¬(a·b) = ¬a + ¬b`. `FLAG_DEMORGAN` ("De Morgan Symbol", JSON `de_morgan_symbol`) draws the other one:
+
+- the body and the IEC text of AND and OR change places;
+- each input and the output have a circle when they had none, and none when they had one. "Invert Inputs" counts as circles that are there, so an AND gate with inverted inputs becomes an OR body with one circle at the output;
+- the inverter has its circle at the input;
+- XOR and XNOR have no such symbol: the option is not offered and the flag has no effect.
+
+Function, pins and size stay. Circles at the inputs touch the back of the body, also the curved one of an OR or an XOR (for an XOR only a file sets "Invert Inputs").
+
+### 02_08. Delay of a gate  {#SP_ELC_02_08}
+
+`propagationDelay` ("Propagation Delay (s)", JSON `propagation_delay`); 0, the default, is a gate as before: it answers within the step, or in the next one of a linear circuit.
+
+- The inputs are read at the end of a step (`stepFinished`). When they ask for another output, the change is set to the time of that moment plus the delay. The output changes in the step that ends nearest to it, at the earliest in the next one.
+- An input that goes back before that takes the change with it: a pulse shorter than the delay leaves no trace.
+- During a step the output is a source with a known value, so a loop of gates with delays settles in every step and oscillates with a period that follows from the delays. The guard against gates that toggle in every step (`oscillationCount`) belongs to gates without a delay only.
+- A new delay counts at once: a change on its way waits no longer than it.
+- The search for the operating point ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)) knows no delay.
+- A change that is on its way is saved: in the text line, in the JSON state as `remaining`.
+
 ## 03. Validation Rules  {#SP_ELC_03}
 
 - `GateElm.setEditValue` enforces `inputCount >= 1`; `highVoltage ∈ [1,10]`.
@@ -219,6 +245,8 @@ TriStateElm:
 | AndGateElm | inputs (1,1,0) | out=0 |
 | NandGateElm | inputs (1,1) | out=0 (inverted) |
 | XorGateElm | (1,0,1) | out=0 |
+| XnorGateElm | (0,0), (1,1); (1,0) | out=1; out=0 |
+| three NAND gates in a ring, delay 100 ns | one edge on its way | each level lasts 300 ns |
 | InverterElm | V(in) rising | output falls, slew-limited |
 | InvertingSchmittElm | V(in) crossing thresholds | hysteretic switch |
 | TriStateElm | enable=low | output Hi-Z (via r_off + pulldown) |
@@ -229,5 +257,6 @@ TriStateElm:
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | XNOR gate; §02_07 De Morgan symbols, §02_08 delay of a gate (task_20261226_001836_logic-options) |
 | 2026-04-19 | Initial version |
 | 2026-12-25 | §02_06 outputs and state at the end of the text line (task_20261225_120500_unsaved-state) |

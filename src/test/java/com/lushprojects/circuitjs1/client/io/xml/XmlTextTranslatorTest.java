@@ -82,6 +82,16 @@ class XmlTextTranslatorTest {
                 "437 96 96 192 96 0 48 1\n420 0 0 96 0 0 32 0");
     }
 
+    @Test
+    void logicOptions() {
+        becomes("<Xnor x=\"0 0 96 0\" f=\"1\"/><And x=\"0 0 96 0\" f=\"8\" pd=\"1e-8\" in=\"3\"/><Or x=\"0 0 96 0\" f=\"0\" pd=\"0\"/>",
+                "439 0 0 96 0 1 2 0 5\n150 0 0 96 0 8 3 0 5 1e-8\n152 0 0 96 0 0 2 0 5");
+        becomes("<Latch x=\"0 0 64 0\" f=\"250\" bi=\"2\"/><Monostable x=\"0 0 64 0\" f=\"2\"/>",
+                "168 0 0 64 0 250 2 0 0\n194 0 0 64 0 2 false 0.01");
+        becomes("<dmux x=\"0 0 64 0\" f=\"16\"/><SevenSegDecoder x=\"0 0 64 0\" f=\"2\" sgt=\"1\"/><SevenSegDecoder x=\"0 0 64 0\" f=\"0\" sgt=\"2\"/>",
+                "185 0 0 64 0 16 2\n197 0 0 64 0 34\n197 0 0 64 0 64");
+    }
+
     /** The lines after the options and the messages of what is left out or ignored. */
     private static void becomes(String body, String lines, String... problems) {
         XmlTextTranslator.Result r = translate(body, false);
@@ -110,10 +120,9 @@ class XmlTextTranslatorTest {
         becomes("<ctr x=\"0 0 64 0\" f=\"1\" bi=\"2\" hv=\"3.3\" in=\"true\" mo=\"0\" v3=\"3.3\"/>", "164 0 0 64 0 8193 2 3.3 0 3.3 true 0");
         becomes("<SRAM x=\"0 0 64 0\" f=\"0\" ab=\"4\" db=\"4\">0: 1 2\n8: 7</SRAM>", "413 0 0 64 0 0 4 4 0 1 2 -1 8 7 -1 -2");
         becomes("<SRAM x=\"0 0 64 0\" f=\"4\" ab=\"4\" db=\"8\">a: ff</SRAM>", "413 0 0 64 0 4 4 8 10 255 -1 -2");
-        becomes("<Latch x=\"0 0 64 0\" f=\"10\" bi=\"4\"/>", "", "- Latch with reset input is not available");
+        becomes("<PisoShift x=\"0 0 64 0\" f=\"8\" bi=\"8\"/>", "", "- PisoShift with parallel outputs is not available");
         becomes("<ctr2 x=\"0 0 64 0\" f=\"0\" bi=\"4\" bo=\"2\"/>", "", "- Counter2 with a bus is not available");
-        becomes("<Monostable x=\"0 0 64 0\" f=\"2\" rt=\"true\" dl=\"0.1\"/>", "194 0 0 64 0 2 true 0.1",
-                "~ Monostable: the inverted trigger input is ignored");
+        becomes("<Monostable x=\"0 0 64 0\" f=\"2\" rt=\"true\" dl=\"0.1\"/>", "194 0 0 64 0 2 true 0.1");
     }
 
     @Test

@@ -27,14 +27,26 @@ import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Polygon;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.util.Locale;
 
 public abstract class GateElm extends CircuitElm {
     final int FLAG_SMALL = 1 << 0;
     final int FLAG_SCHMITT = 1 << 1;
     final int FLAG_INVERT_INPUTS = 1 << 2;
+    /** [SP_ELC_02_07] The other of the two symbols of the same function. */
+    final int FLAG_DEMORGAN = 1 << 3;
     int inputCount = 2;
     boolean lastOutput;
     double highVoltage;
+    /** [SP_ELC_02_08] The time from a new input to the new output; 0: at once. */
+    double propagationDelay;
+    /** When the output will change, or -1: it is what the inputs ask for. */
+    private double changeTime = -1;
+    /** From a load to the first step: the time the output had left before its change, else -1. */
+    private double loadedRemaining = -1;
+    // those of the last finished step, for a step given up
+    private boolean startOutput;
+    private double startChangeTime = -1;
     public static double lastHighVoltage = 5;
     static boolean lastSchmitt = false;
 
@@ -70,6 +82,13 @@ public abstract class GateElm extends CircuitElm {
         setupVolts();
         // so that a dump before the first step writes the loaded output again
         setNodeVoltageDirect(inputCount, lastOutputVoltage);
+        double[] delay = readSavedState(st, 1);
+        if (delay != null) {
+            propagationDelay = Math.max(0, delay[0]);
+            double[] remaining = readSavedState(st, 1);
+            if (remaining != null)
+                loadedRemaining = remaining[0];
+        }
     }
 
     boolean isInverting() {
@@ -88,7 +107,12 @@ public abstract class GateElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), inputCount, getNodeVoltage(inputCount), highVoltage);
+        String line = dumpValues(super.dump(), inputCount, getNodeVoltage(inputCount), highVoltage);
+        if (propagationDelay <= 0)
+            return line;
+        line = dumpValues(line, propagationDelay);
+        double remaining = getRemaining();
+        return remaining < 0 ? line : dumpValues(line, remaining);
     }
 
     Point inPosts[], inGates[];
@@ -108,31 +132,107 @@ public abstract class GateElm extends CircuitElm {
         ww = gwidth2; // was 24
         if (ww > dn / 2)
             ww = (int) (dn / 2);
-        if (isInverting() && ww + 8 > dn / 2)
+        if (hasOutputCircle() && ww + 8 > dn / 2)
             ww = (int) (dn / 2 - 8);
         calcLeads(ww * 2);
         Point lead1 = geom.getLead1();
         Point lead2 = geom.getLead2();
         inPosts = new Point[inputCount];
         inGates = new Point[inputCount];
+        hs2 = gwidth * (inputCount / 2 + 1);
         int i0 = -inputCount / 2;
-        if (hasFlag(FLAG_INVERT_INPUTS))
+        if (hasFlag(FLAG_INVERT_INPUTS) != isDeMorgan())
             icircles = new Point[inputCount];
         else
             icircles = null;
         for (i = 0; i != inputCount; i++, i0++) {
             if (i0 == 0 && (inputCount & 1) == 0)
                 i0++;
-            double adj = getLeadAdjustment(i);
+            double back = getBackPosition(hs * i0);
             inPosts[i] = interpPoint(point1, point2, 0, hs * i0);
-            inGates[i] = interpPoint(lead1, lead2, icircles != null ? -8 / (ww * 2.) + adj : adj, hs * i0);
+            inGates[i] = interpPoint(lead1, lead2, icircles != null ? back - 8 / (ww * 2.) : getLeadAdjustment(i), hs * i0);
             if (icircles != null)
-                icircles[i] = interpPoint(lead1, lead2, -4 / (ww * 2.), hs * i0);
+                icircles[i] = interpPoint(lead1, lead2, back - 4 / (ww * 2.), hs * i0);
         }
-        hs2 = gwidth * (inputCount / 2 + 1);
         setBbox(point1, point2, hs2);
         if (hasSchmittInputs())
             schmittPoly = getSchmittPolygon(gsize, .47f);
+        layoutBody();
+    }
+
+    /** The body is that of an AND gate (flat back, round front), else that of an OR gate. */
+    abstract boolean isAndFunction();
+
+    /** @return whether the gate has a second symbol; XOR and XNOR have none */
+    boolean hasDeMorganSymbol() {
+        return true;
+    }
+
+    /**
+     * [SP_ELC_02_07] Drawn by De Morgan's rule: AND and OR change places, and so do the circles at
+     * every input and at the output. The function of the gate stays.
+     */
+    boolean isDeMorgan() {
+        return hasDeMorganSymbol() && hasFlag(FLAG_DEMORGAN);
+    }
+
+    boolean isDrawnAsAnd() {
+        return isAndFunction() != isDeMorgan();
+    }
+
+    boolean hasOutputCircle() {
+        return isInverting() != isDeMorgan();
+    }
+
+    private Point[] bodyPoints;
+
+    private void layoutBody() {
+        ElmGeometry geom = geom();
+        Point lead1 = geom.getLead1();
+        Point lead2 = geom.getLead2();
+        if (useEuroGates()) {
+            createEuroGatePolygon();
+        } else if (isDrawnAsAnd()) {
+            // 0=topleft, 1 = top of curve, 2 = center, 3=bottom of curve,
+            // 4 = bottom left
+            if (bodyPoints == null || bodyPoints.length != 5)
+                bodyPoints = newPointArray(5);
+            interpPoint2(lead1, lead2, bodyPoints[0], bodyPoints[4], 0, hs2);
+            interpPoint2(lead1, lead2, bodyPoints[1], bodyPoints[3], .5, hs2);
+            interpPoint(lead1, lead2, bodyPoints[2], .5);
+            gatePoly = createPolygon(bodyPoints);
+        } else {
+            // 0 - top left, 1 - start of top curve, 2 - control point for top curve
+            // 3 - right, 4 - control point for bottom curve, 5 - start of bottom curve,
+            // 6 - bottom right, 7 - control point for left curve
+            if (bodyPoints == null || bodyPoints.length != 11)
+                bodyPoints = newPointArray(11);
+            interpPoint2(lead1, lead2, bodyPoints[0], bodyPoints[6], -.05, hs2);
+            interpPoint2(lead1, lead2, bodyPoints[1], bodyPoints[5], .3, hs2);
+            bodyPoints[3] = lead2;
+            interpPoint2(lead1, lead2, bodyPoints[2], bodyPoints[4], .7, hs2 * .81);
+            interpPoint(lead1, lead2, bodyPoints[7], .08); // was .15
+
+            if (this instanceof XorGateElm) {
+                double ww2 = (ww == 0) ? getDn() * 2 : ww * 2;
+                interpPoint2(lead1, lead2, bodyPoints[8], bodyPoints[9], -.05 - 5 / ww2, hs2);
+                interpPoint(lead1, lead2, bodyPoints[10], .08 - 5 / ww2);
+            }
+            gatePoly = createPolygon(bodyPoints);
+        }
+        if (hasOutputCircle()) {
+            double dn = getDn();
+            Point point1 = geom.getPoint1();
+            Point point2 = geom.getPoint2();
+            if (pcircle == null)
+                pcircle = new Point();
+            if (lead2 == null || lead2 == point1 || lead2 == point2) {
+                lead2 = new Point();
+                geom.setLead2(lead2);
+            }
+            interpPoint(point1, point2, pcircle, .5 + (ww + 4) / dn);
+            interpPoint(point1, point2, lead2, .5 + (ww + 8) / dn);
+        }
     }
 
     // Restore state if loading from file or volts is reallocated.
@@ -145,7 +245,23 @@ public abstract class GateElm extends CircuitElm {
         }
     }
 
+    /** @return where the back of the body is at the height `y` from the middle, as a part of its length */
+    private double getBackPosition(double y) {
+        if (useEuroGates() || isDrawnAsAnd())
+            return 0;
+        // the curve of an OR gate, see layoutBody(): the corners at -.05, the middle at .0475
+        return .0475 - .0975 * y * y / (hs2 * hs2);
+    }
+
     double getLeadAdjustment(int ix) {
+        if (useEuroGates() || isDrawnAsAnd())
+            return 0;
+        if (inputCount > 3 && (ix == 0 || ix == inputCount - 1))
+            return -.05;
+        if (inputCount > 7 && (ix == 1 || ix == inputCount - 2))
+            return -.05;
+        if (inputCount >= 12 && (ix == 2 || ix == inputCount - 3))
+            return -.05;
         return 0;
     }
 
@@ -160,15 +276,71 @@ public abstract class GateElm extends CircuitElm {
     }
 
     String getGateText() {
-        return null;
+        return isDrawnAsAnd() ? "&" : "\u22651";
     }
 
     boolean useEuroGates() {
         return displaySettings().euroGates();
     }
 
-    void drawGatePolygon(Graphics g) {
-        drawThickPolygon(g, gatePoly);
+    private void drawGatePolygon(Graphics g) {
+        g.setLineWidth(3.0);
+        g.beginPath();
+        if (isDrawnAsAnd())
+            addAndPath(g);
+        else
+            addOrPath(g);
+        g.stroke();
+        g.setLineWidth(1.0);
+    }
+
+    private void addAndPath(Graphics g) {
+        int dx = getDx();
+        int dy = getDy();
+        int sdx = sign(dx);
+        g.moveTo(gatePoly.xpoints[0], gatePoly.ypoints[0]);
+
+        double ang1 = -Math.PI / 2 * sdx;
+        double ang2 = Math.PI / 2 * sdx;
+        boolean ccw = false;
+        double rx = ww;
+        double ry = hs2;
+        if (dx == 0) {
+            ang1 = (dy > 0) ? 0 : Math.PI;
+            ang2 = (dy > 0) ? Math.PI : 0;
+            rx = hs2;
+            ry = ww;
+        }
+        g.ellipse(gatePoly.xpoints[2], gatePoly.ypoints[2], rx, ry, 0, ang1, ang2, ccw);
+        g.lineTo(gatePoly.xpoints[4], gatePoly.ypoints[4]);
+        g.closePath();
+    }
+
+    private void addOrPath(Graphics g) {
+        g.moveTo(gatePoly.xpoints[0], gatePoly.ypoints[0]);
+        g.lineTo(gatePoly.xpoints[1], gatePoly.ypoints[1]);
+        g.bezierCurveTo(
+                gatePoly.xpoints[2], gatePoly.ypoints[2],
+                gatePoly.xpoints[2], gatePoly.ypoints[2],
+                gatePoly.xpoints[3], gatePoly.ypoints[3]);
+        g.bezierCurveTo(
+                gatePoly.xpoints[4], gatePoly.ypoints[4],
+                gatePoly.xpoints[4], gatePoly.ypoints[4],
+                gatePoly.xpoints[5], gatePoly.ypoints[5]);
+        g.lineTo(gatePoly.xpoints[6], gatePoly.ypoints[6]);
+        g.bezierCurveTo(
+                gatePoly.xpoints[7], gatePoly.ypoints[7],
+                gatePoly.xpoints[7], gatePoly.ypoints[7],
+                gatePoly.xpoints[0], gatePoly.ypoints[0]);
+        g.closePath();
+
+        if (this instanceof XorGateElm) {
+            g.moveTo(gatePoly.xpoints[8], gatePoly.ypoints[8]);
+            g.bezierCurveTo(
+                    gatePoly.xpoints[10], gatePoly.ypoints[10],
+                    gatePoly.xpoints[10], gatePoly.ypoints[10],
+                    gatePoly.xpoints[9], gatePoly.ypoints[9]);
+        }
     }
 
     /** [SP_AGA_03_13] the IEC gate text above the middle, with euro gates */
@@ -203,10 +375,7 @@ public abstract class GateElm extends CircuitElm {
         if (hasSchmittInputs())
             drawPolygon(g, schmittPoly);
         g.setLineWidth(1);
-        if (linePoints != null)
-            for (i = 0; i != linePoints.length - 1; i++)
-                drawThickLine(g, linePoints[i], linePoints[i + 1]);
-        if (isInverting())
+        if (hasOutputCircle())
             drawThickCircle(g, pcircle.x, pcircle.y, 3);
         if (icircles != null)
             for (i = 0; i != inputCount; i++)
@@ -217,7 +386,7 @@ public abstract class GateElm extends CircuitElm {
     }
 
     Polygon gatePoly, schmittPoly;
-    Point pcircle, linePoints[], icircles[];
+    Point pcircle, icircles[];
 
     @Override
     public Point getDropSize() {
@@ -244,6 +413,8 @@ public abstract class GateElm extends CircuitElm {
         arr[0] = getGateName();
         arr[1] = "Vout = " + getVoltageText(getNodeVoltage(inputCount));
         arr[2] = "Iout = " + getCurrentText(getCurrent());
+        if (propagationDelay > 0)
+            arr[3] = Locale.LS("delay = ") + getUnitText(propagationDelay, "s");
     }
 
     public void stamp() {
@@ -277,14 +448,74 @@ public abstract class GateElm extends CircuitElm {
         oscillationCount = 0;
         lastTime = 0;
         inputStates = null;
+        changeTime = startChangeTime = loadedRemaining = -1;
+    }
+
+    /** @return the output the present inputs ask for */
+    private boolean calcOutput() {
+        return calcFunction() != isInverting();
+    }
+
+    /** @return the time until the output changes, -1 when no change is on its way */
+    private double getRemaining() {
+        if (loadedRemaining >= 0)
+            return loadedRemaining;
+        return changeTime < 0 ? -1 : Math.max(0, changeTime - simulator().t);
+    }
+
+    /**
+     * [SP_ELC_02_08] With a delay the output is that of a source with a known value during a step: it
+     * changes in the step that ends nearest to the time of the change, at the earliest in the step
+     * after that of the input.
+     */
+    @Override
+    public void startIteration() {
+        if (loadedRemaining >= 0) {
+            changeTime = simulator().t + loadedRemaining;
+            loadedRemaining = -1;
+        }
+        startOutput = lastOutput;
+        startChangeTime = changeTime;
+        if (propagationDelay <= 0 || changeTime < 0 || isDcAnalysis())
+            return;
+        CircuitSimulator simulator = simulator();
+        if (simulator.t + simulator.timeStep * 1.5 > changeTime) {
+            lastOutput = !lastOutput;
+            changeTime = -1;
+        }
+    }
+
+    @Override
+    public void stepFailed() {
+        if (propagationDelay > 0) {
+            lastOutput = startOutput;
+            changeTime = startChangeTime;
+        }
+    }
+
+    /** An input that goes back before the delay is over leaves no trace: the output does not change. */
+    @Override
+    public void stepFinished() {
+        if (propagationDelay <= 0 || isDcAnalysis()) {
+            changeTime = -1;
+            return;
+        }
+        if (calcOutput() == lastOutput)
+            changeTime = -1;
+        else if (changeTime < 0)
+            changeTime = simulator().t + propagationDelay;
     }
 
     public void doStep() {
-        boolean f = calcFunction();
-        if (isInverting())
-            f = !f;
-
         CircuitSimulator simulator = simulator();
+        if (propagationDelay > 0) {
+            if (isDcAnalysis())
+                lastOutput = calcOutput();
+            simulator.updateVoltageSource(0, getNode(inputCount), voltSource, lastOutput ? highVoltage : 0);
+            return;
+        }
+
+        boolean f = calcOutput();
         if (lastTime != simulator.t) {
             // detect oscillation (using same strategy as Atanua)
             if (lastOutput == !f) {
@@ -315,6 +546,10 @@ public abstract class GateElm extends CircuitElm {
             return EditInfo.createCheckbox("Schmitt Inputs", hasSchmittInputs());
         if (n == 3)
             return EditInfo.createCheckbox("Invert Inputs", hasFlag(FLAG_INVERT_INPUTS));
+        if (n == 4)
+            return new EditInfo("Propagation Delay (s)", propagationDelay, 0, 0);
+        if (n == 5 && hasDeMorganSymbol())
+            return EditInfo.createCheckbox("De Morgan Symbol", isDeMorgan());
         return null;
     }
 
@@ -339,6 +574,21 @@ public abstract class GateElm extends CircuitElm {
             flags = ei.changeFlag(flags, FLAG_INVERT_INPUTS);
             setPoints();
         }
+        if (n == 4 && ei.value >= 0)
+            setPropagationDelay(ei.value);
+        if (n == 5) {
+            flags = ei.changeFlag(flags, FLAG_DEMORGAN);
+            setPoints();
+        }
+    }
+
+    /** A change on its way waits no longer than the new delay. */
+    private void setPropagationDelay(double delay) {
+        propagationDelay = delay;
+        double latest = simulator().t + delay;
+        changeTime = Math.min(changeTime, latest);
+        startChangeTime = Math.min(startChangeTime, latest);
+        loadedRemaining = Math.min(loadedRemaining, delay);
     }
 
     // there is no current path through the gate inputs, but there
@@ -380,6 +630,12 @@ public abstract class GateElm extends CircuitElm {
         if (hasFlag(FLAG_INVERT_INPUTS)) {
             props.put("invert_inputs", true);
         }
+        if (propagationDelay > 0) {
+            props.put("propagation_delay", getJsonUnitText(propagationDelay, "s"));
+        }
+        if (isDeMorgan()) {
+            props.put("de_morgan_symbol", true);
+        }
         return props;
     }
 
@@ -389,6 +645,9 @@ public abstract class GateElm extends CircuitElm {
         java.util.Map<String, Object> props = super.getJsonConditionalProperties();
         props.put("schmitt", false);
         props.put("invert_inputs", false);
+        props.put("propagation_delay", getJsonUnitText(0, "s"));
+        if (hasDeMorganSymbol())
+            props.put("de_morgan_symbol", false);
         return props;
     }
 
@@ -417,8 +676,27 @@ public abstract class GateElm extends CircuitElm {
         // Schmitt / inverted inputs flags (a present false clears the bit)
         applyJsonFlagProperty(props, "schmitt", FLAG_SCHMITT);
         applyJsonFlagProperty(props, "invert_inputs", FLAG_INVERT_INPUTS);
+        applyJsonFlagProperty(props, "de_morgan_symbol", FLAG_DEMORGAN);
+        propagationDelay = Math.max(0, getJsonDouble(props, "propagation_delay", propagationDelay));
         
         allocNodes();
         setupVolts();
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> state = super.getJsonState();
+        if (propagationDelay > 0)
+            state.put("remaining", getRemaining());
+        return state;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> state) {
+        super.applyJsonState(state);
+        if (propagationDelay > 0) {
+            lastOutput = getNodeVoltage(inputCount) > highVoltage * .5;
+            loadedRemaining = getJsonDouble(state, "remaining", -1);
+        }
     }
 }

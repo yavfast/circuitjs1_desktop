@@ -521,6 +521,7 @@ public class MenuManager extends BaseCirSimDelegate {
         gateMenuBar.addItem(getClassCheckItem("Add AND Gate", "AndGateElm"));
         gateMenuBar.addItem(getClassCheckItem("Add OR Gate", "OrGateElm"));
         gateMenuBar.addItem(getClassCheckItem("Add XOR Gate", "XorGateElm"));
+        gateMenuBar.addItem(getClassCheckItem("Add XNOR Gate", "XnorGateElm"));
         mainMenuBar.addItem(
                 SafeHtmlUtils.fromTrustedString(
                         CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Logic Gates, Input and Output")),

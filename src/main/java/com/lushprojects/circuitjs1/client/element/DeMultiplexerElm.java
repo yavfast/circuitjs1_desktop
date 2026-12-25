@@ -27,6 +27,9 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
 public class DeMultiplexerElm extends ChipElm {
+    /** The outputs that are not selected are high, as in a 74139. */
+    private static final int FLAG_IDLE_HIGH = 1 << 4;
+
     int selectBitCount;
     int outputCount;
     int qPin;
@@ -96,13 +99,15 @@ public class DeMultiplexerElm extends ChipElm {
             if (pins[i + outputCount].value)
                 val |= 1 << i;
         for (i = 0; i != outputCount; i++)
-            pins[i].value = false;
+            pins[i].value = hasFlag(FLAG_IDLE_HIGH);
         pins[val].value = pins[qPin].value;
     }
 
     public EditInfo getChipEditInfo(int n) {
         if (n == 0)
             return new EditInfo("# of Select Bits", selectBitCount).setDimensionless();
+        if (n == 1)
+            return EditInfo.createCheckbox("Keep Inactive Outputs High (74139)", hasFlag(FLAG_IDLE_HIGH));
         return null;
     }
 
@@ -112,6 +117,8 @@ public class DeMultiplexerElm extends ChipElm {
             setupPins();
             setPoints();
         }
+        if (n == 1)
+            flags = ei.changeFlag(flags, FLAG_IDLE_HIGH);
     }
 
     int getDumpType() {
@@ -125,12 +132,23 @@ public class DeMultiplexerElm extends ChipElm {
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("select_bits", selectBitCount);
+        if (hasFlag(FLAG_IDLE_HIGH))
+            props.put("inactive_outputs_high", true);
+        return props;
+    }
+
+    // [SP_AGA_03_03] keys getJsonProperties() writes only when they differ from these defaults
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("inactive_outputs_high", false);
         return props;
     }
 
     @Override
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
+        applyJsonFlagProperty(properties, "inactive_outputs_high", FLAG_IDLE_HIGH);
         int b = getJsonInt(properties, "select_bits", selectBitCount);
         if (b >= 1 && b <= 6) {
             selectBitCount = b;

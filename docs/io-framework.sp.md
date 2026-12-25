@@ -172,7 +172,7 @@ Invariants:
 - Every registered element class exposes a `(CircuitDocument, int x, int y)` constructor. Waveform voltage sources use lambdas that call `VoltageElm.createWithWaveform(doc, x, y, WF_*)`.
 - Multiple aliases may map to the same constructor (historical rename compat).
 - Factory registry is code-driven (manual `register(...)` call in `init()`); adding an element requires editing `io/json/CircuitElementFactory.java`.
-- `XNORGate` is not registered (there is no XNOR element; mapping it to `XorGateElm` imported an XNOR as a plain XOR); such an entry is reported as an unknown type.
+- `XNORGate` is `XnorGateElm` (since 2026-12-26; before there was no such element, and the entry was reported as an unknown type).
 - `createDefault(jsonType, doc, x, y)` creates a default element with its placement constructor (both endpoints at `(x, y)`, no JSON properties), as the editor does before dragging; it is not added to any list; null for an unknown type or a failing constructor.
 
 ### 01_08. Falstad XML document  {#SP_IOF_01_08}

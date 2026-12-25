@@ -27,6 +27,8 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
 public class MonostableElm extends ChipElm {
+    /** A falling edge starts the pulse, not a rising one. */
+    private static final int FLAG_INVERT_TRIGGER = 1 << 1;
 
     //Used to detect rising edge
     private boolean retriggerable = false;
@@ -67,6 +69,7 @@ public class MonostableElm extends ChipElm {
         pins = new Pin[getPostCount()];
         pins[0] = new Pin(0, SIDE_W, "");
         pins[0].clock = true;
+        pins[0].bubble = hasFlag(FLAG_INVERT_TRIGGER);
         pins[1] = new Pin(0, SIDE_E, "Q");
         pins[1].output = true;
         pins[2] = new Pin(1, SIDE_E, "Q");
@@ -103,7 +106,8 @@ public class MonostableElm extends ChipElm {
             return;
         }
         CircuitSimulator simulator = simulator();
-        if (pins[0].value && !lastClock && (retriggerable || !triggered)) {
+        boolean edge = pins[0].value != lastClock && pins[0].value != hasFlag(FLAG_INVERT_TRIGGER);
+        if (edge && (retriggerable || !triggered)) {
             lastRisingEdge = simulator.t;
             pins[1].value = true;
             pins[2].value = false;
@@ -138,6 +142,8 @@ public class MonostableElm extends ChipElm {
             EditInfo ei = new EditInfo("Period (s)", delay, 0.001, 0.1);
             return ei;
         }
+        if (n == 2)
+            return EditInfo.createCheckbox("Invert Trigger", hasFlag(FLAG_INVERT_TRIGGER));
         return super.getChipEditInfo(n);
     }
 
@@ -147,6 +153,11 @@ public class MonostableElm extends ChipElm {
         }
         if (n == 1) {
             delay = ei.value;
+        }
+        if (n == 2) {
+            flags = ei.changeFlag(flags, FLAG_INVERT_TRIGGER);
+            pins[0].bubble = hasFlag(FLAG_INVERT_TRIGGER);
+            setPoints();
         }
         super.setChipEditValue(n, ei);
     }
@@ -161,6 +172,16 @@ public class MonostableElm extends ChipElm {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("delay", getJsonUnitText(delay, "s"));
         props.put("retriggerable", retriggerable);
+        if (hasFlag(FLAG_INVERT_TRIGGER))
+            props.put("invert_trigger", true);
+        return props;
+    }
+
+    // [SP_AGA_03_03] keys getJsonProperties() writes only when they differ from these defaults
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("invert_trigger", false);
         return props;
     }
 
@@ -169,6 +190,8 @@ public class MonostableElm extends ChipElm {
         super.applyJsonProperties(properties);
         delay = getJsonDouble(properties, "delay", delay);
         retriggerable = getJsonBoolean(properties, "retriggerable", retriggerable);
+        applyJsonFlagProperty(properties, "invert_trigger", FLAG_INVERT_TRIGGER);
+        pins[0].bubble = hasFlag(FLAG_INVERT_TRIGGER);
     }
 
     @Override

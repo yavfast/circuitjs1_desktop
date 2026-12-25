@@ -333,10 +333,10 @@ M <x> <y> <x2> <y2> <flags> <threshold>
 
 ### Seven Segment Decoder (SevenSegDecoderElm)
 ```
-197 <x> <y> <x2> <y2> <flags> [bits] [pin voltages...]
+197 <x> <y> <x2> <y2> <flags> [outputs]
 ```
-- `bits`: Number of bits (if needsBits() returns true)
-- `pin voltages...`: Voltage for each pin that has state=true
+- `flags`: 2 blank pin, 4 blank on 1111, 32 for 14 segments, 64 for 16 segments
+- `outputs`: a digit (1/0) per output
 
 ### Half Adder (HalfAdderElm)
 ```
@@ -366,17 +366,21 @@ M <x> <y> <x2> <y2> <flags> <threshold>
 ```
 194 <x> <y> <x2> <y2> <flags> [highVoltage] <retriggerable> <delay>
 ```
+- `flags`: 2 a falling edge starts the pulse
 - `retriggerable`: true/false
 - `delay`: Pulse duration
 - no `bits` and no saved pin voltages (no state pins)
 
 ### AND Gate (AndGateElm)
 ```
-150 <x> <y> <x2> <y2> <flags> <inputCount> <outputVoltage> <highVoltage>
+150 <x> <y> <x2> <y2> <flags> <inputCount> <outputVoltage> <highVoltage> [<delay> [<remaining>]]
 ```
+- `flags`: 1 small, 2 Schmitt inputs, 4 inverted inputs, 8 De Morgan symbol
 - `inputCount`: Number of inputs
 - `outputVoltage`: Current output voltage
 - `highVoltage`: High voltage level
+- `delay`: Propagation delay, written when it is not 0
+- `remaining`: Time until the output changes, written when a change is on its way
 
 ### NAND Gate (NandGateElm)
 ```
@@ -403,6 +407,12 @@ M <x> <y> <x2> <y2> <flags> <threshold>
 154 <x> <y> <x2> <y2> <flags> <inputCount> <outputVoltage> <highVoltage>
 ```
 - See AND Gate for parameter descriptions.
+
+### XNOR Gate (XnorGateElm)
+```
+439 <x> <y> <x2> <y2> <flags> <inputCount> <outputVoltage> <highVoltage>
+```
+- See AND Gate for parameter descriptions. The number is of this program only.
 
 ### D Flip-Flop (DFlipFlopElm)
 ```
@@ -468,6 +478,7 @@ M <x> <y> <x2> <y2> <flags> <threshold>
 ```
 168 <x> <y> <x2> <y2> <flags> [bits] [pin voltages...]
 ```
+- `flags`: 4 transparent, 8 reset pin, 16 set pin, 32 one or 64 two input enable and output enable pins, 128 reset active low
 - `bits`: Number of bits.
 - `pin voltages...`: Voltage for each pin that has state=true.
 
@@ -683,10 +694,11 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Demultiplexer (DeMultiplexerElm)
 ```
-185 <x> <y> <x2> <y2> <flags> [bits] [pin voltages...]
+185 <x> <y> <x2> <y2> <flags> <selectBits> [outputs]
 ```
-- `bits`: Number of bits (if needsBits() returns true)
-- `pin voltages...`: Voltage for each pin that has state=true
+- `flags`: 16 the outputs that are not selected are high
+- `selectBits`: Number of select inputs
+- `outputs`: a digit (1/0) per output
 
 ### Spark Gap (SparkGapElm)
 ```

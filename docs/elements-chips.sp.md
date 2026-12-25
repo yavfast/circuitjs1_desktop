@@ -26,9 +26,9 @@
 |---|---|---|---|---|---|---|
 | `ADCElm` | ChipElm | `bits + 2` (D0..Dn-1, In, V+) | `bits` | pin values | 167 | `bits`, V+ pin reference |
 | `DACElm` | ChipElm | `bits + 2` (D0..Dn-1, O, V+) | 1 | none | 166 | `bits`, V+ pin reference |
-| `DeMultiplexerElm` | ChipElm | `2^selectBitCount + selectBitCount + 1` | `2^selectBitCount` | pin values | 185 | `selectBitCount` (1..6) |
+| `DeMultiplexerElm` | ChipElm | `2^selectBitCount + selectBitCount + 1` | `2^selectBitCount` | pin values | 185 | `selectBitCount` (1..6), `FLAG_IDLE_HIGH=16` |
 | `MultiplexerElm` | ChipElm | `2^sbc + sbc + 1 [+invQ] [+STR]` | 1 or 2 | pin values | 184 | `selectBitCount` (1..6/8 mismatch), `FLAG_INVERTED_OUTPUT=2`, `FLAG_STROBE=4` |
-| `SevenSegDecoderElm` | ChipElm | 11 or 12 (+BI) | 7 | pin values | 197 | `FLAG_ENABLE=2`, `FLAG_BLANK_F=4` |
+| `SevenSegDecoderElm` | ChipElm | segments + 4 (+BI); 7, 14 or 16 segments | one per segment | pin values | 197 | `FLAG_ENABLE=2`, `FLAG_BLANK_F=4`, `FLAG_14_SEGMENTS=32`, `FLAG_16_SEGMENTS=64` |
 | `SevenSegElm` | ChipElm | `segmentCount` (+1 if diodes) | **0** | `Diode[]` | 157 | `baseSegmentCount ∈ {7,14,16}`, `extraSegment ∈ {NONE,DP,COLON}`, `diodeDirection ∈ {-1,0,1}` |
 | `SRAMElm` | ChipElm | `2 + addressBits + dataBits` | `dataBits` | `HashMap<Integer,Integer>`, address, internal nodes | 413 | `addressBits` (2..16), `dataBits` (2..16), contents |
 
@@ -53,7 +53,8 @@ Invariants:
 - Little-endian select decoding: `sel = Σ(pins[outCount + i].value << i)`.
 - Mux: forward `pins[sel].value` to Q; strobe blanks output (active-high);
   `/Q` added via second voltage source when `FLAG_INVERTED_OUTPUT` set.
-- DeMux: clear all outputs, route input to `pins[sel]`.
+- DeMux: clear all outputs, route input to `pins[sel]`. With "Keep Inactive Outputs High (74139)" the others are high; the input goes to the selected one as it is, so with the input low the selected output is the low one.
+- Decoder: the outputs a, b, … are the segments of `SevenSegElm` with the same number of segments, in its order; the digits 0–9 and A–F.
 
 ### 01_04. SRAM State Model  {#SP_ECH_01_04}
 
@@ -96,7 +97,7 @@ Purpose: define how each element participates in MNA stamping.
 | DACElm | 1 VS; update every doStep | 1 | no |
 | MultiplexerElm | 1 VS (+1 if invQ); update via execute | 1–2 | no |
 | DeMultiplexerElm | `2^sbc` VS; route per select | 2^sbc | no |
-| SevenSegDecoderElm | 7 VS; update via execute | 7 | no |
+| SevenSegDecoderElm | one VS per segment; update via execute | 7, 14, 16 | no |
 | SevenSegElm | no VS; optional diodes via stampNonLinear + doStep | 0 | yes (if diodes) |
 | SRAMElm | `dataBits` internal VS + per-bit switched resistor | dataBits | yes |
 
@@ -210,6 +211,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | Decoders for 14 and 16 segments, a demultiplexer as a 74139; a list in the dialog of a chip that nobody changed keeps its state (task_20261226_001836_logic-options) |
 | 2026-12-25 | §01_04: a reset keeps the contents of an SRAM (task_20261225_154900_run-repeats) |
 | 2026-12-24 | SRAM: logic voltage of the chip, contents in JSON, unreadable contents are refused, 16-bit files; OK without a change keeps the state of a chip |
 | 2026-12-25 | §02_03 sequence generator, phase comparator and tri-state custom logic under the load guard (task_20261225_120500_unsaved-state) |

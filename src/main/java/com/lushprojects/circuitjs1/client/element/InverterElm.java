@@ -29,6 +29,9 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
 public class InverterElm extends CircuitElm {
+    /** [SP_ELC_02_07] The circle is at the input. */
+    private static final int FLAG_DEMORGAN = 1 << 3;
+
     double slewRate; // V/ns
     double highVoltage;
 
@@ -103,7 +106,7 @@ public class InverterElm extends CircuitElm {
     Polygon gatePoly;
     Point pcircle;
 
-    private Point l2;
+    private Point l1, l2;
     private Point[] euroGatePoints;
     private Point[] triPoints;
 
@@ -117,27 +120,34 @@ public class InverterElm extends CircuitElm {
 
         if (pcircle == null)
             pcircle = new Point();
-        interpPoint(geom().getPoint1(), geom().getPoint2(), geom().getLead1(), .5 - ww / dn);
-        interpPoint(geom().getPoint1(), geom().getPoint2(), geom().getLead2(), .5 + (ww + 2) / dn);
-        interpPoint(geom().getPoint1(), geom().getPoint2(), pcircle, .5 + (ww - 2) / dn);
+        // the body stands between `back` and `front`, the circle at one of its ends
+        boolean circleFirst = hasFlag(FLAG_DEMORGAN);
+        double back = circleFirst ? .5 - (ww - 5) / dn : .5 - ww / dn;
+        double front = circleFirst ? .5 + ww / dn : .5 + (ww - 5) / dn;
+        interpPoint(geom().getPoint1(), geom().getPoint2(), geom().getLead1(), .5 - (circleFirst ? ww + 2 : ww) / dn);
+        interpPoint(geom().getPoint1(), geom().getPoint2(), geom().getLead2(), .5 + (circleFirst ? ww : ww + 2) / dn);
+        interpPoint(geom().getPoint1(), geom().getPoint2(), pcircle, .5 + (circleFirst ? 2 - ww : ww - 2) / dn);
+        if (l1 == null)
+            l1 = new Point();
+        interpPoint(geom().getPoint1(), geom().getPoint2(), l1, back);
 
         if (displaySettings().euroGates()) {
             if (euroGatePoints == null)
                 euroGatePoints = newPointArray(4);
             if (l2 == null)
                 l2 = new Point();
-            interpPoint(geom().getPoint1(), geom().getPoint2(), l2, .5 + (ww - 5) / dn); // make room for circle
-            interpPoint2(geom().getLead1(), l2, euroGatePoints[0], euroGatePoints[1], 0, hs);
-            interpPoint2(geom().getLead1(), l2, euroGatePoints[3], euroGatePoints[2], 1, hs);
+            interpPoint(geom().getPoint1(), geom().getPoint2(), l2, front); // make room for circle
+            interpPoint2(l1, l2, euroGatePoints[0], euroGatePoints[1], 0, hs);
+            interpPoint2(l1, l2, euroGatePoints[3], euroGatePoints[2], 1, hs);
             gatePoly = createPolygon(euroGatePoints);
             if (center == null)
                 center = new Point();
-            interpPoint(geom().getLead1(), l2, center, .5);
+            interpPoint(l1, l2, center, .5);
         } else {
             if (triPoints == null)
                 triPoints = newPointArray(3);
-            interpPoint2(geom().getLead1(), geom().getLead2(), triPoints[0], triPoints[1], 0, hs);
-            interpPoint(geom().getPoint1(), geom().getPoint2(), triPoints[2], .5 + (ww - 5) / dn);
+            interpPoint2(l1, geom().getLead2(), triPoints[0], triPoints[1], 0, hs);
+            interpPoint(geom().getPoint1(), geom().getPoint2(), triPoints[2], front);
             gatePoly = createPolygon(triPoints);
         }
         setBbox(geom().getPoint1(), geom().getPoint2(), hs);
@@ -181,6 +191,8 @@ public class InverterElm extends CircuitElm {
             return new EditInfo("Slew Rate (V/ns)", slewRate, 0, 0);
         if (n == 1)
             return new EditInfo("High Logic Voltage", highVoltage, 1, 10);
+        if (n == 2)
+            return EditInfo.createCheckbox("De Morgan Symbol", hasFlag(FLAG_DEMORGAN));
         return null;
     }
 
@@ -189,6 +201,10 @@ public class InverterElm extends CircuitElm {
             slewRate = ei.value;
         if (n == 1)
             highVoltage = GateElm.lastHighVoltage = ei.value;
+        if (n == 2) {
+            flags = ei.changeFlag(flags, FLAG_DEMORGAN);
+            setPoints();
+        }
     }
 
     // there is no current path through the inverter input, but there
@@ -227,6 +243,16 @@ public class InverterElm extends CircuitElm {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("high_voltage", getJsonUnitText(highVoltage, "V"));
         props.put("slew_rate", slewRate);
+        if (hasFlag(FLAG_DEMORGAN))
+            props.put("de_morgan_symbol", true);
+        return props;
+    }
+
+    // [SP_AGA_03_03] keys getJsonProperties() writes only when they differ from these defaults
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("de_morgan_symbol", false);
         return props;
     }
 
@@ -235,6 +261,7 @@ public class InverterElm extends CircuitElm {
         super.applyJsonProperties(properties);
         highVoltage = getJsonDouble(properties, "high_voltage", highVoltage);
         slewRate = getJsonDouble(properties, "slew_rate", slewRate);
+        applyJsonFlagProperty(properties, "de_morgan_symbol", FLAG_DEMORGAN);
     }
 
     @Override

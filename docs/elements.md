@@ -455,6 +455,11 @@ This document provides a comprehensive list of all available circuit elements in
 - **XOR Gate**
   - **Class:** `XorGateElm`
   - **Description:** Exclusive OR gate
+- **XNOR Gate**
+  - **Class:** `XnorGateElm`
+  - **Description:** High for an even number of high inputs: with two inputs, when they are equal
+
+All gates may have a propagation delay, Schmitt inputs and (not XOR and XNOR) inverted inputs and the De Morgan symbol.
 
 ---
 
@@ -477,7 +482,7 @@ This document provides a comprehensive list of all available circuit elements in
   - **Description:** Seven-segment LED display
 - **7 Segment Decoder**
   - **Class:** `SevenSegDecoderElm`
-  - **Description:** BCD to seven-segment decoder
+  - **Description:** Decoder of four bits (0–F) for displays of 7, 14 or 16 segments
 
 ### Data Routing
 - **Multiplexer**
@@ -485,7 +490,7 @@ This document provides a comprehensive list of all available circuit elements in
   - **Description:** Digital multiplexer (data selector)
 - **Demultiplexer**
   - **Class:** `DeMultiplexerElm`
-  - **Description:** Digital demultiplexer (data distributor)
+  - **Description:** Digital demultiplexer (data distributor); its inactive outputs may be high, as in a 74139
 
 ### Shift Registers
 - **SIPO shift register**
@@ -509,7 +514,7 @@ This document provides a comprehensive list of all available circuit elements in
 ### Memory and Logic
 - **Latch**
   - **Class:** `LatchElm`
-  - **Description:** Digital latch (transparent when enabled)
+  - **Description:** Latch or register of several bits, optionally with reset, set, input enable and output enable pins
 - **Sequence generator**
   - **Class:** `SeqGenElm`
   - **Description:** Programmable sequence generator
@@ -540,7 +545,7 @@ This document provides a comprehensive list of all available circuit elements in
   - **Description:** 555 timer IC in various configurations
 - **Monostable**
   - **Class:** `MonostableElm`
-  - **Description:** Monostable multivibrator (one-shot)
+  - **Description:** Monostable multivibrator (one-shot), started by a rising or a falling edge
 
 ### Signal Processing
 - **Phase Comparator**

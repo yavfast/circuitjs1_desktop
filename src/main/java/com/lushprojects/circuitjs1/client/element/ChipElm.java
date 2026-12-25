@@ -531,9 +531,14 @@ public abstract class ChipElm extends CircuitElm {
         int i;
         for (i = 0; i != getPostCount(); i++) {
             if (pins[i].state)
-                values[i + 2] = getNodeVoltage(i);
+                values[i + 2] = getStateVoltage(i);
         }
         return dumpValues(super.dump(), values);
+    }
+
+    /** @return the voltage a text line keeps for pin `i`, one that holds state */
+    double getStateVoltage(int i) {
+        return getNodeVoltage(i);
     }
 
     void writeOutput(int n, boolean value) {
@@ -615,7 +620,8 @@ public abstract class ChipElm extends CircuitElm {
     public void setEditValue(int n, EditInfo ei) {
         // [SP_ECH_03_01] an unchanged row would build the pins anew, and the chip would lose its state
         if (ei.isNumber() && getEditInfo(n).value == ei.value
-                || ei.checkbox != null && getEditInfo(n).checkbox.getState() == ei.checkbox.getState())
+                || ei.checkbox != null && getEditInfo(n).checkbox.getState() == ei.checkbox.getState()
+                || ei.choice != null && getEditInfo(n).choice.getSelectedIndex() == ei.choice.getSelectedIndex())
             return;
 
         if (!isDigitalChip()) {

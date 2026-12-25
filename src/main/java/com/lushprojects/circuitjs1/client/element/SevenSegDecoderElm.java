@@ -22,6 +22,7 @@ package com.lushprojects.circuitjs1.client.element;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.lushprojects.circuitjs1.client.Checkbox;
+import com.lushprojects.circuitjs1.client.Choice;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
@@ -45,8 +46,24 @@ public class SevenSegDecoderElm extends ChipElm {
             {true, false, false, true, true, true, true},//E
             {true, false, false, false, true, true, true},//F
     };
+    /** Digits 0-F for a display of 14 segments, a character per segment from a on. */
+    private static final String[] SYMBOLS_14 = {
+            "11111100100010", "01100000100000", "11011000010001", "11110000010001",
+            "01100100010001", "10110100010001", "10111100010001", "10000000100100",
+            "11111100010001", "11110100010001", "11101100010001", "11110001010100",
+            "10011100000000", "11110001000100", "10011100010001", "10001100010001"
+    };
+    private static final String[] SYMBOLS_16 = {
+            "1111111100100010", "0011000000100000", "1110111000010001", "1111110000010001",
+            "0011000100010001", "1101110100010001", "1101111100010001", "1100000000100100",
+            "1111111100010001", "1111110100010001", "1111001100010001", "1111110001010100",
+            "1100111100000000", "1111110001000100", "1100111100010001", "1100001100010001"
+    };
     static final int FLAG_ENABLE = (1 << 1);
     static final int FLAG_BLANK_F = (1 << 2);
+    private static final int[] SEGMENT_COUNTS = { 7, 14, 16 };
+    static final int FLAG_14_SEGMENTS = (1 << 5);
+    static final int FLAG_16_SEGMENTS = (1 << 6);
 
     public SevenSegDecoderElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -59,37 +76,34 @@ public class SevenSegDecoderElm extends ChipElm {
     }
 
     String getChipName() {
-        return "7-Segment Decoder";
+        return getSegmentCount() + "-Segment Decoder";
+    }
+
+    int getSegmentCount() {
+        return hasFlag(FLAG_16_SEGMENTS) ? 16 : hasFlag(FLAG_14_SEGMENTS) ? 14 : 7;
+    }
+
+    private void setSegmentCount(int count) {
+        flags &= ~(FLAG_14_SEGMENTS | FLAG_16_SEGMENTS);
+        flags |= count == 16 ? FLAG_16_SEGMENTS : count == 14 ? FLAG_14_SEGMENTS : 0;
     }
 
     void setupPins() {
+        int count = getSegmentCount();
         sizeX = 3;
-        sizeY = 7;
+        sizeY = count;
         pins = new Pin[getPostCount()];
 
-        pins[7] = new Pin(0, SIDE_W, "I3");
-        pins[8] = new Pin(1, SIDE_W, "I2");
-        pins[9] = new Pin(2, SIDE_W, "I1");
-        pins[10] = new Pin(3, SIDE_W, "I0");
-
-        pins[0] = new Pin(0, SIDE_E, "a");
-        pins[0].output = true;
-        pins[1] = new Pin(1, SIDE_E, "b");
-        pins[1].output = true;
-        pins[2] = new Pin(2, SIDE_E, "c");
-        pins[2].output = true;
-        pins[3] = new Pin(3, SIDE_E, "d");
-        pins[3].output = true;
-        pins[4] = new Pin(4, SIDE_E, "e");
-        pins[4].output = true;
-        pins[5] = new Pin(5, SIDE_E, "f");
-        pins[5].output = true;
-        pins[6] = new Pin(6, SIDE_E, "g");
-        pins[6].output = true;
+        for (int i = 0; i != 4; i++)
+            pins[count + i] = new Pin(i, SIDE_W, "I" + (3 - i));
+        for (int i = 0; i != count; i++) {
+            pins[i] = new Pin(i, SIDE_E, Character.toString((char) ('a' + i)));
+            pins[i].output = true;
+        }
 
         if (hasBlank()) {
-            pins[11] = new Pin(4, SIDE_W, "BI");
-            pins[11].bubble = true;
+            pins[count + 4] = new Pin(4, SIDE_W, "BI");
+            pins[count + 4].bubble = true;
         }
         allocNodes();
     }
@@ -103,29 +117,28 @@ public class SevenSegDecoderElm extends ChipElm {
     }
 
     public int getPostCount() {
-        return hasBlank() ? 12 : 11;
+        return getSegmentCount() + (hasBlank() ? 5 : 4);
     }
 
     public int getVoltageSourceCount() {
-        return 7;
+        return getSegmentCount();
     }
 
     void execute() {
+        int count = getSegmentCount();
         int input = 0;
-        if (pins[7].value) input += 8;
-        if (pins[8].value) input += 4;
-        if (pins[9].value) input += 2;
-        if (pins[10].value) input += 1;
-        boolean en = true;
-        if (hasBlank() && !pins[11].value)
-            en = false;
-        if (!en || (input == 15 && blankOnF())) {
-            for (int i = 0; i != 7; i++)
-                writeOutput(i, false);
-        } else {
-            for (int i = 0; i < 7; i++)
-                writeOutput(i, symbols[input][i]);
-        }
+        for (int i = 0; i != 4; i++)
+            if (pins[count + i].value)
+                input |= 8 >> i;
+        boolean blank = hasBlank() && !pins[count + 4].value || input == 15 && blankOnF();
+        for (int i = 0; i != count; i++)
+            writeOutput(i, !blank && isSegmentLit(count, input, i));
+    }
+
+    private static boolean isSegmentLit(int count, int input, int segment) {
+        if (count == 7)
+            return symbols[input][segment];
+        return (count == 14 ? SYMBOLS_14 : SYMBOLS_16)[input].charAt(segment) == '1';
     }
 
     public EditInfo getChipEditInfo(int n) {
@@ -137,6 +150,14 @@ public class SevenSegDecoderElm extends ChipElm {
         if (n == 1) {
             EditInfo ei = new EditInfo("", 0, -1, -1);
             ei.checkbox = new Checkbox("Blank on 1111", blankOnF());
+            return ei;
+        }
+        if (n == 2) {
+            EditInfo ei = new EditInfo("Segments", 0, -1, -1);
+            ei.choice = new Choice();
+            for (int count : SEGMENT_COUNTS)
+                ei.choice.add(count + " Segment");
+            ei.choice.select(getSegmentCount() == 16 ? 2 : getSegmentCount() == 14 ? 1 : 0);
             return ei;
         }
         return super.getChipEditInfo(n);
@@ -151,6 +172,12 @@ public class SevenSegDecoderElm extends ChipElm {
         }
         if (n == 1)
             flags = ei.changeFlag(flags, FLAG_BLANK_F);
+        if (n == 2) {
+            setSegmentCount(SEGMENT_COUNTS[ei.choice.getSelectedIndex()]);
+            setupPins();
+            setPoints();
+            return;
+        }
         super.setChipEditValue(n, ei);
     }
 
@@ -173,7 +200,24 @@ public class SevenSegDecoderElm extends ChipElm {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("has_blank_pin", hasBlank());
         props.put("blank_on_1111", blankOnF());
+        if (getSegmentCount() != 7)
+            props.put("segments", getSegmentCount());
         return props;
+    }
+
+    // [SP_AGA_03_03] keys getJsonProperties() writes only when they differ from these defaults
+    @Override
+    public java.util.Map<String, Object> getJsonConditionalProperties() {
+        java.util.Map<String, Object> props = super.getJsonConditionalProperties();
+        props.put("segments", 7);
+        return props;
+    }
+
+    @Override
+    public String getJsonPropertyLabel(String key) {
+        if ("segments".equals(key))
+            return "Segments of the display: 7, 14 or 16";
+        return super.getJsonPropertyLabel(key);
     }
 
     @Override
@@ -183,7 +227,8 @@ public class SevenSegDecoderElm extends ChipElm {
         flags = blankPin ? (flags | FLAG_ENABLE) : (flags & ~FLAG_ENABLE);
         boolean blankF = getJsonBoolean(properties, "blank_on_1111", blankOnF());
         flags = blankF ? (flags | FLAG_BLANK_F) : (flags & ~FLAG_BLANK_F);
-        // the BI pin changes the post count
+        setSegmentCount(getJsonInt(properties, "segments", getSegmentCount()));
+        // the BI pin and the segments change the post count
         setupPins();
     }
 }

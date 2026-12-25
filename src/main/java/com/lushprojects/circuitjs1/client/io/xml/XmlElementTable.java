@@ -146,7 +146,7 @@ final class XmlElementTable {
     }
 
     private static Row gate(String tag, int dumpType) {
-        return add(tag, tag + "GateElm", String.valueOf(dumpType), "in=2 o=0 hi=5").warn("pd", "0", "propagation delay");
+        return add(tag, tag + "GateElm", String.valueOf(dumpType), "in=2 o=0 hi=5");
     }
 
     private static Row source(String tag, String className, String dumpType, String more) {
@@ -262,6 +262,7 @@ final class XmlElementTable {
         gate("Or", 152);
         gate("Nor", 153);
         gate("Xor", 154);
+        gate("Xnor", 439);
         add("I", "InverterElm", "I", "sl=0.5 hi=5");
         add("Schmitt", "SchmittElm", "182", "slr=0.5 lt=1.66 ut=3.33 lon=5 loff=0");
         add("InvertingSchmitt", "InvertingSchmittElm", "183", "slr=0.5 lt=1.66 ut=3.33 lon=5 loff=0");
@@ -271,8 +272,7 @@ final class XmlElementTable {
         chip("DFlipFlop", "DFlipFlopElm", 155, "@hv @state=1,1");
         chip("JKFlipFlop", "JKFlipFlopElm", 156, "@hv @state=3,1");
         chip("TFlipFlop", "TFlipFlopElm", 193, "@hv @state=1,1");
-        chip("Latch", "LatchElm", 168, "@bits=2 @hv @state=b,b").set(2)
-                .skipFlag(8, "reset input").skipFlag(16, "set input").skipFlag(32 | 64, "output enable input");
+        chip("Latch", "LatchElm", 168, "@bits=2 @hv @state=b,b").set(2);
         chip("ctr", "CounterElm", 164, "@bits=4 @hv @state=2,b in=false mo=0");
         chip("ctr2", "Counter2Elm", 421, "@bits=4 @hv @state=0,b mo=0");
         chip("RingCounter", "RingCounterElm", 163, "@bits=10 @hv @state=2,b");
@@ -286,24 +286,21 @@ final class XmlElementTable {
         chip("HalfAdder", "HalfAdderElm", 195, "@hv");
         chip("FullAdder", "FullAdderElm", 196, "@bits2=4 @hv");
         chip("mux", "MultiplexerElm", 184, "@hv se=2").skipFlag(8, "bus").skip("im", "0", "bus");
-        chip("dmux", "DeMultiplexerElm", 185, "@hv se=2").skipFlag(8, "bus").skipFlag(16, "inverted outputs")
-                .skipFlag(32, "enable inputs").skip("om", "0", "bus");
+        chip("dmux", "DeMultiplexerElm", 185, "@hv se=2").skipFlag(8, "bus").skipFlag(32, "enable inputs").skip("om", "0", "bus");
         chip("ssd", "SevenSegElm", 157, "@hv ba=7 ex=0 di=0");
-        chip("SevenSegDecoder", "SevenSegDecoderElm", 197, "@hv").skip("sgt", "0", "14 or 16 segments")
-                .warnFlag(8, "'148 font");
+        chip("SevenSegDecoder", "SevenSegDecoderElm", 197, "@hv").warnFlag(8, "'148 font");
         chip("dd", "DecimalDisplayElm", 419, "@hv bc=4").warn("dm", "0", "display other than decimal");
         chip("LEDArray", "LEDArrayElm", 405, "@hv sx=8 sy=8");
         chip("SRAM", "SRAMElm", 413, "@hv ab=4 db=4").skipFlag(8, "separate data pins")
                 .skipFlag(16, "inverted output").skipFlag(32, "chip select input")
                 .warnFlag(2, "reload of the contents on reset");
         chip("Timer", "TimerElm", 165, "@hv @state=5,1");
-        chip("Monostable", "MonostableElm", 194, "@hv rt=false dl=0.01").warnFlag(2, "inverted trigger input");
+        chip("Monostable", "MonostableElm", 194, "@hv rt=false dl=0.01");
         chip("VCO", "VCOElm", 158, "@hv");
         chip("PhaseComp", "PhaseCompElm", 161, "@hv");
         chip("cl", "CustomLogicElm", 208, "@hv $mo=default");
         add("cc", "CustomCompositeElm", "410", "").warn("hv", "0", "logic voltage");
 
-        UNKNOWN.put("Xnor", "XNOR gate");
         UNKNOWN.put("bs", "bus splitter");
         UNKNOWN.put("bli", "bus logic input");
         UNKNOWN.put("BusTransceiver", "bus transceiver");

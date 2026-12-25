@@ -14,7 +14,7 @@
 > **Backing analysis:** [.dev_flow/onboard/analysis/domain-core__cat-logic-combinational.md](../.dev_flow/onboard/analysis/domain-core__cat-logic-combinational.md)
 >
 > Discrete-logic gate family drawn as standalone symbols (not ChipElm):
-> N-input gates (AND/OR/NAND/NOR/XOR), inverter and hysteretic inverter,
+> N-input gates (AND/OR/NAND/NOR/XOR/XNOR), inverter and hysteretic inverter,
 > tri-state buffer, delay buffer, and the digital clock source.
 
 ## 1. Philosophy  {#C_ELC_01}
@@ -45,7 +45,7 @@ source) categorized here by role, not by inheritance.
 Per-element name list (full catalog in SP_ELC):
 
 - Gate base + leaves: `GateElm` (abstract), `AndGateElm`, `NandGateElm`,
-  `OrGateElm`, `NorGateElm`, `XorGateElm`
+  `OrGateElm`, `NorGateElm`, `XorGateElm`, `XnorGateElm`
 - Single-input shapers: `InverterElm`, `InvertingSchmittElm`
 - Bus driver: `TriStateElm`
 - Timing: `DelayBufferElm`, `ClockElm`
@@ -132,7 +132,7 @@ slew limiting formula. `state` latches output polarity.
 ### 4.2. API Surface  {#C_ELC_04_02}
 
 Dump-types: `'I'` (73) Inverter, 150 And, 151 Nand, 152 Or, 153 Nor,
-154 Xor, 180 TriState, 183 InvertingSchmitt, 422 DelayBuffer, `'R'` (82)
+154 Xor, 439 Xnor, 180 TriState, 183 InvertingSchmitt, 422 DelayBuffer, `'R'` (82)
 with `FLAG_CLOCK` for ClockElm. Creation shortcuts via `CircuitElmCreator`.
 
 ## Changelog

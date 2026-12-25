@@ -52,9 +52,17 @@ public class XorGateElm extends OrGateElm {
 
     public EditInfo getEditInfo(int n) {
         // no invert inputs option
-        if (n == 3)
-            return null;
-        return super.getEditInfo(n);
+        return super.getEditInfo(n < 3 ? n : n + 1);
+    }
+
+    @Override
+    public void setEditValue(int n, EditInfo ei) {
+        super.setEditValue(n < 3 ? n : n + 1, ei);
+    }
+
+    @Override
+    boolean hasDeMorganSymbol() {
+        return false;
     }
 
     int getDumpType() {
@@ -67,7 +75,6 @@ public class XorGateElm extends OrGateElm {
 
     @Override
     public String getJsonTypeName() {
-        // XOR never inverts; there is no XNOR element or factory key
         return "XORGate";
     }
 }
