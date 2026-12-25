@@ -59,6 +59,12 @@ public class AntennaElm extends RailElm {
     }
 
     @Override
+    public void reset() {
+        super.reset();
+        fmphase = 0;
+    }
+
+    @Override
     public double[] getUnsavedState() {
         return new double[] { fmphase };
     }

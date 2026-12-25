@@ -79,7 +79,7 @@ What to create:
 Notes:
 - The baseline must be recorded before P3 touches `CircuitSimulator`; the fixture file is committed with this phase.
 - `scripts/dev_n_build.js` passes `skipTests` to its maven runs; it keeps doing so (packaging does not need the tests).
-- Done 2026-10-05: the fixture merges three record runs of master e531346 (327 examples). Seven examples differ between runs of one build — oscillating gates and op-amps draw from the unseeded `RandomUtils` (TD_20261005_220500_run-rng-determinism) — and are excluded; compare mode re-runs a differing example up to twice.
+- Done 2026-10-05: the fixture merges three record runs of master e531346 (327 examples). Seven examples differ between runs of one build — oscillating gates and op-amps draw from the unseeded `RandomUtils` (TD_20261005_220500_run-rng-determinism) — and are excluded; compare mode re-runs a differing example up to twice. Since 2026-12-25 a run from a reset repeats (SP_SIM_02_05): the seven are recorded and nothing is run again.
 
 ### Phase 2 — Sparse kernel (`client/solver/`) [DONE]  {#PL_SLV_P2}
 

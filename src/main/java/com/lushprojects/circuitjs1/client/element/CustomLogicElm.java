@@ -75,6 +75,8 @@ public class CustomLogicElm extends ChipElm {
     @Override
     public void reset() {
         super.reset();
+        lastValues = new boolean[postCount];
+        patternValues = new boolean[26];
         impedanceKnown = impedanceLoaded = false;
     }
 

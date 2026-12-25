@@ -116,6 +116,7 @@ public class MemristorElm extends CircuitElm {
     }
 
     public void reset() {
+        super.reset();
         dopeWidth = 0;
     }
 

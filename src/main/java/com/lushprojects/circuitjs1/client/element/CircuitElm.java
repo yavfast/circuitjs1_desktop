@@ -610,6 +610,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
             getNodeState(i).voltage = 0;
         }
         curcount = 0;
+        current = 0;
     }
 
     public void draw(Graphics g) {

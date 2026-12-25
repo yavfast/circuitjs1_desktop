@@ -49,7 +49,7 @@ Three regions:
 
 Stamp: `(vn, in-) = +gain`, `(vn, in+) = −gain`, `(vn, out) = 1`,
 RHS = offset. Convergence: `|Δvd| > 0.1 V` or out-of-rail by >0.1 V →
-`converged=false`. `RandomUtils.getRand(4) == 1` kicks limit cycles.
+`converged=false`. A random number of the circuit (`solverRandom(4) == 1`, [SP_SIM_02_05](./simulator-engine.sp.md#SP_SIM_02_05)) kicks limit cycles.
 
 **Overload.** Up to 1000 A the output is an ideal source. Past it the output
 voltage sags by 1 mΩ: `Vout = x + r·(I − sign(I)·1000 A)`, stamped as

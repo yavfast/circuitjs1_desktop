@@ -151,7 +151,8 @@ Processing (abbreviated):
     if 1000 >= stepRate * (now - lastIterTime) and not didAnalyze: return
     frameStart = now; frameBudget = 50 ms
     WHILE not done:
-        if goodIterStreak >= 3: timeStep = min(timeStep*2, maxTimeStep); restamp
+        if goodIterations >= 3 and timeStep < maxTimeStep:
+            timeStep = min(timeStep*2, maxTimeStep); restamp; goodIterations = 0
         ce.startIteration() for all
         subIterCount = 300 if panic>0 else 100 if canHalveDt else 5000
         FOR subIter in 0..subIterCount:
@@ -173,7 +174,7 @@ Processing (abbreviated):
                 undoFailedStep(); restamp; continue
             else: stop("Convergence failed!", firstOffender); return
         // successful Newton
-        if subIter < 3: goodIterStreak++ else goodIterStreak = 0
+        if subIter < 3: goodIterations++ else goodIterations = 0
         if subIter < 8 and panic>0: cooldown++; if cooldown>=30: panic--; cooldown=0
         t += timeStep; timeStepAccum += timeStep
         if timeStepAccum >= maxTimeStep: timeStepCount++; timeStepAccum -= maxTimeStep
@@ -208,6 +209,26 @@ carried state, counters), null `nodeVoltages`, `lastNodeVoltages`,
 `BaseCirSim.resetAction()`: renderer needsAnalysis → clear doc error →
 `clearStopState` → `resetSolverState` → t=timeStepAccum=timeStepCount=0
 → elm.reset() for all → scope.resetGraph() → `needAnalyze()`.
+
+**A run from a reset repeats.** The same circuit gives the same numbers to the
+last bit after every reset, and after a load followed by a reset:
+
+- **Random numbers of the solution.** A gate leaves an oscillation, and an op-amp
+  a limit cycle, by a random number: `CircuitSimulator.solverRandom(bound)`. Each
+  circuit has its own generator, and `resetSolverState()` starts it anew, so a
+  latch without a given state settles the same way each time. Noise sources draw
+  from the unseeded `RandomUtils` and do not repeat.
+- **State of the elements.** `reset()` clears everything the next step reads: also
+  the last values of an iteration, `current` and the phase of a source.
+- **What stays.** Switches stay as the user set them, a motor keeps the angle of its
+  rotor, and an SRAM keeps its contents: they are a part of the circuit, which the
+  file has too, and a reset would destroy what the circuit or the user wrote. A run
+  that writes to an SRAM can therefore differ from the one before it. A relay goes back to the position the circuit was opened with (at rest a
+  relay flip-flop would be left with neither relay on); an Undo opens the circuit
+  of its entry in this sense.
+- **The length of a slice.** `goodIterations` belongs to the circuit, not to one call
+  of `stepLoop`, whose length depends on the clock. An analysis sets it to 0
+  together with `timeStep = maxTimeStep`.
 
 ### 02_06. Diode.doStep(voltdiff)  {#SP_SIM_02_06}
 
@@ -279,6 +300,7 @@ decrements by 1 after 30 calm frames.
 | Diode full-wave rectifier | load, run 100 ms | no stops, waveform rectified |
 | Singular matrix (floating node) | unconnected R, run | stabilizers engage, not stopped |
 | Reset after convergence stop | load bad ckt, stop, resetAction | setSimRunning(true) succeeds |
+| A run from a reset repeats | live scenario `reset_repeats`: 16 examples and an FM source, run from a reset after a load, after a run and after a second load; `ujtosc.txt` in 41 short runs and in one | every net and the saved state of the elements are equal |
 | Same curves as Falstad's program | live scenario `falstad_curves`: 45 circuits of its regression tests, which hold 75 kinds of elements, run from a reset | each recorded value within 1 % of the curve's span of the window's highest value here, or of a neighbour window's |
 
 Known differences from its recordings, not in that scenario: a P-channel MOSFET counts drain and source the other way; a JFET has a gate-drain junction as well as a gate-source one, so its gate leakage is double; an edge may fall one step later; chaotic circuits part with time.
@@ -296,6 +318,7 @@ Known differences from its recordings, not in that scenario: a P-channel MOSFET 
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | §02_05: a run from a reset repeats; §02_03: `goodIterations` is kept between slices (task_20261225_154900_run-repeats) |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-05 | §02_02: `analyseNodes` (node allocation without the stamp), linear `findUnconnectedNodes` (PL_AGA backlog "importCircuit scales"). |
 | 2026-10-05 | PL_SLV delivered: §01_01 Matrix fields replaced by `linearSystem` (SP_SLV), §02_02 stamp order and errors, §02_03 Newton pseudocode, §02_05 reset and §05_02 invariant name the solver operations. |

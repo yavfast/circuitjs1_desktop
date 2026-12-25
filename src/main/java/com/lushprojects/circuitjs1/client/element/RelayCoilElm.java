@@ -65,6 +65,8 @@ public class RelayCoilElm extends CircuitElm {
     // 3 = waiting to turn off
     int state;
     int switchPosition;
+    // those the circuit was opened with: a reset goes back to them, as in RelayElm
+    private int openedState, openedSwitch;
 
     public static final int TYPE_NORMAL = 0;
     public static final int TYPE_ON_DELAY = 1;
@@ -107,6 +109,8 @@ public class RelayCoilElm extends CircuitElm {
         type = Integer.parseInt(st.nextToken());
         state = Integer.parseInt(st.nextToken());
         switchPosition = Integer.parseInt(st.nextToken());
+        openedState = state;
+        openedSwitch = switchPosition;
         double[] saved = readSavedState(st, 2);
         if (saved != null) {
             avgCurrent = saved[0];
@@ -282,10 +286,8 @@ public class RelayCoilElm extends CircuitElm {
         d_position = i_position = 0;
         avgCurrent = lastTransition = 0;
         loadedSinceTransition = -1;
-
-        // preserve onState because if we don't, Relay Flip-Flop gets left in a weird
-        // state on reset.
-        // onState = false;
+        state = openedState;
+        switchPosition = openedSwitch;
     }
 
     double a1, a2, a3, a4;
@@ -564,5 +566,7 @@ public class RelayCoilElm extends CircuitElm {
         loadedSinceTransition = getJsonDouble(state, "sinceTransition", -1);
         this.state = getJsonInt(state, "relay_state", this.state);
         switchPosition = getJsonInt(state, "switch_position", switchPosition);
+        openedState = this.state;
+        openedSwitch = switchPosition;
     }
 }

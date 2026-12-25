@@ -65,6 +65,7 @@ Invariants:
   `map.put(addr, data)`.
 - Contents as text, in the dialog and in the JSON property `contents` (left out when no cell is written): lines `address: value value …`, decimal, `0x…` or `0b…`, not negative; blank lines and further spaces are allowed. When a part is no number, the contents stay as they are: the dialog stays open and names that part ([SP_EIC_02_02](./edit-info-contract.sp.md#SP_EIC_02_02)), a JSON load writes it to the log.
 - A text nobody changed is not handed over: what the circuit wrote while the dialog was open stays.
+- A reset keeps the contents, as it keeps the position of a switch ([SP_SIM_02_05](./simulator-engine.sp.md#SP_SIM_02_05)).
 - Contents from a file: one byte per value, or two (the high one first) when the memory has more than 8 data bits; a lone last byte is a high one.
 
 ### 01_05. SevenSeg Rendering  {#SP_ECH_01_05}
@@ -160,7 +161,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
     [stamped] --startIteration/execute, doStep--> [stamped']
     [stamped'] --stepFinished--> [stamped] | [SRAM: map updated]
     [any]     --setChipEditValue--> [configured]  (triggers re-analyze)
-    [any]     --reset()--> [configured]  (clears pins/diodes/SRAM state reset as applicable)
+    [any]     --reset()--> [configured]  (clears the pins; the contents of an SRAM stay)
 
 ## 05. Verification Criteria  {#SP_ECH_05}
 
@@ -209,6 +210,7 @@ Holds for every `ChipElm` whose logic is in `execute()`, sequential and custom l
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | §01_04: a reset keeps the contents of an SRAM (task_20261225_154900_run-repeats) |
 | 2026-12-24 | SRAM: logic voltage of the chip, contents in JSON, unreadable contents are refused, 16-bit files; OK without a change keeps the state of a chip |
 | 2026-12-25 | §02_03 sequence generator, phase comparator and tri-state custom logic under the load guard (task_20261225_120500_unsaved-state) |
 | 2026-12-24 | The load guard lasts until the circuit has settled and covers latches, shift registers, monostables and custom logic with state |

@@ -83,9 +83,6 @@ Items transcribed from the analysis "Issues" section:
 - **`StringTokenizer.start` field is never assigned** — `getStartTokenIdx`
   always returns 0. Either wire up `start` in `nextToken` or delete the
   field and the accessor.
-- **`RandomUtils.getRand(int)` edge cases** — `x=0` throws
-  `ArithmeticException`; `Integer.MIN_VALUE` negation returns a still-negative
-  value. Use `Math.floorMod` or `nextInt(bound)` directly.
 - **`FFT` is package-private but documented for internal use** — add a
   javadoc tag clarifying that only `Scope` should consume it.
 - **`FFT.magnitude` divides by `size`, not `size/2`** — document the

@@ -138,6 +138,7 @@ public class ThreePhaseMotorElm extends CircuitElm {
         filteredSpeed = speed = 0;
         coilCurSourceValues = new double[coilCount];
         coilCurrents = new double[coilCount];
+        coilMemory.restart();
     }
 
     final int n001_ind = 6;

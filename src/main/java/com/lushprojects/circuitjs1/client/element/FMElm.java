@@ -67,6 +67,7 @@ public class FMElm extends CircuitElm {
 
     public void reset() {
         freqTimeZero = 0;
+        lasttime = funcx = 0;
         curcount = 0;
     }
 

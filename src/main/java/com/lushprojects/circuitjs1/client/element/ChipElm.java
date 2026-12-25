@@ -467,6 +467,7 @@ public abstract class ChipElm extends CircuitElm {
         for (i = 0; i != getPostCount(); i++) {
             pins[i].value = false;
             pins[i].curcount = 0;
+            pins[i].current = 0; // a current-controlled source reads it in its first iteration
             setNodeVoltageDirect(i, 0);
         }
         lastClock = false;

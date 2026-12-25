@@ -66,9 +66,10 @@ Read it before writing sweeps, Monte Carlo or repeatable checks over `run` ([SP_
   - On a build older than `722f9f9`, call `configure` after the import and do not activate the tab afterwards.
 - **Noise is not reproducible.**
   - Noise sources draw from one static, unseeded `java.util.Random` (`RandomUtils.java:7`, used by `NoiseWaveform`).
-  - `OpAmpElm.java:217,220` and `GateElm.java:271` draw from the same generator inside `doStep`; no effect on results was observed.
+  - The random numbers of oscillating gates and op-amps come from a generator of the circuit that starts anew with every reset and load (`CircuitSimulator.solverRandom`, SP_SIM_02_05, since 2026-12-25). Before that latches such as `jkff.txt` settled at random.
   - Monte Carlo draws must be made by the client, with its own seed, and applied with `applyEdits`.
-- **`goodIterations` resets on every `stepLoop` call** (`CircuitSimulator.java:1758`, a local of `stepLoop`). After a halving, step regrowth could depend on where a slice ends. Not exercised: realistic circuits never halved.
+- **`goodIterations` belongs to the circuit** (since 2026-12-25). Before, it was a local of `stepLoop`, and the results of a circuit that halves its step (`ujtosc.txt`) depended on where a slice ended.
+- **What a reset keeps:** switches, the angle of a motor, the contents of an SRAM (also what an earlier run wrote). Relays go back to the position the circuit was opened with.
 - **A stop trigger ends an agent run** (since `722f9f9`, SP_AGA_DEC_05). A `StopTriggerElm` firing during a run ends it with reason `stop_trigger`, adds a `stop_trigger` warning naming the element, and clears the running flag. A trigger that fired before the run (free-running) is cleared at run start. Before the fix it only cleared the free-run flag.
 - **Physics limits.**
   - The temperature is fixed at 27 °C (`Diode.java:67-68`).

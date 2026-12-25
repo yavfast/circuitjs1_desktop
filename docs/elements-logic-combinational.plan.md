@@ -47,8 +47,8 @@ Issues surfaced by the analysis:
 4. **`DelayBufferElm` is NOT a queue** — one-pending-edge model can
    absorb pulses shorter than `delay`. Misleading name; document
    explicitly or implement a ring-buffer variant.
-5. **`GateElm.oscillationCount` uses `RandomUtils`** — non-deterministic;
-   replay divergence; hostile to test harnesses.
+5. ~~`GateElm.oscillationCount` uses `RandomUtils`~~ — done 2026-12-25: a run
+   from a reset repeats ([SP_SIM_02_05](./simulator-engine.sp.md#SP_SIM_02_05)).
 6. **ClockElm mis-categorized structurally** — persisted as `RailElm`,
    distinguished only by `FLAG_CLOCK` bit. Stripping flags silently
    converts clocks to plain rails. No dedicated dump type; no

@@ -119,10 +119,13 @@ The coil currents stay: `stamp()` also runs when the circuit or the time step ch
   with current continuity.
 - `ThreePhaseMotorElm.setEditValue`: coupling coefficient clamped `(0,1)`.
 - `RelayElm`: `poleCount >= 1`, no upper limit in the dialog and the text format; JSON import clamps to
-  `[1, 64]`. `reset()` preserves
-  `onState` deliberately (comment: "Flip-Flop would be left in a weird
-  state otherwise"). Similar preservation in `RelayCoilElm.reset` and
-  `RelayContactElm.reset`.
+  `[1, 64]`. `reset()` puts
+  `onState` back to the one the circuit was opened with (`openedOn`: the text
+  constructor, the JSON state; false for a new relay), so that a run from a
+  reset repeats ([SP_SIM_02_05](./simulator-engine.sp.md#SP_SIM_02_05)) and a relay
+  flip-flop is not left with neither relay on. `RelayCoilElm.reset` does the same
+  with `state` and `switchPosition`; its contacts take their position from it when
+  it is stamped.
 - `RelayElm` "Use New Model" migration button sets `switchingTime =
   5e-3` when `switchingTime == 0`.
 - `TimeDelayRelayElm.setChipEditValue`: `onResistance > 0`,

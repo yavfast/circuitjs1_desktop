@@ -47,7 +47,7 @@ auto-hint IDs) as interface constants.
   `lastLuFailColumn/Row/PivotAbs`.
 - **FFT** — instance with precomputed `cosTable`, `sinTable`, `winTable`
   (sine window × 1.5707963 gain). Radix-2 DIT in-place.
-- **RandomUtils** — singleton `java.util.Random` and `getRand(int)` helper.
+- **RandomUtils** — singleton unseeded `java.util.Random` for the noise sources.
 - **StringTokenizer** — `Enumeration<Object>` with `pos`, `str`, `len`,
   `delim`, `retDelims`; positional accessors for parsing error messages.
 - **CircuitConst** — interface with bitflags `RC_RETAIN`, `RC_NO_CENTER`,
@@ -59,7 +59,7 @@ auto-hint IDs) as interface constants.
 - Simulator step: build admittance matrix → `lu_factor` → `lu_solve` per
   time step; on failure, static diagnostics populated.
 - FFT: `Scope.java` spectrum view passes sample arrays to `FFT.fft`.
-- Noise / random elements: `RandomUtils.getRand` / `random.nextDouble`.
+- Noise sources: `RandomUtils.getRandom().nextDouble()`.
 - Text IO: importers tokenize legacy circuit lines via `StringTokenizer`.
 - Circuit load: loaders interpret `RC_*` flags and `HINT_*` codes from
   `CircuitConst`.
@@ -84,8 +84,6 @@ auto-hint IDs) as interface constants.
   → diagnostics set.
 - `invertMatrix` does **not** check `lu_factor` return; silently proceeds on
   singular input.
-- `RandomUtils.getRand(0)` throws `ArithmeticException`; `Integer.MIN_VALUE`
-  negation classic bug (still negative).
 - `StringTokenizer.start` field is never assigned — `getStartTokenIdx`
   always returns 0.
 - `FFT.magnitude` divides by `size` (not `size/2`) — consumer trap.
@@ -102,7 +100,7 @@ auto-hint IDs) as interface constants.
 - `CircuitMath.isConverged`, `lu_factor`, `lu_solve`, `invertMatrix`.
 - `FFT(int n)`, `fft(double[] real, double[] imag, boolean windowed)`,
   `getSize()`, `magnitude(double, double)`.
-- `RandomUtils.random`, `getRand(int)`.
+- `RandomUtils.getRandom()`.
 - `StringTokenizer(String [, String [, boolean]])`, `hasMoreTokens`,
   `nextToken`, `nextToken(String)`, `countTokens`, `tryNextToken`,
   `getEndTokenIdx`, `getStartTokenIdx`, `getOriginalString`.

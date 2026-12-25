@@ -25,7 +25,6 @@ import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Polygon;
-import com.lushprojects.circuitjs1.client.RandomUtils;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
@@ -267,6 +266,14 @@ public abstract class GateElm extends CircuitElm {
     int oscillationCount;
     double lastTime;
 
+    public void reset() {
+        super.reset();
+        lastOutput = false;
+        oscillationCount = 0;
+        lastTime = 0;
+        inputStates = null;
+    }
+
     public void doStep() {
         boolean f = calcFunction();
         if (isInverting())
@@ -279,7 +286,7 @@ public abstract class GateElm extends CircuitElm {
                 if (oscillationCount++ > 50) {
                     // output is oscillating too much, randomly leave output the same
                     oscillationCount = 0;
-                    if (RandomUtils.getRand(10) > 5)
+                    if (simulator.solverRandom(10) > 5)
                         f = lastOutput;
                 }
             } else

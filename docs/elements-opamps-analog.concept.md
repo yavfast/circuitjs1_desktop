@@ -95,8 +95,8 @@ vn, 0)` across each input pair. `setCurrent(vn, c)` demuxes by matching
 `voltSource`. Optional `FLAG_SPICE` path substitutes existing external
 `VoltageElm`s via `setParentList()`.
 
-**Op-amp random jitter:** `RandomUtils.getRand(4) == 1` kicks out of
-limit-cycle lock at the linear/saturation boundary.
+**Op-amp random jitter:** `CircuitSimulator.solverRandom(4) == 1` kicks out of
+limit-cycle lock at the linear/saturation boundary; it repeats after a reset.
 
 **Schmitt state machine:** Hysteresis with two thresholds
 (`lowerTrigger`, `upperTrigger`) + slew limit `slewRate·timeStep·1e9` V
@@ -128,7 +128,7 @@ output current at zero).
 - [C_ELB](./element-base.concept.md) — `CircuitElm`, `ChipElm`,
   `CompositeElm`.
 - Expression engine (`Expr` / `ExprParser` / `ExprState`) — VCCS family.
-- `RandomUtils` — OpAmpElm jitter.
+- `CircuitSimulator.solverRandom` — OpAmpElm jitter.
 - CompositeElm model strings embed TransistorElm / DiodeElm / etc.
   from other categories.
 

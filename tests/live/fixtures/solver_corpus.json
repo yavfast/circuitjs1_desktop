@@ -1,6 +1,6 @@
 {
  "created": "2026-10-05T18:47:21.099Z",
- "note": "PL_SLV P1 baseline: master e531346 (solver-defects fix), 3 record runs; nondeterministic = differed between two runs of one record in any of them; 2026-12-24: digsine.txt, divideby2.txt, divideby3.txt, graycode.txt, johnsonctr.txt, ledarray.txt, ledflasher.txt, qam-256.txt re-recorded (a chip runs its first step after Reset, SP_ECH_02_03); 2026-12-25: deltasigma.txt, ledarray.txt, ota-ringmod.txt, ota-vca.txt, ota-vcf-single.txt, r2rladder.txt, relay.txt, relayand.txt, relayctr.txt, relayff.txt, relaymux.txt, relayor.txt, relayosc.txt, relaytff.txt, relayxor.txt, triodeamp.txt, zeneriv.txt re-recorded (the examples were updated from Falstad's program, SP_MEN_02_05)",
+ "note": "PL_SLV P1 baseline: master e531346 (solver-defects fix), 3 record runs; nondeterministic = differed between two runs of one record in any of them; 2026-12-24: digsine.txt, divideby2.txt, divideby3.txt, graycode.txt, johnsonctr.txt, ledarray.txt, ledflasher.txt, qam-256.txt re-recorded (a chip runs its first step after Reset, SP_ECH_02_03); 2026-12-25: deltasigma.txt, ledarray.txt, ota-ringmod.txt, ota-vca.txt, ota-vcf-single.txt, r2rladder.txt, relay.txt, relayand.txt, relayctr.txt, relayff.txt, relaymux.txt, relayor.txt, relayosc.txt, relaytff.txt, relayxor.txt, triodeamp.txt, zeneriv.txt re-recorded (the examples were updated from Falstad's program, SP_MEN_02_05); 2026-12-25: cc2imp.txt, cc2impn.txt, delta-pwm.txt, edgedff.txt, jkff.txt, nandff.txt, peak-detect.txt, ujtosc.txt recorded (a run from a reset repeats, SP_SIM_02_05)",
  "steps": 200,
  "examples": {
   "3-cgand.txt": {
@@ -873,6 +873,52 @@
     "gnd": 0
    }
   },
+  "cc2imp.txt": {
+   "run": "span_reached",
+   "t": 0.0010000000000000022,
+   "maxStep": 5e-06,
+   "nets": {
+    "$1": 7.598426915712811,
+    "$10": 0.8128250293546189,
+    "$11": 0.8128250293546189,
+    "$12": 2,
+    "$2": 4.40152729605604,
+    "$3": 1.9999559847270394,
+    "$4": -8.49700050729422,
+    "$5": -10,
+    "$6": 0.812822505136018,
+    "$7": -10,
+    "$8": 10,
+    "$9": 10,
+    "gnd": 0
+   }
+  },
+  "cc2impn.txt": {
+   "run": "span_reached",
+   "t": 0.0010000000000000022,
+   "maxStep": 5e-06,
+   "nets": {
+    "$1": 7.136982209298633,
+    "$10": -10,
+    "$11": 10,
+    "$12": 10,
+    "$13": 10,
+    "$14": 10,
+    "$15": -10,
+    "$16": 1.8578078609277853,
+    "$17": 1.8578078609277855,
+    "$18": 2.6399999999999997,
+    "$2": 5.5029621616670275,
+    "$3": 2.639944970378383,
+    "$4": -1.857800069688715,
+    "$5": -7.136976973148429,
+    "$6": -10,
+    "$7": -8.496895673882426,
+    "$8": -10,
+    "$9": 8.494839711633078,
+    "gnd": 0
+   }
+  },
   "cc2n.txt": {
    "run": "span_reached",
    "t": 0.0010000000000000022,
@@ -1539,6 +1585,23 @@
     "gnd": 0
    }
   },
+  "delta-pwm.txt": {
+   "run": "span_reached",
+   "t": 0.0010000000000000022,
+   "maxStep": 5e-06,
+   "nets": {
+    "$1": -1.3373699363980563e-05,
+    "$2": -15.000249985000002,
+    "$3": 0.6686839681463466,
+    "$4": 1.237362668151014,
+    "$5": 0.6686849681990281,
+    "$6": 2.5,
+    "decoded": 1.337369936398056,
+    "difference": 0.10000526814167966,
+    "encoded": 5,
+    "gnd": 0
+   }
+  },
   "deltasigma.txt": {
    "run": "span_reached",
    "t": 0.0010000000000000022,
@@ -1803,6 +1866,21 @@
     "$2": -0.5912716866552832,
     "$3": -5.2,
     "gnd": 0
+   }
+  },
+  "edgedff.txt": {
+   "run": "span_reached",
+   "t": 0.0010000000000000022,
+   "maxStep": 5e-06,
+   "nets": {
+    "$1": 5,
+    "$2": 0,
+    "$3": 5,
+    "$4": 0,
+    "$5": 5,
+    "$6": 5,
+    "$7": 0,
+    "$8": 5
    }
   },
   "fanout.txt": {
@@ -2496,6 +2574,25 @@
     "gnd": 0
    }
   },
+  "jkff.txt": {
+   "run": "span_reached",
+   "t": 0.0010000000000000022,
+   "maxStep": 5e-06,
+   "nets": {
+    "$1": 5,
+    "$10": 5,
+    "$11": 5,
+    "$12": 5,
+    "$2": 0,
+    "$3": 0,
+    "$4": 5,
+    "$5": 5,
+    "$6": 5,
+    "$7": 5,
+    "$8": 0,
+    "$9": 0
+   }
+  },
   "johnsonctr.txt": {
    "run": "span_reached",
    "t": 0.0010000000000000022,
@@ -3101,8 +3198,8 @@
    "t": 0.0010000000000000022,
    "maxStep": 5e-06,
    "nets": {
-    "$1": 5,
-    "$2": 0,
+    "$1": 0,
+    "$2": 5,
     "$3": 5,
     "$4": 5
    }
@@ -3467,6 +3564,20 @@
     "$7": -7.776240109849804,
     "$8": 0.002521151489940492,
     "$9": 0.0018762904447447743,
+    "gnd": 0
+   }
+  },
+  "peak-detect.txt": {
+   "run": "span_reached",
+   "t": 0.0010000000000000022,
+   "maxStep": 5e-06,
+   "nets": {
+    "$1": 3.141597138072246,
+    "$2": 3.7988996046271897,
+    "$3": 3.141565722415022,
+    "$4": 3.1416351270682923,
+    "$5": 0,
+    "$6": 1.237362668151014,
     "gnd": 0
    }
   },
@@ -4997,6 +5108,19 @@
     "gnd": 0
    }
   },
+  "ujtosc.txt": {
+   "run": "span_reached",
+   "t": 0.0010010270690918002,
+   "maxStep": 4.9999999999999996e-06,
+   "nets": {
+    "$1": 2.4493868480023595,
+    "$2": 9.292656579934784,
+    "$3": 10,
+    "$4": 0.07073434100542168,
+    "$5": 2.4493868482153593,
+    "gnd": 0
+   }
+  },
   "unishiftreg.txt": {
    "run": "span_reached",
    "t": 0.0010000000000000022,
@@ -5310,13 +5434,6 @@
   "bandnoise.txt": "noise source",
   "butter10hiaud.txt": "noise source",
   "butter10loaud.txt": "noise source",
-  "cc2imp.txt": "nondeterministic",
-  "cc2impn.txt": "nondeterministic",
-  "comb.txt": "noise source",
-  "delta-pwm.txt": "nondeterministic",
-  "edgedff.txt": "nondeterministic",
-  "jkff.txt": "nondeterministic",
-  "peak-detect.txt": "nondeterministic",
-  "ujtosc.txt": "nondeterministic"
+  "comb.txt": "noise source"
  }
 }

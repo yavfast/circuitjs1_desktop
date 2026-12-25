@@ -104,6 +104,7 @@ public class VoltageElm extends CircuitElm {
             waveformInstance.freqTimeZero = 0;
         }
         curcount = 0;
+        current = 0;
     }
 
     @Override

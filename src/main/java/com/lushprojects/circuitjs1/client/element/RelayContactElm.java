@@ -223,11 +223,7 @@ public class RelayContactElm extends CircuitElm {
     public void reset() {
         super.reset();
         switchCurrent = switchCurCount = 0;
-        i_position = 0;
-
-        // preserve onState because if we don't, Relay Flip-Flop gets left in a weird
-        // state on reset.
-        // onState = false;
+        i_position = 0; // the coil sets it when it is stamped
     }
 
     public void stamp() {

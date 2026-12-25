@@ -39,8 +39,8 @@ Issues surfaced by the analysis:
 1. **GBW retained but unused** on OpAmpElm — comment admits it's there
    only to keep file format stable. Candidate for implementation or
    deprecation + migration.
-2. **Random jitter in Newton-Raphson** (OpAmpElm `RandomUtils`) — makes
-   solver non-deterministic; hack to break limit cycles. Document why.
+2. ~~Random jitter in Newton-Raphson makes the solver non-deterministic~~ —
+   done 2026-12-25: it repeats after a reset ([SP_SIM_02_05](./simulator-engine.sp.md#SP_SIM_02_05)).
 3. **ComparatorElm lacks hysteresis** — misleading menu label; use
    SchmittElm for real hysteresis. Naming/UX issue.
 4. **VCOElm fixed 0–5 V output, 2.5 V threshold, 1 MΩ fallback** —

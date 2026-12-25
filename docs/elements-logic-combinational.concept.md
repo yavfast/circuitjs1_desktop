@@ -77,7 +77,8 @@ which threshold applies: rise through `0.55·Vh` to go high, fall
 through `0.35·Vh` to go low.
 
 **Oscillation damping:** Per-iteration flip counter. After 50
-consecutive flips, randomly hold the previous output (`RandomUtils.getRand(10) > 5`)
+consecutive flips, randomly hold the previous output (`CircuitSimulator.solverRandom(10) > 5`,
+the same after every reset)
 to break feedback-loop limit cycles. Counter resets when
 `lastTime != simulator.t` (once per real timestep).
 
@@ -125,7 +126,7 @@ slew limiting formula. `state` latches output polarity.
 - [C_ELB](./element-base.concept.md) — `CircuitElm`, `ElmGeometry`,
   `BaseCircuitElm`.
 - `RailElm → VoltageElm` + [C_WFM](./waveforms.concept.md) — ClockElm.
-- `RandomUtils` — oscillation damping.
+- `CircuitSimulator.solverRandom` — oscillation damping.
 - `io.json.UnitParser` — GateElm JSON properties.
 
 ### 4.2. API Surface  {#C_ELC_04_02}

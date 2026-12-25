@@ -359,6 +359,8 @@ final class SourceFunction {
 
     void reset() {
         state.reset();
+        allocInputs();
+        lastOffset = 0;
     }
 
     // ---- saved state ([SP_EXP_02_09])

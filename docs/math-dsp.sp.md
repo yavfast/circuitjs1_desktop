@@ -90,8 +90,8 @@ Moved out of `CircuitMath` to `ScopeReadings`: [SP_SCP_02_04](./scope-visualizat
 
 ### 02_07. RandomUtils  {#SP_MDS_02_07}
 
-- `random` — shared `Random`.
-- `getRand(int x) → int` — convenience wrapper (caveats in edge cases).
+- `getRandom() → Random` — the shared, unseeded generator of the noise sources. The solution
+  itself draws from the generator of its circuit ([SP_SIM_02_05](./simulator-engine.sp.md#SP_SIM_02_05)).
 
 ### 02_08. StringTokenizer API  {#SP_MDS_02_08}
 
@@ -105,7 +105,6 @@ Standard 1.4 methods (`hasMoreTokens`, `nextToken`, `nextToken(String)`,
   pivot threshold `1e-14`.
 - Scope metrics require `scopePointCount` to be power of 2.
 - `FFT`: input arrays equal length, length = power of 2.
-- `RandomUtils.getRand(0)` not defensive → `ArithmeticException`.
 - `StringTokenizer.nextToken` throws `NoSuchElementException` when empty;
   `tryNextToken` returns null instead.
 
@@ -148,7 +147,6 @@ Mostly N/A (static utilities). Exceptions:
 | Case | Input | Expected behavior |
 |------|-------|-------------------|
 | invertMatrix on singular | zero row | silently proceeds — known bug |
-| getRand(Integer.MIN_VALUE) | — | returns negative — known bug |
 | getStartTokenIdx | any | returns 0 — dead field |
 
 ## Changelog

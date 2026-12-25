@@ -72,6 +72,9 @@ public class RelayElm extends CircuitElm {
     int poleCount;
     int openhs, dflip;
     boolean onState;
+    // the position the circuit was opened with: a reset goes back to it. At rest a relay flip-flop would
+    // be left with neither relay on.
+    private boolean openedOn;
     final int nSwitch0 = 0;
     final int nSwitch1 = 1;
     final int nSwitch2 = 2;
@@ -127,6 +130,7 @@ public class RelayElm extends CircuitElm {
             d_position = saved[0];
             onState = saved[1] != 0;
         }
+        openedOn = onState;
         noDiagonal = true;
         ind = new Inductor(simulator());
         ind.setup(inductance, coilCurrent, Inductor.FLAG_BACK_EULER);
@@ -350,10 +354,7 @@ public class RelayElm extends CircuitElm {
         for (i = 0; i != poleCount; i++)
             switchCurrent[i] = switchCurCount[i] = 0;
         d_position = i_position = 0;
-
-        // preserve onState because if we don't, Relay Flip-Flop gets left in a weird
-        // state on reset.
-        // onState = false;
+        onState = openedOn;
     }
 
     double a1, a2, a3, a4;
@@ -737,7 +738,7 @@ public class RelayElm extends CircuitElm {
     public void applyJsonState(java.util.Map<String, Object> stateMap) {
         super.applyJsonState(stateMap);
         if (stateMap != null) {
-            onState = getJsonBoolean(stateMap, "on", false);
+            onState = openedOn = getJsonBoolean(stateMap, "on", false);
             i_position = getJsonInt(stateMap, "position", 0);
             d_position = getJsonDouble(stateMap, "d_position", i_position);
             coilCurrent = getJsonDouble(stateMap, "coil_current", 0);

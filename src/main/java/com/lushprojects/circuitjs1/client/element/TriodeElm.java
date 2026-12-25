@@ -65,6 +65,7 @@ public class TriodeElm extends CircuitElm {
         setNodeVoltageDirect(0, 0);
         setNodeVoltageDirect(1, 0);
         setNodeVoltageDirect(2, 0);
+        lastv0 = lastv1 = lastv2 = 0;
         curcount = 0;
     }
 

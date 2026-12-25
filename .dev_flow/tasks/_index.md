@@ -24,6 +24,7 @@ headers if they drift.
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
 | [dumptype-abstract](task_20261225_082000_dumptype-abstract.md) | review | done | main | 2026-12-25 |
+| [run-repeats](task_20261225_154900_run-repeats.md) | review | done | main | 2026-12-25 |
 | [undo-display-settings](task_20261225_153700_undo-display-settings.md) | review | done | main | 2026-12-25 |
 | [history-gaps](task_20261225_151700_history-gaps.md) | review | done | main | 2026-12-25 |
 | [display-flags-per-tab](task_20261225_150700_display-flags-per-tab.md) | review | done | main | 2026-12-25 |

@@ -181,7 +181,7 @@ public class MosfetElm extends CircuitElm {
 
     public void reset() {
         loadedVoltages = null;
-        lastv1 = lastv2 = 0;
+        lastv0 = lastv1 = lastv2 = 0;
         setNodeVoltageDirect(0, 0);
         setNodeVoltageDirect(1, 0);
         setNodeVoltageDirect(2, 0);

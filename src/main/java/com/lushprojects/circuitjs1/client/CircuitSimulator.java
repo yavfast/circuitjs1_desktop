@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Vector;
 
 public class CircuitSimulator extends BaseCirSimDelegate {
@@ -65,6 +66,19 @@ public class CircuitSimulator extends BaseCirSimDelegate {
 
     /** [SP_SLV_02_10] the MNA system: store, reduction, solve paths (replaces the dense tables). */
     private final LinearSystem linearSystem = new LinearSystem();
+
+    /**
+     * [SP_SIM_02_05] The random numbers of the solution itself: gates and op-amps draw them to leave
+     * an oscillation. One generator per circuit with a fixed start, so that a run from a reset or a
+     * load repeats exactly. Noise sources draw from {@link RandomUtils} and do not repeat.
+     */
+    private static final long SOLVER_SEED = 1;
+    private final Random solverRandom = new Random(SOLVER_SEED);
+
+    /** A random number of the solution, 0 to {@code bound - 1}. */
+    public int solverRandom(int bound) {
+        return solverRandom.nextInt(bound);
+    }
     private double[] lastNodeVoltages;
     private double[] nodeVoltages;
     private boolean circuitNonLinear;
@@ -271,6 +285,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
      */
     public void resetSolverState() {
         clearStopState();
+        solverRandom.setSeed(SOLVER_SEED);
         singularStabilizersActive = false;
 
         // Force full re-stamp on next run.
@@ -985,6 +1000,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             return true;
         }
         timeStep = maxTimeStep;
+        goodIterations = 0;
 
         CirSim cirSim = (CirSim) this.cirSim;
         cirSim.callAnalyzeHook();
@@ -2095,6 +2111,10 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         return largest;
     }
 
+    // steps since the last one with convergence issues: three let the time step grow. Kept between calls
+    // of stepLoop, whose length depends on the clock
+    private int goodIterations;
+
     /**
      * The timestep loop shared by free-running frames ({@link #runCircuit}) and agent runs
      * ({@link #runSteps}): Newton iteration, time-step halving/doubling, non-convergence recovery
@@ -2106,9 +2126,6 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     private boolean stepLoop(boolean wireCurrentsEachStep, StepObserver observer) {
         boolean debugPrint = dumpMatrix;
         dumpMatrix = false;
-
-        // keep track of iterations completed without convergence issues
-        int goodIterations = 100;
 
         for (;;) {
             if (goodIterations >= 3 && timeStep < maxTimeStep) {

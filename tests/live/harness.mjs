@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | history_steps | symbol_look | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | history_steps | symbol_look | reset_repeats | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -6671,8 +6671,7 @@ async function scenarioSolverDefects(s) {
 // (examples whose two runs differ are excluded as nondeterministic); the default mode compares
 // with tests/live/fixtures/solver_corpus.json exactly (numbers through their shortest round-trip
 // text) and reports per example identical / differs (max abs and relative difference) and the
-// reduced size m once Diagnostics has the solver block. A differing example is run up to twice
-// more (latches settle at random after gate oscillation); one exact match counts as identical. A difference fails for m ≤
+// reduced size m once Diagnostics has the solver block. A difference fails for m ≤
 // SOLVER_DENSE_MAX (64, the dense path in AUTO), for an unknown m, and for every example with
 // SOLVER_CORPUS_STRICT=1. SOLVER_CORPUS_SESSION=<auto|dense|sparse> sets the session default for
 // the run (restored to auto after it): SOLVER_CORPUS_SESSION=dense SOLVER_CORPUS_STRICT=1 is the
@@ -6764,16 +6763,8 @@ async function scenarioSolverCorpus(s) {
   for (const name of list) {
     const base = fixture.examples[name];
     const text = await s.eval(`__H.fetchText('/circuitjs1/circuits/' + ${JSON.stringify(name)})`);
-    let r = await probe(doc, text);
+    const r = await probe(doc, text);
     if (r.error) { errors[name] = r.error; failing.push(name); continue; }
-    // gates that oscillate and op-amps draw from an unseeded generator (RandomUtils), so a latch
-    // may settle either way: a differing example is run again, and one exact match counts
-    let reruns = 0;
-    while (reruns < 2 && !(r.run === base.run && r.t === base.t && sameVals(r.nets, base.nets))) {
-      const again = await probe(doc, text);
-      reruns++;
-      if (!again.error) r = again;
-    }
     let maxAbs = 0, maxRel = 0, missing = 0;
     for (const k of new Set([...Object.keys(base.nets), ...Object.keys(r.nets)])) {
       const a = base.nets[k], b = r.nets[k];
@@ -6784,7 +6775,7 @@ async function scenarioSolverCorpus(s) {
       if (rel > maxRel) maxRel = rel;
     }
     const same = r.run === base.run && r.t === base.t && sameVals(r.nets, base.nets);
-    per[name] = { result: same ? 'identical' : 'differs', m: r.m, path: r.path, ...(reruns ? { reruns } : {}), ...(same ? {} : { maxAbs, maxRel, missing, run: [base.run, r.run], t: [base.t, r.t] }) };
+    per[name] = { result: same ? 'identical' : 'differs', m: r.m, path: r.path, ...(same ? {} : { maxAbs, maxRel, missing, run: [base.run, r.run], t: [base.t, r.t] }) };
     if (same) identical++;
     else if (!strict && r.m != null && r.m > SOLVER_DENSE_MAX) allowed++;
     else failing.push(name);
@@ -12019,6 +12010,89 @@ async function scenarioSymbolLook(s) {
   report('ETR.symbol_look', failed.length === 0, { ...r, failed });
 }
 
+// ---------------------------------------------------------------- reset_repeats
+// reset_repeats: a run from a reset gives the same numbers every time (SP_SIM_02_05): after a load and after an
+// earlier run, in examples whose gates and op-amps leave an oscillation by a random number, in elements with a
+// state of their own, and however the run is cut into slices.
+async function resetRepeatsPage() {
+  const C = window.CircuitJS1, H = window.__H, A = (o, a) => H.agentCall(o, a), out = { differ: {} };
+  let max = 0;
+  const load = (text) => { C.setSimRunning(false); C.importCircuit(text, false); C.setSimRunning(false); max = A('simControl', { action: 'stop' }).data.timeStep.max; };
+  const run = async (steps, reset) => (await H.agentAsync('run', { span: steps * max, reset: !!reset, budgetMs: 30000 }, 40000)).data;
+  // every net and the state in the text; the first line has the display settings, a scope line (o) its scale,
+  // which follows the drawing
+  const snap = () => {
+    const names = A('getConnectivity', {}).data.nets.map((n) => n.name), v = [];
+    for (let i = 0; i < names.length; i += 100) for (const x of A('read', { targets: names.slice(i, i + 100).map((n) => ({ net: n })) }).data.values) v.push(x.name + '=' + x.value);
+    return v.concat(C.exportCircuit().split('\n').slice(1).filter((l) => !/^o /.test(l)));
+  };
+  const twice = async (steps = 3) => { await run(steps, true); const a = snap(); await run(150); return [a, snap()]; };
+  const diff = (a, b) => { for (const k of [0, 1]) for (let i = 0; i < a[k].length; i++) if (a[k][i] !== b[k][i]) return `${k ? 'later' : 'first steps'}: ${a[k][i]} | ${b[k][i]}`; return null; };
+  const repeats = async (name, text, steps) => {
+    load(text);
+    const first = await twice(steps), again = await twice(steps);
+    load(text);
+    const loaded = await twice(steps), d = diff(first, again), e = diff(first, loaded);
+    if (d || e) out.differ[name] = d ? 'after a run, ' + d : 'after a load, ' + e;
+    return first;
+  };
+  const examples = ['jkff', 'edgedff', 'nandff', 'clockedsrff', 'masterslaveff', 'delta-pwm', 'peak-detect', 'cc2imp', 'cc2impn', 'logconvert', 'dram', 'relayctr', 'mr-crossbar', 'amdetect', 'ujtosc', 'relays'];
+  for (const n of examples) await repeats(n, await H.fetchText('/circuitjs1/circuits/' + n + '.txt'));
+  out.examples = examples.length;
+
+  const O = '$ 1 0.00005 10 50 5 50 5e-11\n', G = 'g 300 100 300 130 0\n';
+  const elements = {
+    fm: O + '201 200 100 160 100 0 1000 40 5 100\nr 200 100 300 100 0 1000\n' + G,
+  };
+  for (const [n, t] of Object.entries(elements)) await repeats(n, t);
+  out.elements = Object.keys(elements).length;
+
+  // an optocoupler has a current-controlled source, which reads the current of the last step first
+  const single = (type) => {
+    load(JSON.stringify({ schema: { format: 'circuitjs', version: '2.0' }, elements: { X1: { type, p1: { x: 400, y: 400 }, p2: { x: 496, y: 400 } } } }));
+    const line = C.exportCircuit().split('\n').slice(1).filter((l) => l && !/^o /.test(l)).join('\n');
+    return [line, Object.values(Object.values(JSON.parse(C.exportAsJson()).elements)[0].pins).map((p) => p.position)];
+  };
+  const [opto, legs] = single('Optocoupler');
+  await repeats('optocoupler', '$ 1 0.000005 10 50 5 50 5e-11\n' + opto + '\n' + legs.slice(0, 4).map((p, i) => { const y = 2000 + i * 64; return `r ${p.x} ${p.y} 3000 ${y} 0 ${i % 2 ? 100 : 1000}\nR 3000 ${y} 3100 ${y} 0 1 ${1500 + i * i * 700 + i * 1370} 5 2.5 ${i * 0.7} 0.5\n`; }).join(''), 2);
+
+  // the contents of an SRAM are a part of the circuit: a reset keeps what a run wrote
+  const [, q] = single('SRAM');
+  load(O + '413 400 400 496 400 0 4 4 -2\n' + `R ${q[0].x} ${q[0].y} ${q[0].x} 3000 0 0 40 0 0 0 0.5\n` + q.slice(6).map((p, i) => `R ${p.x} ${p.y} ${p.x + 50} ${p.y} 0 0 40 ${i % 2 ? 5 : 0} 0 0 0.5\n`).join(''));
+  const memory = () => C.exportCircuit().split('\n').find((l) => /^413 /.test(l)).split(' ').slice(6).join(' ');
+  const empty = memory(); await run(5, true); const written = memory(); A('simControl', { action: 'reset' });
+  out.sram = [empty, written, memory()];
+
+  // a relay flip-flop goes back to the position it was opened with, not to both relays at rest
+  load(await H.fetchText('/circuitjs1/circuits/relayff.txt'));
+  const relays = () => C.exportCircuit().split('\n').filter((l) => /^178 /.test(l)).map((l) => +l.split(' ')[15]);
+  await run(400); const opened = relays(); await run(400, true); out.relayFlipFlop = [opened, relays()];
+
+  // an adaptive time step: many short runs and one long run take the same steps
+  load(await H.fetchText('/circuitjs1/circuits/ujtosc.txt'));
+  let r = await run(5, true);
+  for (let i = 0; i < 40; i++) r = await run(5);
+  const cut = [r.tEnd, snap()], whole = await run(r.tEnd * (1 - 1e-9) / max, true);
+  out.slices = { t: [cut[0], whole.tEnd], same: JSON.stringify(cut[1]) === JSON.stringify(snap()) };
+  return out;
+}
+
+async function scenarioResetRepeats(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  const r = await s.eval(`(${resetRepeatsPage.toString()})()`);
+  const checks = {
+    noDifference: Object.keys(r.differ).length === 0 && r.examples === 16 && r.elements === 1,
+    relayFlipFlop: JSON.stringify(r.relayFlipFlop) === '[[0,1],[0,1]]',
+    sramKeepsContents: r.sram[0] !== r.sram[1] && r.sram[1] === r.sram[2],
+    slices: r.slices.same && r.slices.t[0] === r.slices.t[1],
+    noExceptions: s.exceptions.length === exMark,
+  };
+  const failed = Object.keys(checks).filter((k) => !checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'reset_repeats.json'), JSON.stringify({ checks, notes: r }, null, 2));
+  report('SIM.reset_repeats', failed.length === 0, { ...r, failed });
+}
+
 // ---------------------------------------------------------------- mirrored_parts
 // mirrored_parts: a mirrored element keeps each pin on its (mirrored) wire, in every direction; files of older
 // versions and of the original program keep their look; linked switches stay together (SP_EDI_02_06).
@@ -13074,7 +13148,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'symbol_look', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'symbol_look', 'reset_repeats', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -13119,7 +13193,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

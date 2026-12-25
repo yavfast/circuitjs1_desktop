@@ -26,7 +26,6 @@ import com.lushprojects.circuitjs1.client.Font;
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Polygon;
-import com.lushprojects.circuitjs1.client.RandomUtils;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
@@ -213,6 +212,12 @@ public class OpAmpElm extends CircuitElm {
     double lastvd;
     private int lastOverload; // sign of the output current when overloaded, else 0
 
+    public void reset() {
+        super.reset();
+        lastvd = 0;
+        lastOverload = 0;
+    }
+
     public void stamp() {
         CircuitSimulator simulator = simulator();
         int vn = simulator.nodeList.size() + voltSource;
@@ -239,10 +244,10 @@ public class OpAmpElm extends CircuitElm {
         double dx = 0;
         double maxAdj = maxOut - midpoint;
         double minAdj = minOut - midpoint;
-        if (vd >= maxAdj / gain && (lastvd >= 0 || RandomUtils.getRand(4) == 1)) {
+        if (vd >= maxAdj / gain && (lastvd >= 0 || simulator.solverRandom(4) == 1)) {
             dx = 1e-4;
             x = maxOut - dx * maxAdj / gain;
-        } else if (vd <= minAdj / gain && (lastvd <= 0 || RandomUtils.getRand(4) == 1)) {
+        } else if (vd <= minAdj / gain && (lastvd <= 0 || simulator.solverRandom(4) == 1)) {
             dx = 1e-4;
             x = minOut - dx * minAdj / gain;
         } else {
