@@ -11874,6 +11874,11 @@ async function scenarioScopeReadings(s) {
   ck('currents', near(cur.coil && cur.coil[0] * 1e3, 50, .03) && near(cur.relay && cur.relay[0] * 1e3, 50, .03) && near(cur.relay && cur.relay[2] * 1e3, 250, .03) && near(cur.coil && cur.coil[2] * 1e3, 250, .03) && cur.contact && Math.abs(cur.contact[0]) > .04 && cur.scr && cur.scr[0] > .02 && [cur.coil, cur.contact, cur.relay, cur.scr].every((c) => c[1] === c[0]), cur);
 
   // a scope on a test point shows its voltage only
+  // a run in the same turn as the load, before a frame has laid the scope out
+  const atOnce = await E(`const r = []; for (const o of ['o 1 64 0 4098 10 0.1 0 1', 'o 1 64 0 4099 10 0.1 0 2 1 3', 'o 1 64 0 35 10 0.1 0 -1']) {
+    C.setSimRunning(false); C.importCircuit('$ 0 5e-6 10 50 5 50 5e-11\\n' + ${JSON.stringify(source(200, 1, 160, 5, 0, .5).join('\n') + '\n')} + o + '\\n', false); C.setSimRunning(false);
+    const q = await window.__H.agentAsync('run', { span: 1e-3, budgetMs: 5000, maxPoints: 10, probes: [] }, 9000); r.push([q.ok, q.ok && q.data.reason, q.ok && q.data.tEnd]); } return r;`);
+  ck('runRightAfterLoad', Array.isArray(atOnce) && atOnce.every(([ok, , t]) => ok && t > 0.99e-3), atOnce);
   const tp = await E(`I.load(['368 200 200 264 200 0 0', 'R 200 200 168 200 0 0 40 5 0 0 0.5']); I.call(I.field(I.doc(), 'scopeManager'), 'addScope', C.getElements()[0]); const l = C.exportCircuit().split('\\n').find((x) => x.startsWith('o ')); return { line: l, plots: C.getScopeInfo ? C.getScopeInfo(0).plotCount : null };`);
   ck('testPoint', !!tp.line && +tp.line.split(' ')[8] === 1, tp);
 

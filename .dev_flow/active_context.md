@@ -6,6 +6,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Started | Contributors | Next |
 |------|-------|---------|--------------|------|
+| [task_20261225_205000_scope-buffers](tasks/task_20261225_205000_scope-buffers.md) — A run right after a load does not stop at a scope | fix | 2026-12-25 | main | done, committed |
 | [task_20261225_202000_scr-triac-v2](tasks/task_20261225_202000_scr-triac-v2.md) — a second model of the SCR and the triac that settles in every circuit | implement → review | 2026-12-25 | main | new elements have it, saved circuits keep the original; not run in NW.js |
 | [task_E_EAD](tasks/task_E_EAD.md) — circuit elements as data | specification | 2026-12-24 | main | SP_EDF, SP_EBL, SP_DED and SP_MXC drafted and reviewed; wait for the developer's reading and the answers to five proposed concept decisions |
 

@@ -2640,6 +2640,8 @@ public class Scope extends BaseCirSimDelegate {
         }
         plot2d = plot2dFlag;
         setFlags(flags);
+        // the plots read above have no buffers yet, and a run may start before the next frame
+        resetGraph();
     }
 
     void setFlags(int flags) {

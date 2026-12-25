@@ -185,6 +185,7 @@ Trigger lifecycle:
 | two traces, 5 V sine and 1 V sine at 10 V | none selected | Max 5 V, RMS 3.54 V |
 | just loaded or reset | 5 V with a small sine | Min is not 0; readings appear with the first whole period after the signal has been low |
 | viewing WireElm | any scope | canDelayWireProcessing() = false |
+| run started right after a load, before a frame | text or JSON file with a scope | the plots have buffers, the run goes on |
 | X/Y scope, 100 V in the first period, 2 V after | automatic scale | the figure fills the scope again after some windows |
 | manual scale switched on in the first scope of a session | — | 8 divisions, a finite scale |
 
@@ -195,3 +196,4 @@ Trigger lifecycle:
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-24 | §02_04–02_06 new: readings of one trace over whole periods, the spectrum from column averages, currents of SCRs and relays. §02_01: column averages, `filled`, AC coupling that starts settled. |
 | 2026-12-24 | §02_07–02_09 new: the scale and the picture of X/Y scopes, positions to the nearest pixel, "Show Scale" with several units, all settings in "Save as Default". |
+| 2026-12-25 | §05_03: a scope read from a text line has its buffers at once. |
