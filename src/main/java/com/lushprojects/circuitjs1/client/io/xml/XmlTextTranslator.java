@@ -408,6 +408,12 @@ public final class XmlTextTranslator {
                     throw new Unsupported("the nodes of " + place(child) + " are missing");
                 }
             }
+            if (tag.equals("nor") && posts.length > 1) {
+                // its first pin is the other input
+                String plus = posts[0];
+                posts[0] = posts[1];
+                posts[1] = plus;
+            }
             String simple = tag.equals("rw") ? "w" : tag;
             XmlElementTable.Row row = XmlElementTable.row(simple);
             if (row == null) {
@@ -854,6 +860,18 @@ public final class XmlTextTranslator {
                 out.add(inner);
                 out.add(inner);
                 out.add(pnp);
+                break;
+            }
+            case "nor":
+                // the plain one has + at the top, that of this program -
+                out.flags ^= 1;
+                break;
+            case "Gyrator": {
+                // the vertical one is flagged, and so is the one with its second line at the other side
+                boolean other = (out.flags & 8) != 0 != ((out.flags & 16) != 0);
+                out.flags &= ~(8 | 16);
+                out.add(other ? "-32" : "32");
+                out.add("1000");
                 break;
             }
             case "OTA": {

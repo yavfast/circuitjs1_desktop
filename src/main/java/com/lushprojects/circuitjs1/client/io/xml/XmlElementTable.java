@@ -234,6 +234,9 @@ final class XmlElementTable {
         add("a", "OpAmpElm", "a", "ma=15 mi=-15 #1000000 #0 vd=0 ga=100000").set(8);
         add("OpAmpReal", "OpAmpRealElm", "409", "slr=0.6 vd=0 cl=0.0231 mt=0");
         add("OTA", "OTAElm", "402", "");
+        add("nor", "NortonAmpElm", "442", "#12 #0 #1000000 #0 #0 #100000").set(8);
+        add("Gyrator", "GyratorElm", "441", "");
+        chip("AnalogMux", "AnalogMuxElm", 440, "@hv sb=2 ron=20 rof=1e10 thr=2.5");
         add("Comparator", "ComparatorElm", "401", "");
         chip("CC2", "CC2Elm", 179, "@hv ga=1");
         chip("CC2Neg", "CC2Elm", 179, "@hv ga=-1");
@@ -306,15 +309,12 @@ final class XmlElementTable {
         UNKNOWN.put("BusTransceiver", "bus transceiver");
         UNKNOWN.put("ROM", "ROM");
         UNKNOWN.put("ins", "instruction display");
-        UNKNOWN.put("AnalogMux", "analog multiplexer");
         UNKNOWN.put("gmux", "ganged multiplexer");
         UNKNOWN.put("alatch", "addressable latch");
         UNKNOWN.put("ushift", "universal shift register");
         UNKNOWN.put("dcmp", "digital comparator");
         UNKNOWN.put("ctr193", "74193 counter");
         UNKNOWN.put("ctr177", "74177 counter");
-        UNKNOWN.put("nor", "Norton amplifier");
-        UNKNOWN.put("Gyrator", "gyrator");
         UNKNOWN.put("IGBT", "IGBT");
         UNKNOWN.put("Link", "link");
     }

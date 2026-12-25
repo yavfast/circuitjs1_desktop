@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [analog-elements](task_20261226_005554_analog-elements.md) | review | done | main | 2026-12-26 |
 | [wire-auto-split](task_20261226_003506_wire-auto-split.md) | review | done | main | 2026-12-26 |
 | [logic-options](task_20261226_001836_logic-options.md) | review | done | main | 2026-12-26 |
 | [selection-tools](task_20261226_000019_selection-tools.md) | review | done | main | 2026-12-26 |

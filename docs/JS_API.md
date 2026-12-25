@@ -432,7 +432,7 @@ CircuitJS1.setElementProperty("C1", "capacitance", 100e-6);
 ```
 
 ### updateElementProperties(id: string, properties: object): boolean
-Apply a JSON `properties` object to an element without recreating it. Returns true when the element was found. It is not a patch: the element reads its whole JSON property set from the object, so every key you omit goes back to its default value (for example, `{initial_voltage: 5}` on a 47 µF capacitor also resets its capacitance to 10 µF). Pass the complete property set from `getElementProperties`, modified. Element geometry is not recomputed, and no undo entry is pushed.
+Apply a JSON `properties` object to an element without recreating it. Returns true when the element was found. It is not a patch: the element reads its whole JSON property set from the object, so every key you omit goes back to its default value (for example, `{initial_voltage: 5}` on a 47 µF capacitor also resets its capacitance to 10 µF). Pass the complete property set from `getElementProperties`, modified. The end points of the element stay; its pins are laid out from them anew. No undo entry is pushed.
 
 ```javascript
 // Update multiple properties at once

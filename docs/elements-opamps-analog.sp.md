@@ -3,7 +3,7 @@
 > **Code:** SP_EOA
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_EOA](./elements-opamps-analog.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_GEO](./geometry.sp.md), expression-engine spec
@@ -11,7 +11,7 @@
 > **Plan:** [elements-opamps-analog.plan.md](./elements-opamps-analog.plan.md)
 > **Backing analysis:** [.dev_flow/onboard/analysis/domain-core__cat-opamps-analog.md](../.dev_flow/onboard/analysis/domain-core__cat-opamps-analog.md)
 >
-> Catalog and contracts for the 15 op-amp / analog-signal elements.
+> Catalog and contracts for the 18 op-amp / analog-signal elements.
 
 ## 01. Data Structures  {#SP_EOA_01}
 
@@ -34,6 +34,9 @@
 | CC2NegElm | CC2Elm | 3 | 1 | yes | — (getDumpClass=CC2Elm.class) | gain=-1 | CC2NegElm.java:5-12 |
 | VCOElm | ChipElm | 6 (Vi, Vo, C, C, R1, R2) | 3 | no | 158 | cResistance=1e6 const, internal cDir | VCOElm.java:28-142 |
 | PhaseCompElm | ChipElm | 3 (I1, I2, O) | 1 | no | 161 | internal ff1, ff2 | PhaseCompElm.java:28-103 |
+| AnalogMuxElm | ChipElm | 2^n inputs, n select, Z | 0 | no | 440 | select bits n (1–6), r_on, r_off, threshold, FLAG_PULLDOWN | AnalogMuxElm.java |
+| GyratorElm | CircuitElm | 4 (P1+, P2+, P1-, P2-) | 0 | yes | 441 | width, gyration resistance | GyratorElm.java |
+| NortonAmpElm | OpAmpElm | 3 (in-, in+, out) | 1 | no | 442 | as OpAmpElm, 0–12 V | NortonAmpElm.java |
 
 ## 02. Contracts  {#SP_EOA_02}
 
@@ -148,6 +151,33 @@ slewRate is in V/ns).
   diagonal) otherwise.
 - Threshold: inherited `getThreshold()` (half highVoltage).
 
+### 02_08. Analog multiplexer  {#SP_EOA_02_08}
+
+`AnalogMuxElm`: the select pins (high above `threshold`) choose which of the inputs is joined with `Z`.
+
+- The chosen input is joined with `Z` through `r_on` (20 Ω), in both directions: a source at `Z` reaches the input. The select pins take no current.
+- With the pulldown (default) every input and `Z` have `r_off` (10 GΩ) to ground and the other inputs are cut off; without it `r_off` lies between them and `Z`. As in the analog switch ([C_EOA](./elements-opamps-analog.concept.md)).
+- A step reads the select pins in every iteration, and takes three of them at least after a load.
+- Text: `440 … selectBits r_on r_off threshold`. JSON `AnalogMultiplexer`: `select_bits`, `on_resistance`, `off_resistance`, `threshold`, `pulldown`. Values out of range leave the default.
+
+### 02_09. Gyrator  {#SP_EOA_02_09}
+
+`GyratorElm`: the voltage of each port makes the current of the other: `I1 = V2 / R`, `I2 = −V1 / R`, the current of a port counted into its plus pin. It neither takes nor gives power. A capacitor C at port 2 is a coil of `R²·C` at port 1.
+
+- Two voltage-controlled current sources, no state. Each port has `10⁶·R` across it: a source at one port and nothing at the other has no solution otherwise. The open port then shows a very high voltage, as an ideal gyrator would.
+- The second line of pins lies at `width` from the first one, negative above it or to its left; it can be mirrored and turned.
+- Text: `441 … width R`. JSON `Gyrator`: `resistance`, `width`. Falstad's program does not save the resistance: a gyrator of its file has 1 kΩ and the width 32, which is what that program shows as well.
+
+### 02_10. Norton amplifier  {#SP_EOA_02_10}
+
+`NortonAmpElm`, as an LM3900: the output rises while the current into `in+` is larger than that into `in-`.
+
+- Each input is a diode to ground (the default model). The two are alike, so equal currents make equal voltages, and the op-amp of [§02_01](#SP_EOA_02_01) compares these voltages. Both inputs lie one diode drop above ground, as in the real part.
+- With feedback the currents are equal: an input of `V` over `R1` at `in+` and `Rf` from the output to `in-` give `Vout = Vd + (V − Vd)·Rf/R1`.
+- The output goes from 0 to 12 V by default. An input that is driven below ground takes only the leakage of its diode; with both below ground the output follows the higher voltage.
+- Text: `442`, fields of `OpAmpElm`. JSON `NortonAmp`, keys of `OpAmp`.
+- Falstad's `<nor>` has `in+` as its first pin and at the top; the translator changes both over, also in a subcircuit. There `in-` lies at 0 V instead of a diode drop, so an output with feedback is lower by `Vd`.
+
 ## 03. Validation Rules  {#SP_EOA_03}
 
 - OpAmpElm: `gain ∈ [10, 1_000_000]` via EditInfo. Legacy `FLAG_LOWGAIN`
@@ -186,6 +216,10 @@ Schmitt state machine — see 02_04. VCO direction flip — see 02_06.
 | OpAmpElm | saturated output into a diode, or a base-collector junction, held by an ideal source | converges without recovery; the output sags below the rail |
 | VCOElm | Vi step | output frequency changes accordingly |
 | PhaseCompElm | two aligned clocks | output Hi-Z steady |
+| AnalogMuxElm | 1–4 V at the inputs, 1 kΩ at Z; a source at Z | Z follows the chosen input over 20 Ω; only the chosen input gets the voltage |
+| GyratorElm | 5 V at port 1, 2 kΩ at port 2, R = 1 kΩ | V2 = 10 V, I1 = 10 mA, no power |
+| GyratorElm | 1 µF at port 2, beside a coil of 1 H, a square wave over 1 kΩ | the same voltage within 0.1 % at every step |
+| NortonAmpElm | 5 V over 1 MΩ, feedback 1 MΩ; two different currents without feedback | Vout = 5 V; 12 V or 0 V |
 
 ## Changelog
 
@@ -196,3 +230,4 @@ Schmitt state machine — see 02_04. VCO direction flip — see 02_06.
 | 2026-12-24 | A text line with `FLAG_GAIN` but no gain value has the gain 100000 |
 | 2026-12-24 | §02_05: the real op-amp can be mirrored in every direction |
 | 2026-12-25 | §02_02: one class for the output function, names as inputs (task_20261225_084800_two-terminal-sources) |
+| 2026-12-26 | §02_08–§02_10: analog multiplexer, gyrator, Norton amplifier (task_20261226_005554_analog-elements) |

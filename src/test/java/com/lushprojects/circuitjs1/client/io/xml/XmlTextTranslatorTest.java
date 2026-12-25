@@ -77,6 +77,16 @@ class XmlTextTranslatorTest {
     }
 
     @Test
+    void analogElements() {
+        becomes("<AnalogMux x=\"576 320 640 320\" f=\"2\" sb=\"3\" ron=\"50\" rof=\"1e9\" thr=\"1.5\"/>",
+                "440 576 320 640 320 2 3 50 1e9 1.5");
+        becomes("<Gyrator x=\"0 0 96 0\" f=\"0\"/><Gyrator x=\"0 0 96 0\" f=\"16\"/><Gyrator x=\"0 0 0 96\" f=\"8\"/>",
+                "441 0 0 96 0 0 32 1000\n441 0 0 96 0 0 -32 1000\n441 0 0 0 96 0 -32 1000");
+        becomes("<nor x=\"0 0 96 0\" f=\"1\"/><nor x=\"0 0 96 0\" f=\"2\"/>",
+                "442 0 0 96 0 8 12 0 1000000 0 0 100000\n442 0 0 96 0 11 12 0 1000000 0 0 100000");
+    }
+
+    @Test
     void wattmeters() {
         becomes("<WattmeterTrue x=\"96 96 192 96\" f=\"0\" w=\"48\" meter=\"1\"/><Wattmeter x=\"0 0 96 0\" f=\"0\" w=\"32\"/>",
                 "437 96 96 192 96 0 48 1\n420 0 0 96 0 0 32 0");

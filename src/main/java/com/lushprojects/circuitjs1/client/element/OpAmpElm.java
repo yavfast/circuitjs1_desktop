@@ -41,8 +41,8 @@ public class OpAmpElm extends CircuitElm {
     public OpAmpElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
         noDiagonal = true;
-        maxOut = 15;
-        minOut = -15;
+        maxOut = getDefaultMaxOut();
+        minOut = getDefaultMinOut();
         gbw = 1e6;
         flags = FLAG_GAIN; // need to do this before setSize()
         gain = 100000;
@@ -54,15 +54,15 @@ public class OpAmpElm extends CircuitElm {
     public OpAmpElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
             StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f);
-        maxOut = 15;
-        minOut = -15;
+        maxOut = getDefaultMaxOut();
+        minOut = getDefaultMinOut();
         // GBW has no effect in this version of the simulator, but we
         // retain it to keep the file format the same
         gbw = 1e6;
         gain = 100000; // of an old line that has FLAG_GAIN but no gain
         try {
-            maxOut = parseDouble(st.nextToken());
-            minOut = parseDouble(st.nextToken());
+            maxOut = parseDouble(st.nextToken(), maxOut);
+            minOut = parseDouble(st.nextToken(), minOut);
             gbw = parseDouble(st.nextToken());
             setNodeVoltageDirect(0, parseDouble(st.nextToken()));
             setNodeVoltageDirect(1, parseDouble(st.nextToken()));
@@ -72,6 +72,14 @@ public class OpAmpElm extends CircuitElm {
         noDiagonal = true;
         setSize((f & FLAG_SMALL) != 0 ? 1 : 2);
         setGain();
+    }
+
+    double getDefaultMaxOut() {
+        return 15;
+    }
+
+    double getDefaultMinOut() {
+        return -15;
     }
 
     @Override
@@ -422,10 +430,8 @@ public class OpAmpElm extends CircuitElm {
         flags |= FLAG_GAIN;
 
         // Parse max/min output
-        maxOut = com.lushprojects.circuitjs1.client.io.json.UnitParser.parse(
-                getJsonString(props, "max_output", "15 V"));
-        minOut = com.lushprojects.circuitjs1.client.io.json.UnitParser.parse(
-                getJsonString(props, "min_output", "-15 V"));
+        maxOut = getJsonDouble(props, "max_output", getDefaultMaxOut());
+        minOut = getJsonDouble(props, "min_output", getDefaultMinOut());
 
         // Parse GBW if present
         if (props.containsKey("gbw")) {

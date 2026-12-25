@@ -860,6 +860,28 @@ O <x> <y> <x2> <y2> <flags> <scale>
 ```
 - `gain`: Transconductance gain.
 
+### Analog Multiplexer (AnalogMuxElm)
+```
+440 <x> <y> <x2> <y2> <flags> <selectBits> <r_on> <r_off> <threshold>
+```
+- `flags`: 2 = pulldown.
+- `selectBits`: 1 to 6; there are 2^selectBits inputs.
+- `r_on`, `r_off`: Resistances in ohms.
+- `threshold`: Voltage above which a select pin is high.
+
+### Gyrator (GyratorElm)
+```
+441 <x> <y> <x2> <y2> <flags> <width> <resistance>
+```
+- `width`: Distance of the second line of pins, negative above or to the left of the first one.
+- `resistance`: Gyration resistance in ohms.
+
+### Norton Amplifier (NortonAmpElm)
+```
+442 <x> <y> <x2> <y2> <flags> <maxOut> <minOut> <gbw> <volts0> <volts1> <gain>
+```
+- The fields and flags of the op-amp.
+
 ### Scope (In-Circuit) (ScopeElm)
 ```
 403 <x> <y> <x2> <y2> <flags> <scope_data>

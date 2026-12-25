@@ -160,6 +160,9 @@ public class CircuitElementFactory {
 
         // Op-amps
         register("OpAmp", OpAmpElm::new);
+        register("NortonAmp", NortonAmpElm::new);
+        register("Gyrator", GyratorElm::new);
+        register("AnalogMultiplexer", AnalogMuxElm::new);
         register("OpAmpSwap", OpAmpSwapElm::new);
         register("OpAmpReal", OpAmpRealElm::new);
         register("Comparator", ComparatorElm::new);

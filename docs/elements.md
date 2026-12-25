@@ -345,6 +345,9 @@ This document provides a comprehensive list of all available circuit elements in
 - **Analog Switch (SPDT)**
   - **Class:** `AnalogSwitch2Elm`
   - **Description:** Single pole double throw analog switch
+- **Analog Multiplexer**
+  - **Class:** `AnalogMuxElm`
+  - **Description:** Joins one of 2 to 64 analog inputs with the output, in both directions (4051 style)
 
 ### Signal Processing
 - **Tristate Buffer**
@@ -375,6 +378,12 @@ This document provides a comprehensive list of all available circuit elements in
 - **OTA (LM13700 style)**
   - **Class:** `OTAElm`
   - **Description:** Operational transconductance amplifier
+- **Norton Amplifier (LM3900)**
+  - **Class:** `NortonAmpElm`
+  - **Description:** Amplifier that compares the currents of its inputs
+- **Gyrator**
+  - **Class:** `GyratorElm`
+  - **Description:** Ideal gyrator: a capacitor at one port acts as a coil at the other
 
 ### Controlled Sources
 - **Voltage-Controlled Voltage Source (VCVS)**

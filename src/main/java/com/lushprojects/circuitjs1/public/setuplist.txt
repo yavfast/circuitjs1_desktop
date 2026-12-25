@@ -495,6 +495,11 @@ wienbridge.txt Wien Bridge Oscillator
 varactor.txt Varactor
 varactorvco.txt VCO
 -
++Norton Amplifier
+norton-invert.txt Norton Inverting Amplifier
+norton-noninvert.txt Norton Noninverting Amplifier
+norton-saw.txt Norton Sawtooth Oscillator
+-
 +Motors
 h-bridge.txt H-Bridge Motor Driver
 3motor.txt 3-Phase Motor
@@ -504,6 +509,7 @@ ledarray.txt LED Array
 triacdimmer.txt DIAC/TRIAC Dimmer
 ujtosc.txt Unijunction Oscillator
 latchingrelay.txt Latching Relay
+gyratorelm.txt Ideal Gyrator
 thermostat.txt Thermostat
 -
 blank.txt Blank Circuit

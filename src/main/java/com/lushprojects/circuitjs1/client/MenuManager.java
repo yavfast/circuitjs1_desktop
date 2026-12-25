@@ -481,6 +481,7 @@ public class MenuManager extends BaseCirSimDelegate {
         activeBlocMenuBar.addItem(getClassCheckItem("Add Op Amp (real)", "OpAmpRealElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Analog Switch (SPST)", "AnalogSwitchElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Analog Switch (SPDT)", "AnalogSwitch2Elm"));
+        activeBlocMenuBar.addItem(getClassCheckItem("Add Analog Multiplexer", "AnalogMuxElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Tristate Buffer", "TriStateElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Schmitt Trigger", "SchmittElm"));
         activeBlocMenuBar
@@ -490,6 +491,8 @@ public class MenuManager extends BaseCirSimDelegate {
         activeBlocMenuBar.addItem(getClassCheckItem("Add CCII-", "CC2NegElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Comparator (Hi-Z/GND output)", "ComparatorElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add OTA (LM13700 style)", "OTAElm"));
+        activeBlocMenuBar.addItem(getClassCheckItem("Add Norton Amplifier (LM3900)", "NortonAmpElm"));
+        activeBlocMenuBar.addItem(getClassCheckItem("Add Gyrator", "GyratorElm"));
         activeBlocMenuBar
                 .addItem(getClassCheckItem("Add Voltage-Controlled Voltage Source (VCVS)", "VCVSElm"));
         activeBlocMenuBar

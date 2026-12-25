@@ -1498,6 +1498,8 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
                 
                 // Apply properties to element
                 elm.@com.lushprojects.circuitjs1.client.element.CircuitElm::applyJsonProperties(Ljava/util/Map;)(map);
+                // a chip whose properties changed its pins has no places for the new ones yet
+                elm.@com.lushprojects.circuitjs1.client.element.CircuitElm::setPoints()();
                 
                 // Mark circuit for reanalysis
                 that.@com.lushprojects.circuitjs1.client.CirSim::needAnalyze()();
