@@ -219,6 +219,11 @@ public abstract class GateElm extends CircuitElm {
     Polygon gatePoly, schmittPoly;
     Point pcircle, linePoints[], icircles[];
 
+    @Override
+    public Point getDropSize() {
+        return new Point(96, 0);
+    }
+
     public int getPostCount() {
         return inputCount + 1;
     }

@@ -947,6 +947,11 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return geom().getHandlePoint(n);
     }
 
+    /** [SP_EDI_02_10] From the start to the end of the element when it is dropped from the toolbar. */
+    public Point getDropSize() {
+        return new Point(64, 0);
+    }
+
     /**
      * If true, the element should be created at a nominal size and must not be
      * resized by dragging during creation.

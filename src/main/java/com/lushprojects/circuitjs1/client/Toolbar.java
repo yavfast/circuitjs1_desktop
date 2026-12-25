@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import com.google.gwt.dom.client.NativeEvent;
 import com.google.gwt.dom.client.Style;
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
@@ -208,10 +209,22 @@ public class Toolbar extends HorizontalPanel {
         });
 
         // Track buttons that belong to the "main" command group
-        if (command.getMenuName().equals("main"))
+        if (command.getMenuName().equals("main")) {
             highlightableButtons.put(command.getItemName(), iconLabel);
+            addDrag(iconLabel, command);
+        }
 
         return iconLabel;
+    }
+
+    /** [SP_EDI_02_10] The icon of an element can be dragged onto the circuit; its class is asked at the press. */
+    private void addDrag(Label icon, MyCommand command) {
+        icon.addMouseDownHandler(event -> {
+            if (event.getNativeButton() == NativeEvent.BUTTON_LEFT) {
+                event.preventDefault(); // no text selection while the mouse moves
+                cirSim.getActiveDocument().circuitEditor.pressToolbarIcon(command.getItemName(), event.getClientX(), event.getClientY());
+            }
+        });
     }
 
     String makeSvg(String s, int size) {
@@ -267,6 +280,8 @@ public class Toolbar extends HorizontalPanel {
                 mainCommand.setItemName(command.getItemName());
                 command.execute();  // Execute the corresponding command for the selected variant
             });
+
+            addDrag(variantButton, command);
 
             // Append the variant button to the palette container
             paletteContainer.add(variantButton);

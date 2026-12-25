@@ -941,6 +941,10 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     }
 
     public void onPreviewNativeEvent(NativePreviewEvent e) {
+        if (getActiveDocument().circuitEditor.dragFromToolbar(e)) {
+            e.cancel();
+            return;
+        }
         if (e.getTypeInt() == Event.ONMOUSEUP) {
             // the canvas hears only of releases over itself; the page hears of all of them
             Node target = Node.as(e.getNativeEvent().getEventTarget());
@@ -1212,7 +1216,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 
     // JSInterface
     void setTimeStep(double ts) {
-        getActiveDocument().simulator.timeStep = ts;
+        getActiveDocument().simulator.changeTimeStep(ts);
     }
 
     // JSInterface
@@ -1222,8 +1226,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 
     // JSInterface
     void setMaxTimeStep(double ts) {
-        getActiveDocument().simulator.maxTimeStep = ts;
+        getActiveDocument().simulator.setMaxTimeStep(ts);
         getActiveDocument().simulator.timeStep = ts;
+        needAnalyze();
     }
 
     // JSInterface - Extended API for JSON export/import

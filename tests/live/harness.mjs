@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | slider_scale | operating_point | power_meters | source_params | battery | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -12470,6 +12470,12 @@ async function scenarioResetRepeats(s) {
     slices: r.slices.same && r.slices.t[0] === r.slices.t[1],
     noExceptions: s.exceptions.length === exMark,
   };
+  // a step set by the JS API counts for a capacitor at once: 1 kOhm, 1 uF, 1 us and then 100 steps of 10 us
+  r.steps = await s.eval(`(() => { const C = window.CircuitJS1, r = []; for (const set of ['setMaxTimeStep', 'setTimeStep']) {
+    C.importCircuit('$ 1 0.000001 10 50 5 50\\nv 100 200 100 100 0 0 40 5 0 0 0.5\\nr 100 100 200 100 0 1000\\nc 200 100 200 200 0 1e-6 0 0\\nw 100 200 200 200 0\\n', false); C.setSimRunning(false); C.resetSimulation();
+    C.stepSimulation(); C[set](1e-5); for (let i = 0; i < 100; i++) C.stepSimulation();
+    r.push([C.getTime(), +C.exportCircuit().split('\\n').find((l) => l.startsWith('c ')).split(' ')[7]]); } return r; })()`);
+  checks.timeStep = r.steps.every(([t, v]) => Math.abs(t - 1.001e-3) < 1e-8 && Math.abs(v - 5 * (1 - Math.exp(-t / 1e-3))) < 0.02);
   const failed = Object.keys(checks).filter((k) => !checks[k]);
   fs.writeFileSync(path.join(OUT_DIR, 'reset_repeats.json'), JSON.stringify({ checks, notes: r }, null, 2));
   report('SIM.reset_repeats', failed.length === 0, { ...r, failed });
@@ -13325,6 +13331,128 @@ async function scenarioBattery(s) {
   const failed = Object.keys(out.checks).filter((n) => !out.checks[n]);
   fs.writeFileSync(path.join(OUT_DIR, 'battery.json'), JSON.stringify(out, null, 2));
   report('ESRC.battery', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
+// ---------------------------------------------------------------- toolbar_drag
+// toolbar_drag: an element dragged from its icon of the toolbar stands where the mouse let it go (SP_EDI_02_10).
+async function scenarioToolbarDrag(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})(); (() => { const C = window.CircuitJS1, I = window.__I;
+    const mid = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    // the icons of elements by their place in the toolbar: wire, resistor, ground, capacitor, inductor, diode, voltage, rail, …
+    const bar = document.querySelector('.cirjsicon-doc-new').closest('table');
+    I.icon = (n) => mid(Array.from(bar.querySelectorAll('div[title]')).filter((d) => d.querySelector('svg') && d.id !== 'runForButton')[n]);
+    I.palette = (n) => { const p = Array.from(document.querySelectorAll('.palette-container')).find((q) => q.style.display !== 'none'); return p ? mid(p.children[n]) : null; };
+    I.lines = () => C.exportCircuit().split('\\n').filter((l) => l && !/^[$%]/.test(l));
+    I.mode = () => { const e = I.call(C.getElements()[0], 'circuitEditor'); return e[Object.keys(e).find((k) => k.includes('mouseModeStr'))]; };
+    I.dragged = () => { const e = I.call(C.getElements()[0], 'circuitEditor'), d = e[Object.keys(e).find((k) => k.endsWith('_dragElm'))]; return d ? 1 : 0; };
+  })(); true`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1, H = window.__H; try { ${body} } catch (x) { return 'EXC ' + (x.stack || x); } })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const mouse = (type, [x, y], extra = {}) => s.cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });
+  const shift = (type) => s.cdp.send('Input.dispatchKeyEvent', { type, key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: type === 'keyUp' ? 0 : 8 });
+  const J = JSON.stringify;
+  const START = 'w 0 0 400 0 0';
+  await E(`I.load(${JSON.stringify(START)}); return 1;`);
+  const rect = await s.call('canvasRect'), view = (await s.call('visibleTab')).view, k = rect.w / view.canvas.width, t = view.transform;
+  const at = (x, y) => [rect.x + (t[0] * x + t[4]) * k, rect.y + (t[3] * y + t[5]) * k];
+  const icon = (n) => E(`return I.icon(${n});`), added = () => E('return I.lines().slice(1);'), begin = () => E(`I.load(${JSON.stringify(START)}); return 1;`);
+  // from an icon over some places, the button held
+  const hold = async (from, ...to) => { await mouse('mouseMoved', from, { button: 'none', buttons: 0 }); await mouse('mousePressed', from); await mouse('mouseMoved', [from[0] + 3, from[1] + 2]); for (const p of to) { await mouse('mouseMoved', [(from[0] + p[0]) / 2, (from[1] + p[1]) / 2]); await mouse('mouseMoved', p); } };
+  const drop = async (p) => { await mouse('mouseReleased', p); await sleep(120); };
+
+  // the element stands with its middle where the mouse let it go, the mode stays; one step takes it back
+  const mode = await E('return I.mode();'), spot = at(203, 101);
+  await hold(await icon(1), spot); await drop(spot);
+  const resistor = await added();
+  ck('resistor', same(resistor.map((l) => l.split(' ').slice(0, 5).join(' ')), ['r 176 96 240 96']) && await E('return I.mode();') === mode, [resistor, mode, await E('return I.mode();')]);
+  await s.call('focus'); await s.key('KeyZ', { ctrl: true });
+  const undone = await added(); await s.key('KeyY', { ctrl: true });
+  ck('undo', same(undone, []) && same(await added(), resistor), [undone, await added()]);
+
+  // one post: a ground hangs from the mouse, a rail stands on it; Shift turns all of them
+  const kinds = [];
+  for (const [n, turned] of [[2, 0], [7, 0], [2, 1], [7, 1], [3, 1], [9, 0], [13, 0]]) {
+    await begin(); await hold(await icon(n), spot); if (turned) { await shift('rawKeyDown'); } await drop(spot); if (turned) await shift('keyUp');
+    kinds.push((await added()).map((l) => l.split(' ').slice(0, 5).join(' ')).join());
+  }
+  ck('shapes', same(kinds, ['g 208 96 208 112', 'R 208 96 208 48', 'g 208 96 224 96', 'R 208 96 160 96', 'c 208 128 208 64', 'a 160 96 256 96', '150 160 96 256 96']), kinds);
+
+  // every icon is drawn on the way; an error of the drawing opens a window
+  const errors = () => E(`return Array.from(document.querySelectorAll('.gwt-DialogBox')).filter((e) => /Uncaught exception/.test(e.innerText)).length;`);
+  const drawn = [], count = await E(`let n = 0; for (;; n++) { try { if (!(I.icon(n)[0] > 0)) return n; } catch (x) { return n; } }`);
+  for (let n = 1; n < count; n++) {
+    await begin(); await hold(await icon(n), at(240, 140), spot); await E('C.stepSimulation(); await new Promise((f) => setTimeout(f, 60)); return 1;'); await drop(spot);
+    if (await errors() || (await added()).length !== 1) drawn.push([n, await errors(), await added()]);
+  }
+  ck('everyIcon', count > 10 && !drawn.length, [count, drawn]);
+
+  // a member of a palette is dragged itself
+  await begin(); const set = await icon(6); await mouse('mouseMoved', set, { button: 'none', buttons: 0 }); await sleep(150);
+  const member = await E('return I.palette(1);');
+  if (member) { await hold(member, spot); await drop(spot); }
+  const source = await added();
+  ck('palette', member && source.length === 1 && /^v 176 96 240 96 \d+ 1 /.test(source[0]), [member, source]);
+
+  // let go outside the circuit, or taken back by Escape: nothing is placed, no step, no mode
+  await begin(); const res = await icon(1), over = [res[0] + 40, res[1]];
+  await hold(res, spot); const shown = await E('return I.dragged();'); await mouse('mouseMoved', over); const gone = await E('return I.dragged();'); await drop(over);
+  const outside = await added();
+  await hold(res, spot); await s.key('Escape'); await mouse('mouseMoved', at(240, 140)); await drop(at(240, 140));
+  ck('nothing', shown === 1 && gone === 0 && same(outside, []) && same(await added(), []) && await E('return I.mode();') === mode, [shown, gone, outside, await added(), await E('return I.mode();')]);
+  // the release never came: it ends at the next move with no button down
+  await hold(res, spot); await mouse('mouseMoved', at(280, 160), { button: 'none', buttons: 0 }); await mouse('mouseMoved', at(300, 160), { button: 'none', buttons: 0 }); await sleep(100);
+  ck('lostRelease', (await added()).length === 1 && await E('return I.dragged();') === 0, await added());
+
+  // another button meanwhile adds nothing and changes no size
+  await begin(); await hold(res, spot);
+  await mouse('mousePressed', spot, { button: 'middle', buttons: 5 }); await mouse('mouseReleased', spot, { button: 'middle', buttons: 1 });
+  await mouse('mouseMoved', at(299, 180)); await drop(at(299, 180));
+  const middle = await added(); await begin(); await hold(res, spot);
+  await mouse('mousePressed', spot, { button: 'middle', buttons: 5 }); await drop(spot); await mouse('mouseMoved', at(299, 180), { buttons: 4, button: 'none' });
+  await mouse('mouseReleased', at(299, 180), { button: 'middle' }); await sleep(100);
+  const middle2 = await added(), place = (l) => l.map((x) => x.split(' ').slice(0, 5).join(' '));
+  ck('otherButton', same(place(middle), ['r 272 176 336 176']) && same(place(middle2), ['r 176 96 240 96']), [middle, middle2]);
+  // the right button opens no menu meanwhile
+  await begin(); await hold(res, spot); await mouse('mousePressed', spot, { button: 'right', buttons: 3 }); await mouse('mouseReleased', spot, { button: 'right', buttons: 1 }); await sleep(100);
+  const menus = await E(`return Array.from(document.querySelectorAll('.gwt-PopupPanel .gwt-MenuItem')).filter((e) => e.getClientRects().length).length;`); await drop(spot);
+  ck('noMenu', menus === 0 && (await added()).length === 1, [menus, await added()]);
+  // dragged out and back onto the icon: no mode
+  await begin(); await hold(res, spot, res); await drop(res);
+  ck('backOnIcon', same(await added(), []) && await E('return I.mode();') === mode, [await added(), await E('return I.mode();')]);
+  // a switch held by its key goes back when the key goes up during the drag
+  const J_KEY = { key: 'j', code: 'KeyJ', windowsVirtualKeyCode: 74 }, sw = () => E(`return +I.lines().find((l) => l.startsWith('s ')).split(' ')[6];`);
+  await E(`I.load(['s 0 300 100 300 16 1 true j', ${JSON.stringify(START)}].join('\\n')); return 1;`); await s.call('focus');
+  await s.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', text: 'j', ...J_KEY }); const down = await sw();
+  const f = (await s.call('visibleTab')).view.transform; await hold(res, [rect.x + (f[0] * 200 + f[4]) * k, rect.y + (f[3] * 100 + f[5]) * k]);
+  await s.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...J_KEY }); await drop([rect.x + (f[0] * 200 + f[4]) * k, rect.y + (f[3] * 100 + f[5]) * k]);
+  ck('heldSwitch', down === 0 && await sw() === 1 && (await E('return I.lines();')).length === 3, [down, await sw(), await E('return I.lines();')]);
+  // over a panel above the circuit there is no element
+  const panel = await E(`const p = document.createElement('div'); p.id = 'zzPanel'; p.style.cssText = 'position:fixed;z-index:9999;width:80px;height:60px;left:${spot[0] - 40}px;top:${spot[1] - 30}px'; document.body.appendChild(p); return 1;`);
+  await begin(); await hold(res, at(300, 180), spot); const hidden = await E('return I.dragged();'); await drop(spot); await E(`document.getElementById('zzPanel').remove(); return 1;`);
+  ck('panel', panel === 1 && hidden === 0 && same(await added(), []), [hidden, await added()]);
+
+  // a click on the icon chooses the mode as before, and "Disable Editing" allows no drag
+  await begin(); await hold(res); await drop([res[0] + 3, res[1] + 2]);
+  const clicked = await E('return I.mode();');
+  ck('click', clicked === 'ResistorElm' && same(await added(), []), [clicked, await added()]);
+  await s.eval(`(() => { const e = window.__I.call(window.CircuitJS1.getElements()[0], 'circuitEditor'); for (const q in e) if (q.includes('setMouseMode__Ljava')) e[q]('Select'); })(); 1`);
+  // a checked item has a mark before its text
+  const lock = async () => { await s.call('clickMenuPath', [menuTexts('Options')]); return E(`const t = ${J(menuTexts('Disable Editing'))}, e = Array.from(document.querySelectorAll('.gwt-MenuItem')).find((x) => x.offsetWidth > 0 && t.some((y) => x.textContent.trim().endsWith(y))); if (e) for (const k of ['mouseover', 'click']) e.dispatchEvent(new MouseEvent(k, { bubbles: true, cancelable: true, view: window })); await new Promise((d) => setTimeout(d, 200)); return !!e;`); };
+  const on = await lock(); await hold(res, spot); await drop(spot);
+  const locked = await added(), off = await lock();
+  ck('locked', on && off && same(locked, []), [on, off, locked]);
+  await begin(); await hold(res, spot); await drop(spot);
+  ck('unlocked', (await added()).length === 1, await added());
+
+  ck('noExceptions', s.exceptions.length === exMark && await errors() === 0, s.exceptions.slice(exMark, exMark + 3));
+  await E('delete window.__I;');
+  const failed = Object.keys(out.checks).filter((n) => !out.checks[n]);
+  fs.writeFileSync(path.join(OUT_DIR, 'toolbar_drag.json'), JSON.stringify(out, null, 2));
+  report('EDI.toolbar_drag', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
 // ---------------------------------------------------------------- mirrored_parts
@@ -14382,7 +14510,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -14427,7 +14555,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

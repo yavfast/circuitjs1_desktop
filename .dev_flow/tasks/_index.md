@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [toolbar-drag](task_20261225_232416_toolbar-drag.md) | review | done | main | 2026-12-25 |
 | [battery](task_20261225_231254_battery.md) | review | done | main | 2026-12-25 |
 | [source-params](task_20261225_230014_source-params.md) | review | done | main | 2026-12-25 |
 | [power-meter](task_20261225_224739_power-meter.md) | review | done | main | 2026-12-25 |

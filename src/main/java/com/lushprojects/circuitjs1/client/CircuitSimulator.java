@@ -1240,6 +1240,14 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         stampCircuit();
     }
 
+    /** Another step until the next analysis; the matrix of a circuit with capacitors or coils holds the step. */
+    void changeTimeStep(double step) {
+        timeStep = step;
+        if (!needsStamp && hasSolverSystem() && stopMessage == null && !elmList.isEmpty()) {
+            stampCircuit();
+        }
+    }
+
     /** [SP_SLV_01_10] Fills the solver-side fields of {@code info}. */
     void fillSolverInfo(SolverInfo info) {
         linearSystem.fillInfo(info);

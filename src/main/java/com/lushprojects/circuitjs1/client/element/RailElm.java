@@ -57,6 +57,11 @@ public class RailElm extends VoltageElm {
         return 'R';
     }
 
+    @Override
+    public Point getDropSize() {
+        return new Point(0, -48);
+    }
+
     public int getPostCount() {
         return 1;
     }

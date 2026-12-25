@@ -254,7 +254,7 @@ CircuitJS1.setTimeStep(1e-6); // 1 microsecond
 Get maximum allowed time step.
 
 ### setMaxTimeStep(ts: number): void
-Set the maximum time step (and the current time step to the same value).
+Set the maximum time step (and the current time step to the same value), as the bar "Time Step" does. It takes effect with the next step, also in a stopped circuit.
 
 ### resetSimulation(): void
 Stop the simulation, set its time to 0, reset all elements to initial state and clear the graphs of the scopes, as the Reset button does. With the option "Auto-Run DC Operating Point on Reset" of the circuit the elements then are at the DC operating point.

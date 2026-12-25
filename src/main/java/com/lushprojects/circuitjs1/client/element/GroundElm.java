@@ -64,6 +64,11 @@ public class GroundElm extends CircuitElm {
         return 'g';
     }
 
+    @Override
+    public Point getDropSize() {
+        return new Point(0, 16);
+    }
+
     public int getPostCount() {
         return 1;
     }

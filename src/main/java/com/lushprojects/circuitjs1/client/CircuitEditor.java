@@ -2,12 +2,14 @@ package com.lushprojects.circuitjs1.client;
 
 import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.dom.client.NativeEvent;
+import com.google.gwt.dom.client.Node;
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.event.dom.client.ContextMenuEvent;
 import com.google.gwt.event.dom.client.ContextMenuHandler;
 import com.google.gwt.event.dom.client.DoubleClickEvent;
 import com.google.gwt.event.dom.client.DoubleClickHandler;
+import com.google.gwt.event.dom.client.KeyCodes;
 import com.google.gwt.event.dom.client.MouseDownEvent;
 import com.google.gwt.event.dom.client.MouseDownHandler;
 import com.google.gwt.event.dom.client.MouseEvent;
@@ -19,6 +21,8 @@ import com.google.gwt.event.dom.client.MouseUpEvent;
 import com.google.gwt.event.dom.client.MouseUpHandler;
 import com.google.gwt.event.dom.client.MouseWheelEvent;
 import com.google.gwt.event.dom.client.MouseWheelHandler;
+import com.google.gwt.user.client.Event;
+import com.google.gwt.user.client.Event.NativePreviewEvent;
 import com.lushprojects.circuitjs1.client.dialog.ScrollValuePopup;
 import com.lushprojects.circuitjs1.client.element.CapacitorElm;
 import com.lushprojects.circuitjs1.client.element.ChipElm;
@@ -68,6 +72,17 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     Rectangle selectedArea;
 
     public CircuitElm dragElm;
+
+    /** How far the mouse has to go from an icon of the toolbar, in pixels of the page, to be a drag. */
+    private static final int TOOLBAR_DRAG_START = 6;
+    /** The class of the icon the left button is held on since its press, or null. */
+    private String toolbarClass;
+    /** The last place of the mouse while {@link #toolbarClass} is set, in the page. */
+    private int toolbarX, toolbarY;
+    /** The mouse is over the circuit itself, not over a panel or a window above it. */
+    private boolean toolbarOverCanvas;
+    /** An icon was dragged since the last press: the click that follows a release over it chooses no mode. */
+    private boolean toolbarDragged;
 
     public CircuitElm mouseElm = null;
     // Element currently used for hover highlight. Previously stored as a static on CircuitElm,
@@ -833,6 +848,129 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
     }
 
+    /** [SP_EDI_02_10] The left button went down on the icon of an element: a drag of it may follow. */
+    void pressToolbarIcon(String className, int clientX, int clientY) {
+        if (!menuManager().noEditCheckItem.getState() && !cirSim.dialogIsShowing()) {
+            toolbarClass = className;
+            toolbarX = clientX;
+            toolbarY = clientY;
+        }
+    }
+
+    /**
+     * [SP_EDI_02_10] Follows a drag from the toolbar over the whole page. Its release is that of any gesture.
+     *
+     * @return true when the event belongs to the drag, so nothing else may take it
+     */
+    boolean dragFromToolbar(NativePreviewEvent preview) {
+        NativeEvent event = preview.getNativeEvent();
+        if (toolbarClass == null) {
+            int type = preview.getTypeInt();
+            boolean itsClick = toolbarDragged && type == Event.ONCLICK;
+            if (itsClick || type == Event.ONMOUSEDOWN || type == Event.ONKEYDOWN) {
+                toolbarDragged = false;
+            }
+            return itsClick;
+        }
+        switch (preview.getTypeInt()) {
+            case Event.ONMOUSEMOVE:
+                if (CirSim.noButtonDown(event)) {
+                    toolbarClass = null; // the release never came, nor will its click
+                    toolbarDragged = false;
+                    if (mouseDragging) {
+                        endGesture();
+                    }
+                    return false;
+                }
+                if (!mouseDragging) {
+                    if (Math.hypot(event.getClientX() - toolbarX, event.getClientY() - toolbarY) < TOOLBAR_DRAG_START) {
+                        return false;
+                    }
+                    startToolbarGesture();
+                }
+                toolbarX = event.getClientX();
+                toolbarY = event.getClientY();
+                toolbarOverCanvas = renderer().getCanvas().getElement().isOrHasChild(Node.as(event.getEventTarget()));
+                placeToolbarElement(event.getShiftKey());
+                return true;
+            case Event.ONMOUSEDOWN:
+                return mouseDragging; // another button: no gesture of its own
+            case Event.ONMOUSEUP:
+                if (event.getButton() == NativeEvent.BUTTON_LEFT) {
+                    toolbarClass = null;
+                    return false;
+                }
+                return mouseDragging;
+            case Event.ONKEYUP:
+                if (mouseDragging && event.getKeyCode() == KeyCodes.KEY_SHIFT) {
+                    placeToolbarElement(false);
+                }
+                return false; // a switch held by its key hears of the release
+            case Event.ONKEYDOWN:
+                if (!mouseDragging) {
+                    return false;
+                }
+                if (event.getKeyCode() == KeyCodes.KEY_SHIFT) {
+                    placeToolbarElement(true);
+                } else if (event.getKeyCode() == KeyCodes.KEY_ESCAPE) {
+                    toolbarClass = null;
+                    dropDragElm();
+                    endGesture();
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void startToolbarGesture() {
+        mouseDragging = true;
+        toolbarDragged = true;
+        pressedButton = NativeEvent.BUTTON_LEFT;
+        tempMouseMode = MouseMode.ADD_ELM;
+        clearMouseElm();
+        clearSelection();
+        undoManager().pushUndoForGesture();
+        cirSim.enableUndoRedo();
+        dragging = true;
+    }
+
+    /** Puts the element of the icon under the cursor, or takes it away while the cursor is not over the circuit. */
+    private void placeToolbarElement(boolean turned) {
+        undoManager().resumeGesture();
+        Canvas canvas = renderer().getCanvas();
+        int screenX = toolbarX - canvas.getAbsoluteLeft();
+        int screenY = toolbarY - canvas.getAbsoluteTop();
+        if (!toolbarOverCanvas || !renderer().circuitArea.contains(screenX, screenY)) {
+            dropDragElm();
+        } else {
+            int x = snapGrid(renderer().inverseTransformX(screenX));
+            int y = snapGrid(renderer().inverseTransformY(screenY));
+            if (dragElm == null) {
+                dragElm = CircuitElmCreator.constructElement(getActiveDocument(), toolbarClass, x, y);
+            }
+            if (dragElm != null) {
+                Point size = dragElm.getDropSize();
+                int dx = turned ? size.y : size.x;
+                int dy = turned ? -size.x : size.y;
+                // held by its middle; an element with one post by the post
+                boolean onePost = dragElm.getPostCount() == 1;
+                int x1 = onePost ? x : snapGrid(x - dx / 2);
+                int y1 = onePost ? y : snapGrid(y - dy / 2);
+                dragElm.setEndpoints(x1, y1, x1 + dx, y1 + dy);
+                dragElm.setPoints();
+            }
+        }
+        renderer().repaint();
+    }
+
+    private void dropDragElm() {
+        if (dragElm != null) {
+            dragElm.delete();
+            dragElm = null;
+        }
+    }
+
     private void setTemporaryMouseMode(MouseDownEvent event) {
         if (event.getNativeButton() == NativeEvent.BUTTON_LEFT) {
             tempMouseMode = mouseMode;
@@ -1006,6 +1144,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     public void onContextMenu(ContextMenuEvent event) {
         event.preventDefault();
+        if (toolbarClass != null && mouseDragging) {
+            return; // [SP_EDI_02_10] an element is on its way from the toolbar
+        }
         menuClientX = event.getNativeEvent().getClientX();
         menuClientY = event.getNativeEvent().getClientY();
         menuX = menuClientX - renderer().getCanvas().getAbsoluteLeft();

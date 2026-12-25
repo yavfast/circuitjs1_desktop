@@ -227,6 +227,17 @@ Purpose: while Shift is held, everything joined with the wire or the pin under t
 - **The key.** Pressing or releasing Shift is enough, the mouse may rest; a move of the mouse takes the state of the key from its event. Nothing is shown during a gesture; a press of Shift in an open dialog does nothing. The state of the key belongs to the session, not to a tab, and a window that loses the focus takes the key as released.
 - It works with "Disable Editing" too. It is part of the frame on the screen only: no picture for a file has it, the circuit and the history do not change.
 
+### 02_10. A drag from the toolbar  {#SP_EDI_02_10}
+
+Purpose: an element is placed by dragging its icon from the toolbar, or from the palette of an icon, onto the circuit. A click on the icon chooses the mode, as before.
+
+- **Start.** The left button goes down on the icon of an element and the mouse goes 6 px away. Before that it is a click. Not while a dialog is open or editing is disabled.
+- **While it lasts** the element stands under the cursor: held by its middle, an element with one post by the post. Its size is fixed (`getDropSize`): 64 px, a gate or an op-amp 96 px, all from left to right; a ground hangs down 16 px, a rail stands up 48 px. Shift, also pressed or released with the mouse at rest, turns it by 90° to the left. Outside the circuit area (the toolbar, the scopes) and over a panel or a window above it there is no element.
+- **The end** is that of every gesture ([§02_05](#SP_EDI_02_05)): the release places the element, as one history step; let go outside the circuit area, nothing is placed and there is no step. Escape gives the drag up. Presses of other keys and of other mouse buttons do nothing meanwhile; the release of a key counts, so a switch held by its key goes back.
+- The mode stays what it was, also when the icon is let go over itself after a drag, so the next press on the circuit does what it did before.
+- `CirSim.onPreviewNativeEvent` asks `CircuitEditor.dragFromToolbar` first: the drag runs over the whole page, not only over the canvas.
+- By mouse only; a touch on an icon is a click.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -261,6 +272,7 @@ Purpose: while Shift is held, everything joined with the wire or the pin under t
 | click+drag | SELECT mode, ≥150 ms hold | on element | promotes to DRAG_SELECTED |
 | mirroring | every direction, flips one by one and through the menu, old files, linked switches | live scenario `mirrored_parts` | §02_06 |
 | turning | one element of every type, whole circuits, four turns each way, both menus, Undo | live scenario `rotate_parts` | §02_06 |
+| drag from the toolbar | elements with one, two and more posts, Shift, a palette, let go outside, Escape, a lost release | live scenario `toolbar_drag` | §02_10 |
 | gestures | releases outside, other buttons, rows, columns, scopes | live scenario `mouse_gestures` | §02_05 |
 
 ### 05_02. Invariant Checks  {#SP_EDI_05_02}
@@ -295,3 +307,4 @@ Purpose: while Shift is held, everything joined with the wire or the pin under t
 | 2026-12-25 | §02_06: turns by 90° in place of Flip XY; a transmission line can be mirrored; an action refuses by itself. |
 | 2026-12-25 | §02_08 added: a change of the grid leaves the pins of placed elements. |
 | 2026-12-25 | §02_09 added: Shift shows the net under the cursor. |
+| 2026-12-25 | §02_10: elements are dragged from the toolbar (task_20261225_232416_toolbar-drag) |

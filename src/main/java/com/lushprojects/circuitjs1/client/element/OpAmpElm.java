@@ -177,6 +177,11 @@ public class OpAmpElm extends CircuitElm {
         plusFont = new Font("SansSerif", 0, opsize == 2 ? 14 : 10);
     }
 
+    @Override
+    public Point getDropSize() {
+        return new Point(96, 0);
+    }
+
     public int getPostCount() {
         return 3;
     }
