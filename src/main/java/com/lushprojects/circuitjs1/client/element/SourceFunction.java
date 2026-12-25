@@ -26,11 +26,13 @@ import com.lushprojects.circuitjs1.client.Expr;
 import com.lushprojects.circuitjs1.client.ExprParser;
 import com.lushprojects.circuitjs1.client.ExprReference;
 import com.lushprojects.circuitjs1.client.ExprState;
+import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * [SP_EOA_02_02] The output function of a controlled source and its solution by Newton's method.
@@ -62,6 +64,8 @@ final class SourceFunction {
     private static final int MAX_OUTPUT_RETRIES = 100;
     private static final int MAX_JUMP_ITERATIONS = 20;
     private static final int JUMP_TEST_AFTER = 5;
+    // in a text line: this quantity has no last value yet
+    private static final String NO_VALUE = "?";
 
     private final Owner owner;
     private String text = "";
@@ -352,5 +356,67 @@ final class SourceFunction {
 
     void reset() {
         state.reset();
+    }
+
+    // ---- saved state ([SP_EXP_02_09])
+
+    // null when the next step does not depend on the last one
+    private double[] getLast() {
+        return expr.readsPast() ? state.getLast(pinInputs) : null;
+    }
+
+    private void setLast(double[] last) {
+        state.setLast(last, pinInputs);
+        // the first current stands for i as well, see setExprInput()
+        if (last != null && pinInputs > 0 && owner.hasCurrentPins())
+            state.values[8] = state.lastValues[8] = state.lastValues[0];
+    }
+
+    /** Adds the state to the end of the text line of the source. */
+    String dumpState(String line) {
+        double[] last = getLast();
+        if (last == null)
+            return line;
+        StringBuilder sb = new StringBuilder(line);
+        for (double x : last)
+            sb.append(' ').append(Double.isFinite(x) ? CircuitElm.dumpValue(x) : NO_VALUE);
+        return sb.toString();
+    }
+
+    /** Reads what {@link #dumpState} wrote; the expression and the inputs are set. */
+    void readState(StringTokenizer st) {
+        if (!expr.readsPast())
+            return;
+        double[] last = new double[1 + pinInputs + references.size()];
+        for (int i = 0; i != last.length; i++) {
+            String token = st.peekToken();
+            if (token == null || token.startsWith("#"))
+                return;
+            last[i] = CircuitElm.parseDouble(st.nextToken(), Double.NaN);
+        }
+        String rest = st.peekToken();
+        if (rest == null || rest.startsWith("#"))
+            setLast(last);
+    }
+
+    void addJsonState(Map<String, Object> json) {
+        double[] last = getLast();
+        if (last == null)
+            return;
+        List<Object> values = new ArrayList<>();
+        for (double x : last)
+            values.add(Double.isFinite(x) ? (Object) x : null); // JSON has no NaN
+        json.put("last_step", values);
+    }
+
+    void applyJsonState(Map<String, Object> json) {
+        Object values = json == null ? null : json.get("last_step");
+        if (!(values instanceof List) || !expr.readsPast())
+            return;
+        List<?> list = (List<?>) values;
+        double[] last = new double[list.size()];
+        for (int i = 0; i != last.length; i++)
+            last[i] = list.get(i) instanceof Number ? ((Number) list.get(i)).doubleValue() : Double.NaN;
+        setLast(last);
     }
 }

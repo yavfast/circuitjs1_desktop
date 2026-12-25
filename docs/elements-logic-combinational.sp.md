@@ -133,6 +133,7 @@ false level on its wires, for a step or for good.
   | ThreePhaseMotorElm | angle, speed, the five coil currents |
   | MotorProtectionSwitchElm | heat of the three poles |
   | SweepElm | frequency, phase, direction (1/-1) |
+  | VCVSElm, VCCSElm, CCVSElm, CCCSElm, ControlledVoltageElm, ControlledCurrentElm | what their expression reads of the last step, [SP_EXP_02_09](./expression-engine.sp.md#SP_EXP_02_09) |
 
 - **Input.** The input level is not saved: until the first step brings the
   real one, the element takes an input that keeps its output.
@@ -154,8 +155,7 @@ false level on its wires, for a step or for good.
 - **Not kept in the text:** the waves in a transmission line. They are two
   arrays of `delay / maxTimeStep` numbers, 2000 for a new line, and would
   stand in every file, link and undo step; without them the line settles again
-  within a few delays. The JSON state has them up to 1000 steps. Expressions of
-  controlled sources that read earlier values (`lastoutput`, rates) start anew.
+  within a few delays. The JSON state has them up to 1000 steps.
 
 ## 03. Validation Rules  {#SP_ELC_03}
 

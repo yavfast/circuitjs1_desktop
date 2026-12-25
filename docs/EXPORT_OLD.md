@@ -737,37 +737,40 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### VCVS (Voltage-Controlled Voltage Source) (VCVSElm)
 ```
-212 <x> <y> <x2> <y2> <flags> <gain>
+212 <x> <y> <x2> <y2> <flags> <inputs> <expression> [<state>]
 ```
-- `gain`: Voltage gain.
+- `inputs`: Number of input pins.
+- `expression`: The output function of the inputs `a`, `b`, …, escaped.
+- `state`: Only when the expression reads the last step (`lastoutput`, `lasta`, `dadt`): the last output, then the last value of each input.
 
 ### VCCS (Voltage-Controlled Current Source) (VCCSElm)
 ```
-213 <x> <y> <x2> <y2> <flags> <gain>
+213 <x> <y> <x2> <y2> <flags> <inputs> <expression> [<state>]
 ```
-- `gain`: Transconductance (A/V).
+- As above.
 
 ### CCVS (Current-Controlled Voltage Source) (CCVSElm)
 ```
-214 <x> <y> <x2> <y2> <flags> <gain>
+214 <x> <y> <x2> <y2> <flags> <inputs> <expression> [<state>]
 ```
-- `gain`: Transresistance (V/A).
+- As above; an input is a pair of pins, `inputs` counts the pins.
 
 ### CCCS (Current-Controlled Current Source) (CCCSElm)
 ```
-215 <x> <y> <x2> <y2> <flags> <gain>
+215 <x> <y> <x2> <y2> <flags> <inputs> <expression> [<state>]
 ```
-- `gain`: Current gain.
+- As above; an input is a pair of pins, `inputs` counts the pins.
 
 ### Controlled Voltage Source (ControlledVoltageElm)
 ```
-431 <x> <y> <x2> <y2> <flags> <expression>
+431 <x> <y> <x2> <y2> <flags> <expression> [<state>]
 ```
 - `expression`: The voltage from the first terminal to the second one, escaped. Reads the circuit by name: `v(label)`, `v(a,b)`, `v(voltmeter)`, `i(ammeter)`, `dvdt(name)`, `didt(name)`.
+- `state`: Only when the expression reads the last step (`lastoutput`, `dvdt`, `didt`): the last output, then the last value of each name in the order of its first use, `?` for one without a last value.
 
 ### Controlled Current Source (ControlledCurrentElm)
 ```
-432 <x> <y> <x2> <y2> <flags> <expression>
+432 <x> <y> <x2> <y2> <flags> <expression> [<state>]
 ```
 - `expression`: The current from the first terminal to the second one, as above.
 

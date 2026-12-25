@@ -24,6 +24,7 @@ headers if they drift.
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
 | [dumptype-abstract](task_20261225_082000_dumptype-abstract.md) | review | done | main | 2026-12-25 |
+| [expression-state](task_20261225_120000_expression-state.md) | review | done | main | 2026-12-25 |
 | [machine-state](task_20261225_112000_machine-state.md) | review | done | main | 2026-12-25 |
 | [unsaved-state](task_20261225_120500_unsaved-state.md) | review | done | main | 2026-12-25 |
 | [instance-settings](task_20261225_112800_instance-settings.md) | review | done | main | 2026-12-25 |

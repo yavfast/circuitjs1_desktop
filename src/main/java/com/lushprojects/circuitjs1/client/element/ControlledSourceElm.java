@@ -48,6 +48,7 @@ public abstract class ControlledSourceElm extends CircuitElm implements SourceFu
     ControlledSourceElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f, StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f);
         function.setExpression(CustomLogicModel.unescape(st.nextToken()), false);
+        function.readState(st);
     }
 
     /** What the expression gives, in the edit dialog and in the info box. */
@@ -55,7 +56,7 @@ public abstract class ControlledSourceElm extends CircuitElm implements SourceFu
 
     @Override
     public String dump() {
-        return dumpValues(super.dump(), CustomLogicModel.escape(function.getExpression()));
+        return function.dumpState(dumpValues(super.dump(), CustomLogicModel.escape(function.getExpression())));
     }
 
     @Override
@@ -170,5 +171,18 @@ public abstract class ControlledSourceElm extends CircuitElm implements SourceFu
     public void applyJsonProperties(java.util.Map<String, Object> properties) {
         super.applyJsonProperties(properties);
         function.setExpression(getJsonString(properties, "expression", function.getExpression()), false);
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> state = super.getJsonState();
+        function.addJsonState(state);
+        return state;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> state) {
+        super.applyJsonState(state);
+        function.applyJsonState(state);
     }
 }

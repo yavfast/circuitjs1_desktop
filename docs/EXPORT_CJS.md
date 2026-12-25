@@ -1535,6 +1535,7 @@ Agent API ([agent-api.sp.md §02_05](./agent-api.sp.md#SP_AGA_02_05)) показ
 | Елемент | Змінні стану | Опис |
 |---------|--------------|------|
 | `OpAmp` | `lastvd` | Остання різниця напруг на входах |
+| `VCVS`, `VCCS`, `CCVS`, `CCCS`, `ControlledVoltageSource`, `ControlledCurrentSource` | `last_step` | Лише коли вираз читає попередній крок: останній вихід, потім останні значення входів і величин, прочитаних за назвою |
 | `Lamp` | `temp`, `resistance` | Температура нитки, опір |
 | `TransmissionLine` | `ptr`, `current1`, `current2` | Вказівник буфера, струми |
 | `CompositeElement` | `subElements[]` | Стан всіх підлеглих елементів |

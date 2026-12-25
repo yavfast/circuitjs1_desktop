@@ -55,6 +55,44 @@ public class ExprState {
             lastRefValues[i] = refValues[i];
     }
 
+    /**
+     * [SP_EXP_02_09] What the next step reads of the last one: the output, the first {@code inputs} values
+     * and the quantities read by name, NaN for one that has no last value yet.
+     *
+     * @return null before the first step
+     */
+    public double[] getLast(int inputs) {
+        if (!stepped)
+            return null;
+        double[] last = new double[1 + inputs + lastRefValues.length];
+        last[0] = lastOutput;
+        for (int i = 0; i != inputs; i++)
+            last[1 + i] = lastValues[i];
+        for (int i = 0; i != lastRefValues.length; i++)
+            last[1 + inputs + i] = lastRefValues[i];
+        return last;
+    }
+
+    /** Goes on from what {@link #getLast} gave; an array of another length or without its numbers is ignored. */
+    public void setLast(double[] last, int inputs) {
+        if (last == null || last.length != 1 + inputs + lastRefValues.length)
+            return;
+        for (int i = 0; i != 1 + inputs; i++)
+            if (!Double.isFinite(last[i]))
+                return;
+        lastOutput = last[0];
+        // the present values too: a source without a current path finishes steps without reading its inputs
+        for (int i = 0; i != inputs; i++)
+            values[i] = last[1 + i];
+        System.arraycopy(values, 0, lastValues, 0, values.length);
+        for (int i = 0; i != lastRefValues.length; i++) {
+            double x = last[1 + inputs + i];
+            refValues[i] = Double.isFinite(x) ? x : 0;
+            lastRefValues[i] = Double.isFinite(x) ? x : Double.NaN;
+        }
+        stepped = true;
+    }
+
     public void reset() {
         for (int i = 0; i != values.length; i++)
             lastValues[i] = 0;

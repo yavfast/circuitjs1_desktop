@@ -163,6 +163,17 @@ public class Expr {
         return 0;
     }
 
+    /** Whether the value depends on earlier steps: on the last output, a last value or a rate. */
+    public boolean readsPast() {
+        if (type == E_LASTOUTPUT || type == E_REFDT || type >= E_DADT)
+            return true;
+        if (children != null)
+            for (Expr child : children)
+                if (child.readsPast())
+                    return true;
+        return false;
+    }
+
     private static double rateStep(ExprState es) {
         return es.timeStep == 0 ? 1e-12 : es.timeStep;
     }

@@ -9835,7 +9835,8 @@ async function stateAfterLoadProbe() {
   const C = window.CircuitJS1, out = {};
   const HEAD = '$ 1 0.000005 10 50 5 50 5e-11\n';
   const MODELS = '! slBuf 0 A Y x 0\\q0\\n1\\q1\\n\n! slInv 0 A Y x 0\\q1\\n1\\q0\\n\n! slEdge 0 Ck,D Q x \\pa\\qa\\n\n'
-    + '! slTri 0 A,E Y x ?0\\q_\\n01\\q0\\n11\\q1\\n\n! slTriEdge 0 Ck,E Y x \\p1\\q1\\n?0\\q_\\n\n';
+    + '! slTri 0 A,E Y x ?0\\q_\\n01\\q0\\n11\\q1\\n\n! slTriEdge 0 Ck,E Y x \\p1\\q1\\n?0\\q_\\n\n'
+    + '. slAcc 0 2 2 2 in 1 0 2 out 2 0 3 VCVSElm\\s1\\s2\\s0 0\\\\s1\\\\slastoutput\\\\\\\\ptimestep*a*100\n';
   const load = (t) => { C.setSimRunning(false); C.importCircuit(t, false); C.setSimRunning(false); };
   const loadJson = (j) => { C.setSimRunning(false); C.importFromJson(j); C.setSimRunning(false); };
   const step = (n) => { for (let i = 0; i < n; i++) C.stepSimulation(); };
@@ -10008,6 +10009,48 @@ async function stateAfterLoadProbe() {
     C.setSimRunning(true); await new Promise((r) => { setTimeout(r, 400); }); C.ontimestep = null; C.setSimRunning(false);
     out.hookLoad.push([n > 8, +C.getNodeVoltage('Q').toFixed(2), C.getSimInfo().errorMessage || ''].join());
   }
+  // [SP_EXP_02_09] sources whose expression reads the last step: a rate has no spike, lastoutput does not start from 0
+  // (the capacitor uses backward Euler: its own first step is exact)
+  const slowly = (n) => [res('V', 'c', 10000), ['c @ 2 1e-6 0 0', [n, 'G']], shunt(10000)], c = slowly('c'), i = slowly('d'); // i: the source joins c and d
+  const sources = {
+    rate: [...c, ['212 @ 0 1 dadt*0.01', ['c', 'Q', 'G']]], last: [...c, ['212 @ 0 1 (a-lasta)*1000', ['c', 'Q', 'G']]],
+    vcvs: [...c, ['212 @ 0 1 lastoutput\\ptimestep*a*100', ['c', 'Q', 'G']]], vccs: [...c, ['213 @ 0 1 lastoutput\\ptimestep*a*.01', ['c', 'G', 'Q']]],
+    ccvs: [...i, ['214 @ 0 2 lastoutput\\ptimestep*i*1e7', ['c', 'd', 'Q', 'G']]], cccs: [...i, ['215 @ 0 2 didt*0.1', ['c', 'd', 'G', 'Q']]],
+    named: [...c, ['431 @ 0 dvdt(c)*0.01', ['G', 'Q']]], namedCurrent: [...c, ['432 @ 0 lastoutput\\ptimestep*v(c)*.01', ['G', 'Q']]],
+    twoInputs: [...c, ['212 @ 0 2 lastoutput/2\\p(dbdt-dadt)*0.01', ['c', 'G', 'Q', 'G']]], quoted: [...c, ['431 @ 0 dvdt("c")*0.01\\plastoutput/2', ['G', 'Q']]],
+    changed: [...c, ['431 @ 0 dvdt(c)*0.01', ['G', 'Q']]], inside: [...c, ['410 @ 1 slAcc', ['c', 'Q']]],
+    noPast: [...c, ['212 @ 0 1 a*2', ['c', 'Q', 'G']]],
+  };
+  out.sources = {};
+  for (const [name, parts] of Object.entries(sources)) {
+    load(build([rail(5, 'V'), gnd, ...parts])); step(400);
+    if (name === 'changed') { // while it stands: the new name has no last value yet
+      const doc = window.__H.agentCall('listDocuments', {}).data.documents.find((d) => d.active).doc, id = C.getElementIds().find((x) => /^CV/.test(x));
+      if (!window.__H.agentCall('applyEdits', { doc, edits: [{ op: 'set', id, properties: { expression: 'dvdt(c)*0.01+dvdt(V)' } }] }).ok) out.sources.edit = 'refused';
+    }
+    const text2 = C.exportCircuit(), json = C.exportAsJsonWithState(), run = further();
+    load(text2); const again = C.exportCircuit() === text2; load(C.exportCircuit()); const r = [further()];
+    loadJson(json); const same = C.exportCircuit() === text2; r.push(further());
+    // only what the next step reads is written, and nothing after a reset
+    const line = (t) => t.split('\n').find((l) => /^(21[2-5]|43[12]) /.test(l)) || '', words = line(text2).trim().split(/\s+/).length;
+    load(text2); C.resetSimulation(); C.setSimRunning(false); const less = words - line(C.exportCircuit()).trim().split(/\s+/).length;
+    const saved = { noPast: 0, inside: 0, changed: 3, twoInputs: 3 }[name] ?? 2;
+    if (!/[1-9]/.test(run)) r.push('no output'); // a source that gives nothing proves nothing
+    out.sources[name] = r.length === 2 && again && same && r[0] === run && r[1] === run && less === saved ? 'ok' : [again, same, less, run, ...r].join(' | ');
+  }
+  // a current source keeps its last step while its circuit is open: none of a rate's spike when it is closed
+  out.openSources = {};
+  const flip = (state) => {
+    const doc = window.__H.agentCall('listDocuments', {}).data.documents.find((d) => d.active).doc, id = C.getElementIds().find((x) => /^S/.test(x));
+    return window.__H.agentCall('applyEdits', { doc, edits: [{ op: 'set', id, properties: { state } }] }).ok;
+  };
+  for (const [name, source] of [['vccs', ['213 @ 0 1 dadt*.001\\p.0001', ['V', 'G', 'x']]], ['cccs', ['215 @ 0 2 didt*.001\\p.0001', ['i', 'G', 'G', 'x']]], ['named', ['432 @ 0 dvdt(V)*.001\\p.0001', ['G', 'x']]]]) {
+    load(build([rail(5, 'V'), gnd, res('V', 'i', 1000), source, ['s @ 0 0 false', ['x', 'Q']], shunt(1000)])); step(20);
+    const opened = flip('open'); step(5); const text2 = C.exportCircuit(), json = C.exportAsJsonWithState();
+    const close = () => { step(5); const ok = flip('closed'); step(1); return [ok, C.getNodeVoltage('Q').toFixed(3)].join(); };
+    const run = close(); load(text2); const r = [close()]; loadJson(json); r.push(close());
+    out.openSources[name] = opened && /^true,-?0\.100$/.test(run) && r[0] === run && r[1] === run ? 'ok' : [opened, run, ...r].join(' | ');
+  }
   // chips without state: every output is right in the first step
   const chips = { mux: ['184 @ 0 2', ['V', 'V', 'V', 'V', 'V', 'G', 'Q']], demux: ['185 @ 0 2', [0, 0, 0, 0, 'V', 'G', 'V']], half: ['195 @ 0', [0, 0, 'V', 'V']], full: ['196 @ 2 2', ['V', 'V', 'V', 'V', 0, 0, 'G', 0]], decoder: ['197 @ 0', [0, 0, 0, 0, 0, 0, 0, 'G', 'G', 'V', 'V']], adc: ['167 @ 0 4', [0, 0, 0, 0, 'V', 'V']] };
   out.chips = {};
@@ -10064,6 +10107,7 @@ async function scenarioStateAfterLoad(s) {
     logicGoesOn: Object.values(out.goesOn).every((v) => v === 'ok'), chipsGoOn: Object.values(out.chips).every((v) => v === 'ok'),
     hookLoad: out.hookLoad.join('|') === 'true,2.5,|false,0,',
     sweepTurns: Object.values(out.sweepTurns).every((v) => v.length === 0),
+    sourcesGoOn: [...Object.values(out.sources), ...Object.values(out.openSources)].every((v) => v === 'ok'),
     machinesGoOn: Object.values(out.machines).every((v) => v === 'ok'), latchedReset: Object.values(out.latchedReset).join() === 'true,true,true,true',
     sequence: out.sequence.every((v) => { const [run, text, json] = v.split(','); return text === run && json === run; }) && out.sequence[0].includes('1'),
     monostable: out.monostable === '0', logic: out.logic === '1',

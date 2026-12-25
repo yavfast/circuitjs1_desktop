@@ -137,6 +137,28 @@ restore `values[4] = Math.E`.
   Before the first step all last values are 0, however the element got its expression.
 - Errors: no name, a missing bracket or quote, two names in `i()`.
 
+### 02_09. Saved state  {#SP_EXP_02_09}
+
+A source goes on after a load, an Undo or a paste from its last step, in the
+way of [SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06).
+
+- **What.** The last output, the last value of each input of the pins, then of
+  each quantity read by name in the order of `getReferences()`
+  (`ExprState.getLast` / `setLast`). A current input counts for `i` as well.
+- **When.** Only for an expression that reads an earlier step
+  (`Expr.readsPast()`: `lastoutput`, `lasta`…, `dadt`…, `dvdt(…)`, `didt(…)`),
+  and only after its first step. Other lines stay as they were.
+- **Text.** At the end of the line, after the expression. `?` stands for a name
+  that has no last value yet (the expression was changed while the circuit
+  stood): its rate is 0 for the next step, as without the load.
+- **JSON state.** The same numbers as the list `last_step`, `null` for `?`.
+- **Not fitting.** A list of another length, or without the output or an input,
+  is ignored: the source starts anew, as from an older file.
+- **No current path.** A current source that is not solved keeps its last step,
+  after a load as well.
+- **Create Subcircuit** takes the state into the definition with the rest of the
+  line, as it takes the charge of a capacitor: new instances start from it.
+
 ## 03. Validation Rules  {#SP_EXP_03}
 
 - Parser rejects leftover tokens with a concrete error message.
@@ -152,6 +174,7 @@ restore `values[4] = Math.E`.
     [ctor]     → values zero, values[4]=e, last*=0
     [step n]   → caller fills values[], t, timeStep; evaluate
     [postStep] → updateLastValues(lastOut): values → lastValues
+    [load]     → setLast(saved): last*, lastOutput of the saved step
     [reset]    → lastValues=0, lastOutput=0, timeStep=0 (NB: values[4] NOT restored)
 
 ## 05. Verification Criteria  {#SP_EXP_05}
@@ -196,3 +219,4 @@ restore `values[4] = Math.E`.
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
 | 2026-12-25 | §02_08: names of the circuit, their rate after an edit (task_20261225_084800_two-terminal-sources) |
+| 2026-12-25 | §02_09: the last step is saved with the source (task_20261225_120000_expression-state) |

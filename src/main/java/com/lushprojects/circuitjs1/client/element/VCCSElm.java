@@ -41,6 +41,7 @@ public class VCCSElm extends ChipElm implements SourceFunction.Owner {
         inputCount = Integer.parseInt(st.nextToken());
         setupPins();
         setExpr(CustomLogicModel.unescape(st.nextToken()));
+        function.readState(st);
     }
 
     public VCCSElm(CircuitDocument circuitDocument, int xx, int yy) {
@@ -51,7 +52,8 @@ public class VCCSElm extends ChipElm implements SourceFunction.Owner {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), inputCount, CustomLogicModel.escape(function.getExpression()));
+        return function.dumpState(
+                dumpValues(super.dump(), inputCount, CustomLogicModel.escape(function.getExpression())));
     }
 
     void setupPins() {
@@ -259,6 +261,19 @@ public class VCCSElm extends ChipElm implements SourceFunction.Owner {
             // setupPins() rebuilds pins/state arrays and calls allocNodes()
             setupPins();
         }
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> state = super.getJsonState();
+        function.addJsonState(state);
+        return state;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> state) {
+        super.applyJsonState(state);
+        function.applyJsonState(state);
     }
 }
 
