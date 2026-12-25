@@ -14,6 +14,7 @@ import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.io.ModelDependencies;
 import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 import com.lushprojects.circuitjs1.client.io.ModelTransfer;
 import com.lushprojects.circuitjs1.client.util.Locale;
@@ -369,8 +370,12 @@ public class CustomCompositeElm extends CompositeElm {
 
     /** The definition does not build with its own settings either: nothing to fall back to. */
     private static class BrokenDefinition extends IllegalArgumentException {
-        BrokenDefinition(RuntimeException cause) {
+        /** The subcircuit whose definition it is; it may be one inside the subcircuit that was asked for. */
+        final String name;
+
+        BrokenDefinition(String name, RuntimeException cause) {
             super(cause.getMessage() != null ? cause.getMessage() : cause.toString());
+            this.name = name;
         }
     }
 
@@ -430,6 +435,30 @@ public class CustomCompositeElm extends CompositeElm {
         new CustomCompositeElm(circuitDocument, m);
     }
 
+    /**
+     * [SP_ELB_02_06] "A definition that cannot be built": builds an instance of {@code m} for trial, while a load runs.
+     *
+     * @return the name of the subcircuit whose definition fails ({@code m} or one it uses), or null
+     */
+    public static String findBrokenDefinition(CircuitDocument circuitDocument, CustomCompositeModel m) {
+        // elements register or change models, and transistors set the session's display flags
+        CircuitModels.Snapshot models = circuitDocument.getModels().snapshot();
+        int mosfetFlags = MosfetElm.getGlobalFlags(), transistorFlags = TransistorElm.getGlobalFlags();
+        try {
+            if (ModelDependencies.containsItself(m, m.name))
+                return m.name;
+            trialLoad(circuitDocument, m);
+            return null;
+        } catch (RuntimeException e) {
+            CirSim.console("Subcircuit '" + m.name + "' cannot be built (" + e + ")");
+            return e instanceof BrokenDefinition ? ((BrokenDefinition) e).name : m.name;
+        } finally {
+            MosfetElm.setGlobalFlags(mosfetFlags);
+            TransistorElm.setGlobalFlags(transistorFlags);
+            models.restore();
+        }
+    }
+
     private CustomCompositeElm(CircuitDocument circuitDocument, CustomCompositeModel m) {
         super(circuitDocument, 0, 0);
         modelName = m.name;
@@ -452,14 +481,14 @@ public class CustomCompositeElm extends CompositeElm {
         }
         // the saved settings of an instance are finite, a definition that names itself is not
         if (!building.add(model.name))
-            throw new BrokenDefinition(new IllegalArgumentException("subcircuit contains itself"));
+            throw new BrokenDefinition(model.name, new IllegalArgumentException("subcircuit contains itself"));
         try {
             flags |= FLAG_ESCAPE; // definitions are written with escape()
             buildParts(new StringTokenizer(model.elmDump, " "));
         } catch (BrokenDefinition e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new BrokenDefinition(e);
+            throw new BrokenDefinition(model.name, e);
         } finally {
             building.remove(model.name);
         }

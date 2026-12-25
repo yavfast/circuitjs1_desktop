@@ -3,6 +3,7 @@ package com.lushprojects.circuitjs1.client;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -169,6 +170,12 @@ public final class CircuitModels {
         return running;
     }
 
+    /** @return the models of a kind the running load defined so far: the name and the action that takes the definition back */
+    public static Map<String, Runnable> loadedModels(String kind) {
+        Map<String, Runnable> models = running == null ? null : running.defined.get(kind);
+        return models == null ? new HashMap<>() : new LinkedHashMap<>(models);
+    }
+
     /**
      * @return the name that a model name read from the content of the running load stands for: the
      *         new name of a pasted model that was renamed, else {@code name}
@@ -202,6 +209,8 @@ public final class CircuitModels {
         /** Names that elements of this load asked for. */
         private final HashSet<String> referenced = new HashSet<>();
         private boolean late;
+        /** kind → name → the action that puts back what was there before this load defined the model. */
+        private final Map<String, Map<String, Runnable>> defined = new HashMap<>();
         private final Map<String, String> renamed = new HashMap<>();
         private final List<String> renames = new ArrayList<>();
 
@@ -242,6 +251,11 @@ public final class CircuitModels {
          */
         public boolean isLate() {
             return late;
+        }
+
+        /** The content has a definition of {@code name}, also when an equal model stands for it. */
+        void noteRestorer(String kind, String name, Runnable restorer) {
+            defined.computeIfAbsent(kind, k -> new LinkedHashMap<>()).putIfAbsent(name, restorer);
         }
 
         void rename(String kind, String name, String newName) {

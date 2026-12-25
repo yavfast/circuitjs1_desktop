@@ -10,8 +10,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * [SP_AGA_03_11] "Dependencies": the models a circuit uses — the non-built-in session models its
@@ -109,6 +111,24 @@ public final class ModelDependencies {
             }
         });
         return out;
+    }
+
+    /**
+     * @return true when the subcircuit {@code m}, known as {@code name}, would contain itself,
+     *         directly or inside the subcircuits it uses
+     */
+    public static boolean containsItself(CustomCompositeModel m, String name) {
+        return containsSubcircuit(m, name, new HashSet<>());
+    }
+
+    private static boolean containsSubcircuit(CustomCompositeModel m, String name, Set<String> seen) {
+        for (Ref r : innerRefsOf(m)) {
+            if (ModelSpecCodec.SUBCIRCUIT.equals(r.kind) && (r.name.equals(name)
+                    || seen.add(r.name) && containsSubcircuit(CustomCompositeModel.findEntry(r.name), name, seen))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

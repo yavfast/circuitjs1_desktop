@@ -48,7 +48,7 @@
 
 ### 01_04. Protocol constants  {#SP_IEU_01_04}
 
-- `ActionManager.importCircuitFromText` flag bits (`CircuitConst`): `RC_RETAIN = 1`, `RC_SUBCIRCUITS = 4`. Combined = 5 (merge subcircuits only into live document).
+- `ActionManager.importCircuitFromText` flag bits (`CircuitConst`): `RC_RETAIN = 1`, `RC_SUBCIRCUITS = 4`. Combined = 5 (merge subcircuits only into live document; a definition that cannot be built is left out, [SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)).
 - Image filename prefix: `"circuit-"`; timestamp `yyyyMMdd-HHmm`.
 - Local-file prefix: `"circuitjs-"`; timestamp `yyyyMMdd-HHmmss`.
 - URL template: `https://www.falstad.com/circuit/circuitjs.html?ctz=<compressed>` (2000-char UX limit).

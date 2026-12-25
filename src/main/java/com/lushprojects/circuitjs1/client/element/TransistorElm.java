@@ -56,6 +56,17 @@ public class TransistorElm extends CircuitElm {
     final int FLAG_CIRCLE = 2;
     final int FLAGS_GLOBAL = FLAG_CIRCLE;
     static int globalFlags;
+
+    /** @return the session-wide display flags of transistors (the circle), as {@link MosfetElm#getGlobalFlags} */
+    public static int getGlobalFlags() {
+        return globalFlags;
+    }
+
+    /** Restores the session-wide display flags of transistors, as {@link MosfetElm#setGlobalFlags}. */
+    public static void setGlobalFlags(int flags) {
+        globalFlags = flags;
+    }
+
     int badIters;
     // iterations of the current attempt at a time step in which this transistor had not converged
     int unconvergedIters;

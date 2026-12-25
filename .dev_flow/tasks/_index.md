@@ -24,6 +24,7 @@ headers if they drift.
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
 | [dumptype-abstract](task_20261225_082000_dumptype-abstract.md) | review | done | main | 2026-12-25 |
+| [broken-definition](task_20261225_142200_broken-definition.md) | review | done | main | 2026-12-25 |
 | [attempts-count-once](task_20261225_135500_attempts-count-once.md) | review | done | main | 2026-12-25 |
 | [time-after-undo](task_20261225_132100_time-after-undo.md) | review | done | main | 2026-12-25 |
 | [reactive-first-step](task_20261225_122500_reactive-first-step.md) | review | done | main | 2026-12-25 |

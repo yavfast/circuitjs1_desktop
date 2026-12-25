@@ -158,6 +158,9 @@ public final class ModelCatalogue<T extends CatalogueModel> {
     public T load(String name, T loaded, boolean linkable) {
         CircuitModels.Load load = CircuitModels.load();
         T visible = get(name);
+        if (load != null) {
+            load.noteRestorer(kind, name, restorer(name));
+        }
         // an element's fallback only stands in for this definition
         if (visible != null && !(load != null && load.isFallback(kind, name))) {
             if (stands(visible, name, loaded, linkable)) {

@@ -177,6 +177,7 @@
 "Output Voltage"="Вихідна напруга"
 "unknown name"="невідома назва"
 "Unknown name in an expression"="Невідома назва у виразі"
+"These subcircuits cannot be built and were not imported:"="Ці підсхеми неможливо побудувати, їх не імпортовано:"
 "The definition of a subcircuit is missing"="Бракує визначення підсхеми"
 "The pins of a part do not fit the definition of its subcircuit"="Виводи елемента не відповідають визначенню підсхеми, у якій він стоїть"
 "missing"="бракує"

@@ -9537,7 +9537,7 @@ async function scenarioHistoryMarks(s) {
   await undo(); const g3 = await s.call('count');
   ck('deleteWhileHeld', g1 === 1 && g2 === 0 && g3 === g0, { g0, g1, g2, g3 });
   // Undo with nothing left does not mark the circuit modified
-  for (let i = 0; i < 20 && (await depth())[0] > 0; i++) await undo();
+  for (let i = 0; i < 500 && (await depth())[0] > 0; i++) await undo(); // earlier scenarios leave steps too
   await save();
   await undo();
   ck('emptyUndoNotModified', (await depth())[0] === 0 && !(await modified()), await depth());
@@ -10982,6 +10982,31 @@ async function scenarioSubcircuitInner(s) {
     H.agentCall('importCircuit', { circuit: '$ 1 0.000005 10 50 5 50 5e-11\n' + dio(0) + def('CHS', 1000) + at('CHS') }); C.setSimRunning(false);
     r.late = [own.replace('s2000', 's1000'), '', '0\\s77'].map((p, i) => { X.load(at('CHS', p) + (i === 2 ? '. CHS 0 2 2 2 a 1 0 2 b 2 0 3 ResistorElm\\s1\\s2 0\\\\s70\n' : def('CHS', 3000)) + dio(0)); return line(); });
     return r;`);
+  // [SP_ELB_02_06] "A definition that cannot be built": "Import subcircuits only" leaves it out, the rest is taken
+  const brokenMark = s.dialogs.length;
+  out.brokenDef = await E(String.raw`const pin = '2 a 1 0 2 b 2 0 3', def = (n, nodes, dumps, pins = pin) => '. ' + n + ' 0 2 2 ' + pins + ' ' + nodes.join('\\r').replaceAll(' ', '\\s') + ' ' + dumps.map((d) => d.replaceAll(' ', '\\\\s')).join('\\s') + '\n';
+    const good = (n, r) => def(n, ['SwitchElm 1 3', 'ResistorElm 3 2'], ['0 0 false', '0 ' + r]), own = '410 208 208 304 208 1 BDA 0\\s0\\sfalse 0\\s2000', R2 = ['ResistorElm 1 2'], S1 = ['CustomCompositeElm 1 2'], r = {};
+    const lines = () => C.exportCircuit().split('\n').filter((l) => / BDA /.test(l)).sort().join('\n'), start = (...more) => X.load(more.map((n, i) => '410 208 ' + (400 + 64 * i) + ' 304 ' + (400 + 64 * i) + ' 1 ' + n + '\n').join('') + X.put(good('BDA', 1000), [own + '\n'], ['AB']) + X.rail('A', 5) + X.rail('B', 0));
+    // an instance whose definition was missing shows whether the import took the definition
+    const known = (n) => C.getElements().some((e) => { const f = []; for (const k in e) f.push(k); return e.getType() === 'CustomCompositeElm' && e[f.find((k) => k.endsWith('_modelName'))] === n && !e[f.find((k) => k.startsWith('getMissingSubcircuit'))](); });
+    for (const [k, t] of [['self', def('BDA', S1, ['1 BDA'])], ['pin', def('BDA', R2, ['0 5'], '2 a 1 0 2 b 9 0 3')], ['samePartsPin', good('BDA', 1000).replace('b 2 0 3', 'b 9 0 3')], ['unknownClass', def('BDA', ['NoSuchElm 1 2'], ['0 5'])], ['fewSettings', def('BDA', ['ResistorElm 1 3', 'ResistorElm 3 2'], ['0 5'])],
+      ['cycle', def('BDA', S1, ['1 BDB']) + def('BDB', S1, ['1 BDA'])], ['innerBroken', def('BDC', S1, ['1 BDA']) + def('BDA', R2, ['0 5'], '2 a 1 0 2 b 9 0 3')]]) {
+      start('BDG', 'BDC'); X.step(5); const was = lines(); C.importCircuit(t + good('BDG', 7), true); C.setSimRunning(false); const now = lines(); const v = X.read(['A', 'B'], 3).v;
+      r[k] = [was === now, now.split('\n').length === 2, v, C.getSimInfo().stopMessage || C.getSimInfo().errorMessage || '', known('BDG'), k === 'innerBroken' ? known('BDC') : true]; }
+    // a new name stays unknown; models that only the trial needed are gone
+    start('BDN'); C.importCircuit(def('BDN', ['DiodeElm 1 2', 'NoSuchElm 1 2'], ['2 bd-only', '0']), true); r.newName = !known('BDN') && !C.exportCircuit().includes('bd-only');
+    // the JSON format
+    start(); const js = JSON.parse(C.exportAsJson()); js.models = [{ kind: 'subcircuit', name: 'BDA', modelText: def('BDA', S1, ['1 BDA']).trim() }]; const was = lines(); C.importCircuit(JSON.stringify(js), true); C.setSimRunning(false); r.json = lines() === was;
+    // the models that came with a left-out subcircuit are not taken, unless a taken one uses them
+    const dio = (i) => '34 bd-d 0 ' + i + ' 0 2 0 0', D1 = (n, p) => def(n, ['DiodeElm 1 2'], ['2 bd-d'], p), entry = (kind, name, line) => ({ kind, name, modelText: line.trim() }), diode = () => C.exportCircuit().split('\n').find((l) => l.startsWith('34 bd-d')).split(' ')[3];
+    r.came = [[], [entry('subcircuit', 'BDE', D1('BDE'))]].map((more) => { X.load(dio('1e-9') + '\n' + D1('BDA') + '410 208 208 304 208 1 BDA\n'); const j = JSON.parse(C.exportAsJson()); j.models = [entry('diode', 'bd-d', dio('5e-3')), ...more, entry('subcircuit', 'BDA', D1('BDA', '2 a 1 0 2 b 9 0 3'))]; C.importCircuit(JSON.stringify(j), true); return diode(); });
+    // the trial leaves the circle of the transistors and the values of the models alone
+    X.load('t 200 100 264 100 2 1 0 0 100 default\n34 fwdrop\\q0.7 0 1e-9 3 2 0 0\nd 200 200 264 200 2 fwdrop\\q0.7\n'); const tr = () => C.exportCircuit().split('\n').filter((l) => /^(t|34) /.test(l)).join('\n'), t0 = tr();
+    C.importCircuit(def('BDT', ['NTransistorElm 1 2 0', 'DiodeElm 1 2'], ['0 1 0 0 100 default', '1 0.7']), true); C.setSimRunning(true); await new Promise((f) => setTimeout(f, 250)); C.setSimRunning(false); r.trial = tr() === t0 && t0.startsWith('t 200 100 264 100 2 ') && t0.includes('\n34 ');
+    // a definition that uses one after it is taken
+    start('BDX'); C.importCircuit(def('BDX', S1, ['1 BDY']) + good('BDY', 9), true); C.setSimRunning(false); r.order = known('BDX');
+    return r;`);
+  out.brokenAlerts = s.dialogs.splice(brokenMark).map((d) => d.message);
   // two pins and a wire, nothing else
   await E(`X.load('w 200 200 296 200 0\\n207 200 200 152 200 4 one\\n207 296 200 344 200 4 two\\n');`);
   out.onlyWire = { ok: await create('si-wire') };
@@ -11032,6 +11057,8 @@ async function scenarioSubcircuitInner(s) {
     changedUnrelated: out.changed.unrelated && out.changed.runs, changedDialog: out.changed.dialog[0] && /^34 ch-d \d+ 1e-9 3 /.test(out.changed.dialog[1]) && out.changed.dialog[2],
     changedValues: out.changed.keptRuns && [out.changed.kept, out.changed.taken, out.changed.other].join('|') === ['0 0 false,0 2000,4 0.000001 0 0 0,2 ch-d', '0 1 false,0 3000,4 0.000001 0 0 0,2 ch-d', '0 70'].map((l) => l.replace(/ /g, '\\s').replace(/,/g, ' ')).join('|'),
     changedNested: out.changed.nested.map((l) => /s0\\s([123]000)\\s4/.exec(l)[1]).join() === '2000,3000,2000,3000,3000', changedDeep: out.changed.deep.join() === '1000/1000,3000/3000,1000/1000,3000/3000,1000/1000,2000/2000', changedLogic: out.changed.latch.every((l) => l.endsWith('\\s5')), changedLate: ['s1000', 's3000', 's77'].every((v, i) => out.changed.late[i].includes('0\\' + v)) && out.changed.late[0].endsWith('2\\sch-d'),
+    ...Object.fromEntries(['self', 'pin', 'samePartsPin', 'unknownClass', 'fewSettings', 'cycle', 'innerBroken'].map((k) => { const b = out.brokenDef[k]; return ['broken_' + k, b[0] && b[1] && near(b[2], [3.75, 1.25]) && b[3] === '' && b[4] && b[5]]; })),
+    brokenNewName: out.brokenDef.newName, brokenJson: out.brokenDef.json, brokenOrder: out.brokenDef.order, brokenCame: out.brokenDef.came.map(Number).join() === '1e-9,0.005', brokenTrial: out.brokenDef.trial, brokenTold: out.brokenAlerts.length === 11 && out.brokenAlerts.every((m) => /cannot be built|неможливо побудувати/.test(m)) && /BDA/.test(out.brokenAlerts[0]) && /BDN/.test(out.brokenAlerts[7]),
     misfitNone: out.misfit.two.part === null && out.misfit.two.warned === 0 && near(out.misfit.two.pins[0], [1.25, -1.25]),
     missingNested: out.missing.nested[0] && out.missing.nested[2] && near(out.missing.nested[1], [10 / 3, 5 / 3]) && near(out.missing.nested[3], [10 / 3, 5 / 3]), missingSelf: out.missing.self,
     missingAgent: out.missing.agent.join() === 'false,invalid_value,true', missingUndo: out.missing.cut === 0 && out.missing.undo === '410 208 208 304 272 1 MQ 0\\s1\\sfalse 0\\s1000 # my note', missingCreate: out.missing.created.join() === ',1', noExceptions: s.exceptions.length === exMark,

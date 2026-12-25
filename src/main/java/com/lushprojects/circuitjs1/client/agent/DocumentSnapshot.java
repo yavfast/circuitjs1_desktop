@@ -4,6 +4,7 @@ import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.UndoManager;
 import com.lushprojects.circuitjs1.client.element.MosfetElm;
+import com.lushprojects.circuitjs1.client.element.TransistorElm;
 
 import java.util.Map;
 
@@ -33,12 +34,14 @@ final class DocumentSnapshot {
     private final Map<String, Integer> idCounters;
     private final boolean modified;
     private final int mosfetGlobalFlags;
+    private final int transistorGlobalFlags;
 
     private DocumentSnapshot(CircuitDocument doc) {
         entry = doc.undoManager.captureState();
         idCounters = doc.captureIdCounters();
         modified = doc.circuitInfo.isModified();
         mosfetGlobalFlags = MosfetElm.getGlobalFlags();
+        transistorGlobalFlags = TransistorElm.getGlobalFlags();
     }
 
     /** Captures the state of {@code doc}, which must be bound. */
@@ -48,8 +51,10 @@ final class DocumentSnapshot {
 
     /** Puts {@code doc} (bound) back into the captured state; the undo/redo stacks are untouched. */
     void restore(CirSim sim, CircuitDocument doc) {
+        TransistorElm.setGlobalFlags(transistorGlobalFlags);
         MosfetElm.setGlobalFlags(mosfetGlobalFlags);
         doc.undoManager.restoreState(entry);
+        TransistorElm.setGlobalFlags(transistorGlobalFlags);
         MosfetElm.setGlobalFlags(mosfetGlobalFlags);
         doc.restoreIdCounters(idCounters);
         sim.setUnsavedChanges(modified);

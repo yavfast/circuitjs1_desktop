@@ -28,12 +28,22 @@ import com.lushprojects.circuitjs1.client.CircuitRenderer;
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.ColorSettings;
+import com.lushprojects.circuitjs1.client.CustomCompositeModel;
 import com.lushprojects.circuitjs1.client.MenuManager;
 import com.lushprojects.circuitjs1.client.ScopeManager;
 import com.lushprojects.circuitjs1.client.dialog.ControlsDialog;
 import com.lushprojects.circuitjs1.client.element.AudioInputElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import com.lushprojects.circuitjs1.client.element.DataInputElm;
+import com.lushprojects.circuitjs1.client.util.EchoText;
+import com.lushprojects.circuitjs1.client.util.Locale;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Format-independent steps of loading a circuit into a document: reset before parsing
@@ -163,6 +173,56 @@ public final class ImportLifecycle {
     }
 
     /**
+     * [SP_ELB_02_06] "A definition that cannot be built": the subcircuits in use keep the
+     * definition they have, and a new name stays unknown. Checked after the last definition,
+     * because one may use another that follows it. The other models that came with those left out
+     * go too, unless a subcircuit that was taken uses them.
+     */
+    private static void leaveOutBrokenSubcircuits(CircuitDocument document, ImportReport report) {
+        Map<String, Runnable> loaded = CircuitModels.loadedModels(ModelSpecCodec.SUBCIRCUIT);
+        StringBuilder names = new StringBuilder();
+        String broken;
+        while ((broken = findBroken(document, loaded.keySet())) != null) {
+            loaded.remove(broken).run();
+            names.append(names.length() == 0 ? "" : ", ").append(EchoText.clip(broken));
+        }
+        if (names.length() == 0) {
+            return;
+        }
+        List<String> used = new ArrayList<>();
+        Map<String, List<ModelDependencies.Ref>> cache = new HashMap<>();
+        for (String name : loaded.keySet()) {
+            ModelDependencies.closure(new ModelDependencies.Ref(ModelSpecCodec.SUBCIRCUIT, name), used, new ArrayList<>(), cache);
+        }
+        for (String kind : ModelSpecCodec.KINDS) {
+            for (Map.Entry<String, Runnable> model : CircuitModels.loadedModels(kind).entrySet()) {
+                if (!ModelSpecCodec.SUBCIRCUIT.equals(kind) && !used.contains(kind + "\u0000" + model.getKey())) {
+                    model.getValue().run();
+                }
+            }
+        }
+        CustomCompositeModel.modelsChanged();
+        if (report != null) {
+            report.addModelEntryProblem("subcircuits that cannot be built were left out: " + names,
+                    "Check the elements, nodes and pins of the definition; a subcircuit cannot contain itself.");
+        } else if (!document.isAgentOrigin()) {
+            Window.alert(Locale.LS("These subcircuits cannot be built and were not imported:") + " " + names);
+        }
+    }
+
+    /** @return the one of {@code names} to leave out next, or null when all can be built */
+    private static String findBroken(CircuitDocument document, Set<String> names) {
+        for (String name : names) {
+            CustomCompositeModel model = CustomCompositeModel.findEntry(name);
+            String broken = model == null ? null : CustomCompositeElm.findBrokenDefinition(document, model);
+            if (broken != null) {
+                return names.contains(broken) ? broken : name;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Finalize circuit loading with post-processing.
      */
     public static void finalizeCircuitLoading(CircuitDocument document, int flags) {
@@ -204,6 +264,7 @@ public final class ImportLifecycle {
         }
 
         if ((flags & CircuitConst.RC_SUBCIRCUITS) != 0) {
+            leaveOutBrokenSubcircuits(document, report);
             simulator.updateModels();
         }
 
