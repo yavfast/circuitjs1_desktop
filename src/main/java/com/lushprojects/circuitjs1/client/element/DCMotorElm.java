@@ -65,6 +65,19 @@ public class DCMotorElm extends CircuitElm {
         indInertia = new Inductor(simulator());
         ind.setup(inductance, 0, Inductor.FLAG_BACK_EULER);
         indInertia.setup(J, 0, Inductor.FLAG_BACK_EULER);
+        double[] saved = readSavedState(st, 3);
+        if (saved != null) {
+            angle = saved[0];
+            setCurrents(saved[1], saved[2]);
+        }
+    }
+
+    /** The speed is the current of the inductor that stands for the inertia. */
+    private void setCurrents(double coil, double inertia) {
+        coilCurrent = coil;
+        speed = inertiaCurrent = inertia;
+        ind.resetTo(coil);
+        indInertia.resetTo(inertia);
     }
 
     int getDumpType() {
@@ -73,7 +86,9 @@ public class DCMotorElm extends CircuitElm {
 
     public String dump() {
         // dump: inductance; resistance, K, Kb, J, b, gearRatio, tau
-        return dumpValues(super.dump(), inductance, resistance, K, Kb, J, b, gearRatio, tau);
+        String line = dumpValues(super.dump(), inductance, resistance, K, Kb, J, b, gearRatio, tau);
+        boolean started = angle != PI / 2 || coilCurrent != 0 || inertiaCurrent != 0;
+        return started ? dumpValues(line, angle, coilCurrent, inertiaCurrent) : line;
     }
 
     public double getAngle() {
@@ -109,10 +124,7 @@ public class DCMotorElm extends CircuitElm {
 
     public void reset() {
         super.reset();
-        ind.reset();
-        indInertia.reset();
-        coilCurrent = 0;
-        inertiaCurrent = 0;
+        setCurrents(0, 0);
     }
 
     public void stamp() {
@@ -365,11 +377,7 @@ public class DCMotorElm extends CircuitElm {
         super.applyJsonState(state);
         if (state.containsKey("angle"))
             angle = ((Number) state.get("angle")).doubleValue();
-        if (state.containsKey("speed"))
-            speed = ((Number) state.get("speed")).doubleValue();
-        if (state.containsKey("coilCurrent"))
-            coilCurrent = ((Number) state.get("coilCurrent")).doubleValue();
-        if (state.containsKey("inertiaCurrent"))
-            inertiaCurrent = ((Number) state.get("inertiaCurrent")).doubleValue();
+        setCurrents(getJsonDouble(state, "coilCurrent", coilCurrent),
+                getJsonDouble(state, "inertiaCurrent", getJsonDouble(state, "speed", inertiaCurrent)));
     }
 }

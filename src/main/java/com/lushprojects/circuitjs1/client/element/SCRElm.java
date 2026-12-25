@@ -42,6 +42,7 @@ public class SCRElm extends CircuitElm {
     final int gnode = 2;
     final int inode = 3;
     final int FLAG_GATE_FIX = 1;
+    private static final double ON_RESISTANCE = .0105;
     Diode diode;
     int dir;
 
@@ -68,6 +69,8 @@ public class SCRElm extends CircuitElm {
         } catch (Exception e) {
         }
         setup();
+        double[] saved = readSavedState(st, 1);
+        setConducting(saved != null && saved[0] != 0);
     }
 
     void setDefaults() {
@@ -87,10 +90,11 @@ public class SCRElm extends CircuitElm {
     }
 
     public void reset() {
-        setNodeVoltageDirect(anode, 0);
-        setNodeVoltageDirect(cnode, 0);
-        setNodeVoltageDirect(gnode, 0);
+        super.reset();
         diode.reset();
+        ia = ic = ig = 0;
+        aresistance = 1;
+        keepsState = false;
         lastvag = lastvac = curcount_a = curcount_c = curcount_g = 0;
     }
 
@@ -99,8 +103,30 @@ public class SCRElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), (getNodeVoltage(anode) - getNodeVoltage(cnode)),
+        String line = dumpValues(super.dump(), (getNodeVoltage(anode) - getNodeVoltage(cnode)),
                 (getNodeVoltage(anode) - getNodeVoltage(gnode)), triggerI, holdingI, gresistance);
+        return isConducting() ? dumpValues(line, 1) : line;
+    }
+
+    /**
+     * [SP_ELC_02_06] Loaded while it conducted. The first step after a load has no currents and no
+     * voltages to judge by, so it keeps the state.
+     */
+    private boolean keepsState;
+
+    private boolean isConducting() {
+        return aresistance == ON_RESISTANCE;
+    }
+
+    private void setConducting(boolean on) {
+        keepsState = on;
+        if (on)
+            aresistance = ON_RESISTANCE;
+    }
+
+    @Override
+    public void stepFinished() {
+        keepsState = false;
     }
 
     double ia, ic, ig, curcount_a, curcount_c, curcount_g;
@@ -289,7 +315,7 @@ public class SCRElm extends CircuitElm {
         double icmult = 1 / trig;
         double iamult = 1 / hold - icmult;
         // System.out.println(icmult + " " + iamult);
-        aresistance = (-icmult * ic + ia * iamult > 1) ? .0105 : 10e5;
+        aresistance = keepsState || -icmult * ic + ia * iamult > 1 ? ON_RESISTANCE : 10e5;
         // System.out.println(vac + " " + vag + " " + sim.converged + " " + ic + " " +
         // ia + " " + aresistance + " " + getNodeVoltage(inode) + " " +
         // getNodeVoltage(gnode) + " " + getNodeVoltage(anode));
@@ -439,6 +465,7 @@ public class SCRElm extends CircuitElm {
             lastvac = getJsonDouble(state, "lastvac", 0);
             lastvag = getJsonDouble(state, "lastvag", 0);
             aresistance = getJsonDouble(state, "aresistance", 1);
+            setConducting(isConducting());
         }
     }
 }

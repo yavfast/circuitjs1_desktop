@@ -106,6 +106,9 @@ Polarity variants: JKFlipFlop `FLAG_POSITIVE_EDGE`, Counter `FLAG_NEGATIVE_EDGE`
   - If `V(THRES) > V(CTL)`: out=false.
   - If `½(V(CTL)+Vgnd) > V(TRIG)`: out=true.
   - If `V(RST) < 0.7V above ground`: out=false, `triggerSuppressed=true`.
+  - Nothing of this in the first step after a text load with a saved state
+    ([SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)): a
+    reset pin still at 0 V would end the pulse.
 - `doStep()` stamps output driver: pull-up Vcc→OUT via 1 Ω when high;
   DIS→GND via 10 Ω and OUT→GND via 1 Ω when low.
 - `calculateCurrent()` manually computes currents from Ohm's law for

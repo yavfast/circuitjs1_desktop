@@ -93,8 +93,9 @@ Fixed structural contract from `VoltageElm`:
   `dir` at boundaries when FLAG_BIDIR, else wrap.
 - `doStep()`: `updateVoltageSource(0, node0, vs, v)`.
 - `reset()`: frequency = minF, phase = 0, dir = 1.
-- JSON state preserves `frequency`, `freqTime`, `dir`, `v` so sweep
-  resumes mid-cycle after import.
+- JSON state preserves `frequency`, `freqTime`, `dir`, `v`, the text line the
+  first three ([SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)),
+  so the sweep resumes mid-cycle after import, Undo and paste.
 
 ### 02_06. Controlled source with two terminals  {#SP_ESRC_02_06}
 

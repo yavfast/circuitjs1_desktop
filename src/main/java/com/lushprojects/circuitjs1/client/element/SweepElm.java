@@ -49,6 +49,13 @@ public class SweepElm extends CircuitElm {
         maxV = parseDouble(st.nextToken());
         sweepTime = parseDouble(st.nextToken());
         reset();
+        double[] saved = readSavedState(st, 3);
+        if (saved != null) {
+            frequency = saved[0];
+            freqTime = saved[1];
+            dir = saved[2] < 0 ? -1 : 1;
+            continueSweep();
+        }
     }
 
     int getDumpType() {
@@ -62,7 +69,9 @@ public class SweepElm extends CircuitElm {
     final int circleSize = 17;
 
     public String dump() {
-        return dumpValues(super.dump(), minF, maxF, maxV, sweepTime);
+        String line = dumpValues(super.dump(), minF, maxF, maxV, sweepTime);
+        boolean started = freqTime != 0 || frequency != minF || dir != 1;
+        return started ? dumpValues(line, frequency, freqTime, dir) : line;
     }
 
     public void setPoints() {
@@ -145,6 +154,22 @@ public class SweepElm extends CircuitElm {
             freqTime = 0;
             dir = 1;
         }
+        setIncrements();
+    }
+
+    /**
+     * Goes on from a loaded state. A sweep passes the end of its range by one increment before it
+     * turns, so that much outside is a state as well; anything further away starts the sweep anew.
+     */
+    private void continueSweep() {
+        setIncrements();
+        double increment = Math.abs(fadd) + frequency * Math.max(fmul, 1 / fmul) - frequency;
+        double excess = Math.max(minF - frequency, frequency - maxF);
+        if (!(excess <= increment * 1.01))
+            setParams();
+    }
+
+    private void setIncrements() {
         if ((flags & FLAG_LOG) == 0) {
             fadd = dir * simulator().timeStep * (maxF - minF) / sweepTime;
             fmul = 1;
@@ -167,7 +192,7 @@ public class SweepElm extends CircuitElm {
     public void startIteration() {
         // has timestep been changed?
         if (simulator().timeStep != savedTimeStep)
-            setParams();
+            setIncrements();
         v = Math.sin(freqTime) * maxV;
         freqTime += frequency * 2 * PI * simulator().timeStep;
         frequency = frequency * fmul + fadd;
@@ -335,6 +360,6 @@ public class SweepElm extends CircuitElm {
             dir = ((Number) state.get("dir")).intValue();
         if (state.containsKey("v"))
             v = ((Number) state.get("v")).doubleValue();
-        setParams();
+        continueSweep();
     }
 }

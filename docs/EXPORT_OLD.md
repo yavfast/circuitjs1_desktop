@@ -564,7 +564,7 @@ I <x> <y> <x2> <y2> <flags> <slewRate> <highVoltage> [output voltage]
 ```
 - `slewRate`: Slew rate in V/ns
 - `highVoltage`: High voltage level
-- `output voltage`: Written once the circuit has run. The other logic elements have such values too: [SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)
+- `output voltage`: Written once the circuit has run. Other elements with a state (logic, 555 timer, motors, SCR, diac, spark gap, sweep source) have such values too: [SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)
 
 ### Output (Scope) (OutputElm)
 ```

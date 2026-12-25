@@ -42,7 +42,7 @@ public class LampElm extends CircuitElm {
         nom_v = 120;
         warmTime = .4;
         coolTime = .4;
-        startIteration(); // set resistance
+        updateResistance();
     }
 
     public LampElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
@@ -55,7 +55,7 @@ public class LampElm extends CircuitElm {
         nom_v = parseDouble(st.nextToken());
         warmTime = parseDouble(st.nextToken());
         coolTime = parseDouble(st.nextToken());
-        startIteration(); // set resistance
+        updateResistance();
     }
 
     public String dump() {
@@ -73,7 +73,7 @@ public class LampElm extends CircuitElm {
         super.reset();
         temp = roomTemp;
 
-        startIteration(); // set resistance
+        updateResistance();
     }
 
     final int filament_len = 24;
@@ -170,7 +170,8 @@ public class LampElm extends CircuitElm {
         return true;
     }
 
-    public void startIteration() {
+    /** The resistance at the present temperature. */
+    private void updateResistance() {
         // based on http://www.intusoft.com/nlpdf/nl11.pdf
         double nom_r = nom_v * nom_v / nom_pow;
         // this formula doesn't work for values over 5390
@@ -178,6 +179,10 @@ public class LampElm extends CircuitElm {
         resistance = nom_r * (1.26104 -
                 4.90662 * Math.sqrt(17.1839 / tp - 0.00318794) -
                 7.8569 / (tp - 187.56));
+    }
+
+    public void startIteration() {
+        updateResistance();
         double cap = 1.57e-4 * nom_pow;
         double capw = cap * warmTime / .4;
         double capc = cap * coolTime / .4;
@@ -301,7 +306,7 @@ public class LampElm extends CircuitElm {
             temp = getJsonDouble(stateMap, "temperature", roomTemp);
             resistance = getJsonDouble(stateMap, "resistance", 0);
             if (resistance == 0) {
-                startIteration(); // recalculate resistance from temperature
+                updateResistance();
             }
         }
     }

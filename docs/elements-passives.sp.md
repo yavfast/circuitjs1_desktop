@@ -109,6 +109,9 @@ Applies to MemristorElm, SparkGapElm, FuseElm, LampElm.
 | off  | on | `|Vd| > breakdown` |
 | on   | off | `|I| < holdcurrent` |
 
+The text line ends with `1` while the gap conducts; the first step after a load
+keeps that state ([SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)).
+
 ### 04_02. FuseElm  {#SP_EPS_04_02}
 
 | From | To | Condition |

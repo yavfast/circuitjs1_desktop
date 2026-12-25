@@ -2332,6 +2332,9 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             }
             CirSim cirSim = (CirSim) this.cirSim;
             cirSim.callTimeStepHook();
+            if (nodeVoltages == null) {
+                return false; // the hook loaded another circuit or reset this one: nothing of this step is left
+            }
 
             // save last node voltages so we can restart the next iteration if necessary
             System.arraycopy(nodeVoltages, 0, lastNodeVoltages, 0, lastNodeVoltages.length);

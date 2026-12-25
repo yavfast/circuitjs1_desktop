@@ -9963,6 +9963,51 @@ async function stateAfterLoadProbe() {
     load(text2); const again = C.exportCircuit() === text2; load(C.exportCircuit()); const r = [goOn()]; loadJson(json); r.push(goOn());
     out.goesOn[name] = again && r[0] === run && r[1] === run ? 'ok' : [again, run, ...r].join(' | ');
   }
+  // machines and switching elements go on too, and Reset turns off what had latched
+  const cap = (n, c, v) => [`c @ 0 ${c} ${v} 0`, [n, 'G']], ac = (n, phase) => [`R @ 0 1 100 20 0 ${phase} 0.5`, [n]], shunt = (r) => res('Q', 'G', r);
+  const gate = [rail(10, 'H'), res('H', 'Q', 100), cap('x', 1e-6, 5), res('x', 'g', 100)], machines = {
+    dcMotor: [1000, ['415 @ 0 0.05 1 0.15 0.15 0.0002 0.0005 1 0', ['V', 'Q']], shunt(0.1)],
+    motor: [4000, ac('A', 0), ac('B', 2.0943951023931953), ac('C', 4.1887902047863905), ['427 @ 0 0.435 0.816 0.0294 0.0297 0.0287 0.05 0.001', ['A', 'Q', 'B', 'G', 'C', 'G']], shunt(0.1)],
+    sparkGap: [200, rail(800, 'H'), res('H', 'Q', 10000), cap('Q', 1e-9, 1200), ['187 @ 0 1000 1e9 1000 0.001', ['Q', 'G']]],
+    diac: [200, rail(20, 'H'), res('H', 'Q', 1000), cap('Q', 1e-7, 35), ['203 @ 0 500 1e8 30 0.01', ['Q', 'G']]],
+    triac: [1000, ...gate, ['206 @ 0 0.01 0.0082 100 false', ['Q', 'G', 'g']]], scr: [1000, ...gate, ['177 @ 0 0 0 0.01 0.0082 50', ['Q', 'G', 'g']]],
+    timerPulse: [1200, ['R @ 0 2 200 2.5 2.5 0 0.9', ['tr']], res('V', 'c', 10000), cap('c', 4e-7, 0), shunt(10000), ['165 @ 6 5', ['c', 'tr', 'c', 'V', 0, 'Q', 'V', 'G']]],
+    timerLow: [290, res('V', 'd', 1000), res('d', 'c', 10000), cap('c', 1e-7, 2), shunt(10000), ['165 @ 6 5', ['d', 'c', 'c', 'V', 0, 'Q', 'V', 'G']]],
+    sweep: [3000, ['170 @ 2 100 2000 5 0.05', ['Q']], shunt(10000)],
+    motorSwitch: [100, rail(100, 'H'), res('H', 'x', 1), ['428 @ 0 0.0613 6.73 false lab', ['x', 'Q']], shunt(0.01)],
+  };
+  out.machines = {}; out.latchedReset = {};
+  const further = () => [1, 1, 1, 20, 100, 300].map((n) => { step(n); return +C.getNodeVoltage('Q').toFixed(2); }).join();
+  for (const [name, [steps, ...parts]] of Object.entries(machines)) {
+    load(build([rail(5, 'V'), gnd, ...parts])); step(steps);
+    const text2 = C.exportCircuit(), json = C.exportAsJsonWithState(), run = further();
+    load(text2); const again = C.exportCircuit() === text2; load(C.exportCircuit()); const r = [further()];
+    loadJson(json); const same = C.exportCircuit() === text2; r.push(further());
+    out.machines[name] = again && same && r[0] === run && r[1] === run ? 'ok' : [again, same, run, ...r].join(' | ');
+    if (/^(sparkGap|diac|triac|scr)$/.test(name)) { const on = C.getNodeVoltage('Q'); C.resetSimulation(); C.setSimRunning(false); step(50); out.latchedReset[name] = C.getNodeVoltage('Q') > on * 1.5; }
+  }
+  // a sweep saved on the step where it turns (one increment out of its range) goes on and is saved as it was
+  out.sweepTurns = {};
+  for (const [name, flags, time] of [['linear', 2, 0.000503], ['log', 3, 0.0005]]) {
+    const parts = build([rail(5, 'V'), gnd, [`170 @ ${flags} 100 2000 5 ${time}`, ['Q']], shunt(10000)]), bad = [];
+    const at = (n) => { load(parts); step(n); };
+    for (const n of [99, 100, 101, 102, 103, 199, 200, 201, 202, 203]) {
+      at(n); const text2 = C.exportCircuit(), json = C.exportAsJsonWithState(); step(10); const run = C.getNodeVoltage('Q').toFixed(3);
+      load(text2); const again = C.exportCircuit() === text2; step(10); const r = [C.getNodeVoltage('Q').toFixed(3)];
+      loadJson(json); step(10); r.push(C.getNodeVoltage('Q').toFixed(3));
+      if (!again || r[0] !== run || r[1] !== run) bad.push([n, again, run, ...r].join(' '));
+    }
+    out.sweepTurns[name] = bad;
+  }
+  // a circuit loaded by the ontimestep hook of the running one runs on; a reset by it stops without an error
+  out.hookLoad = [];
+  for (const act of [(t) => C.importCircuit(t, false), () => C.resetSimulation()]) {
+    const text2 = build([rail(5, 'V'), gnd, res('V', 'Q', 1000), res('Q', 'G', 1000)]);
+    load(act.length ? build([rail(3, 'V'), gnd, res('V', 'Q', 1000)]) : text2);
+    let n = 0; C.ontimestep = () => { if (++n === 4) act(text2); };
+    C.setSimRunning(true); await new Promise((r) => { setTimeout(r, 400); }); C.ontimestep = null; C.setSimRunning(false);
+    out.hookLoad.push([n > 8, +C.getNodeVoltage('Q').toFixed(2), C.getSimInfo().errorMessage || ''].join());
+  }
   // chips without state: every output is right in the first step
   const chips = { mux: ['184 @ 0 2', ['V', 'V', 'V', 'V', 'V', 'G', 'Q']], demux: ['185 @ 0 2', [0, 0, 0, 0, 'V', 'G', 'V']], half: ['195 @ 0', [0, 0, 'V', 'V']], full: ['196 @ 2 2', ['V', 'V', 'V', 'V', 0, 0, 'G', 0]], decoder: ['197 @ 0', [0, 0, 0, 0, 0, 0, 0, 'G', 'G', 'V', 'V']], adc: ['167 @ 0 4', [0, 0, 0, 0, 'V', 'V']] };
   out.chips = {};
@@ -10017,6 +10062,9 @@ async function scenarioStateAfterLoad(s) {
     pisoOld: out.pisoOld[0].includes('1') && out.pisoOld.every((v) => v === out.pisoOld[0]),
     stale: out.stale.every((v) => v === out.stale[0]), staleFirstStep: out.staleFirstStep.join() === '0.17,5', jfetCopy: out.jfetCopy === 'true,true,true', textJson: out.textJson === 'Q',
     logicGoesOn: Object.values(out.goesOn).every((v) => v === 'ok'), chipsGoOn: Object.values(out.chips).every((v) => v === 'ok'),
+    hookLoad: out.hookLoad.join('|') === 'true,2.5,|false,0,',
+    sweepTurns: Object.values(out.sweepTurns).every((v) => v.length === 0),
+    machinesGoOn: Object.values(out.machines).every((v) => v === 'ok'), latchedReset: Object.values(out.latchedReset).join() === 'true,true,true,true',
     sequence: out.sequence.every((v) => { const [run, text, json] = v.split(','); return text === run && json === run; }) && out.sequence[0].includes('1'),
     monostable: out.monostable === '0', logic: out.logic === '1',
     examples: Object.values(out.examples).every(([n, d]) => n > 0 && d < 0.02),

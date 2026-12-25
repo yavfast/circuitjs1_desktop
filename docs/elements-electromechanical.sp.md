@@ -38,7 +38,7 @@ Invariants:
 - `RelayElm` pole count clamped to `[1, 4]`.
 - `RelayElm` flag 16 (`FLAG_PULLDOWN`, JSON `pulldown`, checkbox "Pulldown Resistor"): an open contact has `r_off` to ground and none to its pole; between the contacts the pole keeps `r_off` to both. New relays and older files do not have it; relays of Falstad 4.0+ do.
 - `ThreePhaseMotorElm` pole pairs `Zp=2` hardcoded.
-- Motor `reset()` clears coil currents but NOT angle/speed (intentional).
+- Motor `reset()` clears the coil currents and the speed, NOT the angle (intentional). The state in the text line: [SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06).
 
 ### 01_02. Physics Quick Reference  {#SP_EEM_01_02}
 
@@ -179,7 +179,7 @@ See C_EEM_03_01; LATCHING toggles `switchPosition ^= 1` on state 1→2.
 |---|---|---|---|
 | Coil → 3 contacts | 1 coil + 3 contacts same label | energize | all 3 contacts actuate |
 | MotorProtection → RelayContacts | MPS + N contacts | heat to i2t | MPS blows; contacts update |
-| DC motor sim reset | running motor | reset | currents zero, angle/speed preserved |
+| DC motor sim reset | running motor | reset | currents and speed zero, angle preserved |
 
 ### 05_04. Edge Cases and Boundaries  {#SP_EEM_05_04}
 

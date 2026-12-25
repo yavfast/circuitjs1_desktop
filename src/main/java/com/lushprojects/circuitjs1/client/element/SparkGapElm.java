@@ -32,6 +32,12 @@ public class SparkGapElm extends CircuitElm {
     double resistance, onresistance, offresistance, breakdown, holdcurrent;
     boolean state;
 
+    /**
+     * [SP_ELC_02_06] Loaded while it conducted. The first step after a load has no currents and no
+     * voltages to judge by, so it keeps the state.
+     */
+    private boolean keepsState;
+
     public SparkGapElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
         offresistance = 1e9;
@@ -48,6 +54,8 @@ public class SparkGapElm extends CircuitElm {
         offresistance = parseDouble(st.nextToken());
         breakdown = parseDouble(st.nextToken());
         holdcurrent = parseDouble(st.nextToken());
+        double[] saved = readSavedState(st, 1);
+        state = keepsState = saved != null && saved[0] != 0;
     }
 
     public boolean nonLinear() {
@@ -59,7 +67,8 @@ public class SparkGapElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), onresistance, offresistance, breakdown, holdcurrent);
+        String line = dumpValues(super.dump(), onresistance, offresistance, breakdown, holdcurrent);
+        return state ? dumpValues(line, 1) : line;
     }
 
     Polygon arrow1, arrow2;
@@ -108,10 +117,17 @@ public class SparkGapElm extends CircuitElm {
 
     public void reset() {
         super.reset();
-        state = false;
+        state = keepsState = false;
+    }
+
+    @Override
+    public void stepFinished() {
+        keepsState = false;
     }
 
     public void startIteration() {
+        if (keepsState)
+            return;
         if (Math.abs(current) < holdcurrent)
             state = false;
         double vd = getNodeVoltage(0) - getNodeVoltage(1);
@@ -222,7 +238,7 @@ public class SparkGapElm extends CircuitElm {
         if (state.containsKey("state")) {
             Object s = state.get("state");
             if (s instanceof Boolean)
-                this.state = (Boolean) s;
+                this.state = keepsState = (Boolean) s;
         }
         if (state.containsKey("resistance"))
             resistance = ((Number) state.get("resistance")).doubleValue();

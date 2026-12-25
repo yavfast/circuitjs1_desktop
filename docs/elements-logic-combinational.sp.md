@@ -127,6 +127,12 @@ false level on its wires, for a step or for good.
   | SeqGenElm, MonostableElm | [SP_ELS_02_05](./elements-logic-sequential.sp.md#SP_ELS_02_05), [SP_ELS_02_06](./elements-logic-sequential.sp.md#SP_ELS_02_06) |
   | PhaseCompElm | its two flip-flops (1/0) |
   | TimeDelayRelayElm | powered (1/0), on (1/0), time since the last transition; only when one of the first two is 1 |
+  | TimerElm | output (1/0), suppressed trigger (1/0); only when one of them is 1 |
+  | SparkGapElm, DiacElm, SCRElm | 1; only while the element conducts (TriacElm has its state among the parameters) |
+  | DCMotorElm | angle, coil current, speed |
+  | ThreePhaseMotorElm | angle, speed, the five coil currents |
+  | MotorProtectionSwitchElm | heat of the three poles |
+  | SweepElm | frequency, phase, direction (1/-1) |
 
 - **Input.** The input level is not saved: until the first step brings the
   real one, the element takes an input that keeps its output.
@@ -139,8 +145,17 @@ false level on its wires, for a step or for good.
 - **TriStateElm, AnalogSwitchElm, AnalogSwitch2Elm** save nothing. In the
   first step after a text load they ask for at least four iterations, so that
   they answer the real level of their control.
-- **Not kept:** the state of motors, spark gaps, diacs and transmission lines
-  is in the JSON state only, or nowhere.
+- **Conducting elements** (spark gap, diac, triac, SCR) and the 555 timer keep
+  the state they were loaded with for the whole first step (`keepsState`): it
+  has no currents and no voltages to judge by. From the second step on they
+  decide as always. The same holds for the JSON state.
+- **First step.** A load drops the node voltages of the circuit before it, so a
+  first step that fails and is tried again starts from zero as well.
+- **Not kept in the text:** the waves in a transmission line. They are two
+  arrays of `delay / maxTimeStep` numbers, 2000 for a new line, and would
+  stand in every file, link and undo step; without them the line settles again
+  within a few delays. The JSON state has them up to 1000 steps. Expressions of
+  controlled sources that read earlier values (`lastoutput`, rates) start anew.
 
 ## 03. Validation Rules  {#SP_ELC_03}
 

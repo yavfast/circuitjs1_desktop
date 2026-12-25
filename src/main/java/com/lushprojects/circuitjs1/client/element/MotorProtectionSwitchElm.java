@@ -66,14 +66,18 @@ public class MotorProtectionSwitchElm extends CircuitElm {
             label = CustomLogicModel.unescape(st.nextToken());
         } catch (Exception e) {
         }
-        heats = new double[3];
+        heats = readSavedState(st, 3);
+        if (heats == null)
+            heats = new double[3];
         currents = new double[3];
         curcounts = new double[3];
     }
 
     public String dump() {
         // "true"/"false" as in the original format (Boolean.parseBoolean readers); parseBool also takes 1/0
-        return dumpValues(super.dump(), resistance, i2t, String.valueOf(blown), CustomLogicModel.escape(label));
+        String line = dumpValues(super.dump(), resistance, i2t, String.valueOf(blown), CustomLogicModel.escape(label));
+        boolean warm = heats[0] != 0 || heats[1] != 0 || heats[2] != 0;
+        return warm ? dumpValues(line, heats[0], heats[1], heats[2]) : line;
     }
 
     int getDumpType() {

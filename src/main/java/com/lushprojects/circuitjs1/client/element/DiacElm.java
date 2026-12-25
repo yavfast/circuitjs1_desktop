@@ -37,6 +37,12 @@ public class DiacElm extends CircuitElm {
     boolean state;
     Diode diode1, diode2;
 
+    /**
+     * [SP_ELC_02_06] Loaded while it conducted. The first step after a load has no currents and no
+     * voltages to judge by, so it keeps the state.
+     */
+    private boolean keepsState;
+
     public DiacElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
         offresistance = 1e8;
@@ -54,6 +60,8 @@ public class DiacElm extends CircuitElm {
         offresistance = parseDouble(st.nextToken());
         breakdown = parseDouble(st.nextToken());
         holdcurrent = parseDouble(st.nextToken());
+        double[] saved = readSavedState(st, 1);
+        state = keepsState = saved != null && saved[0] != 0;
         createDiodes();
     }
 
@@ -73,7 +81,8 @@ public class DiacElm extends CircuitElm {
     }
 
     public String dump() {
-        return dumpValues(super.dump(), onresistance, offresistance, breakdown, holdcurrent);
+        String line = dumpValues(super.dump(), onresistance, offresistance, breakdown, holdcurrent);
+        return state ? dumpValues(line, 1) : line;
     }
 
     Polygon arrows[];
@@ -140,7 +149,22 @@ public class DiacElm extends CircuitElm {
         current = (getNodeVoltage(0) - getNodeVoltage(2)) / r + (getNodeVoltage(0) - getNodeVoltage(3)) / r;
     }
 
+    public void reset() {
+        super.reset();
+        diode1.reset();
+        diode2.reset();
+        current = 0;
+        state = keepsState = false;
+    }
+
+    @Override
+    public void stepFinished() {
+        keepsState = false;
+    }
+
     public void startIteration() {
+        if (keepsState)
+            return;
         double vd = getNodeVoltage(0) - getNodeVoltage(1);
         if (Math.abs(current) < holdcurrent) state = false;
         if (Math.abs(vd) > breakdown) state = true;
@@ -244,6 +268,20 @@ public class DiacElm extends CircuitElm {
     @Override
     public String[] getJsonPinNames() {
         return new String[] { "mt1", "mt2" };
+    }
+
+    @Override
+    public java.util.Map<String, Object> getJsonState() {
+        java.util.Map<String, Object> json = super.getJsonState();
+        json.put("on", state);
+        return json;
+    }
+
+    @Override
+    public void applyJsonState(java.util.Map<String, Object> json) {
+        super.applyJsonState(json);
+        if (json != null)
+            state = keepsState = getJsonBoolean(json, "on", false);
     }
 }
 

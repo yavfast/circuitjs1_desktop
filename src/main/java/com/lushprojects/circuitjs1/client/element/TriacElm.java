@@ -59,7 +59,7 @@ public class TriacElm extends CircuitElm {
         triggerI = Double.parseDouble(st.nextToken());
         holdingI = Double.parseDouble(st.nextToken());
         cresistance = Double.parseDouble(st.nextToken());
-        state = parseBool(st.nextToken());
+        state = keepsState = parseBool(st.nextToken());
         setup();
     }
 
@@ -81,11 +81,11 @@ public class TriacElm extends CircuitElm {
     }
 
     public void reset() {
-        setNodeVoltageDirect(mt1node, 0);
-        setNodeVoltageDirect(mt2node, 0);
-        setNodeVoltageDirect(gnode, 0);
+        super.reset();
         diode03.reset();
         diode30.reset();
+        i1 = i2 = ig = 0;
+        state = keepsState = false;
         curcount_1 = curcount_2 = curcount_g = 0;
     }
 
@@ -97,6 +97,12 @@ public class TriacElm extends CircuitElm {
         // "true"/"false" as in the original format (Boolean.parseBoolean readers); parseBool also takes 1/0
         return dumpValues(super.dump(), triggerI, holdingI, cresistance, String.valueOf(state));
     }
+
+    /**
+     * [SP_ELC_02_06] Loaded while it conducted. The first step after a load has no currents and no
+     * voltages to judge by, so it keeps the state.
+     */
+    private boolean keepsState;
 
     double i1, i2, ig, curcount_1, curcount_2, curcount_g;
     double cresistance, triggerI, holdingI;
@@ -260,11 +266,18 @@ public class TriacElm extends CircuitElm {
         diode30.stamp(getNode(mtinode), getNode(mt2node));
     }
 
+    @Override
+    public void stepFinished() {
+        keepsState = false;
+    }
+
     public void startIteration() {
-        if (Math.abs(i2) < holdingI)
-            state = false;
-        if (Math.abs(ig) > triggerI)
-            state = true;
+        if (!keepsState) {
+            if (Math.abs(i2) < holdingI)
+                state = false;
+            if (Math.abs(ig) > triggerI)
+                state = true;
+        }
         aresistance = (state) ? .01 : 10e5;
     }
 
@@ -417,7 +430,7 @@ public class TriacElm extends CircuitElm {
     public void applyJsonState(java.util.Map<String, Object> stateMap) {
         super.applyJsonState(stateMap);
         if (stateMap != null) {
-            this.state = getJsonBoolean(stateMap, "on", false);
+            this.state = keepsState = getJsonBoolean(stateMap, "on", false);
             aresistance = getJsonDouble(stateMap, "aresistance", this.state ? .01 : 10e5);
         }
     }

@@ -114,7 +114,8 @@ public final class ImportLifecycle {
 
         // Clear any previous simulation stop/error so the newly loaded circuit can run.
         document.clearError();
-        simulator.clearStopState();
+        // a first step that is retried must not start from the voltages of the previous circuit
+        simulator.resetSolverState();
 
         // Clear existing elements
         circuitEditor.clearMouseElm();

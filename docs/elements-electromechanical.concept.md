@@ -53,8 +53,8 @@ controlled voltage sources and **manual Euler** mechanical integration
   `MotorProtectionSwitchElm`) to `RelayContactElm` peers — the only
   cross-element direct-coupling pattern in the catalog outside
   CompositeElm.
-- Motors do **not** reset rotor angle/speed on simulator reset
-  (intentional for pedagogy; inconsistent with relay state zeroing).
+- Motors do **not** reset the rotor angle on simulator reset (intentional);
+  speed and coil currents are cleared.
 - `RelayElm` is a deliberate parallel model to the split pair — kept
   for pedagogical/compact schematic use with up to 4 poles.
 
@@ -150,7 +150,7 @@ internal sense resistor Vin↔gnd; state-switched resistor between
 - `RelayElm` carries two models: "new" (hysteresis + linear interpolation)
   and "old" (`(p·pmult)² - 1.3` heuristic). Dialog offers "Use New Model"
   migration button when `switchingTime==0`.
-- Motor `reset()` does **not** reset rotor angle/speed (intentional).
+- Motor `reset()` does **not** reset the rotor angle (intentional); it clears the speed.
 - Two coils sharing a label: last-write wins (no de-duplication).
 - `RelayContactElm.getJsonPinNames() == {"common","no"}` regardless of
   `FLAG_NORMALLY_CLOSED` — misleading JSON surface.

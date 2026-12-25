@@ -52,6 +52,24 @@ public class TimerElm extends ChipElm {
     public TimerElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                     StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f, st);
+        double[] saved = readSavedState(st, 2);
+        if (saved != null) {
+            out = saved[0] != 0;
+            triggerSuppressed = saved[1] != 0;
+            keepsState = true;
+        }
+    }
+
+    @Override
+    public String dump() {
+        String line = super.dump();
+        return out || triggerSuppressed ? dumpValues(line, out, triggerSuppressed) : line;
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        out = triggerSuppressed = keepsState = false;
     }
 
     String getChipName() {
@@ -135,7 +153,21 @@ public class TimerElm extends ChipElm {
     boolean out;
     boolean triggerSuppressed;
 
+    /**
+     * [SP_ELC_02_06] Loaded with its state. The first step after that has no voltages
+     * yet, and a reset pin at 0 V would end a pulse, so it keeps the state.
+     */
+    private boolean keepsState;
+
+    @Override
+    public void stepFinished() {
+        super.stepFinished();
+        keepsState = false;
+    }
+
     public void startIteration() {
+        if (keepsState)
+            return;
         double groundVolts = hasGroundPin() ? getNodeVoltage(N_GND) : 0;
         out = getNodeVoltage(N_OUT) > (getNodeVoltage(N_VCC) + groundVolts) / 2;
         // check comparators
@@ -289,8 +321,10 @@ public class TimerElm extends ChipElm {
     @Override
     public void applyJsonState(java.util.Map<String, Object> state) {
         super.applyJsonState(state);
-        if (state.containsKey("out"))
+        if (state.containsKey("out")) {
             out = (Boolean) state.get("out");
+            keepsState = true;
+        }
         if (state.containsKey("triggerSuppressed"))
             triggerSuppressed = (Boolean) state.get("triggerSuppressed");
     }

@@ -62,6 +62,13 @@ public class ThreePhaseMotorElm extends CircuitElm {
         voltSources = new int[2];
         curcounts = new double[3];
         coilCurrents = new double[coilCount];
+        double[] saved = readSavedState(st, 2 + coilCount);
+        if (saved != null) {
+            angle = saved[0];
+            filteredSpeed = speed = saved[1];
+            for (int i = 0; i != coilCount; i++)
+                coilCurrents[i] = saved[2 + i];
+        }
     }
 
     int getDumpType() {
@@ -70,7 +77,16 @@ public class ThreePhaseMotorElm extends CircuitElm {
 
     public String dump() {
         // dump: inductance; resistance, K, Kb, J, b, gearRatio, tau
-        return dumpValues(super.dump(), Rs, Rr, Ls, Lr, Lm, b, J);
+        String line = dumpValues(super.dump(), Rs, Rr, Ls, Lr, Lm, b, J);
+        boolean started = angle != PI / 2 || speed != 0;
+        for (double c : coilCurrents)
+            started |= c != 0;
+        if (!started)
+            return line;
+        line = dumpValues(line, angle, speed);
+        for (double c : coilCurrents)
+            line = dumpValues(line, c);
+        return line;
     }
 
     public double getAngle() {

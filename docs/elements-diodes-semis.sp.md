@@ -77,7 +77,7 @@ Reuse sites:
 
 ### 02_02. Thyristor latching  {#SP_EDS_02_02}
 
-SCRElm (stateless per-step):
+SCRElm (judges by the currents of the previous iteration; whether it conducts is dumped):
 
     aresistance = (-icmult*ic + ia*iamult > 1) ? 0.0105 : 1e6
     icmult = 1/triggerI; iamult = 1/holdingI - icmult
@@ -87,10 +87,14 @@ TriacElm (persistent state, dumped to disk):
     if |i2| < holdingI: state = false
     if |ig| > triggerI: state = true
 
-DiacElm (persistent state, NOT dumped — bug-like):
+DiacElm (persistent state, dumped while it conducts):
 
     if |current| < holdcurrent: state = false
     if |V(0) − V(1)| > breakdown: state = true
+
+The first step after a load keeps the state of these two and of SCRElm
+([SP_ELC_02_06](./elements-logic-combinational.sp.md#SP_ELC_02_06)). `reset()`
+turns all three off and clears their currents.
 
 ### 02_03. Composite semis (Unijunction, Optocoupler)  {#SP_EDS_02_03}
 
