@@ -29,8 +29,11 @@ public class CustomCompositeElm extends CompositeElm {
     int inputCount, outputCount;
     CustomCompositeModel model;
     public static String lastModelName = "default";
-    // [SP_ELB_02_06] "Missing definition": while model is null, the settings of the parts as the text line had them
+    // [SP_ELB_02_06] the settings of the parts as the text line had them; read while the definition is
+    // missing or has other parts (settingsLeftOut), and by reloadParts()
     private String savedParts = "";
+    // the settings the definition had when the parts were built
+    private String definedParts;
     static final int FLAG_SMALL = 2;
 
     public CustomCompositeElm(CircuitDocument circuitDocument, int xx, int yy) {
@@ -154,7 +157,13 @@ public class CustomCompositeElm extends CompositeElm {
     }
 
     public void updateModels() {
-        updateModels(null);
+        updateModels(null, null);
+    }
+
+    /** While a text is loaded: the definition came after the line and may differ from the one known before. */
+    public void reloadParts() {
+        model = null;
+        updateModels();
     }
 
     public void flipX(int center2, int count) {
@@ -205,6 +214,14 @@ public class CustomCompositeElm extends CompositeElm {
     }
 
     public void updateModels(StringTokenizer st) {
+        updateModels(st, null);
+    }
+
+    /**
+     * @param st    the settings of the parts from a text line, or null
+     * @param given without {@code st}: the settings that the definition around this subcircuit has for its parts, or null
+     */
+    private void updateModels(StringTokenizer st, String given) {
         CustomCompositeModel named = CustomCompositeModel.getModelWithName(modelName);
         if (named == null) {
             if (model == null)
@@ -221,14 +238,67 @@ public class CustomCompositeElm extends CompositeElm {
         // [SP_SHM_02_07] the session's subcircuit keeps its inner models in a circuit that has others of their names
         model = ModelTransfer.forBoundCircuit(named);
         if (st != null)
-            applySettings(readParts(st));
+            applySettings(savedParts = readParts(st));
         else if (wasMissing)
             applyFoundModel();
-        else {
-            settingsLeftOut = false;
-            applyModel(null);
-        }
+        else
+            applyChangedModel(given);
         settingsLeftOut |= otherParts;
+    }
+
+    /**
+     * [SP_ELB_02_06] "A changed definition": the parts are there, the models may be other ones now.
+     */
+    private void applyChangedModel(String given) {
+        if (!hasPartsOf(model.nodeList)) {
+            // the settings of a line that fitted no definition so far may be those of this one
+            applySettings(given != null ? given : settingsLeftOut ? savedParts : "");
+            return;
+        }
+        if (given != null || model.elmDump.equals(definedParts)) {
+            rebindParts(given != null ? given : model.elmDump);
+            definedParts = model.elmDump;
+            setPoints();
+            return;
+        }
+        CustomCompositeModel before = CustomCompositeModel.createDetached(model.nodeList, definedParts, model.extList);
+        before.name = model.name;
+        java.util.List<Object> own = getJsonParts(new CustomCompositeElm(circuitDocument, before));
+        applyModel(null);
+        if (own != null) {
+            applyJsonParts(own);
+            setPoints(); // the posts are new
+        }
+    }
+
+    /**
+     * The parts stay, with their settings and state, and look their models up again.
+     *
+     * @param settings what the parts have by definition, one entry per part
+     */
+    private void rebindParts(String settings) {
+        StringTokenizer entries = new StringTokenizer(settings, " ");
+        for (CircuitElm ce : compElmList) {
+            String entry = entries.hasMoreTokens() ? CustomLogicModel.unescape(entries.nextToken()) : "";
+            if (ce instanceof CustomCompositeElm)
+                ((CustomCompositeElm) ce).updateModels(null, ((CustomCompositeElm) ce).givenParts(entry));
+            else
+                ce.updateModels();
+        }
+        reconnectParts(externalNodes());
+    }
+
+    /** @return the settings of the parts in {@code entry} (flags, name, one field per part), or null without them */
+    private String givenParts(String entry) {
+        CustomCompositeModel named = CustomCompositeModel.getModelWithName(modelName);
+        StringTokenizer st = new StringTokenizer(entry, " ");
+        if (named == null || st.countTokens() < 2)
+            return null;
+        st.nextToken();
+        st.nextToken();
+        String parts = readParts(st);
+        return new StringTokenizer(parts, " ").countTokens() == new StringTokenizer(named.nodeList, "\r").countTokens()
+                ? parts : null;
     }
 
     /** @return true when the next field of a text line belongs to a part, not to the description */
@@ -399,14 +469,19 @@ public class CustomCompositeElm extends CompositeElm {
     private static final java.util.HashSet<String> building = new java.util.HashSet<>();
 
     private void buildParts(StringTokenizer st) {
-        postCount = model.extList.size();
-        int externalNodes[] = new int[postCount];
-        int i;
-        for (i = 0; i != postCount; i++)
-            externalNodes[i] = model.extList.get(i).node;
-        loadComposite(st, model.nodeList, externalNodes);
+        loadComposite(st, model.nodeList, externalNodes());
+        definedParts = model.elmDump;
         allocNodes();
         setPoints();
+    }
+
+    /** Takes the pins of the definition. */
+    private int[] externalNodes() {
+        postCount = model.extList.size();
+        int[] externalNodes = new int[postCount];
+        for (int i = 0; i != postCount; i++)
+            externalNodes[i] = model.extList.get(i).node;
+        return externalNodes;
     }
 
     public int getPostCount() {

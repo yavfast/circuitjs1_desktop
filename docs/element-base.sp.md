@@ -214,6 +214,12 @@ JSON:
     - It is built with its saved settings as soon as the models of the circuit are looked up again and the name is defined: by a later line of the same text, by "Import subcircuits only", by a model edit. Settings that do not fit the definition are left out, and so are those of an outer subcircuit whose own definition has other parts now.
     - The edit dialog offers the subcircuits to choose from. Create Subcircuit refuses a circuit or a selection that holds such an instance: what its pins connect is not known.
 - **Settings that do not fit.** An instance takes the saved settings of its parts only when there are as many as the definition has parts, and each can be read; otherwise it is built with those of its definition. It happens after the subcircuit inside another one was replaced: the outer definition still holds settings of the old parts. The import of an instance line tells it (`value_adjusted`; `invalid_value` for an agent's content; `getLeftOutSettings`). Settings of as many parts of other kinds are not recognized.
+- **A changed definition.** `updateModels()` runs after every change of a model and after "Import subcircuits only". An instance keeps its own settings:
+    - The definition is as it was when the parts were built: the parts stay, with their settings and state, and look their own models up again.
+    - It has the same parts (the same `nodeList`) with other settings: a setting that differs from the old definition stays (compared as [SP_IOF_02_08](./io-framework.sp.md#SP_IOF_02_08) does), every other one is taken from the new definition. The state (charges) starts anew.
+    - It has other parts: the instance takes the settings of the definition; those of its line in the text are tried first when they fitted no definition before.
+    - An instance inside another subcircuit keeps all its settings when the definitions around it have settings for its parts (the outermost that has them counts); otherwise it follows its own definition as above.
+    - An element of a text that is being loaded, whose definition follows the line and differs from the one the session has, is built again with the settings of its line (`reloadParts()`).
 - **Pins that do not fit.** A definition may list more or fewer pins for a part than the part has, for example after the subcircuit inside was replaced by another one of its name. The pins are matched in order. A listed pin that the part lacks connects nothing; a pin that the definition does not list is open. The nodes of both are tied to ground through 100 MΩ. The simulation goes on, and the validation warns "The pins of a part do not fit the definition of its subcircuit" with the name of the part (`getMisfitPart`).
 
 ### 02_07. Ideal outputs and contacts  {#SP_ELB_02_07}
@@ -360,6 +366,7 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | 2026-12-24 | §02_06 elements inside a composite: no geometry, pins on one inner node, inner wires; §02_02 `hasWires`, `isWireBetween` (task_20261224_144800_subcircuit-inner) |
 | 2026-12-24 | §02_07 (new) ideal outputs and contacts (task_20261224_194100_validation-messages) |
 | 2026-12-25 | §02_05, §03_01, §05_01, §06: `getDumpType()` is abstract; an element with no text-format type answers `NO_DUMP_TYPE`, and the default `hasDumpLine()` reads that answer; the default that throws is gone. §01_04: `GraphicElm` is abstract; `AntennaElm` is not its subclass (it extends `RailElm`). (task_20261225_082000_dumptype-abstract) |
+| 2026-12-25 | §02_04, §02_06 an instance keeps its settings when a model changes (task_20261225_112800_instance-settings) |
 | 2026-12-25 | §02_06 settings and pins of a part that do not fit the definition around it (task_20261225_104500_inner-pin-count) |
 | 2026-12-25 | §02_06 an instance without a definition keeps its place (task_20261225_101200_missing-subcircuit) |
 | 2026-12-25 | §02_02 `getUnknownReference`, §02_06 labels that expressions name, an open pin beside one that leads to ground (was "Matrix error") (task_20261225_084800_two-terminal-sources) |

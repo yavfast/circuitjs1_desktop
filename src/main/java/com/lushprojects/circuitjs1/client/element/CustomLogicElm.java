@@ -68,8 +68,19 @@ public class CustomLogicElm extends ChipElm {
     }
 
     public void updateModels() {
+        // the same model with the same pins: the outputs, and the inputs an edge is told by, stay
+        boolean same = pins != null && model != null && modelName.equals(model.getCatalogueName());
+        Pin[] oldPins = pins;
+        boolean[] oldValues = lastValues, oldImpedance = highImpedance;
+        int inputs = inputCount, outputs = outputCount;
         model = CustomLogicModel.getModelWithNameOrCopy(modelName, model);
         setupPins();
+        if (same && inputs == inputCount && outputs == outputCount) {
+            for (int i = 0; i != postCount; i++)
+                pins[i].value = oldPins[i].value;
+            lastValues = oldValues;
+            highImpedance = oldImpedance;
+        }
         allocNodes();
         setPoints();
     }

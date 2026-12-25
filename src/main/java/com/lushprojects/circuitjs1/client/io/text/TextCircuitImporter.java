@@ -73,6 +73,8 @@ public class TextCircuitImporter implements CircuitImporter {
     /** Elements of this load whose model name was unresolved when created, with their lines. */
     private final java.util.List<CircuitElm> unresolvedModels = new java.util.ArrayList<>();
     private final java.util.List<Integer> unresolvedLines = new java.util.ArrayList<>();
+    /** The subcircuits of this load. */
+    private final java.util.List<CustomCompositeElm> subcircuits = new java.util.ArrayList<>();
 
     public TextCircuitImporter(TextCircuitFormat format) {
         this.format = format;
@@ -100,6 +102,9 @@ public class TextCircuitImporter implements CircuitImporter {
             if (models.isLate()) {
                 // a model line after an element that had taken the session's model of the name
                 try {
+                    for (CustomCompositeElm elm : subcircuits) {
+                        elm.reloadParts();
+                    }
                     document.simulator.updateModels();
                 } catch (RuntimeException e) {
                     // RULE_ERR_003: a model that does not build never aborts the load
@@ -113,6 +118,7 @@ public class TextCircuitImporter implements CircuitImporter {
                 DiodeModel.endFallbackRecording();
             }
             this.report = null;
+            subcircuits.clear();
         }
     }
 
@@ -559,6 +565,9 @@ public class TextCircuitImporter implements CircuitImporter {
         // Add element to simulation
         element.setPoints();
         document.simulator.elmList.add(element);
+        if (element instanceof CustomCompositeElm) {
+            subcircuits.add((CustomCompositeElm) element);
+        }
     }
 
     /**

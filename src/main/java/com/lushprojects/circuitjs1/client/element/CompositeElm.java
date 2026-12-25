@@ -286,6 +286,12 @@ public abstract class CompositeElm extends CircuitElm {
         flags |= FLAG_ESCAPE;
     }
 
+    /** Connects the parts anew: their models may give them other inner nodes or pins now. */
+    void reconnectParts(int[] externalNodes) {
+        connectParts(partNodes, externalNodes);
+        allocNodes();
+    }
+
     /** @return true when the parts were built from that node list */
     boolean hasPartsOf(String nodeList) {
         return nodeList.equals(partNodes);

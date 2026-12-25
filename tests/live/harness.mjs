@@ -10657,6 +10657,30 @@ async function scenarioSubcircuitInner(s) {
     r.lateInner = JSON.stringify(H.agentCall('importCircuit', { circuit: '410 208 208 304 208 1 MFN 1\\sMFM\\s0\\\\s300\n' + three.replace('MFI', 'MFM') + '. MFN 0 2 2 2 a 1 0 2 b 2 0 3 CustomCompositeElm\\s1\\s2 1\\\\sMFM\n' }));
     X.load('. MFS 0 2 1 1 a 1 0 2 CustomCompositeElm\\s1 1\\\\sMFS\n. MFG 0 2 1 1 a 1 0 2 ' + R('1\\s0') + ' ' + k + '\n. MFH 0 2 1 1 a 1 0 2 CustomCompositeElm\\s1 1\\\\sMFG\\\\s0\\\\\\\\s1000\n410 208 208 304 208 1 MFH 1\\sMFS\n'); r.broken = line();
     return r;`);
+  // [SP_ELB_02_06] "A changed definition": what an instance keeps when a model changes
+  out.changed = await E(String.raw`const def = (n, r) => '. ' + n + ' 0 2 2 2 a 1 0 2 b 2 0 3 SwitchElm\\s1\\s3\\rResistorElm\\s3\\s4\\rCapacitorElm\\s4\\s5\\rDiodeElm\\s5\\s2 0\\\\s1\\\\sfalse\\s0\\\\s' + r + '\\s4\\\\s0.000001\\\\s0\\\\s0\\\\s0\\s2\\\\sch-d\n';
+    const dio = (rs) => '34 ch-d 0 1e-9 ' + rs + ' 2 0 0\n', own = '0\\s0\\sfalse 0\\s2000 4\\s0.000001\\s0.5\\s0\\s0 2\\sch-d', at = (n, p) => '410 208 208 304 208 1 ' + n + (p ? ' ' + p : '') + '\n', r = {}, ins = (t) => { C.importCircuit(t, true); C.setSimRunning(false); };
+    const line = () => C.exportCircuit().split('\n').filter((l) => l.startsWith('410 ')).map((l) => l.split(' ').slice(7).join(' ')).join(' | '), start = (n, p) => X.load(dio(0) + def(n, 1000) + at(n, p) + X.rail('A', 5) + X.at([208, 208], 'A'));
+    start('CHA', own); X.step(50); const ran = line(); ins(def('CHZ', 5)); r.unrelated = line() === ran && !ran.includes('s0.5\\s') && ran.startsWith('0\\s0\\sfalse 0\\s2000 '); X.step(50); r.runs = !C.getSimInfo().stopMessage;
+    // the dialog of the diode model of a part: a resistance gives the diode one more node inside
+    start('CHA', own); X.load(dio(0) + def('CHA', 1000) + at('CHA', own) + 'd 208 400 304 400 2 ch-d\n'); const d = C.getElements().find((e) => e.getType() === 'DiodeElm'), get = (e, p) => { for (const k in e) if (k.startsWith(p) || k.endsWith(p)) return typeof e[k] === 'function' ? e[k].bind(e) : e[k]; };
+    const dm = get(get(d, 'getCircuitDocument')(), 'getDialogManager')(), before = line(); get(dm, 'showEditDiodeModelDialog')(get(d, 'DiodeElm_model'), null); await new Promise((f) => setTimeout(f, 200)); const box = Array.from(document.querySelectorAll('.gwt-DialogBox')).pop(), inp = Array.from(box.querySelectorAll('input[type=text]')); inp[2].value = '3'; Array.from(box.querySelectorAll('button')).find((b) => /^(OK|Гаразд)$/.test(b.textContent.trim())).click(); await new Promise((f) => setTimeout(f, 200)); r.dialog = [line() === before, C.exportCircuit().split('\n').find((l) => l.startsWith('34 ch-d'))]; X.step(20); r.dialog.push(!C.getSimInfo().stopMessage && !C.getSimInfo().errorMessage);
+    start('CHA', own); ins(def('CHA', 3000)); r.kept = line(); X.step(20); r.keptRuns = !C.getSimInfo().stopMessage;
+    start('CHA', ''); ins(def('CHA', 3000)); r.taken = line();
+    start('CHA', own); ins('. CHA 0 2 2 2 a 1 0 2 b 2 0 3 ResistorElm\\s1\\s2 0\\\\s70\n'); r.other = line();
+    // inside another one: with settings of the outer definition, and without
+    const nest = (p) => '. CHO 0 2 2 2 a 1 0 2 b 2 0 3 CustomCompositeElm\\s1\\s2 1\\\\sCHA' + p + '\n', quoted = own.split(' ').map((x) => '\\\\s' + x.replaceAll('\\', '\\\\\\\\')).join('');
+    r.nested = [[quoted], [''], [quoted, 1], ['', 1], ['', 2]].map(([q, again]) => { X.load(dio(0) + def('CHA', 1000) + nest(q) + at('CHO')); if (again === 1) X.load(C.exportCircuit()); if (again === 2) H.importJson(C.exportAsJson()); ins(def('CHA', 3000)); return line().replaceAll('\\\\', '\\'); });
+    // two levels: the outermost definition that has the settings counts; the parts replaced and put back
+    const nr = (v) => '. CHN 0 2 2 2 a 1 0 2 b 2 0 3 ResistorElm\\s1\\s2 0\\\\s' + v + '\n', esc = (x) => x.replaceAll('\\', '\\\\').replaceAll(' ', '\\s'), wrap = (n, of, entry) => '. ' + n + ' 0 2 2 2 a 1 0 2 b 2 0 3 ' + esc('CustomCompositeElm 1 2') + ' ' + esc(esc(entry)) + '\n', two = '. CHN 0 2 2 2 a 1 0 2 b 2 0 3 ResistorElm\\s1\\s3\\rResistorElm\\s3\\s2 0\\\\s5\\s0\\\\s6\n';
+    const full = '1 CHN ' + esc('0 1000'), ohm = () => /\d+$/.exec(line())[0], deep = (m, o, ...later) => { X.load(nr(1000) + wrap('CHM', 'CHN', m) + (o ? wrap('CHO2', 'CHM', o) : '') + at(o ? 'CHO2' : 'CHM')); for (const t of later) ins(t); const kept = ohm(), text = C.exportCircuit().split('\n').map((l) => l.startsWith('410 ') ? l.split(' ').slice(0, 7).join(' ') : l).join('\n'); X.load(text); return kept + '/' + ohm(); };
+    r.deep = [deep('1 CHN', '1 CHM ' + esc(full), nr(3000)), deep(full, '1 CHM ' + esc('1 CHN'), nr(3000)), deep(full, null, nr(3000)), deep('1 CHN', null, nr(3000)), deep(full + ' # note', null, nr(3000)), deep('1 CHN ' + esc('0 2000'), null, two, nr(3000))];
+    // a latch of custom logic: its output is a state
+    X.load('! ch-latch 0 A Q latch \\p\\q1\n. CHL 0 2 1 1 a 1 0 2 CustomLogicElm\\s1\\s2 0\\\\sch-latch\\\\s0\n' + at('CHL', '0\\sch-latch\\s5') + X.rail('A', 0) + X.at([208, 208], 'A')); r.latch = [line()]; ins(def('CHZ', 6)); X.step(20); r.latch.push(line());
+    // a definition after the line, another one than the session has
+    H.agentCall('importCircuit', { circuit: '$ 1 0.000005 10 50 5 50 5e-11\n' + dio(0) + def('CHS', 1000) + at('CHS') }); C.setSimRunning(false);
+    r.late = [own.replace('s2000', 's1000'), '', '0\\s77'].map((p, i) => { X.load(at('CHS', p) + (i === 2 ? '. CHS 0 2 2 2 a 1 0 2 b 2 0 3 ResistorElm\\s1\\s2 0\\\\s70\n' : def('CHS', 3000)) + dio(0)); return line(); });
+    return r;`);
   // two pins and a wire, nothing else
   await E(`X.load('w 200 200 296 200 0\\n207 200 200 152 200 4 one\\n207 296 200 344 200 4 two\\n');`);
   out.onlyWire = { ok: await create('si-wire') };
@@ -10704,6 +10728,9 @@ async function scenarioSubcircuitInner(s) {
     ...Object.fromEntries(['one', 'three'].map((n) => ['misfit_' + n, ['', 'Text', 'Json'].every((k) => { const o = out.misfit[n + k]; return o.part === 'MFI' && o.stop === '' && o.warned > 0 && near(o.pins[0], n === 'one' ? [5 / 3, 0] : [1.25, -1.25]); })])),
     unfitSettings: out.misfit.unfit.join('|') === ['MFI 0\\s1000 # my note', 'MFO 0\\s1000 1\\sMFI\\s0\\\\s1000 # my note', 'MFO 0\\s2000 1\\sMFI\\s0\\\\s1000 # my note'].map((l) => '410 208 208 304 208 1 ' + l).join('|'), unfitAgent: [out.misfit.agent, out.misfit.model, out.misfit.late, out.misfit.lateInner].every((a) => /"ok":false/.test(a) && /do not fit/.test(a)),
     unfitBroken: out.misfit.broken === '410 208 208 304 208 1 MFH 1\\sMFG\\s0\\\\s1000',
+    changedUnrelated: out.changed.unrelated && out.changed.runs, changedDialog: out.changed.dialog[0] && /^34 ch-d \d+ 1e-9 3 /.test(out.changed.dialog[1]) && out.changed.dialog[2],
+    changedValues: out.changed.keptRuns && [out.changed.kept, out.changed.taken, out.changed.other].join('|') === ['0 0 false,0 2000,4 0.000001 0 0 0,2 ch-d', '0 1 false,0 3000,4 0.000001 0 0 0,2 ch-d', '0 70'].map((l) => l.replace(/ /g, '\\s').replace(/,/g, ' ')).join('|'),
+    changedNested: out.changed.nested.map((l) => /s0\\s([123]000)\\s4/.exec(l)[1]).join() === '2000,3000,2000,3000,3000', changedDeep: out.changed.deep.join() === '1000/1000,3000/3000,1000/1000,3000/3000,1000/1000,2000/2000', changedLogic: out.changed.latch.every((l) => l.endsWith('\\s5')), changedLate: ['s1000', 's3000', 's77'].every((v, i) => out.changed.late[i].includes('0\\' + v)) && out.changed.late[0].endsWith('2\\sch-d'),
     misfitNone: out.misfit.two.part === null && out.misfit.two.warned === 0 && near(out.misfit.two.pins[0], [1.25, -1.25]),
     missingNested: out.missing.nested[0] && out.missing.nested[2] && near(out.missing.nested[1], [10 / 3, 5 / 3]) && near(out.missing.nested[3], [10 / 3, 5 / 3]), missingSelf: out.missing.self,
     missingAgent: out.missing.agent.join() === 'false,invalid_value,true', missingUndo: out.missing.cut === 0 && out.missing.undo === '410 208 208 304 272 1 MQ 0\\s1\\sfalse 0\\s1000 # my note', missingCreate: out.missing.created.join() === ',1', noExceptions: s.exceptions.length === exMark,
