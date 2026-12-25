@@ -27,7 +27,7 @@ The base class `Waveform` (9 files total, 8 concrete subclasses) defines seven a
 ### 1.2. Design Constraints  {#C_WFM_01_02}
 
 - **No per-step phase accumulator** — periodic generators compute `w(elm) = 2π·(simulator.t − freqTimeZero)·frequency + phaseShift` from absolute simulator time every call.
-- **DC analysis fast-path** — every periodic `getVoltage` short-circuits on `circuitInfo.dcAnalysisFlag` and returns `bias` for the DC-operating-point pass (Noise is the exception — see backlog).
+- **DC analysis fast-path** — every `getVoltage` that changes with time returns `bias` while `circuitInfo.dcAnalysisFlag` is set ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)).
 - **Parameter bag is shared across types.** Type change via `Waveform.create(type, old)` preserves all 7 shared fields; only truly incompatible params reset on type transition (Pulse↔non-Pulse duty cycle).
 - **Cross-package cycle tolerated.** Waveforms reach back into `VoltageElm`/`RailElm` for static helpers and occasionally narrow-cast to `VarRailElm` for slider access. Cycle exists at compile time via types + statics, not at runtime ownership.
 

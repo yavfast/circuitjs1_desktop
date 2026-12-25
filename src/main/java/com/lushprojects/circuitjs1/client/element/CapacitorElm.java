@@ -31,6 +31,9 @@ import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 public class CapacitorElm extends CircuitElm {
+    /** [SP_SIM_02_07] A capacitor at the DC operating point. */
+    static final double DC_RESISTANCE = 1e10;
+
 
     public static final int FLAG_BACK_EULER = 2;
     public static final int FLAG_RESISTANCE = 4;
@@ -188,19 +191,20 @@ public class CapacitorElm extends CircuitElm {
 
     public void stamp() {
         CircuitSimulator simulator = simulator();
-        if (circuitDocument.circuitInfo.dcAnalysisFlag) {
-            // when finding DC operating point, replace cap with a 100M resistor
-            simulator.stampResistor(getNode(0), getNode(1), 1e8);
-            curSourceValue = 0;
-            capNode2 = 1;
-            return;
-        }
-
         // The capacitor model is between nodes 0 and capNode2.  For an
         // ideal capacitor, capNode2 is node 1.  If series resistance, capNode2 = 2
         // and we place a resistor between nodes 2 and 1.
         // 2 is an internal node, 0 and 1 are the capacitor terminals.
         capNode2 = (seriesResistance > 0) ? 2 : 1;
+        if (seriesResistance > 0) {
+            simulator.stampResistor(getNode(1), getNode(2), seriesResistance);
+        }
+        if (isDcAnalysis()) {
+            // when finding DC operating point, the capacitor is open, with a resistance for the solution to exist
+            simulator.stampResistor(getNode(0), getNode(capNode2), DC_RESISTANCE);
+            curSourceValue = 0;
+            return;
+        }
 
         // capacitor companion model using trapezoidal approximation
         // (Norton equivalent) consists of a current source in
@@ -215,9 +219,6 @@ public class CapacitorElm extends CircuitElm {
         simulator.stampResistor(getNode(0), getNode(capNode2), compResistance);
         simulator.stampRightSide(getNode(0));
         simulator.stampRightSide(getNode(capNode2));
-        if (seriesResistance > 0) {
-            simulator.stampResistor(getNode(1), getNode(2), seriesResistance);
-        }
     }
 
     public void startIteration() {
@@ -242,8 +243,8 @@ public class CapacitorElm extends CircuitElm {
 
     void calculateCurrent() {
         double voltdiff = getNodeVoltage(0) - getNodeVoltage(capNode2);
-        if (circuitDocument.circuitInfo.dcAnalysisFlag) {
-            current = voltdiff / 1e8;
+        if (isDcAnalysis()) {
+            current = voltdiff / DC_RESISTANCE;
             return;
         }
         // we check compResistance because this might get called
@@ -256,7 +257,7 @@ public class CapacitorElm extends CircuitElm {
     double curSourceValue;
 
     public void doStep() {
-        if (circuitDocument.circuitInfo.dcAnalysisFlag) {
+        if (isDcAnalysis()) {
             return;
         }
         simulator().stampCurrentSource(getNode(0), getNode(capNode2), curSourceValue);
@@ -267,7 +268,7 @@ public class CapacitorElm extends CircuitElm {
         if (circuitDocument == null) {
             return 0;  // Default to no internal nodes during construction
         }
-        return (!circuitDocument.circuitInfo.dcAnalysisFlag && seriesResistance > 0) ? 1 : 0;
+        return (seriesResistance > 0) ? 1 : 0;
     }
 
     public void getInfo(String[] arr) {

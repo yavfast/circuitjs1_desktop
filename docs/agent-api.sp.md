@@ -585,7 +585,7 @@ Output: `data: {running: bool, simTime: number, timeStep: {current, max, min, au
 
 Action rules:
 - **`run`.** Free-running advances only the active document, which is the existing tab rule. `run` on a background document sets its running flag, which takes effect when it becomes active.
-- **`reset`.** Sets simulated time to 0, clears element state and the scope views' histories, and clears the stop state.
+- **`reset`.** Sets simulated time to 0, clears element state and the scope views' histories, and clears the stop state. With the circuit's option for it, the elements then are at the DC operating point ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)); so is a run with `reset`.
 - **`configure`.** Changes the persistent settings, the values analysis keeps. It never writes the transient current step; the analysis that follows restarts the current step at the new maximum, as after a user change.
 - **`solver`.** Sets the document's solver-mode override ([SP_SLV_02_11](./linear-solver.sp.md#SP_SLV_02_11)); `session` clears it. Not mutating (no transaction, history or modified flag) and never saved. The call does not stamp: a change of the effective mode re-stamps the system (stamp only) at its next frame, run or stamping reading.
 

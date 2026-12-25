@@ -18,6 +18,7 @@ $ <flags> <maxTimeStep> <iterCount> <currentBar> <voltageRange> <powerBar> <minT
   - Bit 4 (16): Hide component values (inverted - 0 means show values)
   - Bit 5 (32): Linear scale (used in afilter)
   - Bit 6 (64): Adjust time step automatically
+  - Bit 7 (128): Find the DC operating point after every reset
 - **maxTimeStep**: Maximum time step for simulation
 - **iterCount**: Iteration count (speed setting)
 - **currentBar**: Current bar scale setting

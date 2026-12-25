@@ -336,13 +336,28 @@ public class RelayCoilElm extends CircuitElm {
         startState = state;
         startSwitch = switchPosition;
         CircuitSimulator simulator = simulator();
+        boolean firstStep = !ind.hasStepped();
         ind.startIteration(getNodeVoltage(nCoil1) - getNodeVoltage(nCoil3));
         double absCurrent = Math.abs(coilCurrent);
         double a = Math.exp(-simulator.timeStep * 1e3);
         avgCurrent = a * avgCurrent + (1 - a) * absCurrent;
         int oldSwitchPosition = switchPosition;
 
-        if (state == 0) {
+        if (isDcAnalysis() && firstStep) {
+            // the current of the coil is not known yet: a relay that holds itself stays on
+        } else if (isDcAnalysis()) {
+            // the contacts move at once
+            avgCurrent = absCurrent;
+            boolean on = state == 1 || state == 2;
+            if (!on && avgCurrent > onCurrent) {
+                state = 2;
+                switchPosition = type == TYPE_LATCHING ? 1 - switchPosition : 1;
+            } else if (on && avgCurrent < offCurrent) {
+                state = 0;
+                if (type != TYPE_LATCHING)
+                    switchPosition = 0;
+            }
+        } else if (state == 0) {
             if (avgCurrent > onCurrent) {
                 lastTransition = simulator().t;
                 state = 1;

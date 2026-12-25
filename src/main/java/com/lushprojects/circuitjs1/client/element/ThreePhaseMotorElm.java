@@ -201,6 +201,13 @@ public class ThreePhaseMotorElm extends CircuitElm {
         CircuitMath.invertMatrix(xformMatrix, coilCount);
 
         double ts = simulator().timeStep;
+        if (isDcAnalysis()) {
+            // [SP_SIM_02_07] at rest the coils are short circuits without coupling
+            for (i = 0; i != coilCount; i++)
+                for (j = 0; j != coilCount; j++)
+                    xformMatrix[i][j] = i == j ? 1 / Inductor.DC_RESISTANCE : 0;
+            ts = 1;
+        }
         for (i = 0; i != coilCount; i++)
             for (j = 0; j != coilCount; j++) {
                 // multiply in dt/2 (or dt for backward euler)
@@ -258,8 +265,12 @@ public class ThreePhaseMotorElm extends CircuitElm {
         startAngle = angle;
         int i;
         for (i = 0; i != coilCount; i++) {
-            double val = coilCurrents[i];
+            double val = isDcAnalysis() ? 0 : coilCurrents[i];
             coilCurSourceValues[i] = val;
+        }
+        if (isDcAnalysis()) {
+            vs1value = vs2value = 0;
+            return;
         }
 
         double torque = Zp * Math.sqrt(3) / 2 * Lm * ((coilCurrents[1] - coilCurrents[2]) * coilCurrents[3]

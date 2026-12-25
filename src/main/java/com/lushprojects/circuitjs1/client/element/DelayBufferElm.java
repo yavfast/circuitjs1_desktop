@@ -197,7 +197,7 @@ public class DelayBufferElm extends CircuitElm {
         boolean inState = getNodeVoltage(0) > threshold;
         boolean outState = getNodeVoltage(1) > threshold;
         if (inState != outState) {
-            if (simulator.t >= delayEndTime)
+            if (simulator.t >= delayEndTime || isDcAnalysis())
                 outState = inState;
         } else
             delayEndTime = simulator.t + delay;

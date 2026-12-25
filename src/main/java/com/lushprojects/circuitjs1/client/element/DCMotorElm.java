@@ -132,6 +132,11 @@ public class DCMotorElm extends CircuitElm {
         // better to simulate this mini-circuit in code to reduce
         // the size of the matrix.
 
+        if (isDcAnalysis()) {
+            stampAtRest();
+            return;
+        }
+
         // getNode(0), getNode(1) are the external nodes
         // Electrical part:
         // inductor from motor getNode(0) to internal node 2
@@ -153,6 +158,25 @@ public class DCMotorElm extends CircuitElm {
         // System.out.println("doing stamp voltage "+voltSource);
     }
 
+    /**
+     * [SP_SIM_02_07] The speed at rest is proportional to the current, so the back emf is that of a resistor. Fed back
+     * from step to step, as while time passes, the two do not settle without the inertia.
+     */
+    private void stampAtRest() {
+        CircuitSimulator simulator = simulator();
+        ind.stamp(getNode(0), getNode(2));
+        simulator.stampResistor(getNode(2), getNode(3), resistance + K * Kb / getFriction());
+        simulator.stampVoltageSource(getNode(3), getNode(1), voltSources[0], 0);
+        simulator.stampVoltageSource(getNode(4), 0, voltSources[1], 0);
+        simulator.stampResistor(getNode(4), getNode(5), 1);
+        simulator.stampResistor(getNode(5), 0, 1);
+    }
+
+    /** The friction the speed at rest is found with: without any it is the one without a current, if there is a back emf. */
+    private double getFriction() {
+        return Math.max(b, 1e-9);
+    }
+
     private double startAngle;
 
     @Override
@@ -165,6 +189,8 @@ public class DCMotorElm extends CircuitElm {
     public void startIteration() {
         startAngle = angle;
         ind.startIteration(getNodeVoltage(0) - getNodeVoltage(2));
+        if (isDcAnalysis())
+            return;
         indInertia.startIteration(getNodeVoltage(4) - getNodeVoltage(5));
         // update angle:
         angle = angle + speed * simulator().timeStep;
@@ -184,17 +210,21 @@ public class DCMotorElm extends CircuitElm {
      */
 
     public void doStep() {
+        ind.doStep(getNodeVoltage(0) - getNodeVoltage(2));
+        if (isDcAnalysis())
+            return;
         CircuitSimulator simulator = simulator();
         simulator.updateVoltageSource(getNode(4), 0, voltSources[1],
                 coilCurrent * K);
         simulator.updateVoltageSource(getNode(3), getNode(1), voltSources[0],
                 inertiaCurrent * Kb);
-        ind.doStep(getNodeVoltage(0) - getNodeVoltage(2));
         indInertia.doStep(getNodeVoltage(4) - getNodeVoltage(5));
     }
 
     void calculateCurrent() {
         coilCurrent = ind.calculateCurrent(getNodeVoltage(0) - getNodeVoltage(2));
+        if (isDcAnalysis())
+            indInertia.resetTo(b > 0 || K * Kb > 0 ? -coilCurrent * K / getFriction() : 0); // against the torque, as in doStep()
         inertiaCurrent = indInertia.calculateCurrent(getNodeVoltage(4) - getNodeVoltage(5));
         // current = (getNodeVoltage(2)-getNodeVoltage(3))/resistance;
         speed = inertiaCurrent;

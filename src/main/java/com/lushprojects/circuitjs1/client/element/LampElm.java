@@ -196,6 +196,8 @@ public class LampElm extends CircuitElm {
         startResistance = resistance;
         startCurrent = current;
         updateResistance();
+        if (isDcAnalysis())
+            return;
         double cap = 1.57e-4 * nom_pow;
         double capw = cap * warmTime / .4;
         double capc = cap * coolTime / .4;

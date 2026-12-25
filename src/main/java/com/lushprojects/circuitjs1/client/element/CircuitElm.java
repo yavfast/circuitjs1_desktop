@@ -180,6 +180,11 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return circuitDocument.simulator;
     }
 
+    /** @return true while the DC operating point is looked for ([SP_SIM_02_07]) */
+    protected final boolean isDcAnalysis() {
+        return circuitDocument.circuitInfo.dcAnalysisFlag;
+    }
+
     protected CircuitEditor circuitEditor() {
         return circuitDocument.circuitEditor;
     }

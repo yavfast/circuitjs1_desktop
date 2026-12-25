@@ -24,6 +24,9 @@ import com.lushprojects.circuitjs1.client.CircuitSimulator;
 public class Inductor {
     public static final int FLAG_BACK_EULER = 2;
 
+    /** [SP_SIM_02_07] A coil at the DC operating point: a short circuit, with a resistance for the solution to exist. */
+    static final double DC_RESISTANCE = 1e-3;
+
     private CircuitSimulator simulator;
 
     int n0, n1;
@@ -69,7 +72,9 @@ public class Inductor {
         // The oscillation is a real problem in circuits with switches.
         this.n0 = n0;
         this.n1 = n1;
-        if (isTrapezoidal())
+        if (simulator.isDcAnalysis())
+            compResistance = DC_RESISTANCE;
+        else if (isTrapezoidal())
             compResistance = 2 * inductance / simulator.timeStep;
         else // backward euler
             compResistance = inductance / simulator.timeStep;
@@ -78,13 +83,20 @@ public class Inductor {
         simulator.stampRightSide(this.n1);
     }
 
+    /** Whether the current is that of a step: right after a reset or a load it is not. */
+    boolean hasStepped() {
+        return memory.hasStepped();
+    }
+
     public boolean nonLinear() {
         return false;
     }
 
     public void startIteration(double voltdiff) {
         memory.startStep(new double[] { current });
-        if (isTrapezoidal())
+        if (simulator.isDcAnalysis())
+            curSourceValue = 0;
+        else if (isTrapezoidal())
             curSourceValue = voltdiff / compResistance + current;
         else // backward euler
             curSourceValue = current;

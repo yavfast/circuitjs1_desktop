@@ -163,6 +163,7 @@ public class TextCircuitExporter implements CircuitExporter {
         flags |= menuManager.showValuesCheckItem.getState() ? 0 : 16; // Bit 4: Hide values (inverted)
         // Bit 5 (32): Linear scale in afilter (not used here)
         flags |= simulator.adjustTimeStep ? 64 : 0;                 // Bit 6: Auto time step
+        flags |= simulator.operatingPointOnReset ? 128 : 0;         // Bit 7: DC operating point on reset
 
         return CircuitElm.dumpValues(
                 "$",

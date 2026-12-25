@@ -261,6 +261,8 @@ public class MotorProtectionSwitchElm extends CircuitElm {
         System.arraycopy(heats, 0, startHeats, 0, 3);
         System.arraycopy(currents, 0, startCurrents, 0, 3);
         startBlown = blown;
+        if (isDcAnalysis())
+            return;
         for (int j = 0; j != 3; j++) {
             double i = currents[j];
 

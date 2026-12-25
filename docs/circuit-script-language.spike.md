@@ -149,7 +149,7 @@ Without AC, the sources give building blocks rather than a recipe: windowed Four
     - `goodIterations` is reset on every `stepLoop` call (`CircuitSimulator.java:1745-1748`), so step regrowth after a halving could depend on where a slice ends (not exercised).
     - A fresh import, which starts from the state saved in the file, differs from a reset, which starts from initial conditions. A relaxation oscillator oscillates at 113 Hz from the file state, but after a reset its capacitor reached only 0.149 V in 20 ms.
 - **Engine limits:**
-  - **Analysis types.** Transient only, with no AC, noise or DC-sweep code. The UI's "Find DC Operating Point" sets a flag that is likely cleared before the stamp reads it (unverified), and it is not in the API.
+  - **Analysis types.** Transient only, with no AC, noise or DC-sweep code. The UI's "Find DC Operating Point" is not in the API (it did nothing but a reset until 2026-12-25; now [SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07), with an option of the circuit that a run with `reset` follows).
   - **Time step.** A fixed `maxTimeStep` that halves only when Newton fails and regrows after 3 good steps (`CircuitSimulator.java:1891-1901`, verified). There is no truncation-error control and there are no source breakpoints, so accuracy rests on the chosen step alone. Matrices are dense, and nonlinear circuits re-factor them on every Newton iteration.
   - **Numerical failure.** The solver recovers instead of stopping, through gmin/shunt panic levels and then forced steps. A run reports `convergence_failed` once, plus `solver_stop` and a `recovering` flag. A degraded waveform can therefore look like circuit behaviour.
   - **Temperature.** Fixed at 27 °C (`Diode.java:67-68` `vt = 0.025865`, verified; `DiodeModel.java:33`, `TransistorElm.java:275`). Only element-level knobs exist (NTC, lamp filament).
@@ -200,7 +200,7 @@ Fixed costs are ~8 ms per `run` call and 3.5–31 ms per `applyEdits`. Concurren
 - Does a minimized or hidden NW.js window throttle the slice timers (no `--disable-background-timer-throttling` in the manifest)?
 - How much faster is a production (non-draft) compile, and how fast is V8 in Chromium 101?
 - What is the per-call MCP latency?
-- Is "Find DC Operating Point" broken?
+- Is "Find DC Operating Point" broken? (It was; fixed 2026-12-25.)
 - Could runs fan out across several app instances (each is its own process, with the per-instance server of [C_MCP_DEC_01](./mcp-server.concept.md#C_MCP_DEC_01)) for parallel sweeps? (unverified)
 
 ---

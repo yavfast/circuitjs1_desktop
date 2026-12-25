@@ -1529,36 +1529,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         CircuitDocument doc = getActiveDocument();
         // [SP_AGA_04_02] a scripted reset ends an agent run of the document first
         doc.cancelAgentRun();
-        CircuitSimulator simulator = doc.simulator;
-
-        // Ensure simulation is stopped.
         setSimRunning(false);
-
-        // Clear any prior error/stop state so the user can restart.
-        doc.clearError();
-        simulator.clearStopState();
-
-        // Reset time but keep circuit intact.
-        simulator.t = simulator.timeStepAccum = 0;
-        simulator.timeStepCount = 0;
-        simulator.lastIterTime = 0;
-
-        // Reset elements.
-        for (int i = 0; i < simulator.elmList.size(); i++) {
-            CircuitElm ce = simulator.elmList.get(i);
-            ce.reset();
-        }
-
-        // The time starts anew: the old samples and the time of the last one are of the past run.
-        for (int i = 0; i < doc.scopeManager.scopeCount; i++) {
-            doc.scopeManager.scopes[i].resetGraph(true);
-        }
-
-        // Clear any transient solver state so the next run is a clean start.
-        simulator.resetSolverState();
-
-        // Rebuild analysis-derived state (including node markers).
-        needAnalyze();
+        doc.simulator.lastIterTime = 0;
+        resetAction();
     }
 
     // JSInterface - Step simulation once
@@ -1575,9 +1548,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         }
         
         // Analyze if needed
-        if (doc.circuitInfo.dcAnalysisFlag) {
+        if (doc.circuitInfo.analyzeFlag) {
             simulator.analyzeCircuit();
-            doc.circuitInfo.dcAnalysisFlag = false;
+            doc.circuitInfo.analyzeFlag = false;
         }
         
         // Stamp if needed

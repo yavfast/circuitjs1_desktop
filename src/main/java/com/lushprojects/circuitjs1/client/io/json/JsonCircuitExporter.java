@@ -204,6 +204,10 @@ public class JsonCircuitExporter implements CircuitExporter {
         // document's own setting when the key is absent (SP_MCP_05_01 circuit round trip)
         sim.put("auto_time_step", JSONBoolean.getInstance(simulator.adjustTimeStep));
 
+        if (simulator.operatingPointOnReset) {
+            sim.put("dc_on_reset", JSONBoolean.getInstance(true));
+        }
+
         // Circuit hint (text format 'h' line); items are element indices, as in the text format
         CircuitRenderer renderer = document.getRenderer();
         if (renderer.getHintType() != -1) {

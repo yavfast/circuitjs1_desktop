@@ -173,6 +173,8 @@ public class FuseElm extends CircuitElm {
         startHeat = heat;
         startBlown = blown;
         startCurrent = i;
+        if (isDcAnalysis())
+            return;
 
         // accumulate heat
         heat += i * i * simulator.timeStep;

@@ -59,7 +59,7 @@ local UI state — lives on the document object. The shell's
   `saveTimer` (1 s debounce).
 - **CircuitInfo** — `BaseCirSimDelegate` subclass. Three field groups:
   file identity (`filePath`, `fileName`, `lastFileName`), document
-  state flags (modified state via `isModified()`, `dcAnalysisFlag`, `developerMode`,
+  state flags (modified state via `isModified()`, `analyzeFlag`, `dcAnalysisFlag`, `developerMode`,
   `showResistanceInVoltageSources`, `hideMenu`, `euroSetting`, …), and
   URL/startup options (`startCircuit`, `startLabel`, `startCircuitText`,
   `startCircuitLink`, color overrides, `mouseModeReq`).
@@ -131,7 +131,7 @@ Load circuit
 
 ### 3.1. Core Algorithm  {#C_DOC_03_01}
 
-**SimulationLoop** (inner of `CircuitDocument`, 16 ms GWT `Timer`). A tick does nothing while the document is busy (an agent run owns stepping; the running flag is kept and takes effect again after the run). Otherwise, while running: `simulator.analyzeCircuit()` if `circuitInfo.dcAnalysisFlag`; `simulator.preStampAndStampCircuit()` if `simulator.needsStamp`; `simulator.runCircuit(false)`; then the update listeners are notified. Exceptions → log to `logBuffer` and `stop(...)`. After every tick the one-shot actions queued with `runAfterNextFrame(action)` run — an agent run's next background slice waits for one free-run frame of the visible tab (PL_AGA_DEC_01 condition 4); `stop()` drops them, so callers keep a fallback timer. Started/stopped by `updateSimulationLoop()` based on `isRunning && isActive`.
+**SimulationLoop** (inner of `CircuitDocument`, 16 ms GWT `Timer`). A tick does nothing while the document is busy (an agent run owns stepping; the running flag is kept and takes effect again after the run). Otherwise, while running: `simulator.analyzeCircuit()` if `circuitInfo.analyzeFlag`; `simulator.preStampAndStampCircuit()` if `simulator.needsStamp`; `simulator.runCircuit(false)`; then the update listeners are notified. Exceptions → log to `logBuffer` and `stop(...)`. After every tick the one-shot actions queued with `runAfterNextFrame(action)` run — an agent run's next background slice waits for one free-run frame of the visible tab (PL_AGA_DEC_01 condition 4); `stop()` drops them, so callers keep a fallback timer. Started/stopped by `updateSimulationLoop()` based on `isRunning && isActive`.
 
 **Agent run state.** `setAgentBusy(owner)` marks the document as owned by an agent run (`BusyOwner`), set and cleared by the run only; `isAgentBusy()` reads it. A user action on the document (edit, undo/redo, run/stop/reset, slider move, content replacement) and closing it call `cancelAgentRun()`, which ends the run as `cancelled` before the action proceeds; it does nothing on an idle document. A stop-trigger element calls `stopTriggerFired(elm)`: the running flag is cleared and the element recorded; a run takes it with `takeFiredStopTrigger()` and ends after the current timestep ([SP_AGA_04_02](./agent-api.sp.md#SP_AGA_04_02)).
 

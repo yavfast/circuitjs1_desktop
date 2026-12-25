@@ -127,6 +127,10 @@ public class VaractorElm extends DiodeElm {
             capacitance = c0 / Math.pow(1 - capvoltdiff / model.fwdrop, .5);
         compResistance = simulator().timeStep / (2 * capacitance);
         voltSourceValue = -capvoltdiff - lastCapCurrent * compResistance;
+        if (isDcAnalysis()) {
+            compResistance = CapacitorElm.DC_RESISTANCE;
+            voltSourceValue = 0;
+        }
     }
 
     public void doStep() {

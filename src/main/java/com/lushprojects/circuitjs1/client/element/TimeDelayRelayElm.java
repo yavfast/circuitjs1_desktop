@@ -120,7 +120,7 @@ public class TimeDelayRelayElm extends ChipElm {
         poweredState = (getNodeVoltage(0) - getNodeVoltage(1) > 2.5);
         if (oldState != poweredState)
             lastTransition = simulator().t;
-        if (simulator().t > lastTransition + (poweredState ? onDelay : offDelay))
+        if (isDcAnalysis() || simulator().t > lastTransition + (poweredState ? onDelay : offDelay))
             onState = poweredState;
     }
 

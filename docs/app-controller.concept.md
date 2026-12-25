@@ -67,7 +67,7 @@ onModuleLoad ──► circuitjs1.loadSimulator()
 per animation frame (GWT Timer owned by CircuitDocument.SimulationLoop)
   └─ SimulationLoop.update()
        ├─ step(): nothing while the document is agent-busy; else, if running:
-       │    ├─ simulator.analyzeCircuit()          (if dcAnalysisFlag)
+       │    ├─ simulator.analyzeCircuit()          (if analyzeFlag)
        │    ├─ simulator.preStampAndStampCircuit() (if needsStamp)
        │    └─ simulator.runCircuit(false)
        │  then notifyUpdateListeners() ──► BaseCirSim.updateListener ──► renderer.render()

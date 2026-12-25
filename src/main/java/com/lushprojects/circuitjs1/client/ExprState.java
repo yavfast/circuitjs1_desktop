@@ -12,6 +12,8 @@ public class ExprState {
     public double lastOutput;
     public double t;
     public double timeStep;
+    /** [SP_SIM_02_07] The time stands still: every rate of change is zero. */
+    public boolean still;
 
     public ExprState(int xx) {
         //n = xx;

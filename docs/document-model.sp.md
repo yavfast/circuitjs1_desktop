@@ -69,7 +69,7 @@ Invariants:
 
 File identity: `filePath`, `fileName`, `lastFileName` (package-private strings).
 Modified state: private `modified`, read via `isModified()`, written via `setModified()` (UI code calls `CirSim.setUnsavedChanges`, which also refreshes title and tab marker). `DocumentManager.hasModifiedDocuments()` drives the unload prompt.
-Flags (public booleans): `dcAnalysisFlag`,
+Flags (public booleans): `analyzeFlag` (the circuit changed since its last analysis), `dcAnalysisFlag` ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)),
 `developerMode`, `showResistanceInVoltageSources`, `hideInfoBox`, `hideMenu`,
 `euroSetting`, `euroGates`, `printable`, `convention`, `euroRes`, `usRes`,
 `running`, `noEditing`, `mouseWheelEdit`.

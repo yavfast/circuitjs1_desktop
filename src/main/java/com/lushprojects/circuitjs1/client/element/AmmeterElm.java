@@ -98,7 +98,8 @@ public class AmmeterElm extends CircuitElm {
     }
 
     public void stepFinished() {
-        wave.step(current, simulator().t);
+        if (!isDcAnalysis())
+            wave.step(current, simulator().t);
     }
 
     Polygon arrowPoly;

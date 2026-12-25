@@ -135,7 +135,8 @@ public class MemristorElm extends CircuitElm {
         startResistance = resistance;
         startCurrent = current;
         double wd = dopeWidth / totalWidth;
-        dopeWidth += simulator().timeStep * mobility * r_on * current / totalWidth;
+        if (!isDcAnalysis())
+            dopeWidth += simulator().timeStep * mobility * r_on * current / totalWidth;
         if (dopeWidth < 0)
             dopeWidth = 0;
         if (dopeWidth > totalWidth)

@@ -203,6 +203,10 @@ public class SweepElm extends CircuitElm {
     }
 
     public void startIteration() {
+        if (isDcAnalysis()) {
+            v = 0;
+            return;
+        }
         // has timestep been changed?
         if (simulator().timeStep != savedTimeStep)
             setIncrements();

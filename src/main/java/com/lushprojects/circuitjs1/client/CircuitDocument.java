@@ -731,10 +731,9 @@ public class CircuitDocument {
                     // Logic copied/adapted from CircuitRenderer.updateCircuit
 
                     // 1. Analyze if needed
-                    if (circuitInfo.dcAnalysisFlag) { // needsAnalysis is tracked in Renderer, but maybe should be here?
-                        // For now, let's assume we handle dcAnalysisFlag here
+                    if (circuitInfo.analyzeFlag) {
                         simulator.analyzeCircuit();
-                        circuitInfo.dcAnalysisFlag = false;
+                        circuitInfo.analyzeFlag = false;
                     }
 
                     // 2. Stamp if needed
@@ -1009,7 +1008,7 @@ public class CircuitDocument {
      */
     public void analyzeNow() {
         simulator.analyzeCircuit();
-        circuitInfo.dcAnalysisFlag = false;
+        circuitInfo.analyzeFlag = false;
     }
 
     /**
@@ -1026,7 +1025,7 @@ public class CircuitDocument {
      *         the next analysis starts, so the node data is never taken as current meanwhile
      */
     public boolean ensureAnalysed() {
-        if (circuitInfo.dcAnalysisFlag) {
+        if (circuitInfo.analyzeFlag) {
             analyzeNow();
         }
         if (isAnalysisFailed()) {
@@ -1063,7 +1062,7 @@ public class CircuitDocument {
      * @return false when the current analysis threw (as {@link #ensureAnalysed()})
      */
     public boolean ensureNodesAnalysed() {
-        if (circuitInfo.dcAnalysisFlag) {
+        if (circuitInfo.analyzeFlag) {
             analyzeNow();
         }
         if (isAnalysisFailed()) {
@@ -1094,7 +1093,7 @@ public class CircuitDocument {
      * @return as {@link #ensureAnalysed()}; true when nothing was pending
      */
     public boolean stampIfDeferred() {
-        if (circuitInfo.dcAnalysisFlag || !simulator.isStampDeferred()) {
+        if (circuitInfo.analyzeFlag || !simulator.isStampDeferred()) {
             return !isAnalysisFailed();
         }
         return ensureAnalysed();

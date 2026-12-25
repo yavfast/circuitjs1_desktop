@@ -43,6 +43,8 @@ public class CircuitSimulator extends BaseCirSimDelegate {
 
     public double minFrameRate = 20;
     public boolean adjustTimeStep;
+    /** [SP_SIM_02_07] An option of the circuit: a reset starts from its DC operating point. */
+    public boolean operatingPointOnReset;
 
     public final ArrayList<CircuitElm> elmList = new ArrayList<>(256);
 
@@ -263,7 +265,9 @@ public class CircuitSimulator extends BaseCirSimDelegate {
 
         linearSystem.drop();
 
-        getActiveDocument().stop(message, ce);
+        // the simulation itself goes on without the operating point
+        if (!circuitInfo().dcAnalysisFlag)
+            getActiveDocument().stop(message, ce);
     }
 
     /**
@@ -1002,8 +1006,10 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         timeStep = maxTimeStep;
         goodIterations = 0;
 
-        CirSim cirSim = (CirSim) this.cirSim;
-        cirSim.callAnalyzeHook();
+        if (!circuitInfo().dcAnalysisFlag) {
+            CirSim cirSim = (CirSim) this.cirSim;
+            cirSim.callAnalyzeHook();
+        }
         return true;
     }
 
@@ -1737,7 +1743,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         boolean stamped = !needsStamp;
         // an allocation analyseNodes() made for a later stamp is kept the same way as a stamp
         boolean allocated = nodesAnalysedFor == analysisCount;
-        boolean pending = circuitInfo().dcAnalysisFlag;
+        boolean pending = circuitInfo().analyzeFlag;
         int nodeCount = nodeList.size();
         int vsCount = voltageSourceCount;
         // the wire analysis of both passes may warn (a wire loop under recovery): the solver's
@@ -2098,6 +2104,75 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         }
     }
 
+    /** @return true while {@link #findOperatingPoint} runs */
+    public boolean isDcAnalysis() {
+        return circuitInfo().dcAnalysisFlag;
+    }
+
+    /** Steps after which a circuit does not settle: an oscillator, or a model that runs away. */
+    private static final int MAX_OPERATING_POINT_STEPS = 50;
+
+    /** The end of {@link #findOperatingPoint}: two steps in a row change no node voltage. */
+    private final class OperatingPointObserver implements StepObserver {
+        int steps;
+        private int quietSteps;
+        boolean failed;
+
+        @Override
+        public boolean afterStep() {
+            steps++;
+            quietSteps = lastNodeChange < 1e-6 ? quietSteps + 1 : 0;
+            return !isDone();
+        }
+
+        @Override
+        public void afterForcedStep() {
+            failed = true;
+        }
+
+        boolean isDone() {
+            return isSettled() || steps >= MAX_OPERATING_POINT_STEPS;
+        }
+
+        boolean isSettled() {
+            return quietSteps >= 2;
+        }
+    }
+
+    /** The largest change of a node voltage in the last step of {@link #findOperatingPoint}. */
+    private double lastNodeChange;
+
+    /**
+     * [SP_SIM_02_07] Puts the circuit, which was just reset, at its DC operating point: capacitors are
+     * open, coils are short circuits, periodic sources give their offset, and the time stands still.
+     * The capacitors then have the voltages and the coils the currents to start from. The caller
+     * analyses the circuit again, because the matrix is that of the DC mode.
+     *
+     * @return false when there is none or the solver found none: the state of the circuit is then of no use
+     */
+    boolean findOperatingPoint() {
+        if (elmList.isEmpty()) {
+            return true;
+        }
+        OperatingPointObserver observer = new OperatingPointObserver();
+        circuitInfo().dcAnalysisFlag = true;
+        try {
+            analyzeCircuit();
+            // a call of the loop that enables the stabilizers for a singular matrix ends without a step
+            for (int i = 0; i != 5 && !observer.isDone() && !observer.failed && stopMessage == null; i++) {
+                if (!needsStamp || preStampAndStampCircuit()) {
+                    runSteps(observer, true);
+                }
+            }
+        } catch (Exception e) {
+            console("Exception while looking for the DC operating point: " + e.getMessage());
+            observer.failed = true;
+        } finally {
+            circuitInfo().dcAnalysisFlag = false;
+        }
+        return observer.isSettled() && !observer.failed && stopMessage == null;
+    }
+
     /**
      * For {@link CircuitElm#stepFinished()}, before the step's voltages replace the previous ones.
      *
@@ -2126,6 +2201,8 @@ public class CircuitSimulator extends BaseCirSimDelegate {
     private boolean stepLoop(boolean wireCurrentsEachStep, StepObserver observer) {
         boolean debugPrint = dumpMatrix;
         dumpMatrix = false;
+        // [SP_SIM_02_07] the time stands still, nothing records
+        final boolean dcAnalysis = circuitInfo().dcAnalysisFlag;
 
         for (;;) {
             if (goodIterations >= 3 && timeStep < maxTimeStep) {
@@ -2155,7 +2232,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                 // Try a smaller budget, then escalate stabilizers if needed.
                 subIterCount = 300;
             } else {
-                subIterCount = (adjustTimeStep && timeStep / 2 > minTimeStep) ? 100 : 5000;
+                subIterCount = dcAnalysis ? 300 : (adjustTimeStep && timeStep / 2 > minTimeStep) ? 100 : 5000;
             }
             int subIter = 0;
 
@@ -2248,7 +2325,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                 // convergence failed
                 goodIterations = 0;
 
-                boolean canReduceTimeStep = !matrixFailureThisIteration && adjustTimeStep && (timeStep / 2 > minTimeStep);
+                boolean canReduceTimeStep = !dcAnalysis && !matrixFailureThisIteration && adjustTimeStep && (timeStep / 2 > minTimeStep);
                 if (canReduceTimeStep) {
                     timeStep /= 2;
                     if (traceSteps())
@@ -2290,6 +2367,10 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                                 : "Convergence failed!";
                         recordEvent(key, Locale.LS(key), false, firstNonConvergedElm);
                         undoFailedStep();
+                        if (dcAnalysis) {
+                            observer.afterForcedStep();
+                            break;
+                        }
                         this.t += timeStep;
                         timeStepAccum += timeStep;
                         if (timeStepAccum >= maxTimeStep) {
@@ -2343,11 +2424,13 @@ public class CircuitSimulator extends BaseCirSimDelegate {
                 }
             }
 
-            this.t += timeStep;
-            timeStepAccum += timeStep;
-            if (timeStepAccum >= maxTimeStep) {
-                timeStepAccum -= maxTimeStep;
-                timeStepCount++;
+            if (!dcAnalysis) {
+                this.t += timeStep;
+                timeStepAccum += timeStep;
+                if (timeStepAccum >= maxTimeStep) {
+                    timeStepAccum -= maxTimeStep;
+                    timeStepCount++;
+                }
             }
             finishedSteps++;
             for (CircuitElm circuitElm : elmArr) {
@@ -2356,17 +2439,21 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             if (wireCurrentsEachStep) {
                 calcWireCurrents();
             }
-            ScopeManager scopeManager = scopeManager();
-            for (int i = 0; i < scopeManager.scopeCount; i++) {
-                scopeManager.scopes[i].timeStep();
-            }
-            for (ScopeElm scopeElm : scopeElmArr) {
-                scopeElm.stepScope();
-            }
-            CirSim cirSim = (CirSim) this.cirSim;
-            cirSim.callTimeStepHook();
-            if (nodeVoltages == null) {
-                return false; // the hook loaded another circuit or reset this one: nothing of this step is left
+            if (dcAnalysis) {
+                lastNodeChange = getLargestNodeChange();
+            } else {
+                ScopeManager scopeManager = scopeManager();
+                for (int i = 0; i < scopeManager.scopeCount; i++) {
+                    scopeManager.scopes[i].timeStep();
+                }
+                for (ScopeElm scopeElm : scopeElmArr) {
+                    scopeElm.stepScope();
+                }
+                CirSim cirSim = (CirSim) this.cirSim;
+                cirSim.callTimeStepHook();
+                if (nodeVoltages == null) {
+                    return false; // the hook loaded another circuit or reset this one: nothing of this step is left
+                }
             }
 
             // save last node voltages so we can restart the next iteration if necessary

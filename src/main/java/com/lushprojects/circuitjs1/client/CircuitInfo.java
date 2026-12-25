@@ -23,7 +23,9 @@ public class CircuitInfo extends BaseCirSimDelegate {
      * which also refreshes the window title and the tab "*" marker.
      */
     private boolean modified;
-    /** Flag for DC analysis mode */
+    /** The circuit changed since its last analysis: the next frame analyses it. */
+    public boolean analyzeFlag;
+    /** The DC operating point is being looked for ({@link CircuitSimulator#findOperatingPoint}). */
     public boolean dcAnalysisFlag;
     /** Flag for developer mode */
     public boolean developerMode = false;

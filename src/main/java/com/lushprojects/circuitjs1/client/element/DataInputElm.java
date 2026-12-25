@@ -123,7 +123,8 @@ public class DataInputElm extends RailElm {
     }
 
     public void stepFinished() {
-        timeOffset += simulator().timeStep;
+        if (!isDcAnalysis())
+            timeOffset += simulator().timeStep;
     }
 
     @Override

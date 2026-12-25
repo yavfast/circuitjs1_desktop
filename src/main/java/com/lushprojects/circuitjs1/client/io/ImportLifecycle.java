@@ -181,6 +181,7 @@ public final class ImportLifecycle {
         renderer.setHintType(-1);
         simulator.maxTimeStep = 5e-6;
         simulator.minTimeStep = 50e-12;
+        simulator.operatingPointOnReset = false;
         simulator.lastIterTime = 0;
 
         // Reset menu states

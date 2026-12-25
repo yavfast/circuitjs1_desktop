@@ -195,14 +195,14 @@ public class BaseCirSim {
     }
 
     public void needAnalyze() {
-        activeDocument.circuitInfo.dcAnalysisFlag = true; // Trigger analysis in next update
+        activeDocument.circuitInfo.analyzeFlag = true; // Trigger analysis in next update
 
         // When simulation is stopped, the SimulationLoop doesn't run, so analysis-derived
         // draw state (like post/node markers) can get stale after edits/deletes.
         // Rebuild it immediately so the canvas reflects the current circuit.
         if (!activeDocument.isRunning()) {
             activeDocument.simulator.analyzeCircuit();
-            activeDocument.circuitInfo.dcAnalysisFlag = false;
+            activeDocument.circuitInfo.analyzeFlag = false;
         }
         repaint();
         enableDisableMenuItems();
@@ -235,6 +235,11 @@ public class BaseCirSim {
     }
 
     public void resetAction() {
+        reset(activeDocument.simulator.operatingPointOnReset);
+    }
+
+    /** @param operatingPoint start from the DC operating point ([SP_SIM_02_07]) instead of from zero */
+    private void reset(boolean operatingPoint) {
         renderer.needsAnalysis();
 
         CircuitSimulator simulator = activeDocument.simulator;
@@ -242,6 +247,26 @@ public class BaseCirSim {
         // If we got here after a convergence/singularity stop, clear the stop/error state
         // so the user can reset and restart using the UI.
         activeDocument.clearError();
+        resetState(simulator);
+
+        ScopeManager scopeManager = getActiveDocument().scopeManager;
+        for (int i = 0; i != scopeManager.scopeCount; i++)
+            scopeManager.scopes[i].resetGraph(true);
+
+        boolean notFound = operatingPoint && !simulator.findOperatingPoint();
+        if (notFound)
+            resetState(simulator);
+
+        // Rebuild analysis-derived state (important when stopped after an error).
+        needAnalyze();
+        if (notFound) {
+            // an analysis clears the message
+            activeDocument.analyzeNow();
+            simulator.warn("No DC operating point found", null);
+        }
+    }
+
+    private static void resetState(CircuitSimulator simulator) {
         simulator.clearStopState();
 
         // Drop any transient solver state to avoid leaking matrix/voltages across resets.
@@ -251,13 +276,6 @@ public class BaseCirSim {
         simulator.timeStepCount = 0;
         for (int i = 0; i != simulator.elmList.size(); i++)
             simulator.elmList.get(i).reset();
-
-        ScopeManager scopeManager = getActiveDocument().scopeManager;
-        for (int i = 0; i != scopeManager.scopeCount; i++)
-            scopeManager.scopes[i].resetGraph(true);
-
-        // Rebuild analysis-derived state (important when stopped after an error).
-        needAnalyze();
     }
 
     public void allowSave(boolean b) {
@@ -378,8 +396,7 @@ public class BaseCirSim {
     }
 
     void doDCAnalysis() {
-        activeDocument.circuitInfo.dcAnalysisFlag = true;
-        resetAction();
+        reset(true);
     }
 
     public double getIterCount() {

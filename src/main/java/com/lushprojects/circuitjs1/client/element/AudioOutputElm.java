@@ -156,6 +156,8 @@ public class AudioOutputElm extends CircuitElm implements HasControlWidget {
     double dataSample;
 
     public void stepFinished() {
+        if (isDcAnalysis())
+            return;
         dataSample += getNodeVoltage(0);
         dataSampleCount++;
         if (simulator().t >= nextDataSample) {

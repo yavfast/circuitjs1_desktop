@@ -408,9 +408,18 @@ public class RelayElm extends CircuitElm {
             startIterationOld();
             return;
         }
+        boolean firstStep = !ind.hasStepped();
         ind.startIteration(getNodeVoltage(nCoil1) - getNodeVoltage(nCoil3));
         double absCurrent = Math.abs(coilCurrent);
 
+        if (isDcAnalysis()) {
+            // the contacts move at once, but not before the current of the coil is known: a relay
+            // that holds itself stays on
+            if (!firstStep)
+                onState = absCurrent > onCurrent || (onState && absCurrent >= offCurrent);
+            d_position = i_position = onState ? 1 : 0;
+            return;
+        }
         if (onState) {
             // on or turning on. check if we need to turn off
             if (absCurrent < offCurrent) {

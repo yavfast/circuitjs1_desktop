@@ -126,10 +126,17 @@ public class EditOptions implements Editable {
         }
         if (n == 13) {
             EditInfo ei = new EditInfo("", 0, -1, -1);
+            ei.checkbox = new Checkbox("Auto-Run DC Operating Point on Reset",
+                    sim.getActiveDocument().simulator.operatingPointOnReset);
+            ei.noAnalyze = true;
+            return ei;
+        }
+        if (n == 14) {
+            EditInfo ei = new EditInfo("", 0, -1, -1);
             ei.checkbox = new Checkbox("Auto-Adjust Timestep", sim.getActiveDocument().simulator.adjustTimeStep);
             return ei;
         }
-        if (n == 14 && sim.getActiveDocument().simulator.adjustTimeStep)
+        if (n == 15 && sim.getActiveDocument().simulator.adjustTimeStep)
             return new EditInfo("Minimum time step size (s)", sim.getActiveDocument().simulator.minTimeStep, 0, 0);
 
         return null;
@@ -233,11 +240,13 @@ public class EditOptions implements Editable {
                 sim.setSolverModeDefault(SOLVER_MODES[i]);
             }
         }
-        if (n == 13) {
+        if (n == 13)
+            sim.getActiveDocument().simulator.operatingPointOnReset = ei.checkbox.getState();
+        if (n == 14) {
             sim.getActiveDocument().simulator.adjustTimeStep = ei.checkbox.getState();
             ei.newDialog = true;
         }
-        if (n == 14 && ei.value > 0)
+        if (n == 15 && ei.value > 0)
             sim.getActiveDocument().simulator.minTimeStep = ei.value;
     }
 

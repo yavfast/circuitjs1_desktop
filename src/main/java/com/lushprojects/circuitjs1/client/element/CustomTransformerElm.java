@@ -1021,6 +1021,8 @@ public class CustomTransformerElm extends CircuitElm {
             for (j = 0; j != coilCount; j++) {
                 // multiply in dt/2 (or dt for backward euler)
                 xformMatrix[i][j] *= ts;
+                if (isDcAnalysis())
+                    xformMatrix[i][j] = i == j ? 1 / Inductor.DC_RESISTANCE : 0;
                 int ni = windings[i].startNode;
                 int nj = windings[j].startNode;
                 int niInt = nodeCount + i;
@@ -1043,8 +1045,8 @@ public class CustomTransformerElm extends CircuitElm {
         double[] last = lastVoltages();
         int i;
         for (i = 0; i != coilCount; i++) {
-            double val = windings[i].current;
-            if (isTrapezoidal()) {
+            double val = isDcAnalysis() ? 0 : windings[i].current;
+            if (isTrapezoidal() && !isDcAnalysis()) {
                 int j;
                 for (j = 0; j != coilCount; j++)
                     val += last[j] * xformMatrix[i][j];

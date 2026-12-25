@@ -103,8 +103,8 @@ cache (`firstGround`) to collapse all ground symbols into one node.
 
 ### 3.2. Edge Cases  {#C_EPS_03_02}
 
-- DC analysis: CapacitorElm replaces itself with a 1e8 Ω resistor when
-  `circuitInfo.dcAnalysisFlag` is set.
+- DC operating point ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)): a capacitor is
+  a resistor of 1e10 Ω, a coil one of 1 mΩ.
 - Non-positive R/L/C are clamped (R=1e-9, C=1e-12) silently to prevent
   matrix singularity.
 - PolarCapacitorElm clamps voltDiff to `-maxNegativeVoltage` on reverse

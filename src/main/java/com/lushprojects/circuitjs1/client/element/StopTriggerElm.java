@@ -132,6 +132,8 @@ public class StopTriggerElm extends CircuitElm {
 
     public void stepFinished() {
         stopped = false;
+        if (isDcAnalysis())
+            return;
         double t = simulator().t;
         if (!isBeyondLevel()) {
             armed = true;

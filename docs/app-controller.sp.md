@@ -108,12 +108,8 @@ Purpose: JS-exposed full reset.
 
 Processing:
     doc.cancelAgentRun()              // SP_AGA_04_02: a scripted reset ends an agent run first
-    stop running; clear errors
-    zero t, lastIterTime, timeStepAccum, timeStepCount
-    reset every element
-    simulator.resetSolverState()
-    simulator.clearStopState()
-    needAnalyze()
+    stop running; lastIterTime = 0
+    resetAction()                     // SP_SIM_02_05: the reset of the button
 
 ### 02_03. stepSimulation  {#SP_APC_02_03}
 
@@ -122,7 +118,7 @@ Purpose: JS-exposed single-step, overriding pacing.
 Processing:
     doc.cancelAgentRun()              // SP_AGA_04_02
     if doc.isRunning(): setSimRunning(false)
-    if dcAnalysisFlag: simulator.analyzeCircuit()
+    if analyzeFlag: simulator.analyzeCircuit()
     if simulator.needsStamp: simulator.preStampAndStampCircuit()
     lastIterTime = now - 1000     // bypass stepRate gate
     simulator.runCircuit(true)

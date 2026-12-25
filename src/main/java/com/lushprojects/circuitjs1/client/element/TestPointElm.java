@@ -149,7 +149,8 @@ public class TestPointElm extends CircuitElm {
     }
 
     public void stepFinished() {
-        readings.step(getNodeVoltage(0), simulator().t);
+        if (!isDcAnalysis())
+            readings.step(getNodeVoltage(0), simulator().t);
     }
 
     // alert the user

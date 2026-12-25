@@ -170,7 +170,8 @@ public class ProbeElm extends CircuitElm {
     }
 
     public void stepFinished() {
-        readings.step(getVoltageDiff(), simulator().t);
+        if (!isDcAnalysis())
+            readings.step(getVoltageDiff(), simulator().t);
     }
 
     void calculateCurrent() {

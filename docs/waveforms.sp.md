@@ -186,7 +186,7 @@ Stamp done once with fixed value; `doStep` skipped via `isDC()` guard.
 | `getVoltage` | AC @ t=0, f=60Hz, maxV=5 | bias=0, phase=0 | 0 (sin 0) |
 | `getVoltage` | Pulse high | w mod 2π < 2π·duty | maxV+bias |
 | `getVoltage` | Pulse low | w mod 2π ≥ 2π·duty | bias |
-| DC-analysis short-circuit | dcAnalysisFlag=true | any periodic | returns `bias` |
+| DC-analysis short-circuit | dcAnalysisFlag=true | any periodic, noise | returns `bias` |
 | `create(7, old)` | legacy fallthrough | old = anything | returns `DCWaveform` |
 | `create(999, old)` | unknown | — | returns `DCWaveform` |
 | round-trip | dump → undump | any waveform | equal parameter bag |
@@ -205,7 +205,7 @@ Stamp done once with fixed value; `doStep` skipped via `isDC()` guard.
 |----------|---------------|-------|----------|
 | FLAG_COS legacy load | old dump with FLAG_COS | parse | phaseShift = π/2, flag cleared |
 | Type change AC → DC | element with AC waveform | user picks DC | bias reset to 0, `isDC=true`, `doStep` no-ops |
-| Noise DC op-point | DC analysis pass | `getVoltage` | returns latched `noiseValue` (not `bias`) — see backlog |
+| Noise DC op-point | DC analysis pass | `getVoltage` | returns `bias` |
 
 ### 05_04. Edge Cases  {#SP_WFM_05_04}
 

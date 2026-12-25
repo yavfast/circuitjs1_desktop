@@ -208,7 +208,9 @@ carried state, counters), null `nodeVoltages`, `lastNodeVoltages`,
 
 `BaseCirSim.resetAction()`: renderer needsAnalysis → clear doc error →
 `clearStopState` → `resetSolverState` → t=timeStepAccum=timeStepCount=0
-→ elm.reset() for all → scope.resetGraph() → `needAnalyze()`.
+→ elm.reset() for all → scope.resetGraph() → with `operatingPointOnReset`
+the DC operating point (§02_07) → `needAnalyze()`. `CircuitJS1.resetSimulation()`
+stops the circuit and does the same.
 
 **A run from a reset repeats.** The same circuit gives the same numbers to the
 last bit after every reset, and after a load followed by a reset:
@@ -248,6 +250,45 @@ Processing:
     simulator.stampCurrentSource(n0, n1, nc)
 
 `gminStartIter` = 100 normal / 10 panic; `gminDenom` = 3000 / 300.
+
+### 02_07. DC operating point  {#SP_SIM_02_07}
+
+`findOperatingPoint()` puts a circuit that was just reset where it comes to rest with
+constant sources. The menu item "Find DC Operating Point" does it once, after a reset; the
+option of the circuit "Auto-Run DC Operating Point on Reset" (`operatingPointOnReset`)
+after every reset: the button, `resetSimulation()`, the agent's `reset`. A file is opened
+as it was saved, without it.
+
+    dcAnalysisFlag = true
+    analyzeCircuit(); preStampAndStampCircuit()
+    steps until two in a row change no node voltage by 1 µV, at most 50
+    dcAnalysisFlag = false
+    not found (not settled, a stop, an exception, a step forced without convergence):
+        reset the state again; message "No DC operating point found"
+    needAnalyze()        // the matrix is that of the DC mode
+
+While `dcAnalysisFlag` is set:
+
+- **Time and records.** `t` and `timeStepCount` stand still. Scopes, `onanalyze` and
+  `ontimestep` see nothing, the readings of meters and the stop triggers neither, a stop does
+  not stop the document, and Newton has 300 iterations a step, without a smaller time step.
+- **Capacitors** are open (`1e10` Ω; also a varactor's), **coils** and the windings of
+  transformers short circuits (1 mΩ) without coupling. The voltages and currents they come
+  to are the state the run starts from.
+- **Sources** that change with time give their offset, a sweep 0 V. In the function of a
+  controlled source `t` and `timestep` are 0 and every rate is 0, so an integral keeps its
+  start value.
+- **Motors.** A DC motor turns at the speed it comes to: friction makes it proportional to the
+  current, so the back emf is stamped as a resistance `K·Kb/b`. The shaft of a three-phase
+  motor stands.
+- **Delays** are skipped: the slew rate of inverters and Schmitt triggers, the delay buffer,
+  the switching time of relays and the delays of a time delay relay. The contacts of a relay
+  move from the second step on, when the current of its coil is known, so a relay that holds
+  itself stays on.
+- **What stays at its start**: a lamp is cold, a fuse and a motor protection switch too, a
+  memristor keeps its width, a transmission line passes nothing. A monostable whose input is on starts its pulse with the run.
+
+A circuit that has not settled after 50 steps (a ring oscillator) has no such point.
 `Math.exp` arguments clamped to `[−700, 700]`.
 
 ## 03. Validation Rules  {#SP_SIM_03}
@@ -300,6 +341,7 @@ decrements by 1 after 30 calm frames.
 | Diode full-wave rectifier | load, run 100 ms | no stops, waveform rectified |
 | Singular matrix (floating node) | unconnected R, run | stabilizers engage, not stopped |
 | Reset after convergence stop | load bad ckt, stop, resetAction | setSimRunning(true) succeeds |
+| DC operating point | live scenario `operating_point`: circuits worked out by hand, an amplifier, relays, `vco.txt` without such a point, the formats, the dialog | the values by hand; 2000 further steps move nothing |
 | A run from a reset repeats | live scenario `reset_repeats`: 16 examples and an FM source, run from a reset after a load, after a run and after a second load; `ujtosc.txt` in 41 short runs and in one | every net and the saved state of the elements are equal |
 | Same curves as Falstad's program | live scenario `falstad_curves`: 45 circuits of its regression tests, which hold 75 kinds of elements, run from a reset | each recorded value within 1 % of the curve's span of the window's highest value here, or of a neighbour window's |
 
@@ -318,6 +360,7 @@ Known differences from its recordings, not in that scenario: a P-channel MOSFET 
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | §02_07: the DC operating point is found, also after every reset |
 | 2026-12-25 | §02_05: a run from a reset repeats; §02_03: `goodIterations` is kept between slices (task_20261225_154900_run-repeats) |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-05 | §02_02: `analyseNodes` (node allocation without the stamp), linear `findUnconnectedNodes` (PL_AGA backlog "importCircuit scales"). |

@@ -623,6 +623,7 @@ public class TextCircuitImporter implements CircuitImporter {
         menuManager.showValuesCheckItem.setState((flags & 16) == 0);
 
         simulator.adjustTimeStep = (flags & 64) != 0;
+        simulator.operatingPointOnReset = (flags & 128) != 0;
         double maxStep = CircuitElm.parseDouble(tokenizer.nextToken());
         if (!(maxStep > 0) || Double.isInfinite(maxStep)) {
             // a missing, garbled, non-positive or infinite step would never advance time; the bar

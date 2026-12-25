@@ -175,6 +175,8 @@ public class Expr {
     }
 
     private static double rateStep(ExprState es) {
+        if (es.still)
+            return Double.POSITIVE_INFINITY;
         return es.timeStep == 0 ? 1e-12 : es.timeStep;
     }
 

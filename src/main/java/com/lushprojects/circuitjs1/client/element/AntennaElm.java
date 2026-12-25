@@ -54,6 +54,8 @@ public class AntennaElm extends RailElm {
     }
 
     public void stepFinished() {
+        if (isDcAnalysis())
+            return;
         CircuitSimulator simulator = simulator();
         fmphase += 2 * PI * (2200 + Math.sin(2 * PI * simulator.t * 13) * 100) * simulator.timeStep;
     }

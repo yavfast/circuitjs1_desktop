@@ -73,7 +73,6 @@ Delivered: slider read (0–100 remapped to `[bias, maxV]`); `frequency` field r
 Items deferred from current cycle (from `.dev_flow/onboard/analysis/domain-core__waveforms.md` §Issues):
 
 - **`WF_VAR` factory fallthrough (#2).** `Waveform.create(WF_VAR, …)` silently returns `DCWaveform`. Any caller expecting `VarWaveform` gets a DC source without warning.
-- **`NoiseWaveform` missing `dcAnalysisFlag` short-circuit (#6).** During DC op-point pass, noise injects last latched value (possibly non-zero) rather than returning `bias`.
 - **`VarWaveform.frequency` field misuse (#1).** Storing current output voltage in `frequency` is confusing; rename to `currentValue` (or similar) would be clearer.
 - **Dump always emits 5 params (#3).** Even DC/Noise carry unused `freq/phase/duty` slots; diff noise and bandwidth.
 - **Edit slot numbering ad-hoc (#5).** Slots 0, 2, 3, 4, 5 used; slot 1 implicitly reserved. Not enforced — a subclass returning slot 1 would shadow the type chooser.

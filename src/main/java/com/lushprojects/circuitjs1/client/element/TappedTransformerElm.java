@@ -603,6 +603,10 @@ public class TappedTransformerElm extends CircuitElm {
         double det = l1 * (l2 + m2) - 2 * m1 * m1;
         for (i = 0; i != 9; i++)
             a[i] *= (isTrapezoidal() ? simulator().timeStep / 2 : simulator().timeStep) / det;
+        if (isDcAnalysis()) {
+            for (i = 0; i != 9; i++)
+                a[i] = i % 4 == 0 ? 1 / Inductor.DC_RESISTANCE : 0;
+        }
         simulator().stampConductance(priInt, getNode(1), a[0]);
         simulator().stampVCCurrentSource(priInt, getNode(1), secInt1, getNode(3), a[1]);
         simulator().stampVCCurrentSource(priInt, getNode(1), secInt2, getNode(4), a[2]);
@@ -631,8 +635,8 @@ public class TappedTransformerElm extends CircuitElm {
         double[] last = lastVoltages();
         int i, j;
         for (i = 0; i != 3; i++) {
-            curSourceValue[i] = current[i];
-            if (isTrapezoidal())
+            curSourceValue[i] = isDcAnalysis() ? 0 : current[i];
+            if (isTrapezoidal() && !isDcAnalysis())
                 for (j = 0; j != 3; j++)
                     curSourceValue[i] += a[i * 3 + j] * last[j];
         }

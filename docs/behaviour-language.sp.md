@@ -342,7 +342,7 @@ Purpose: map the element contract ([SP_ELB_02_01](./element-base.sp.md#SP_ELB_02
 | `idt`, `euler` not zero | *s* | *s + h·x* | *h* | *s ←* value |
 
 - **Initial memory.** *q* = `x0`; without `x0`, the value of `x` at the voltages the first step starts from. *s* = `y0`, or zero. *d* = 0. *p* = the value of `x` at the voltages the first step starts from.
-- The simulator starts from the reset state and has no separate search for an operating point, so no other mode of these operators exists.
+- At the DC operating point ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)) the time stands still: `ddt` is zero and `idt` keeps its last value.
 - The method is the trapezoidal rule unless the third argument is given and not zero.
 
 ### 02_06. Limiters  {#SP_EBL_02_06}

@@ -83,7 +83,7 @@ The split across files isolates engine from UI:
 ### 2.2. Data Flows  {#C_SIM_02_02}
 
 ```
-(edit/load) → BaseCirSim.needAnalyze() → circuitInfo.dcAnalysisFlag=true
+(edit/load) → BaseCirSim.needAnalyze() → circuitInfo.analyzeFlag=true
 (per frame) → runCircuit(didAnalyze)
     ├─ if needsStamp: preStampAndStampCircuit()
     │   ├─ preStampCircuit(): wire-closure → ground pick → makeNodeList

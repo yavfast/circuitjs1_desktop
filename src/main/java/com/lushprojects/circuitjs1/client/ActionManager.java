@@ -746,6 +746,7 @@ public class ActionManager extends BaseCirSimDelegate {
         flags |= menuManager.powerCheckItem.getState() ? 8 : 0; // Bit 3: Show power
         flags |= menuManager.showValuesCheckItem.getState() ? 0 : 16; // Bit 4: Hide values (inverted)
         flags |= simulator.adjustTimeStep ? 64 : 0; // Bit 6: Auto time step
+        flags |= simulator.operatingPointOnReset ? 128 : 0; // Bit 7: DC operating point on reset
 
         return CircuitElm.dumpValues(
                 "$",

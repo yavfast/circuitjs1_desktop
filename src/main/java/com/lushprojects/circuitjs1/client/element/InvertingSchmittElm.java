@@ -176,7 +176,7 @@ public class InvertingSchmittElm extends CircuitElm {
         }
 
         CircuitSimulator simulator = simulator();
-        double maxStep = slewRate * simulator.timeStep * 1e9;
+        double maxStep = isDcAnalysis() ? Double.MAX_VALUE : slewRate * simulator.timeStep * 1e9;
         out = Math.max(Math.min(v0 + maxStep, out), v0 - maxStep);
         simulator.updateVoltageSource(0, getNode(1), voltSource, out);
     }

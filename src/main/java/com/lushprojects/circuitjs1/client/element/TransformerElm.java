@@ -549,6 +549,10 @@ public class TransformerElm extends CircuitElm {
         a2 = -m * deti * ts;
         a3 = -m * deti * ts;
         a4 = l1 * deti * ts;
+        if (isDcAnalysis()) {
+            a1 = a4 = 1 / Inductor.DC_RESISTANCE;
+            a2 = a3 = 0;
+        }
 
         simulator.stampConductance(priInt, getNode(2), a1);
         simulator.stampVCCurrentSource(priInt, getNode(2), secInt, getNode(3), a2);
@@ -564,7 +568,9 @@ public class TransformerElm extends CircuitElm {
 
     public void startIteration() {
         coilMemory.startStep(current);
-        if (isTrapezoidal()) {
+        if (isDcAnalysis()) {
+            curSourceValue1 = curSourceValue2 = 0;
+        } else if (isTrapezoidal()) {
             double[] last = lastVoltages();
             double voltdiff1 = last[0], voltdiff2 = last[1];
             curSourceValue1 = voltdiff1 * a1 + voltdiff2 * a2 + current[0];

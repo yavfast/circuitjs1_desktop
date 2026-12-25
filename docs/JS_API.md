@@ -257,7 +257,7 @@ Get maximum allowed time step.
 Set the maximum time step (and the current time step to the same value).
 
 ### resetSimulation(): void
-Reset simulation time to 0, reset all elements to initial state and clear the graphs of the scopes.
+Stop the simulation, set its time to 0, reset all elements to initial state and clear the graphs of the scopes, as the Reset button does. With the option "Auto-Run DC Operating Point on Reset" of the circuit the elements then are at the DC operating point.
 
 ```javascript
 CircuitJS1.resetSimulation();

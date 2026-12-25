@@ -16,7 +16,7 @@ public class NoiseWaveform extends Waveform {
 
     @Override
     public double getVoltage(VoltageElm elm) {
-        return noiseValue;
+        return elm.circuitDocument.circuitInfo.dcAnalysisFlag ? bias : noiseValue;
     }
 
     @Override

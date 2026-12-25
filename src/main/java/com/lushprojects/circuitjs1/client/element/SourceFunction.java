@@ -255,7 +255,8 @@ final class SourceFunction {
             setExprInput(i, x);
         }
         state.t = simulator.t;
-        state.timeStep = simulator.timeStep;
+        state.still = simulator.isDcAnalysis();
+        state.timeStep = state.still ? 0 : simulator.timeStep;
         double sign = negate ? -1 : 1;
         double output = sign * expr.eval(state);
         checkOutputConverged(simulator, output, floor, inputsSettled);

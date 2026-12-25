@@ -511,6 +511,10 @@ public class JsonCircuitImporter implements CircuitImporter {
             simulator.adjustTimeStep = autoTimeStepValue.isBoolean().booleanValue();
         }
 
+        JSONValue dcOnResetValue = sim.get("dc_on_reset");
+        simulator.operatingPointOnReset = dcOnResetValue != null && dcOnResetValue.isBoolean() != null
+                && dcOnResetValue.isBoolean().booleanValue();
+
         // Display options
         JSONValue displayValue = sim.get("display");
         if (displayValue != null && displayValue.isObject() != null) {
