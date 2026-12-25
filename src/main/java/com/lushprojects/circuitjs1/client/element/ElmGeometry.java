@@ -403,8 +403,8 @@ public final class ElmGeometry {
         int roundx = (flipX) ? 1 : -1;
         int roundy = (flipY) ? 1 : -1;
 
-        int adjx = owner.circuitEditor().snapGrid(cx + roundx) - cx;
-        int adjy = owner.circuitEditor().snapGrid(cy + roundy) - cy;
+        int adjx = owner.snapPin(cx + roundx, p1.x) - cx;
+        int adjy = owner.snapPin(cy + roundy, p1.y) - cy;
 
         ensureLeadsDetached();
         lead1.move(adjx, adjy);

@@ -3,7 +3,7 @@
 > **Code:** SP_EDI
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_EDI](./canvas-editor.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), SP_RND, SP_GEO, SP_UTL, SP_SIM, SP_DOC
@@ -53,7 +53,7 @@ Fields:
 | dragElm | CircuitElm | null | — | Mid-creation element. |
 | heldSwitchElm | SwitchElm | null | — | Momentary-switch tracking. |
 | selectedArea | Rectangle | null | — | Rubber-band rectangle. |
-| gridSize / gridMask / gridRound | int | 8/-8/4 | pow2 | Grid snap. |
+| gridSize / gridMask / gridRound | int | 16/-16/7; small 8/-8/3 | pow2 | Grid snap; placed elements: §02_08. |
 | wheelSensitivity | double | 1.0 | > 0 | Wheel zoom gain. |
 
 Constants: `POST_GRAB_SQ = 25`, `MIN_POST_GRAB_SIZE = 256`, `DRAG_DELAY = 150`.
@@ -196,6 +196,23 @@ Purpose: the wheel acts on what is under the cursor, and a zoom moves nothing it
 - **Centring** (Center Circuit, a load, a tab without a view): the picture area of [SP_IEU_02_07](./import-export-ui.sp.md#SP_IEU_02_07) fills the circuit area, at a scale of at most 1.5.
 - **Limits.** 0.2 to 2.5. For a circuit so large that half of its fitting scale is below 0.2, that half is the lower limit. At a limit nothing changes, the position included. A scale already beyond a limit is not pushed back to it.
 
+### 02_08. The grid and the pins of placed elements  {#SP_EDI_02_08}
+
+Purpose: Small Grid (cells of 8 px in place of 16 px) is for what is drawn next. It does not move what stands in the circuit.
+
+The grid decides where a pin stands in eight elements (`CircuitElm.hasGridPins`): potentiometer, SCR, triac, real op-amp (supply pins), tapped transformer (tap), both analog switches, tri-state buffer.
+
+- **Follows the circuit.** Such an element is laid out with the grid of its circuit while its flags have no grid of its own. A new element has none, nor has one from an older file.
+- **Change of the grid** (`CircuitEditor.changeGrid`, the menu item). Each such element without a grid of its own gets the one before the change: `FLAG_GRID_SMALL` (bit 28) or `FLAG_GRID_LARGE` (bit 29). It keeps this grid, also when the circuit goes back. A file whose grid was never changed gets no new flags.
+- **Rounding.** An element with a grid of its own rounds a pin from its own post, not from the zero of the sheet: a move by one small cell keeps its shape.
+- **Paste** (`takePastedGrid`; the content names its grid in the options line or in `simulation.display.small_grid`). Content with the small grid turns Small Grid on, and the elements of the circuit keep the large one. Content with the large grid leaves the circuit's grid, and the pasted elements keep the large one. Content that names no grid takes that of the circuit.
+- The change is no history step and does not set the modified mark, as the item itself.
+- **Too short.** An SCR or a triac that keeps the large grid and is made shorter than it allows (48 px) is laid out with the small one, down to 32 px; one that follows the circuit collapses, as before.
+
+Limit: an element with a post off the large grid in a circuit with the large grid is rounded to the sheet until the grid is changed, then from its post; its pin may move by 8 px. No example has one.
+
+Decision (2026-12-25): the pins stay, instead of a rebuild at the click, which would take them off their wires at once. The original program ignores the two bits.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -260,3 +277,4 @@ Purpose: the wheel acts on what is under the cursor, and a zoom moves nothing it
 | 2026-12-24 | §02_06 added: mirroring. |
 | 2026-12-24 | §02_07 added: wheel and zoom. |
 | 2026-12-24 | §02_07: centring takes chips and labels into account. |
+| 2026-12-25 | §02_08 added: a change of the grid leaves the pins of placed elements. |

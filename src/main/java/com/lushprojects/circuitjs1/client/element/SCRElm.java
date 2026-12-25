@@ -155,6 +155,11 @@ public class SCRElm extends CircuitElm {
         return (flags & FLAG_GATE_FIX) != 0;
     }
 
+    @Override
+    boolean hasGridPins() {
+        return true;
+    }
+
     public void setPoints() {
         super.setPoints();
         dir = 0;
@@ -189,17 +194,18 @@ public class SCRElm extends CircuitElm {
 
         gate = newPointArray(2);
         double leadlen = (getDn() - 16) / 2;
-        int gatelen = circuitEditor().gridSize;
-        gatelen += leadlen % circuitEditor().gridSize;
+        int grid = gateGrid(leadlen);
+        int gatelen = grid;
+        gatelen += leadlen % grid;
         if (leadlen < gatelen) {
             geom().setEndpoints(getX(), getY(), getX(), getY());
             return;
         }
         interpPoint(geom().getLead2(), geom().getPoint2(), gate[0], gatelen / leadlen, gatelen * dir);
         interpPoint(geom().getLead2(), geom().getPoint2(), gate[1], gatelen / leadlen,
-                circuitEditor().gridSize * 2 * dir);
-        gate[1].x = circuitEditor().snapGrid(gate[1].x);
-        gate[1].y = circuitEditor().snapGrid(gate[1].y);
+                grid * 2 * dir);
+        gate[1].x = snapPin(gate[1].x, geom().getPoint2().x, grid);
+        gate[1].y = snapPin(gate[1].y, geom().getPoint2().y, grid);
     }
 
     /**

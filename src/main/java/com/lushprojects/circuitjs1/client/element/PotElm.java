@@ -105,11 +105,16 @@ public class PotElm extends CircuitElm implements HasBuiltInSlider, MouseWheelHa
     Point ps3, ps4;
     int bodyLen;
 
+    @Override
+    boolean hasGridPins() {
+        return true;
+    }
+
     public void setPoints() {
         super.setPoints();
         int offset = 0;
         int myLen = 0;
-        int gridSize = circuitEditor().gridSize;
+        int gridSize = pinGrid();
         int dx = getDx();
         int dy = getDy();
         int newX2 = getX2();

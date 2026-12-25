@@ -207,7 +207,7 @@ Purpose: undo reverts the circuit, not the way the user looks at it. The options
 - `move` leaves the present ones when the target has the content lifetime of the document. The undo or redo of a load brings those of the other circuit, as its view (§02_05). `restoreState` and the rollback of a failed load put back those of the entry.
 - `sameContent` does not count them within one content lifetime: a switch of the dots between two commands makes no step that changes nothing.
 - The time step and the voltage range are not among them: they are changed as steps of their own (§02_07, the agent's `configure`), and an undo takes them back.
-- Small Grid is not among them: the third pin of a potentiometer, an SCR and a triac stands where the grid puts it, so an entry goes back with the grid of its elements.
+- Small Grid is not among them: some elements follow the grid of the circuit ([SP_EDI_02_08](./canvas-editor.sp.md#SP_EDI_02_08)), so an entry goes back with the grid of its elements.
 
 Decision (2026-12-25): before, an undo after switching the current dots off switched them on again.
 

@@ -268,7 +268,7 @@ public class MenuManager extends BaseCirSimDelegate {
         m.addItem(smallGridCheckItem = new CheckboxMenuItem(cirSim, Locale.LS("Small Grid"),
                 new Command() {
                     public void execute() {
-                        circuitEditor().setGrid();
+                        circuitEditor().changeGrid();
                     }
                 }));
         m.addItem(toolbarCheckItem = new CheckboxMenuItem(cirSim, Locale.LS("Toolbar"),

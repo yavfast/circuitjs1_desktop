@@ -36,7 +36,7 @@ Each circuit element is represented as:
 - **DumpType**: Unique identifier for the element type (character or integer). If the type identifier is a numeric value less than 127, it is equivalent to its corresponding ASCII character. For example, a Resistor can be represented by `r` or its ASCII value `114`.
 - **x, y**: Starting coordinates.
 - **x2, y2**: Ending coordinates.
-- **flags**: Bitmask for element-specific properties.
+- **flags**: Bitmask for element-specific properties. Bits 28 (268435456, 8 px) and 29 (536870912, 16 px): the grid that places the pins of a potentiometer, SCR, triac, real op-amp, tapped transformer, analog switch or tri-state buffer, when Small Grid was changed after the element was placed or the element was pasted into a circuit with another grid; without them the grid of the options line.
 - **Additional Parameters**: Element-specific data (see below).
 - **Description** (Optional): Description or label for the element.
 

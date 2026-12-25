@@ -1019,6 +1019,50 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         gridRound = gridSize / 2 - 1;
     }
 
+    /**
+     * [SP_EDI_02_08] Takes the grid of the Small Grid item, which has just changed: the elements
+     * whose pins depend on it stay as they were placed.
+     */
+    public void changeGrid() {
+        int before = gridSize;
+        setGrid();
+        if (gridSize != before) {
+            keepPinGrid(0, before);
+        }
+    }
+
+    /** The elements from {@code first} on keep the pins that {@code grid} has given them. */
+    private void keepPinGrid(int first, int grid) {
+        for (int i = first; i < simulator().elmList.size(); i++) {
+            simulator().elmList.get(i).keepPinGrid(grid);
+        }
+    }
+
+    /**
+     * [SP_EDI_02_08] Before the elements of a pasted content that was made on the given grid. The
+     * small grid comes with the content; elements of the large grid keep it in a circuit with the small one.
+     *
+     * @return to be run after the elements
+     */
+    public Runnable takePastedGrid(boolean small) {
+        if (small) {
+            menuManager().smallGridCheckItem.setState(true);
+            changeGrid();
+        }
+        int pasted = small ? 8 : 16;
+        if (gridSize == pasted) {
+            return () -> { };
+        }
+        int first = simulator().elmList.size();
+        gridSize = pasted;
+        gridMask = -pasted;
+        gridRound = pasted / 2 - 1;
+        return () -> {
+            keepPinGrid(first, pasted);
+            setGrid();
+        };
+    }
+
     boolean doSwitch(int x, int y) {
         if (!(mouseElm instanceof SwitchElm) || scopeManager().scopeSelected != -1) {
             return false;

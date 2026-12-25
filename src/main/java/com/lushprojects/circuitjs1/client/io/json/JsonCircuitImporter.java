@@ -145,7 +145,13 @@ public class JsonCircuitImporter implements CircuitImporter {
 
             // 2. Parse elements
             Runnable keepLook = ImportLifecycle.keepSymbolLook(document, flags);
-            int elementCount = parseElements(root, document, (flags & CircuitConst.RC_RETAIN) == 0);
+            Runnable endPastedGrid = pastedGrid(root, document, flags);
+            int elementCount;
+            try {
+                elementCount = parseElements(root, document, (flags & CircuitConst.RC_RETAIN) == 0);
+            } finally {
+                endPastedGrid.run();
+            }
             keepLook.run();
 
             // 3. Create auto-wires from connected_to references
@@ -517,6 +523,17 @@ public class JsonCircuitImporter implements CircuitImporter {
             setCheckItem(menuManager.smallGridCheckItem, display, "small_grid");
             document.circuitEditor.setGrid();
         }
+    }
+
+    /** [SP_EDI_02_08] A paste takes the grid its content was made on; run the result after the elements. */
+    private Runnable pastedGrid(JSONObject root, CircuitDocument document, int flags) {
+        JSONValue value = root.get("simulation");
+        value = value == null || value.isObject() == null ? null : value.isObject().get("display");
+        value = value == null || value.isObject() == null ? null : value.isObject().get("small_grid");
+        if ((flags & CircuitConst.RC_RETAIN) == 0 || value == null || value.isBoolean() == null) {
+            return () -> { };
+        }
+        return document.circuitEditor.takePastedGrid(value.isBoolean().booleanValue());
     }
 
     private void setCheckItem(CheckboxMenuItem checkbox, JSONObject obj, String key) {

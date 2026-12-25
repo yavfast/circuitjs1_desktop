@@ -172,7 +172,7 @@ public class TappedTransformerElm extends CircuitElm {
     }
 
     private int minTapSeg() {
-        return circuitEditor().gridSize * 2;
+        return pinGrid() * 2;
     }
 
     @Override
@@ -468,6 +468,11 @@ public class TappedTransformerElm extends CircuitElm {
 
         drawPosts(g);
         setBbox(ptEnds[0], ptEnds[4], 0);
+    }
+
+    @Override
+    boolean hasGridPins() {
+        return true;
     }
 
     public void setPoints() {

@@ -73,6 +73,8 @@ public class TextCircuitImporter implements CircuitImporter {
     /** Elements of this load whose model name was unresolved when created, with their lines. */
     private final java.util.List<CircuitElm> unresolvedModels = new java.util.ArrayList<>();
     private final java.util.List<Integer> unresolvedLines = new java.util.ArrayList<>();
+    /** [SP_EDI_02_08] ends the grid of a pasted content, null when its options line has not come */
+    private Runnable endPastedGrid;
     /** The subcircuits of this load. */
     private final java.util.List<CustomCompositeElm> subcircuits = new java.util.ArrayList<>();
 
@@ -134,7 +136,14 @@ public class TextCircuitImporter implements CircuitImporter {
         unresolvedModels.clear();
         unresolvedLines.clear();
         Runnable keepLook = ImportLifecycle.keepSymbolLook(document, flags);
-        parseCircuitLines(data, document, isSubcircuitMode, flags);
+        endPastedGrid = null;
+        try {
+            parseCircuitLines(data, document, isSubcircuitMode, flags);
+        } finally {
+            if (endPastedGrid != null) {
+                endPastedGrid.run();
+            }
+        }
         keepLook.run();
         // [SP_AGA_03_03] "Model names": a model defined anywhere in the content resolves; only
         // names neither the session nor the content define are reported (a report is given)
@@ -600,8 +609,8 @@ public class TextCircuitImporter implements CircuitImporter {
 
         // When retaining, only update small grid setting
         if ((importFlags & RC_RETAIN) != 0) {
-            if ((flags & 2) != 0) {
-                menuManager.smallGridCheckItem.setState(true);
+            if (endPastedGrid == null) {
+                endPastedGrid = circuitEditor.takePastedGrid((flags & 2) != 0);
             }
             return;
         }

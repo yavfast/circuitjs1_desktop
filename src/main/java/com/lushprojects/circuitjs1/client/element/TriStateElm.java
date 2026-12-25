@@ -84,6 +84,11 @@ public class TriStateElm extends CircuitElm {
 
     Polygon gatePoly;
 
+    @Override
+    boolean hasGridPins() {
+        return true;
+    }
+
     public void setPoints() {
         super.setPoints();
         double dn = getDn();

@@ -79,6 +79,11 @@ public class AnalogSwitchElm extends CircuitElm {
 
     Point ps, point3, lead3;
 
+    @Override
+    boolean hasGridPins() {
+        return true;
+    }
+
     public void setPoints() {
         super.setPoints();
         calcLeads(32);

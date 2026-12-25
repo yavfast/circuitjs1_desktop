@@ -118,6 +118,11 @@ public class TriacElm extends CircuitElm {
     // side of the gate, set by setPoints()
     int dir;
 
+    @Override
+    boolean hasGridPins() {
+        return true;
+    }
+
     public void setPoints() {
         super.setPoints();
         dir = 0;
@@ -162,16 +167,17 @@ public class TriacElm extends CircuitElm {
             arrows[i] = createPolygon(ptemp1, ptemp2, ptemp3);
         }
 
-        int gatelen = circuitEditor().gridSize;
         double leadlen = (getDn() - 16) / 2;
-        gatelen += leadlen % circuitEditor().gridSize;
+        int grid = gateGrid(leadlen);
+        int gatelen = grid;
+        gatelen += leadlen % grid;
         if (leadlen < gatelen) {
             geom().setEndpoints(getX(), getY(), getX(), getY());
             return;
         }
         interpPoint(geom().getLead2(), geom().getPoint2(), gate[0], gatelen / leadlen, gatelen * dir);
         interpPoint(geom().getLead2(), geom().getPoint2(), gate[1], gatelen / leadlen,
-                circuitEditor().gridSize * 2 * dir);
+                grid * 2 * dir);
 
     }
 

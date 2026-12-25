@@ -244,6 +244,11 @@ public class OpAmpRealElm extends CompositeElm {
     Polygon triangle;
     Font plusFont;
 
+    @Override
+    boolean hasGridPins() {
+        return true;
+    }
+
     public void setPoints() {
         super.setPoints();
         double dn = getDn();
@@ -266,7 +271,7 @@ public class OpAmpRealElm extends CompositeElm {
         interpPoint2(geom().getLead1(), geom().getLead2(), textp[0], textp[1], .2, hsswap);
 
         // position rails; ideally in middle, but may need to be off-center to fit grid
-        double railPos = .5 - ((dn / 2) % circuitEditor().gridSize) / (ww * 2);
+        double railPos = .5 - ((dn / 2) % pinGrid()) / (ww * 2);
         interpPoint2(geom().getLead1(), geom().getLead2(), rail1p[1], rail2p[1], railPos, hs * 2 * (1 - railPos));
         interpPoint2(geom().getLead1(), geom().getLead2(), rail1p[0], rail2p[0], railPos, hs * 2);
 

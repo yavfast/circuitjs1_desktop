@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | history_steps | symbol_look | reset_repeats | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | stop_trigger | history_steps | symbol_look | grid_pins | reset_repeats | mirrored_parts | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -11956,6 +11956,92 @@ async function scenarioStopTrigger(s) {
   report('EIO.stop_trigger', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- grid_pins
+// grid_pins: ticking Small Grid does not move the pins of placed elements (SP_EDI_02_08).
+async function gridPinsPage() {
+  const C = window.CircuitJS1, I = window.__I, A = (op, a) => window.__H.agentCall(op, a), r = {};
+  const sleep = (ms) => new Promise((f) => setTimeout(f, ms)), opts = (small) => `$ ${small ? 2 : 0} 0.000005 10 50 5 50 5e-11\n`;
+  const field = (o, name) => o[Object.keys(o).find((x) => x === name || x.replace(/_\d+$/, '').endsWith('_' + name))];
+  const TYPES = ['AnalogSwitch', 'AnalogSwitch2', 'OpAmpReal', 'Potentiometer', 'SCR', 'TappedTransformer', 'TriStateBuffer', 'Triac'];
+  const load = async (text) => { C.setSimRunning(false); C.importCircuit(text, false); C.setSimRunning(false); await sleep(60); };
+  const text = () => C.exportCircuit(), lines = () => text().split('\n').filter((l) => l && !/^[$o] ?|^38 /.test(l)).join('\n') + '\n';
+  const ed = () => field(I.call(C.getElements()[0], 'getCircuitDocument'), 'circuitEditor');
+  const item = () => field(field(field(ed(), 'cirSim'), 'menuManager'), 'smallGridCheckItem');
+  const click = async () => { I.call(item(), 'execute'); await sleep(60); }, size = () => field(ed(), 'gridSize');
+  const post = (e, n) => { const p = I.call(e, 'getPost', n); return p ? [field(p, 'x'), field(p, 'y')] : null; };
+  const shape = (from, dx) => C.getElements().slice(from || 0).map((e) => { const l = []; for (let n = 0; n < I.call(e, 'getPostCount'); n++) { const p = post(e, n); l.push(`${p[0] - (dx || 0)},${p[1]}`); } return l.join(' '); });
+  const diff = (a, b) => (a.length !== b.length ? ['count ' + a.length + ' ' + b.length] : TYPES.filter((t, i) => a[i] !== b[i]));
+  const made = {};
+  for (const small of [false, true]) {
+    const els = {};
+    TYPES.forEach((type, i) => { els['X' + i] = { type, p1: { x: 160, y: 160 + 128 * i }, p2: { x: 240, y: 160 + 128 * i } }; });
+    C.importFromJson(JSON.stringify({ schema: { format: 'circuitjs', version: '2.0' }, simulation: { display: { small_grid: small } }, elements: els })); C.setSimRunning(false); await sleep(60);
+    made[small] = lines();
+  }
+  const settled = {};
+  for (const small of [false, true]) {
+    const k = small ? 'small' : 'large', o = r[k] = {};
+    await load(opts(small) + made[small]); const p0 = settled[small] = shape(); o.grid = size();
+    o.untouched = lines() === made[small];
+    // the other grid does place them elsewhere: the check means something
+    await load(opts(!small) + made[small]); o.differs = diff(p0, shape()).length;
+    await load(opts(small) + made[small]); await click(); o.clicked = [size(), diff(p0, shape())];
+    for (const e of C.getElements()) I.call(e, 'setPoints'); o.laidOut = diff(p0, shape());
+    const saved = text(), json = C.exportAsJson();
+    await load(saved); o.text = [size(), diff(p0, shape())];
+    C.importFromJson(json); C.setSimRunning(false); await sleep(60); o.json = [size(), diff(p0, shape())];
+    // an edit and its undo, the user's and the agent's
+    await load(opts(small) + made[small]); await click(); I.call(ed(), 'pushUndo');
+    const add = A('applyEdits', { edits: [{ op: 'add', element: { type: 'Resistor', start: { x: 100, y: 100 }, end: { x: 104, y: 100 } } }] }); await sleep(60);
+    A('undo', {}); await sleep(60); o.undo = [add.ok, diff(p0, shape())];
+    // moved by a cell of the small grid, then back on the first grid and opened again
+    if (!small) { for (const e of C.getElements()) I.call(e, 'move', 8, 0); o.moved = diff(p0, shape(0, 8)); }
+    // an SCR and a triac made shorter by cells of the small grid stay
+    if (!small) {
+      await load(opts(false) + '177 320 320 368 320 1 0 0 0.01 0.0082 50\n206 320 448 368 448 0 0.01 0.0082 50 false\n'); await click();
+      const len = () => C.getElements().map((e) => [post(e, 1)[0] - post(e, 0)[0], post(e, 1)[0] - post(e, 2)[0], post(e, 2)[1] - post(e, 0)[1]].join());
+      o.short = [len()]; for (let i = 0; i < 2; i++) { for (const e of C.getElements()) I.call(e, 'movePoint', 1, -8, 0); o.short.push(len()); }
+      await load(text()); o.short.push(len());
+      await load(opts(small) + made[small]); await click(); for (const e of C.getElements()) I.call(e, 'move', 8, 0);
+    }
+    await click(); o.back = [size(), diff(p0, shape(0, small ? 0 : 8))]; await load(text()); o.backText = diff(p0, shape(0, small ? 0 : 8));
+    // a new element follows the grid the circuit has
+    await load(opts(small) + made[small]); await click(); const n0 = C.getElements().length;
+    A('applyEdits', { edits: [{ op: 'add', element: { type: 'Potentiometer', start: { x: 100, y: 100 }, end: { x: 110, y: 100 } } }] }); await sleep(60);
+    const nw = C.getElements()[n0], a = post(nw, 0), w = post(nw, 2); o.fresh = Math.abs(w[1] - a[1]);
+  }
+  // a paste between circuits of different grids: neither the pasted elements nor those of the circuit change their shape
+  const rel = (from) => C.getElements().slice(from).map((e) => { const a = post(e, 0), l = []; for (let n = 1; n < I.call(e, 'getPostCount'); n++) { const p = post(e, n); l.push([p[0] - a[0], p[1] - a[1]].join()); } return l.join(' '); });
+  for (const small of [false, true]) {
+    await load(opts(small) + made[small]); const own = rel(0), p0 = shape(); await load(opts(!small) + made[!small]); const other = rel(0), clip = text(), json = C.exportAsJson();
+    for (const [name, content] of [['Text', clip], ['Json', json]]) {
+      await load(opts(small) + made[small]); I.call(ed(), 'doPaste', content); await sleep(60);
+      const g = size(), first = [diff(p0, shape().slice(0, 8)), diff(other, rel(8))]; const t = text(); await load(t);
+      r[(small ? 'largeIntoSmall' : 'smallIntoLarge') + name] = [g, ...first, diff(p0, shape().slice(0, 8)), diff(other, rel(8))];
+    }
+  }
+  await load(opts(false) + 'r 100 100 200 100 0 100\n');
+  return r;
+}
+async function scenarioGridPins(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})()`);
+  const r = await s.eval(`(${gridPinsPage.toString()})()`), is = (v, ...w) => JSON.stringify(v) === JSON.stringify(w), none = (v) => Array.isArray(v) && v.length === 0;
+  const checks = {};
+  for (const [k, g] of [['large', 16], ['small', 8]]) {
+    const o = r[k], other = 24 - g;
+    checks[k + 'Untouched'] = o.grid === g && o.untouched; checks[k + 'Differs'] = o.differs >= 7; checks[k + 'Clicked'] = is(o.clicked, other, []) && none(o.laidOut);
+    checks[k + 'Text'] = is(o.text, other, []); checks[k + 'Json'] = is(o.json, other, []); checks[k + 'Undo'] = is(o.undo, true, []);
+    checks[k + 'Back'] = is(o.back, g, []) && none(o.backText); checks[k + 'Fresh'] = o.fresh === other;
+  }
+  checks.moved = none(r.large.moved); checks.short = r.large.short.length === 4 && ['48,', '40,', '32,', '32,'].every((v, i) => r.large.short[i].length === 2 && r.large.short[i].every((l) => l.startsWith(v)));
+  for (const f of ['Text', 'Json']) { checks['largeIntoSmall' + f] = is(r['largeIntoSmall' + f], 8, [], [], [], []); checks['smallIntoLarge' + f] = is(r['smallIntoLarge' + f], 8, [], [], [], []); }
+  checks.noExceptions = s.exceptions.length === exMark;
+  const failed = Object.keys(checks).filter((k) => !checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'grid_pins.json'), JSON.stringify({ checks, notes: r }, null, 2));
+  report('EDI.grid_pins', failed.length === 0, { ...r, failed });
+}
 // ---------------------------------------------------------------- symbol_look
 // symbol_look: the circle of transistors and the symbol of MOSFETs belong to their circuit (SP_ETR_02_05).
 async function symbolLookPage() {
@@ -13148,7 +13234,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'symbol_look', 'reset_repeats', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'stop_trigger', 'symbol_look', 'grid_pins', 'reset_repeats', 'mirrored_parts', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -13193,7 +13279,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

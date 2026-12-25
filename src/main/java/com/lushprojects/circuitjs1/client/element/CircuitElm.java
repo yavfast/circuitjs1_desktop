@@ -128,6 +128,13 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
 
     public int flags;
 
+    /**
+     * [SP_EDI_02_08] The grid the pins of the element are laid out with, when the circuit has or had
+     * another one: 8 px or 16 px. An element with neither follows the grid of the circuit.
+     */
+    static final int FLAG_GRID_SMALL = 1 << 28;
+    static final int FLAG_GRID_LARGE = 1 << 29;
+
     public int voltSource;
 
     private String description;
@@ -723,6 +730,47 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     // inside the element.
     void calcLeads(int len) {
         geom().calcLeads(len);
+    }
+
+    /** [SP_EDI_02_08] Whether the grid decides where a pin of this element stands. */
+    boolean hasGridPins() {
+        return false;
+    }
+
+    /** The grid the pins of this element are laid out with. */
+    int pinGrid() {
+        return hasFlag(FLAG_GRID_SMALL) ? 8 : hasFlag(FLAG_GRID_LARGE) ? 16 : circuitEditor().gridSize;
+    }
+
+    /**
+     * Rounds a coordinate of a pin to {@link #pinGrid}. An element with a grid of its own counts it
+     * from {@code origin}, a post of the element, so a move by one cell of the other grid keeps its shape.
+     */
+    int snapPin(int value, int origin) {
+        return snapPin(value, origin, pinGrid());
+    }
+
+    int snapPin(int value, int origin, int grid) {
+        if (!hasFlag(FLAG_GRID_SMALL | FLAG_GRID_LARGE)) {
+            return circuitEditor().snapGrid(value);
+        }
+        return origin + ((value - origin + grid / 2 - 1) & -grid);
+    }
+
+    /**
+     * The grid for the gate of an SCR or a triac with leads of the given length. One that kept the
+     * large grid and was then made too short for it takes the small one instead of collapsing.
+     */
+    int gateGrid(double leadlen) {
+        int grid = pinGrid();
+        return hasFlag(FLAG_GRID_LARGE) && leadlen < grid + leadlen % grid ? 8 : grid;
+    }
+
+    /** The circuit gets another grid: the pins stay where {@code grid} has put them. */
+    public void keepPinGrid(int grid) {
+        if (hasGridPins() && !hasFlag(FLAG_GRID_SMALL | FLAG_GRID_LARGE)) {
+            flags |= grid == 8 ? FLAG_GRID_SMALL : FLAG_GRID_LARGE;
+        }
     }
 
     // adjust leads so that the point exactly between them is a grid point (so we
