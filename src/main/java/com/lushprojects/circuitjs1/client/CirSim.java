@@ -834,8 +834,8 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         o.put("printableColors", JSONBoolean.getInstance(ColorSettings.get().isPrintable()));
         JSONObject menu = new JSONObject();
         MenuItem[] mis = { mm.undoItem, mm.redoItem, mm.cutItem, mm.copyItem, mm.pasteItem, mm.flipXItem,
-                mm.flipYItem, mm.flipXYItem, mm.saveFileItem };
-        String[] mnames = { "undo", "redo", "cut", "copy", "paste", "flipX", "flipY", "flipXY", "save" };
+                mm.flipYItem, mm.rotateLeftItem, mm.rotateRightItem, mm.saveFileItem };
+        String[] mnames = { "undo", "redo", "cut", "copy", "paste", "flipX", "flipY", "rotateLeft", "rotateRight", "save" };
         for (int i = 0; i < mis.length; i++) {
             if (mis[i] != null) {
                 menu.put(mnames[i], new JSONString((mis[i].isEnabled() ? "on " : "off ") + mis[i].getText()));

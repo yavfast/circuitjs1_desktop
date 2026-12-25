@@ -129,6 +129,9 @@ public class AnalogSwitchElm extends CircuitElm {
 
     public void flipXY(int c2, int count) {
         flags ^= FLAG_FLIPPED;
+        // the rounding along X becomes that along Y
+        if (isFlippedX() != isFlippedY())
+            flags ^= FLAG_FLIPPED_X | FLAG_FLIPPED_Y;
         super.flipXY(c2, count);
     }
 

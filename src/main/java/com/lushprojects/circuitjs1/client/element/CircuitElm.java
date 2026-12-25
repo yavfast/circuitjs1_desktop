@@ -1556,6 +1556,11 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return canFlipX() || canFlipY();
     }
 
+    /** A turn by 90 degrees is made of two flips. */
+    public final boolean canRotate() {
+        return canFlipXY() && canFlipY();
+    }
+
     public boolean needsHighlight() {
         CircuitElm mouseElmRef = getMouseElmRef();
         return mouseElmRef == this || selected || circuitEditor().plotYElm == this ||

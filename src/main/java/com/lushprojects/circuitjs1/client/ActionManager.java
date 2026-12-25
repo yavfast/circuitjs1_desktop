@@ -338,18 +338,14 @@ public class ActionManager extends BaseCirSimDelegate {
             circuitEditor().pushViewUndo();
             renderer().centreCircuit();
         }
-        if (item == "flipx") {
-            circuitEditor().pushUndo();
+        if (item == "flipx")
             circuitEditor().flipX();
-        }
-        if (item == "flipy") {
-            circuitEditor().pushUndo();
+        if (item == "flipy")
             circuitEditor().flipY();
-        }
-        if (item == "flipxy") {
-            circuitEditor().pushUndo();
-            circuitEditor().flipXY();
-        }
+        if (item == "rotateleft")
+            circuitEditor().rotate(false);
+        if (item == "rotateright")
+            circuitEditor().rotate(true);
         if (item == "stackAll")
             circuitEditor().edit(new UndoManager.EditStep(), scopeManager()::stackAll);
         if (item == "unstackAll")

@@ -276,7 +276,7 @@ public class BaseCirSim {
     void enableDisableMenuItems() {
         boolean canFlipX = true;
         boolean canFlipY = true;
-        boolean canFlipXY = true;
+        boolean canRotate = true;
         int selCount = activeDocument.simulator.countSelected();
         for (CircuitElm elm : activeDocument.simulator.elmList)
             if (elm.isSelected() || selCount == 0) {
@@ -284,14 +284,15 @@ public class BaseCirSim {
                     canFlipX = false;
                 if (!elm.canFlipY())
                     canFlipY = false;
-                if (!elm.canFlipXY())
-                    canFlipXY = false;
+                if (!elm.canRotate())
+                    canRotate = false;
             }
         menuManager.cutItem.setEnabled(selCount > 0);
         menuManager.copyItem.setEnabled(selCount > 0);
         menuManager.flipXItem.setEnabled(canFlipX);
         menuManager.flipYItem.setEnabled(canFlipY);
-        menuManager.flipXYItem.setEnabled(canFlipXY);
+        menuManager.rotateLeftItem.setEnabled(canRotate);
+        menuManager.rotateRightItem.setEnabled(canRotate);
     }
 
     /**

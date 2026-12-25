@@ -21,7 +21,9 @@ import com.google.gwt.event.dom.client.MouseWheelEvent;
 import com.google.gwt.event.dom.client.MouseWheelHandler;
 import com.lushprojects.circuitjs1.client.dialog.ScrollValuePopup;
 import com.lushprojects.circuitjs1.client.element.CapacitorElm;
+import com.lushprojects.circuitjs1.client.element.ChipElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import com.lushprojects.circuitjs1.client.element.GraphicElm;
 import com.lushprojects.circuitjs1.client.element.HasBuiltInSlider;
 import com.lushprojects.circuitjs1.client.element.HasControlWidget;
@@ -30,10 +32,12 @@ import com.lushprojects.circuitjs1.client.element.LogicInputElm;
 import com.lushprojects.circuitjs1.client.element.ResistorElm;
 import com.lushprojects.circuitjs1.client.element.ScopeElm;
 import com.lushprojects.circuitjs1.client.element.SwitchElm;
+import com.lushprojects.circuitjs1.client.element.TextElm;
 import com.lushprojects.circuitjs1.client.element.WireElm;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandler, MouseMoveHandler, MouseUpHandler,
         ClickHandler, DoubleClickHandler, ContextMenuHandler, MouseOutHandler, MouseWheelHandler {
@@ -1138,7 +1142,8 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     }
 
     static class FlipInfo {
-        public int centerX, centerY, count;
+        /** The mirror image of x is centerX2 - x, that of y is centerY2 - y. */
+        public int centerX2, centerY2, count;
     }
 
     FlipInfo prepareFlip() {
@@ -1151,22 +1156,50 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         for (int i = 0; i != simulator.elmList.size(); i++) {
             CircuitElm element = simulator.elmList.get(i);
             if (element.isSelected() || count == 0) {
-                minX = Math.min(element.getX(), Math.min(element.getX2(), minX));
-                maxX = Math.max(element.getX(), Math.max(element.getX2(), maxX));
-                minY = Math.min(element.getY(), Math.min(element.getY2(), minY));
-                maxY = Math.max(element.getY(), Math.max(element.getY2(), maxY));
+                // the end of a text follows its drawing
+                int x2 = element instanceof TextElm ? element.getX() : element.getX2();
+                int y2 = element instanceof TextElm ? element.getY() : element.getY2();
+                minX = Math.min(element.getX(), Math.min(x2, minX));
+                maxX = Math.max(element.getX(), Math.max(x2, maxX));
+                minY = Math.min(element.getY(), Math.min(y2, minY));
+                maxY = Math.max(element.getY(), Math.max(y2, maxY));
             }
         }
         FlipInfo flipInfo = new FlipInfo();
-        flipInfo.centerX = (minX + maxX) / 2;
-        flipInfo.centerY = (minY + maxY) / 2;
+        flipInfo.centerX2 = flipAxis(minX + maxX, count);
+        flipInfo.centerY2 = flipAxis(minY + maxY, count);
         flipInfo.count = count;
         return flipInfo;
     }
 
+    /**
+     * The sum of both edges brought to the grid, so the pins stay on it beside a text or a box that is not.
+     * A half goes to the even side: then the mirrored elements give the same axis again. An element alone
+     * stays at its place.
+     */
+    private int flipAxis(int sum, int count) {
+        return count == 1 ? sum : (int) Math.rint(sum / (double) gridSize) * gridSize;
+    }
+
+    /** Whether every element that a flip or a turn would take allows it; the menu items may be out of date after a load. */
+    private boolean allToFlip(Predicate<CircuitElm> allows) {
+        setMenuSelection();
+        CircuitSimulator simulator = simulator();
+        boolean all = simulator.countSelected() == 0;
+        for (CircuitElm element : simulator.elmList) {
+            if ((all || element.isSelected()) && !allows.test(element)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     void flipX() {
+        if (!allToFlip(CircuitElm::canFlipX)) {
+            return;
+        }
         FlipInfo flipInfo = prepareFlip();
-        int center2 = flipInfo.centerX * 2;
+        int center2 = flipInfo.centerX2;
         CircuitSimulator simulator = simulator();
         for (CircuitElm element : simulator.elmList) {
             if (element.isSelected() || flipInfo.count == 0) {
@@ -1178,8 +1211,11 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     }
 
     void flipY() {
+        if (!allToFlip(CircuitElm::canFlipY)) {
+            return;
+        }
         FlipInfo flipInfo = prepareFlip();
-        int center2 = flipInfo.centerY * 2;
+        int center2 = flipInfo.centerY2;
         CircuitSimulator simulator = simulator();
         for (CircuitElm element : simulator.elmList) {
             if (element.isSelected() || flipInfo.count == 0) {
@@ -1190,18 +1226,82 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.setUnsavedChanges(true);
     }
 
-    void flipXY() {
-        FlipInfo flipInfo = prepareFlip();
-        int xmy = snapGrid(flipInfo.centerX - flipInfo.centerY);
-        CirSim.console("xmy " + xmy + " grid " + gridSize + " " + flipInfo.centerX + " " + flipInfo.centerY);
-        CircuitSimulator simulator = simulator();
-        for (CircuitElm element : simulator.elmList) {
-            if (element.isSelected() || flipInfo.count == 0) {
-                element.flipXY(xmy, flipInfo.count);
+    /**
+     * [SP_EDI_02_06] Turns the selected elements (all when none is selected) by 90 degrees about the middle of
+     * their posts. A turn is two mirrorings, so an element needs no code of its own for it.
+     */
+    void rotate(boolean clockwise) {
+        if (!allToFlip(CircuitElm::canRotate)) {
+            return;
+        }
+        edit(new UndoManager.EditStep(), () -> {
+            CircuitSimulator simulator = simulator();
+            boolean all = simulator.countSelected() == 0;
+            Rectangle box = null;
+            for (CircuitElm element : simulator.elmList) {
+                if (all || element.isSelected()) {
+                    box = addPosts(box, element);
+                }
+            }
+            if (box == null) {
+                return;
+            }
+            // The turn goes about a point of the grid or the middle of a cell, the one nearest to the middle of
+            // the box, found by its x + y and x - y in cells. Of two equally near ones the point of the grid
+            // (an even sum) is taken: then the turned box gives the same point again, and turning back, or
+            // four times, brings everything to its place.
+            double middleX = (box.x + box.width / 2.) / gridSize;
+            double middleY = (box.y + box.height / 2.) / gridSize;
+            double sum = Math.rint(middleX + middleY);
+            double diff = Math.rint(middleX - middleY);
+            if ((sum + diff) % 2 != 0) {
+                if (Math.abs(middleX + middleY - sum) == .5) {
+                    sum = 2 * (middleX + middleY) - sum;
+                } else if (Math.abs(middleX - middleY - diff) == .5) {
+                    diff = 2 * (middleX - middleY) - diff;
+                }
+            }
+            int xmy = (int) diff * gridSize;
+            int center2 = (int) (sum - diff) * gridSize;
+            for (CircuitElm element : simulator.elmList) {
+                if (!all && !element.isSelected()) {
+                    continue;
+                }
+                // the count of 2: also an element turned alone moves with its posts
+                if (clockwise) {
+                    element.flipY(center2, 2);
+                    element.flipXY(xmy, 2);
+                } else {
+                    element.flipXY(xmy, 2);
+                    element.flipY(center2, 2);
+                }
+            }
+            cirSim.needAnalyze();
+        });
+    }
+
+    /** Extends the box by the posts of an element, also by its ends when it has less than two posts. */
+    private static Rectangle addPosts(Rectangle box, CircuitElm element) {
+        int posts = element.getPostCount();
+        // the ends of a chip are not where it is drawn
+        boolean chip = element instanceof ChipElm || element instanceof CustomCompositeElm;
+        if (posts < 2 && !chip) {
+            box = addPoint(box, element.getX(), element.getY());
+            // the end of a text follows its drawing
+            if (!(element instanceof TextElm)) {
+                box = addPoint(box, element.getX2(), element.getY2());
             }
         }
-        cirSim.needAnalyze();
-        cirSim.setUnsavedChanges(true);
+        for (int i = 0; i < posts; i++) {
+            Point post = element.getPost(i);
+            box = addPoint(box, post.x, post.y);
+        }
+        return box;
+    }
+
+    private static Rectangle addPoint(Rectangle box, int x, int y) {
+        Rectangle point = new Rectangle(x, y, 0, 0);
+        return box == null ? point : box.union(point);
     }
 
     public void pushUndo() {

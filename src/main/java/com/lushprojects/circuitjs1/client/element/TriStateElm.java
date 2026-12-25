@@ -290,6 +290,9 @@ public class TriStateElm extends CircuitElm {
 
     public void flipXY(int c2, int count) {
         flags ^= FLAG_FLIP;
+        // the rounding along X becomes that along Y
+        if (hasFlag(FLAG_FLIP_X) != hasFlag(FLAG_FLIP_Y))
+            flags ^= FLAG_FLIP_X | FLAG_FLIP_Y;
         super.flipXY(c2, count);
     }
 

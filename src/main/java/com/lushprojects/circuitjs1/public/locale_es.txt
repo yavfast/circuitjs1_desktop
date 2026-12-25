@@ -1374,7 +1374,6 @@
 "Edge Triggered"="EDGE TRIGGERED"
 "Editing disabled.  Re-enable from the Options menu."="EDITING DISABLED.  RE-ENABLE FROM THE OPTIONS MENU."
 "Exception in stampCircuit"="EXCEPTION IN STAMPCIRCUIT"
-"Flip XY"="Invertir XY"
 "Label (for linking)"="Etiqueta (para enlazado)"
 "Latching"="Autorretención"
 "Latching Relay"="Relé de autorretención"

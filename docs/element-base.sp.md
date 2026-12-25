@@ -153,7 +153,7 @@ Invariants:
 | `isIdealCapacitor()` | false | Matrix optimization. |
 | `getUnknownReference(List siblings)` | null | Validation: a name of an expression that no sibling has, as `v(name)`; a composite asks its parts. |
 | `canViewInScope()` | `postCount ≤ 2` | Scope binding. |
-| `canFlipX/Y/XY()` | true/true/true | Editor flip support. |
+| `canFlipX/Y/XY()` | true/true/true | Editor flip support; `canRotate()` is derived from them ([SP_EDI_02_06](./canvas-editor.sp.md#SP_EDI_02_06)). |
 
 ### 02_03. Drawing contract  {#SP_ELB_02_03}
 

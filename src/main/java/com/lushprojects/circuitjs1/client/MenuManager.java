@@ -31,7 +31,7 @@ public class MenuManager extends BaseCirSimDelegate {
             printItem, saveFileItem, openLastClosedTabItem;
     // MenuItem importFromDropboxItem;
     MenuItem undoItem, redoItem, cutItem, copyItem, pasteItem, selectAllItem, optionsItem, flipXItem, flipYItem,
-            flipXYItem, modItem;
+            rotateLeftItem, rotateRightItem, modItem;
     /** [SP_MCP_02_04] Options → "MCP Server..." (+ " (off)" while the server is disabled) */
     CheckboxAlignedMenuItem mcpServerItem;
     MenuBar optionsMenuBar;
@@ -62,7 +62,7 @@ public class MenuManager extends BaseCirSimDelegate {
     MenuItem elmAddScopeMenuItem;
     MenuItem elmSplitMenuItem;
     MenuItem elmSliderMenuItem;
-    MenuItem elmFlipXMenuItem, elmFlipYMenuItem, elmFlipXYMenuItem;
+    MenuItem elmFlipXMenuItem, elmFlipYMenuItem, elmRotateLeftMenuItem, elmRotateRightMenuItem;
     MenuItem elmSwapMenuItem;
     MenuItem stackAllItem;
     MenuItem unstackAllItem;
@@ -216,7 +216,8 @@ public class MenuManager extends BaseCirSimDelegate {
         m.addItem(menuItemWithShortcut("zoom-out", "Zoom Out", "-", new MyCommand("zoom", "zoomout")));
         m.addItem(flipXItem = iconMenuItem("flip-x", "Flip X", new MyCommand("edit", "flipx")));
         m.addItem(flipYItem = iconMenuItem("flip-y", "Flip Y", new MyCommand("edit", "flipy")));
-        m.addItem(flipXYItem = iconMenuItem("flip-x-y", "Flip XY", new MyCommand("edit", "flipxy")));
+        m.addItem(rotateLeftItem = iconMenuItem("ccw", "Rotate Left", new MyCommand("edit", "rotateleft")));
+        m.addItem(rotateRightItem = iconMenuItem("cw", "Rotate Right", new MyCommand("edit", "rotateright")));
 
         menuBar.addItem(Locale.LS("Edit"), m);
     }
@@ -713,7 +714,10 @@ public class MenuManager extends BaseCirSimDelegate {
         elmMenuBar.addItem(elmSwapMenuItem = new MenuItem(Locale.LS("Swap Terminals"), new MyCommand("elm", "flip")));
         elmMenuBar.addItem(elmFlipXMenuItem = new MenuItem(Locale.LS("Flip X"), new MyCommand("elm", "flipx")));
         elmMenuBar.addItem(elmFlipYMenuItem = new MenuItem(Locale.LS("Flip Y"), new MyCommand("elm", "flipy")));
-        elmMenuBar.addItem(elmFlipXYMenuItem = new MenuItem(Locale.LS("Flip XY"), new MyCommand("elm", "flipxy")));
+        elmMenuBar.addItem(elmRotateLeftMenuItem = new MenuItem(Locale.LS("Rotate Left"),
+                new MyCommand("elm", "rotateleft")));
+        elmMenuBar.addItem(elmRotateRightMenuItem = new MenuItem(Locale.LS("Rotate Right"),
+                new MyCommand("elm", "rotateright")));
         elmMenuBar.addItem(elmSplitMenuItem = menuItemWithShortcut("", "Split Wire", Locale.LS(ctrlMetaKey + "click"),
                 new MyCommand("elm", "split")));
         elmMenuBar.addItem(elmSliderMenuItem = new MenuItem(Locale.LS("Sliders..."), new MyCommand("elm", "sliders")));
@@ -895,19 +899,20 @@ public class MenuManager extends BaseCirSimDelegate {
                 elmSliderMenuItem.setEnabled(CircuitUtils.sliderItemEnabled(mouseElm));
                 boolean canFlipX = mouseElm.canFlipX();
                 boolean canFlipY = mouseElm.canFlipY();
-                boolean canFlipXY = mouseElm.canFlipXY();
+                boolean canRotate = mouseElm.canRotate();
                 for (CircuitElm elm : simulator.elmList)
                     if (elm.isSelected()) {
                         if (!elm.canFlipX())
                             canFlipX = false;
                         if (!elm.canFlipY())
                             canFlipY = false;
-                        if (!elm.canFlipXY())
-                            canFlipXY = false;
+                        if (!elm.canRotate())
+                            canRotate = false;
                     }
                 elmFlipXMenuItem.setEnabled(canFlipX);
                 elmFlipYMenuItem.setEnabled(canFlipY);
-                elmFlipXYMenuItem.setEnabled(canFlipXY);
+                elmRotateLeftMenuItem.setEnabled(canRotate);
+                elmRotateRightMenuItem.setEnabled(canRotate);
 
                 showContextPanel(elmMenuBar, menuClientX, menuClientY);
                 CirSim.console("Element popup menu shown");

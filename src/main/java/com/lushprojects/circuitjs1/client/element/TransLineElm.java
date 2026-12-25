@@ -133,7 +133,7 @@ public class TransLineElm extends CircuitElm {
             p8tmp = new Point();
         interpPoint(geom().getPoint1(), geom().getPoint2(), p3tmp, 0, -width * ds);
         interpPoint(geom().getPoint1(), geom().getPoint2(), p4tmp, 1, -width * ds);
-        int sep = circuitEditor().gridSize / 2;
+        int sep = circuitEditor().gridSize / 2 * (width < 0 ? -1 : 1);
         interpPoint(geom().getPoint1(), geom().getPoint2(), p5tmp, 0, -(width / 2 - sep) * ds);
         interpPoint(geom().getPoint1(), geom().getPoint2(), p6tmp, 1, -(width / 2 - sep) * ds);
         interpPoint(geom().getPoint1(), geom().getPoint2(), p7tmp, 0, -(width / 2 + sep) * ds);
@@ -326,14 +326,17 @@ public class TransLineElm extends CircuitElm {
         return current2;
     }
 
-    public boolean canFlipX() {
-        int _dy = getDy();
-        return _dy == 0;
+    // the second conductor is below or to the right of the first one, on the other side with a negative width
+    public void flipX(int c2, int count) {
+        if (getDx() == 0)
+            width = -width;
+        super.flipX(c2, count);
     }
 
-    public boolean canFlipY() {
-        int _dx = getDx();
-        return _dx == 0;
+    public void flipY(int c2, int count) {
+        if (getDy() == 0)
+            width = -width;
+        super.flipY(c2, count);
     }
 
     @Override

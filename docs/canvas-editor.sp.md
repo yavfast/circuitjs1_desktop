@@ -157,14 +157,17 @@ Purpose: a mouse gesture changes only what was under the press, and is over when
 - Leaving the canvas does not end it: it goes on when the mouse comes back with the button down. `mouseElm` is kept meanwhile.
 - What was done so far stays, as one history step: a new element is placed as last drawn, a push button is let go. A release outside the canvas is no click: it clears no selection and splits no wire.
 
-### 02_06. Mirroring  {#SP_EDI_02_06}
+### 02_06. Mirroring and turning  {#SP_EDI_02_06}
 
-Purpose: Flip X, Flip Y and Flip XY turn elements into their mirror image, so a mirrored circuit works as before.
+Purpose: Flip X (left to right) and Flip Y (top to bottom) turn elements into their mirror image, Rotate Left and Rotate Right turn them by 90°, so a mirrored or turned circuit works as before. The items are in the Edit menu and in the menu of an element; they take the selected elements, all of them when none is selected.
 
 - Every pin lands on the mirror image of its place and keeps its name and its node, whichever way the element was drawn. For a switch the places count: the throws are numbered from the other side, and the position changes with them, so the contacts that were closed stay closed ([SP_ESW_02_01](./elements-switches.sp.md#SP_ESW_02_01)).
 - An element that looks different on its two sides stores the side in a flag, or its drawing would follow the direction of its ends. A flip along the element (Flip X of a horizontal one) needs no change of the flag, the other two do.
-- An element flipped alone stays at its place: Flip X and Flip Y twice give the element as it was. (Flip XY rounds the axis to the grid and may shift it by one cell; a DPDT or cross switch, whose axis is not in its middle, moves by some cells each time.)
-- An element that cannot be mirrored refuses (`canFlipX`, `canFlipY`, `canFlipXY`), and the menu items are disabled while one is among the elements to flip.
+- An element flipped alone stays at its place: Flip X and Flip Y twice give the element as it was, also a circuit with texts, whose ends do not count. Several elements are mirrored about a point of the grid or the middle of a cell, so their pins stay on the grid beside a text or a box that is not.
+- **A turn is two mirrorings** (`flipY` and `flipXY`, the diagonal one), so an element has no code of its own for it. It goes about the point of the grid, or the middle of a cell, nearest to the middle of the posts; an element with less than two posts counts with its ends, a chip never does, a text with its start only: its end follows the drawing. A text stays horizontal, its start turns. Of two equally near points the one of the grid is taken, so the turned elements give the same point again: a turn back, or four turns, bring everything to its place, whatever the size.
+- A middle pin that an odd length puts between two cells is rounded along the element; the flags of that rounding change places in a diagonal mirroring (`AnalogSwitchElm`, `AnalogSwitch2Elm`, `TriStateElm`).
+- An element that cannot be mirrored refuses (`canFlipX`, `canFlipY`, `canFlipXY`; `canRotate` is the last two). While one is among the elements to flip, the action does nothing; the menu items are disabled at the next change of the circuit or the selection.
+- **Decision (2026-12-25): two turns instead of Flip XY**, as in the original program since 2026. A diagonal mirroring is a turn and a flip. The names Flip X and Flip Y stay, with their translations.
 - **Files stay as they look.** A new side flag is one that older files cannot have set; where older versions drew a flag wrong, another flag is used. Old files keep their pins on their wires.
 
 | Element | Side flag | Older files |
@@ -174,6 +177,7 @@ Purpose: Flip X, Flip Y and Flip XY turn elements into their mirror image, so a 
 | DarlingtonElm | 2 | the flip was refused in part or swapped collector and emitter |
 | OpAmpRealElm | 4 (inputs and supplies) | 2 swaps the inputs only |
 | Switch2Elm, MBBSwitchElm | 8 | §02_01 of the switches |
+| TransLineElm | a negative width: the second conductor is above or to the left | the flip across the line was refused |
 | CustomTransformerElm | 1 | [SP_EMG_03_01](./elements-magnetics-transmission.sp.md#SP_EMG_03_01) |
 
 ### 02_07. Wheel and zoom  {#SP_EDI_02_07}
@@ -246,6 +250,7 @@ Decision (2026-12-25): the pins stay, instead of a rebuild at the click, which w
 | click | SELECT mode, <150 ms hold | on element | hover only; no move |
 | click+drag | SELECT mode, ≥150 ms hold | on element | promotes to DRAG_SELECTED |
 | mirroring | every direction, flips one by one and through the menu, old files, linked switches | live scenario `mirrored_parts` | §02_06 |
+| turning | one element of every type, whole circuits, four turns each way, both menus, Undo | live scenario `rotate_parts` | §02_06 |
 | gestures | releases outside, other buttons, rows, columns, scopes | live scenario `mouse_gestures` | §02_05 |
 
 ### 05_02. Invariant Checks  {#SP_EDI_05_02}
@@ -277,4 +282,5 @@ Decision (2026-12-25): the pins stay, instead of a rebuild at the click, which w
 | 2026-12-24 | §02_06 added: mirroring. |
 | 2026-12-24 | §02_07 added: wheel and zoom. |
 | 2026-12-24 | §02_07: centring takes chips and labels into account. |
+| 2026-12-25 | §02_06: turns by 90° in place of Flip XY; a transmission line can be mirrored; an action refuses by itself. |
 | 2026-12-25 | §02_08 added: a change of the grid leaves the pins of placed elements. |
