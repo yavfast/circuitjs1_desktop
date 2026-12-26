@@ -432,6 +432,16 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
         }
     }
 
+    /** @return the labels of the pins without their markup, in the order of the posts */
+    public String[] getPinLabels() {
+        String[] labels = new String[extList.size()];
+        for (int i = 0; i < labels.length; i++) {
+            String name = extList.get(i).name;
+            labels[i] = name == null ? null : ChipElm.pinText(name);
+        }
+        return labels;
+    }
+
     /** Why a circuit cannot become a subcircuit model: the editor's alert and the agent's reason. */
     public static final class BuildProblem {
         /** The text the editor alerts (as before the Agent API), or null when it shows nothing. */
@@ -448,7 +458,8 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
     /**
      * The pin layout of the editor's "Create Subcircuit" ({@code EditCompositeModelDialog}) for a
      * model just built from a circuit: pins ordered by label text (case-insensitive), the
-     * north/south positions shifted past the west/east columns, and the chip size that holds them.
+     * north/south positions shifted past the west/east columns, and the chip size that holds them
+     * and their names ([SP_ELB_02_06] "The size of a new subcircuit").
      *
      * @return null, or the problem (no external pin)
      */
@@ -469,8 +480,15 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
             sideCounts[pin.side] += 1;
         }
 
-        int xOffsetLeft = (sideCounts[ChipElm.SIDE_W] > 0) ? 1 : 0;
-        int xOffsetRight = (sideCounts[ChipElm.SIDE_E] > 0) ? 1 : 0;
+        boolean north = sideCounts[ChipElm.SIDE_N] > 0, south = sideCounts[ChipElm.SIDE_S] > 0;
+        // in one row the name of the subcircuit would stand on the name of a north or south pin
+        int minHeight = north && south || (north || south) && showLabel() && name != null ? 2 : 1;
+        int minWidth = 2;
+        int pinsNS = Math.max(sideCounts[ChipElm.SIDE_N], sideCounts[ChipElm.SIDE_S]);
+        int pinsWE = Math.max(sideCounts[ChipElm.SIDE_W], sideCounts[ChipElm.SIDE_E]);
+        sizeY = Math.max(minHeight, pinsWE);
+        int xOffsetLeft = getColumnsForNames(ChipElm.SIDE_W, sideCounts);
+        int xOffsetRight = getColumnsForNames(ChipElm.SIDE_E, sideCounts);
         for (i = 0; i != postCount; i++) {
             ExtListEntry pin = extList.get(i);
             if (pin.side == ChipElm.SIDE_N || pin.side == ChipElm.SIDE_S) {
@@ -478,13 +496,67 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
             }
         }
 
-        int minHeight = (sideCounts[ChipElm.SIDE_N] > 0 && sideCounts[ChipElm.SIDE_S] > 0) ? 2 : 1;
-        int minWidth = 2;
-        int pinsNS = Math.max(sideCounts[ChipElm.SIDE_N], sideCounts[ChipElm.SIDE_S]);
-        int pinsWE = Math.max(sideCounts[ChipElm.SIDE_W], sideCounts[ChipElm.SIDE_E]);
         sizeX = Math.max(minWidth, pinsNS + xOffsetLeft + xOffsetRight);
-        sizeY = Math.max(minHeight, pinsWE);
+        sizeX = Math.max(sizeX, getWidthForNames(sideCounts));
         return null;
+    }
+
+    /** @return true when the name of a north or south pin stands in this row */
+    private boolean isRowOfVerticalPins(int row, int[] sideCounts) {
+        return sideCounts[ChipElm.SIDE_N] > 0 && row == 0 || sideCounts[ChipElm.SIDE_S] > 0 && row == sizeY - 1;
+    }
+
+    /**
+     * The columns of the west or east side that the north and south pins leave free: in their rows the
+     * names of that side get at least 70 % of the full size.
+     */
+    private int getColumnsForNames(int side, int[] sideCounts) {
+        int columns = sideCounts[side] > 0 ? 1 : 0;
+        for (ExtListEntry pin : extList) {
+            if (pin.side != side || !isRowOfVerticalPins(pin.pos, sideCounts))
+                continue;
+            double text = estimateWidth(ChipElm.pinText(pin.name), ChipElm.NAME_FONT_SIZE) * .7;
+            columns = Math.max(columns, (int) Math.min(MAX_WIDTH_FOR_NAMES / 2, Math.ceil((text + 8) / 32)));
+        }
+        return columns;
+    }
+
+    /** A box is not made wider than this for the sake of long names. */
+    private static final int MAX_WIDTH_FOR_NAMES = 10;
+
+    /**
+     * The width in which the names of the west and east pins have their full size and leave the name of
+     * the subcircuit free ({@link ChipElm#layoutTexts}); the rows of the north and south pins do not count.
+     */
+    private int getWidthForNames(int[] sideCounts) {
+        double title = showLabel() && name != null ? estimateWidth(name, ChipElm.NAME_FONT_SIZE) : 0;
+        int width = 1;
+        for (ExtListEntry pin : extList) {
+            boolean atSide = pin.side == ChipElm.SIDE_W || pin.side == ChipElm.SIDE_E;
+            if (!atSide || isRowOfVerticalPins(pin.pos, sideCounts))
+                continue;
+            double text = estimateWidth(ChipElm.pinText(pin.name), ChipElm.NAME_FONT_SIZE);
+            while (width < MAX_WIDTH_FOR_NAMES && ChipElm.getNameSpace(width, pin.pos * 2 + 1 == sizeY ? title : 0) < text)
+                width++;
+        }
+        return width;
+    }
+
+    /**
+     * Width of a text in a sans-serif font, in pixels. It is not measured: a definition of one circuit
+     * is the same on every computer.
+     */
+    private static double estimateWidth(String text, int fontSize) {
+        double width = 0;
+        for (char c : text.toCharArray()) {
+            if ("fijlrtI.,:;|'!()/ -".indexOf(c) >= 0)
+                width += .33;
+            else if ("mwMW".indexOf(c) >= 0)
+                width += .89;
+            else
+                width += Character.toUpperCase(c) == c && Character.toLowerCase(c) != c ? .72 : .56;
+        }
+        return width * fontSize;
     }
 
     /**

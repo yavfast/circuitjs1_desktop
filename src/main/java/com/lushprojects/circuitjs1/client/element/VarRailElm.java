@@ -222,4 +222,9 @@ public class VarRailElm extends RailElm implements HasBuiltInSlider, MouseWheelH
     double getSpiceFrequency() {
         return 0; // the frequency holds the voltage of the slider
     }
+
+    @Override
+    public double getHighestFrequency() {
+        return 0; // the frequency holds the voltage of the slider
+    }
 }

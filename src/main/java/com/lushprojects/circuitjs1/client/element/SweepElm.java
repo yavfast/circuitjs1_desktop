@@ -74,6 +74,11 @@ public class SweepElm extends CircuitElm {
         return started ? dumpValues(line, frequency, freqTime, dir) : line;
     }
 
+    @Override
+    public double getHighestFrequency() {
+        return Math.max(minF, maxF);
+    }
+
     public void setPoints() {
         super.setPoints();
         Point p1 = geom().getPoint1();

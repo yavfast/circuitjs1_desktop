@@ -61,13 +61,15 @@ const QUANTITY = { type: 'string', enum: ['voltage', 'current', 'power'] };
 /** [SP_AGA_01_09] ProbeSpec: exactly one of net, post, element. */
 const PROBE_SPEC = {
   type: 'object',
-  description: 'One of net, post or element. Example: {"net": "out"} or {"element": "R1", "quantity": "current"}.',
+  description: 'One of net, post or element. Example: {"net": "out"}, {"element": "R1", "quantity": "current"} or {"element": "X1", "part": [0], "pin": "pin2"}.',
   properties: {
     name: { type: 'string', description: 'Result key; default the target string (<element>.<quantity> when the call reads several quantities of the element).' },
     net: { type: 'string', description: 'Net name: gnd, a label text, label:<text> or $<k>.' },
-    post: { type: 'string', description: 'PostRef <ElementId>.<PinName>, e.g. R1.pin2.' },
+    post: { type: 'string', description: 'PostRef <ElementId>.<PinName>, e.g. R1.pin2, or X1.out: a pin of a subcircuit has the name of its label.' },
     element: Object.assign({}, ELEMENT_ID, { description: 'Element whose quantity is read.' }),
     quantity: Object.assign({}, QUANTITY, { description: 'With element: voltage (default), current or power.' }),
+    part: { type: 'array', items: { type: 'integer', minimum: 0 }, description: 'With element: a part inside the subcircuit, its numbers from there inward (circuit_get with ids and detail full lists the parts).' },
+    pin: { type: ['string', 'integer'], description: 'With part, instead of quantity: the voltage of this pin of the part.' },
   },
 };
 
@@ -256,12 +258,19 @@ const ISSUE = {
 
 const ISSUES = { type: 'array', items: ISSUE };
 
+/** [SP_AGA_01_06] A cleared issue: which one it was, without its texts. */
+const CLEARED = {
+  type: 'array',
+  description: 'The issues that are gone: {code, severity, elements?, posts?, key}.',
+  items: { type: 'object', properties: ISSUE.properties, required: ['code', 'severity', 'key'] },
+};
+
 const CONNECTIVITY_DELTA = {
   type: 'object',
   description: 'Connectivity issues added and cleared by the call, with the totals after it.',
   properties: {
     added: ISSUES,
-    cleared: ISSUES,
+    cleared: CLEARED,
     errorCount: { type: 'integer' },
     warningCount: { type: 'integer' },
     truncatedAdded: { type: 'integer' },
@@ -285,6 +294,7 @@ const ELEMENT_RECORD = {
     properties: { type: 'object' },
     flags: { type: 'integer' },
     description: { type: 'string' },
+    parts: { type: 'array', items: { type: 'object' }, description: 'circuit_get with ids and detail full, for a subcircuit: [{part, type, pins, properties}].' },
   },
 };
 

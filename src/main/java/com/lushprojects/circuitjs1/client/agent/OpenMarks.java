@@ -12,7 +12,7 @@ import java.util.Map;
  * entries capture it without importing the agent package); this class holds the PostRef rules.
  * <ul>
  * <li>A PostRef is {@code <ElementId>.<PinName>} or {@code <ElementId>.#<index>} (0-based post
- *     index); marks are always stored in the PinName form.</li>
+ *     index); {@code pin<k>} (1-based) stands for post k when no pin has that name; marks are always stored in the PinName form.</li>
  * <li>Deleting an element removes its marks; replacing the content clears the set.</li>
  * </ul>
  */
@@ -47,6 +47,10 @@ final class OpenMarks {
             if (p.equals(pin)) {
                 return p;
             }
+        }
+        if (pin.matches("pin[1-9][0-9]{0,3}")) {
+            int number = Integer.parseInt(pin.substring(3));
+            return number <= pins.length ? pins[number - 1] : null;
         }
         return null;
     }

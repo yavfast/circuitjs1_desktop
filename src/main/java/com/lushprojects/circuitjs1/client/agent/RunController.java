@@ -132,7 +132,7 @@ final class RunController implements SimulationRun.Client {
     private final boolean reset;
     private final List<ProbeRecorder> recorders;
     private final double[] sampleAt;
-    /** A run of a sweep: its probes are given without their series. */
+    /** The probes are given without their series: a run of a sweep, or {@code maxPoints: 0}. */
     private final boolean summaryOnly;
     /** Simulator nodes of the document's nets (the settle condition reads every net voltage). */
     private final int[] netNodes;
@@ -161,7 +161,7 @@ final class RunController implements SimulationRun.Client {
         this.recordFrom = q.recordFrom;
         this.reset = q.reset;
         this.sampleAt = q.sampleAt;
-        this.summaryOnly = q.sweep != null;
+        this.summaryOnly = q.sweep != null || q.maxPoints == 0;
         this.recorders = recorders;
         this.netNodes = netNodes;
         boolean wires = false;
@@ -241,7 +241,11 @@ final class RunController implements SimulationRun.Client {
                 q.recordFrom = rf;
             }
         }
-        q.maxPoints = a.optInt("maxPoints", MIN_MAX_POINTS, MAX_TOTAL_POINTS, DEFAULT_MAX_POINTS);
+        q.maxPoints = a.optInt("maxPoints", 0, MAX_TOTAL_POINTS, DEFAULT_MAX_POINTS);
+        if (q.maxPoints > 0 && q.maxPoints < MIN_MAX_POINTS) {
+            a.invalid("maxPoints", "is out of range", "Use a value from " + MIN_MAX_POINTS + " to " + MAX_TOTAL_POINTS
+                    + ", or 0 for the stats without a series.");
+        }
         q.reset = a.optBool("reset", false);
         if (a.has("sweep")) {
             q.sweep = a.raw("sweep").isObject();
@@ -581,6 +585,9 @@ final class RunController implements SimulationRun.Client {
             default:
                 break;
         }
+        if (run.getSteps() > 0) {
+            addUndersampled(result);
+        }
         for (ProbeRecorder r : recorders) {
             if (r.nonFiniteCount() > 0) {
                 result.addIssue(Issue.of(IssueCode.SOLVER_WARNING, "Probe '" + EchoText.clip(r.target.name) + "' read " + r.nonFiniteCount()
@@ -588,6 +595,33 @@ final class RunController implements SimulationRun.Client {
             }
         }
         return result;
+    }
+
+    /** Fewer steps than these in a period do not draw a wave: the editor's limit for a frequency. */
+    private static final int MIN_STEPS_PER_PERIOD = 8;
+
+    /** [SP_AGA_02_10] {@code undersampled}: the sources whose period has too few time steps. */
+    private void addUndersampled(OperationResult result) {
+        double step = doc.simulator.maxTimeStep;
+        double highest = 0;
+        List<String> ids = new ArrayList<>();
+        for (CircuitElm elm : doc.simulator.elmList) {
+            double frequency = elm.getHighestFrequency();
+            if (frequency * step * MIN_STEPS_PER_PERIOD > 1 + 1e-9) {
+                ids.add(elm.getElementId());
+                highest = Math.max(highest, frequency);
+            }
+        }
+        if (ids.isEmpty()) {
+            return;
+        }
+        int shown = Math.min(ids.size(), 6);
+        result.addIssue(Issue.of(IssueCode.UNDERSAMPLED, "The time step of " + CircuitElm.getTimeText(step)
+                + " is too long for the frequency of " + String.join(", ", ids.subList(0, shown)) + (shown < ids.size() ? ", ..." : "")
+                + ": " + ProbeRecorder.round(1 / (highest * step), 2) + " steps in a period of "
+                + CircuitElm.getTimeText(1 / highest) + ".",
+                "Set maxTimeStep to " + ProbeRecorder.round(1 / (highest * 50), 1) + " s or less (simControl configure) and run again.")
+                .elements(ids.toArray(new String[0])));
     }
 
     // ---------------------------------------------------------------- settle detection

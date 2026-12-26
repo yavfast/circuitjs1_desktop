@@ -150,6 +150,7 @@ const MAPPING = [
   ['circuit_history', { action: 'redo' }, 'redo', {}],
   ['circuit_history', { action: 'restore', checkpointId: 'cp1' }, 'restoreCheckpoint', { checkpointId: 'cp1' }],
   ['circuit_file', { action: 'open', path: '/a.txt', into: 'new', activate: true }, 'openFile', { path: '/a.txt', into: 'new', activate: true }],
+  ['circuit_file', { action: 'open', example: 'lrc.txt', into: 'd2' }, 'openExample', { example: 'lrc.txt', into: 'd2' }],
   ['circuit_file', { action: 'save', path: '/a.json', format: 'json', doc: 'd1' }, 'saveFile', { doc: 'd1', path: '/a.json', format: 'json' }],
   ['circuit_file', { action: 'export', format: 'text' }, 'exportCircuit', { format: 'text' }],
   ['circuit_file', { action: 'export', format: 'spice' }, 'exportCircuit', { format: 'spice' }],
@@ -188,6 +189,8 @@ test('schema violations are -32602 naming the field', async () => {
   await rejects(tools.call('circuit_history', { action: 'list', steps: 1 }), -32602, /steps does not apply to action "list" \(used by: undo, redo\)/);
   await rejects(tools.call('circuit_history', { action: 'restore' }), -32602, /checkpointId is required/);
   await rejects(tools.call('circuit_file', { action: 'open' }), -32602, /path is required/);
+  await rejects(tools.call('circuit_file', { action: 'open', path: '/a.txt', example: 'lrc.txt' }), -32602, /together with example/);
+  await rejects(tools.call('circuit_file', { action: 'save', example: 'lrc.txt' }), -32602, /example does not apply/);
   await rejects(tools.call('circuit_sim', { action: 'configure' }), -32602, /settings is required/);
   // [SP_SLV_02_13] mode belongs to action solver and is required there
   await rejects(tools.call('circuit_sim', { action: 'solver' }), -32602, /mode is required/);
@@ -501,7 +504,7 @@ test('a sweep and sample times go to the contract unchanged', async () => {
 
 test('agent-format text names the current SP_AGA rules', () => {
   for (const s of ['grid cells', '0.5', '1/16', 'stop_trigger', 'First sample', 'Determinism', '40 megapixels', '16384',
-    'file_not_allowed', '10 MB', 'result_too_large', 'markOpen', 'value_adjusted', 'post_on_wire_body', 'ground_path_no_resistance', 'current_source_no_path', 'symbol_overlap', 'toolsVersion 1.5', 'no_route', 'rewire', 'not_solved', 'sampleAt', 'sweep_done', 'dcOnReset', 'text_overlap', 'text_not_covered', 'includeBoxes',
+    'file_not_allowed', '10 MB', 'result_too_large', 'markOpen', 'value_adjusted', 'post_on_wire_body', 'ground_path_no_resistance', 'current_source_no_path', 'symbol_overlap', 'toolsVersion 1.6', 'no_route', 'rewire', 'not_solved', 'sampleAt', 'sweep_done', 'dcOnReset', 'no_dc_path', 'undersampled', 'text_overlap', 'text_not_covered', 'includeBoxes',
     'defineModel', 'name_taken', 'unknown_model', 'modelText', 'Create-only', 'forward_voltage', '"inf"', '"models": "diode"']) {
     assert.ok(AGENT_FORMAT.includes(s), s);
   }
@@ -547,7 +550,7 @@ test('the bundle contains the tool table and the agent-format text', { skip: !fs
   const text = fs.readFileSync(path.join(ROOT, 'war/scripts/mcp-server.js'), 'utf8');
   assert.ok(text.includes('circuit_connectivity'));
   assert.ok(text.includes('circuit_layout'));
-  assert.ok(text.includes('CircuitJS1 agent format (toolsVersion 1.5)'));
+  assert.ok(text.includes('CircuitJS1 agent format (toolsVersion 1.6)'));
   assert.ok(!/require\(\s*["'](node:)?crypto["']\s*\)/.test(text));
 });
 

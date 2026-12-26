@@ -276,4 +276,10 @@ public class LEDArrayElm extends ChipElm {
         allocNodes();
         setupPins();
     }
+
+    /** The diodes between the rows and the columns. */
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return true;
+    }
 }

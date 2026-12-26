@@ -300,6 +300,11 @@ public class OpAmpElm extends CircuitElm {
     }
 
     @Override
+    public boolean needsBias(int post) {
+        return post < 2;
+    }
+
+    @Override
     public boolean isIdealOutput(int n) {
         return n == 2;
     }

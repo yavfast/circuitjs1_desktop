@@ -34,6 +34,7 @@ const TOOL_OF = {
   getHistory: 'circuit_history',
   restoreCheckpoint: 'circuit_history (restore)',
   openFile: 'circuit_file (open)',
+  openExample: 'circuit_file (open)',
   saveFile: 'circuit_file (save)',
   exportCircuit: 'circuit_file (export)',
   simControl: 'circuit_sim',

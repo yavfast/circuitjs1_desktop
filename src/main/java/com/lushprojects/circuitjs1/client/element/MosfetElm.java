@@ -787,6 +787,11 @@ public class MosfetElm extends CircuitElm {
         return !(n1 == 0 || n2 == 0) || hasGateCapacitance();
     }
 
+    @Override
+    public boolean needsBias(int post) {
+        return post == 0;
+    }
+
     /** These rows have numbers of their own: the options before them come and go. */
     private static final int LAMBDA_ROW = 6, SOURCE_CAPACITANCE_ROW = 7, DRAIN_CAPACITANCE_ROW = 8;
 

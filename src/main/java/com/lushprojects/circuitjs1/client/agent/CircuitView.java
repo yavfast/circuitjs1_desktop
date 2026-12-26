@@ -15,6 +15,8 @@ import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.ScopeManager;
 import com.lushprojects.circuitjs1.client.ScopePlot;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CompositeElm;
+import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import com.lushprojects.circuitjs1.client.io.CircuitFormat;
 import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
 import com.lushprojects.circuitjs1.client.io.ModelDependencies;
@@ -94,7 +96,11 @@ final class CircuitView {
             Connectivity.Nets nets = doc.ensureNodesAnalysed() ? Connectivity.nets(doc) : null;
             JSONArray list = new JSONArray();
             for (int i = 0; i < page.size(); i++) {
-                list.set(i, record(page.get(i), doc, cat, full, nets));
+                JSONObject record = record(page.get(i), doc, cat, full, nets);
+                if (full && ids != null && page.get(i) instanceof CompositeElm) {
+                    putParts(record, (CompositeElm) page.get(i));
+                }
+                list.set(i, record);
             }
             JSONObject data = new JSONObject();
             data.put("elements", list);
@@ -212,6 +218,62 @@ final class CircuitView {
             r.put("description", new JSONString(desc));
         }
         return r;
+    }
+
+    /** [SP_AGA_02_05] At most this many parts of a subcircuit are listed. */
+    private static final int MAX_PARTS = 100;
+
+    /**
+     * [SP_AGA_02_05] {@code parts}: what is inside a subcircuit, each with the numbers a probe or a
+     * scope names it by, the parts of an inner subcircuit after it; {@code partsTruncated} counts the rest.
+     */
+    private static void putParts(JSONObject record, CompositeElm elm) {
+        JSONArray parts = new JSONArray();
+        int count = addParts(parts, elm, new ArrayList<>(), 0);
+        record.put("parts", parts);
+        if (count > parts.size()) {
+            record.put("partsTruncated", new JSONNumber(count - parts.size()));
+        }
+    }
+
+    private static int addParts(JSONArray out, CompositeElm around, List<Integer> path, int count) {
+        List<CircuitElm> inside = around.getParts();
+        for (int i = 0; i < inside.size(); i++) {
+            CircuitElm part = inside.get(i);
+            path.add(i);
+            if (out.size() < MAX_PARTS) {
+                out.set(out.size(), partRecord(part, path));
+            }
+            count++;
+            if (part instanceof CustomCompositeElm) {
+                count = addParts(out, (CompositeElm) part, path, count);
+            }
+            path.remove(path.size() - 1);
+        }
+        return count;
+    }
+
+    private static JSONObject partRecord(CircuitElm part, List<Integer> path) {
+        JSONObject o = new JSONObject();
+        JSONArray numbers = new JSONArray();
+        for (int number : path) {
+            numbers.set(numbers.size(), new JSONNumber(number));
+        }
+        o.put("part", numbers);
+        o.put("type", new JSONString(part.getJsonTypeName()));
+        JSONArray pins = new JSONArray();
+        for (String pin : PinNames.of(part)) {
+            pins.set(pins.size(), new JSONString(pin));
+        }
+        o.put("pins", pins);
+        JSONObject props = new JSONObject();
+        for (Map.Entry<String, Object> e : PropertyValues.current(part).entrySet()) {
+            if (Catalogue.describeValue(e.getKey(), e.getValue()) != null) {
+                props.put(e.getKey(), Catalogue.jsonValue(e.getValue()));
+            }
+        }
+        o.put("properties", props);
+        return o;
     }
 
     /** {@code {element, part?, quantity? | pin?}} of every docked scope view, in slot order. */

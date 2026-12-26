@@ -439,4 +439,9 @@ public class CapacitorElm extends CircuitElm {
         sheet.line(sheet.name("C"), sheet.net(0), end, SpiceSheet.value(capacitance), "IC=" + SpiceSheet.value(initialVoltage));
         return true;
     }
+
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return false;
+    }
 }

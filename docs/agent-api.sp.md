@@ -50,7 +50,7 @@ Conversions: input `px = cell × 16` (exact). Output `cell = px / 16`, exact —
 | ElementId | string | `^[A-Za-z][A-Za-z0-9_]{0,31}$`; unique within a document | Stable element identity ([§04_03](#SP_AGA_04_03)) |
 | DocumentHandle | string | `^d[1-9][0-9]*$`; unique per app session, never reused | Identity of one open document; assigned when the document is created |
 | PinName | string | unique within one element ([§03_02](#SP_AGA_03_02)) | Agent-facing pin name |
-| PostRef | string | `<ElementId>.<PinName>` or `<ElementId>.#<index>` (0-based post index) | One post of one element; outputs always use the PinName form |
+| PostRef | string | `<ElementId>.<PinName>` or `<ElementId>.#<index>` (0-based post index); `pin<k>` (1-based) stands for post k when no pin has that name | One post of one element; outputs always use the PinName form |
 | CheckpointId | string | `^cp[1-9][0-9]*$`; unique within a document, never reused | Identity of one sealed agent transaction |
 | NetName | string | `gnd`, a label text, `label:<text>`, or `$<k>` (`k` = 1-based rank of the unlabelled net by its smallest member PostRef) | Name of a net ([§01_06](#SP_AGA_01_06)) |
 
@@ -137,6 +137,7 @@ ConnectivityReport:
 | truncated | bool | true when nets or issues were cut by [§03_07](#SP_AGA_03_07) |
 
 ConnectivityDelta (in mutation results): `{added: Issue[], cleared: Issue[], errorCount: int, warningCount: int}`.
+- An entry of `cleared` tells which issue is gone, without its texts and place: `{code, severity, elements?, posts?, key}`.
 - `added` and `cleared` compare the issue sets before and after the operation by issue key ([§01_07](#SP_AGA_01_07)).
 - `errorCount` and `warningCount` are the totals after the operation.
 - `added` and `cleared` list at most 50 issues each; `truncatedAdded`/`truncatedCleared` (int) give the number left out, and the full set is read with `getConnectivity`.
@@ -181,6 +182,8 @@ ProbeSpec, used by `run` and by instant readings (`read`):
 | post | PostRef | one of net/post/element | — | existing post | Post voltage relative to ground |
 | element | ElementId | one of net/post/element | — | existing element | Element quantity |
 | quantity | `"voltage"` \| `"current"` \| `"power"` | with `element` | `"voltage"` | — | Element quantity as the element defines it |
+| part | int[] | no, with `element` | — | an existing part | A part inside a subcircuit: its numbers from the element inward, each from 0 ([SP_SCP_02_12](./scopes.sp.md#SP_SCP_02_12)); `getCircuit` lists them ([§02_05](#SP_AGA_02_05)). The default name is `X1[2]`, for a deeper part `X1[2.0]` |
+| pin | PinName or int | no, with `part`, not with `quantity` | — | a pin of the part, or its number from 0 | The voltage of this pin of the part relative to ground; default name `X1[2].base` |
 
 Element quantities follow the element's own definitions:
 - `voltage` is the voltage difference the element reports, as its type defines it: for most two-post elements post 0 minus post 1; for voltage and current sources post 1 minus post 0 (`plus` minus `minus`, `out` minus `in`).
@@ -194,7 +197,7 @@ ProbeResult:
 | name | string | Probe name |
 | unit | `"V"` \| `"A"` \| `"W"` | Quantity unit |
 | stats | ProbeStats | Over the recorded window |
-| series | {t: number[], v: number[]} | Decimated series ([§03_07](#SP_AGA_03_07)); `t` in seconds of simulated time; at most `maxPoints` points |
+| series | {t: number[], v: number[]}? | Absent with `maxPoints: 0`. Decimated series ([§03_07](#SP_AGA_03_07)); `t` in seconds of simulated time; at most `maxPoints` points |
 
 ProbeStats: `{samples: int, tStart, tEnd, min, max, mean, rms, peakToPeak, final: number, frequency: number?, dutyCycle: number?, riseTime: number?}`. `mean` and `rms` are time-weighted over sample intervals (the time step is adaptive).
 - `frequency` — mean rate of rising crossings of `mean`, with hysteresis of 5 % of `peakToPeak`. Absent when there are fewer than 2 crossings.
@@ -325,7 +328,7 @@ Logic models:
 - **Pin markup.** Pin names use the chip pin markup of the editor: a leading `/` (overbar) or `#` (bubble), `CLK:` (clock mark) and `INV:` (bubble) anywhere, and a name equal to `clk` in any case (drawn as a clock mark without text). The element's PinNames are the names after markup removal, made unique by [§03_02](#SP_AGA_03_02) (`Q` and `/Q` give `Q`, `Q_2`). A name that is empty after markup removal (`CLK`, `/`, `INV:`) is `invalid_value` naming `inputs[<i>]`/`outputs[<i>]`; a clock input is written with text, such as `CLK:C`.
 
 Subcircuit source:
-- **Build.** The source document's whole circuit becomes the model the way the editor's "Create Subcircuit" builds it: external pins are its non-internal labelled nodes (the pin side follows the label direction); wires, labels, ground, graphics and scopes are not part of the model; ground becomes the model's ground node. Pins are ordered by label text (case-insensitive), as the editor orders them, and sized as its pin-layout dialog computes them; the element's pins are `pin1`..`pinN` in that order. The model's stored circuit (`modelCircuit`, what the editor's "Load Model Circuit" opens) is the source document's own circuit dump.
+- **Build.** The source document's whole circuit becomes the model the way the editor's "Create Subcircuit" builds it: external pins are its non-internal labelled nodes (the pin side follows the label direction); wires, labels, ground, graphics and scopes are not part of the model; ground becomes the model's ground node. Pins are ordered by label text (case-insensitive), as the editor orders them, and sized as its pin-layout dialog computes them; the element's pins have the names of the labels ([§03_02](#SP_AGA_03_02)), in that order. The model's stored circuit (`modelCircuit`, what the editor's "Load Model Circuit" opens) is the source document's own circuit dump.
 - **Read-only source.** The build reads the source and never changes it: its selection is ignored (always the whole circuit); it is analysed for the build by a node allocation only — the subcircuit allocation (no ground at a voltage source), without the element validation of an analysis (which would reset an inductor that has no current path or mark a current source broken), without the time-step reset and without the analysis hook — and its normal node allocation is restored afterwards the same way, which gives every element its previous node and voltage-source numbers, so a stamped source keeps its stamp. Its simulated time, time step, stop state, solver events, node voltages and element states are unchanged, and when it is the active document its simulation state is unchanged (R1 of [§03_08](#SP_AGA_03_08)). The editor's "Create Subcircuit" keeps its own analysis (with element validation).
 - **Errors.** An unknown handle is `unknown_document`; a busy source document ([§03_08](#SP_AGA_03_08)) is `busy`. Each of the following is `invalid_value` naming `source` with the reason as text, never an alert or dialog: the source is the target document of the call ("a subcircuit cannot be built from the document it is defined in"); no external pin ("device has no external inputs/outputs"); a label on ground ("node <label> can't be connected to ground"); a labelled node no element uses ("node <label> is not used"); unconnected internal nodes ("some nodes are unconnected": a group of internal nodes — not labelled, used by an element of the model — that has no path to the ground node, found as the simulator finds unconnected nodes; when no element of the source has a ground connection, the first such group is tolerated, as by the editor, so one floating part in a source without ground is accepted and a second one is not; the agent build decides exactly as the editor's "Create Subcircuit" on the same circuit); node allocation of the source fails ("the node allocation of the source circuit failed (its wire analysis reports an error: <stop message>)"; reachable only with non-convergence recovery off, where a wire loop stops the analysis); a Subcircuit in the source whose model is, directly or through other subcircuit models, the model being defined ("a Subcircuit inside uses the model being defined, <name> (recursion)"; with create-only names this needs the name to exist already, which is `name_taken` first; the check is kept as a guard). The built model's inner references are checked as for a ModelText (Inner references, below). Labels with different texts on one node each become a pin, as in the editor ([SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)).
 
@@ -359,8 +362,8 @@ Contract classes:
 |----------|------|------|------|
 | listTypes, describeType, listDocuments, getCircuit, getConnectivity, checkLayout, read, render, getDiagnostics, getHistory, exportCircuit | no | no | yes |
 | createDocument, activateDocument | no | no | yes |
-| importCircuit, applyEdits, openFile into a handle | yes | yes | no (`busy`) |
-| openFile into `new` | no (creates a document) | no (user-load semantics) | yes (another document) |
+| importCircuit, applyEdits, openFile and openExample into a handle | yes | yes | no (`busy`) |
+| openFile, openExample into `new` | no (creates a document) | no (user-load semantics) | yes (another document) |
 | simControl `configure` | yes | yes (time-step settings are part of the circuit text) | no |
 | simControl `run`/`stop`/`reset`/`solver`, run | no | no | no |
 | checkpoint, undo, redo, restoreCheckpoint | no (they seal or restore) | no | no |
@@ -472,7 +475,7 @@ Processing logic:
 
 Purpose: apply an ordered batch of incremental edits atomically ([SP_AGA_DEC_01](#SP_AGA_DEC_01)).
 
-Input: `doc?`, `edits: Edit[]` (1 ≤ length ≤ 200).
+Input: `doc?`, `edits: Edit[]` (1 ≤ length ≤ 200), `detail: "concise" | "full" | "none" = "concise"`: the form of `elements` in the answer ([§02_05](#SP_AGA_02_05)); `none` leaves out `elements` and `truncated`.
 
 Edit (discriminated by `op`):
 | op | Fields | Effect |
@@ -532,6 +535,7 @@ Input: `doc?`, `detail: "concise" | "full" = "concise"`, `ids: ElementId[]?` (su
 Output: `data: {elements: ElementRecord[], total: int, nextOffset: int?, simulation: map, scopes: {element, quantity?, part?, pin?}[], models: (ModelSpec | ModelText)[]?, modelsTruncated: int?}`.
 - **`models`.** Present only on the page with `offset = 0` (and empty there when the document uses no non-built-in model). It holds the document's models ([§03_11](#SP_AGA_03_11) Dependencies: the transitive closure of the non-built-in models its elements reference, including those the element dumps of its subcircuit models reference), dependencies first, otherwise in the record order of `getCircuit` (first referencing element by ID), each once.
 - **Form.** A diode, transistor or logic model is a ModelSpec when its ModelSpec passes the validation of [§01_13](#SP_AGA_01_13) and applying it reproduces the entry's model line exactly; otherwise, and always for a subcircuit model (whose ModelSpec `source` is input-only), it is a ModelText. Values are lossless (RULE_STYLE_010).
+- **Inside a subcircuit.** A record that `ids` names, at `detail: "full"`, has `parts` for a composite element: `[{part: int[], type, pins: PinName[], properties}]`, in the order of the definition, the parts of an inner `Subcircuit` after it; at most 100, `partsTruncated` counts the rest. `part` is what a ProbeSpec and a scope take. An ElementSpec ignores both, as it ignores `posts`.
 - **Structured properties.** Element properties whose value is a list or an object (the `Scope` element's `scope`, [§03_12](#SP_AGA_03_12)) are not agent properties: records omit them.
 - **Cap.** At most 200 entries, the AgentCircuit `models` cap; `modelsTruncated` (present when > 0) is the number left out, all of which `exportCircuit` JSON carries ([§03_12](#SP_AGA_03_12)).
 - **Round trip.** The returned form re-imports into a fresh session unchanged, and into the same session with every model entry identical (no catalogue change). Exception: a logic model whose stored rules do not parse (the editor keeps such rules after its alert) is returned as ModelText and re-imports only where an identical entry exists; elsewhere it is `invalid_value` ([§01_13](#SP_AGA_01_13) Line).
@@ -617,7 +621,7 @@ Input:
 | budgetMs | int | no (10000) | 100..120000 |
 | probes | ProbeSpec[] | no | ≤ 16 |
 | recordFrom | number | no (run start) | Absolute simulated time (s) from which probes record |
-| maxPoints | int | no (200) | 10..2000 per probe; Σ over probes ≤ 2000 |
+| maxPoints | int | no (200) | 10..2000 per probe; Σ over probes ≤ 2000; 0: no `series` in the answer |
 | reset | bool | no (false) | Reset before running |
 | sampleAt | (number \| string)[] | no | 1..100 increasing absolute simulated times ≥ 0; needs `probes` |
 | sweep | {element: ElementId, property: string, values: (number \| string \| bool)[]} | no | 1..20 values, each valid for `set` of that key ([§03_03](#SP_AGA_03_03)); not with `reset: false` or `maxPoints`; times of `sampleAt` × probes × values ≤ 2000 |
@@ -640,6 +644,8 @@ Result rules:
 - **Stop trigger.** A stop-trigger element that fires during a run ends it after that timestep with `reason = stop_trigger` and a `warning` issue `stop_trigger` naming the element; as in free-running, the document's running flag is cleared ([SP_AGA_DEC_05](#SP_AGA_DEC_05)). When it fires: [SP_EIO_02_04](./elements-io-probes-meters.sp.md#SP_EIO_02_04), at a crossing, not at a level that holds from the start.
 - **First sample.** Probes record only solved states: when the run starts on a circuit that is not yet solved (no timestep finished since the last analysis — after an import, an edit, a reset or an option change), the first sample is taken after the first timestep, never from unsolved node voltages; `stats.tStart` is then one step after `data.tStart`, and `samples = steps`, else `steps + 1`.
 - **Determinism.** With `reset: true`, the same circuit and arguments give the same result, except for circuits with noise sources, which draw from the session's unseeded generator ([SP_SIM_02_05](./simulator-engine.sp.md#SP_SIM_02_05)). Switches keep the position they have and an SRAM its contents, also those an earlier run wrote (set `contents` for the same start); relays start from the one the circuit was opened with.
+- `undersampled` (`warning`): a source of the circuit has fewer than 8 maximum time steps in a period of its highest frequency (the carrier with its deviation, the end of a sweep, the highest carrier of an antenna; the voltage of a script, of an audio or a data file has none), the limit the editor sets for a frequency. One issue names the sources and a step that gives 50 steps in a period. Parts inside a subcircuit are not looked at.
+- **Sources and the step.** A source takes its value for the time at the start of a step and the sample carries the time at its end, so a wave of a source is labelled one step late; so do the scopes.
 - An exception inside a slice ends the run with `reason = solver_stop` and stops the document as a free-running exception does (the stop issue plus an `internal_error` issue); the document needs a reset before it runs again.
 - A non-finite probe sample (NaN or infinity from the solver) is not recorded; the run adds one `solver_warning` issue naming the probe.
 - `steps` counts every timestep that advanced simulated time, forced non-converged steps included; probes sample each of them.
@@ -736,15 +742,17 @@ Rules:
 
 Errors: `nothing_to_undo`, `nothing_to_redo` (fewer entries than `steps`; nothing is undone); `unknown_checkpoint` (not in the undo stack); `busy`.
 
-### 02_14. Files: openFile / saveFile / exportCircuit  {#SP_AGA_02_14}
+### 02_14. Files: openFile / openExample / saveFile / exportCircuit  {#SP_AGA_02_14}
 
 | Contract | Input | Output (`data`) |
 |----------|-------|-----------------|
 | openFile | `path: string`, `into: "new" | DocumentHandle = "new"`, `activate: bool = false` | `{doc, elements: int}` |
+| openExample | `example: string`, `into: "new" | DocumentHandle = "new"`, `activate: bool = false` | `{doc, elements: int}` |
 | saveFile | `doc?`, `path: string?` (absent = document's current path), `format: "text" | "json"?` (default from extension: `.json` → json, else text) | `{path, bytes: int}` |
 | exportCircuit | `doc?`, `format: "text" | "json" | "spice" = "json"` | `{content: string}` (JSON element keys = element IDs); for `spice` also `leftOut?: string[]`, `simplified?: string[]` ([SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09)), absent when empty |
 
 Rules:
+- **Examples.** `openExample` opens an example circuit of the program by its path in the list of the menu Circuits (`setuplist.txt`); any other path is `file_not_found`, so no other file of the program is readable. It needs no desktop runtime and answers asynchronously. It loads as `openFile` does; the document gets the title of the example, no file path, and is not modified.
 - **File access.** `openFile` and `saveFile` access the file system through a new path-based read/write adapter ([§03_09](#SP_AGA_03_09)) and obey the file rules there.
 - **Opening into a document.** `openFile` with a handle behaves as `importCircuit` into that document (agent transaction), except for model lines and JSON `models`: those load like a user load and define the document's own models, put back on rejection ([§03_11](#SP_AGA_03_11)). With `"new"` it creates a document, loads the file like a user load (the undo history is reset and seeded with the loaded state) and opens no transaction.
 - **After a successful `openFile`.** The document's file path and title are set, and its modified flag is cleared; this clear is applied last and takes precedence over the common modified-flag rule.
@@ -826,7 +834,7 @@ Errors: only the common ones of [§02](#SP_AGA_02): `unknown_document` (Document
 > **Criticality:** critical
 
 **Pin names**
-- An element's PinName list comes from its JSON pin names.
+- An element's PinName list comes from its JSON pin names; that of a `Subcircuit` from the labels of its definition, without their markup (`X1.out`). The JSON file format keeps its own pin names.
 - Characters outside `[A-Za-z0-9_~+-]` become `_`, and an empty name becomes `pin<i>` (1-based).
 - A name that repeats within the element gets `_<k>` on its k-th occurrence, for k ≥ 2 (for example `Q`, `Q_2`).
 - The same names appear in TypeInfo, ElementRecord, PostRef and issues.
@@ -917,6 +925,7 @@ These rules are computed on every `getConnectivity` and for the delta of every m
 | source_or_wire_loop | error | The last analysis reported a voltage-source/wire loop, as a stop or as a recovery-mode warning ([§03_06](#SP_AGA_03_06)) |
 | ground_path_no_resistance | error | The last analysis reported a path with no resistance from a rail, a logic input or the output of a gate, chip or op-amp to ground or to another of them, as a stop or a recovery-mode warning ([§03_06](#SP_AGA_03_06)); the culprit is in `elements` |
 | wire_loop | warning | The last analysis reported a loop made only of wires ([§03_06](#SP_AGA_03_06)): one wire of it is shown without current; node voltages and all other currents stay valid |
+| no_dc_path | warning | An input that sets no level itself — a base, a gate (MOSFET, JFET, triode grid), an input of an op-amp, a comparator, a logic element or a 555 — that no direct current can reach from ground or from another post of its element: capacitors, crystals and other such inputs alone lead there. Direct current passes every other connection an element has inside in some of its states (`CircuitElm.passesDirectCurrent`): a switch and a contact of a relay, open or closed, the discharge pin of a 555, the capacitor pins of a VCO; the current output Z of a current conveyor (CC2) leads it to ground (`leadsDirectCurrentToGround`). The same holds for the parts inside a subcircuit. One issue for each group of nodes that direct current joins; a group without any connection to ground is an `isolated_group` only. Inputs inside a subcircuit are not looked at |
 | current_source_no_path | warning | A current source, independent or controlled with two terminals (an ohmmeter excepted), for which the analysis found no current path — open, or in series with another current source; the simulator stamps 100 MΩ in its place, so it drives no current |
 
 The text layout issues `text_overlap` and `text_not_covered` are not connectivity issues. Only the separate `checkLayout` call reports them ([§02_16](#SP_AGA_02_16), [§03_13](#SP_AGA_03_13)).
@@ -950,6 +959,7 @@ The text layout issues `text_overlap` and `text_not_covered` are not connectivit
 - `wire_loop` as a warning is `warning`: one wire of the loop is shown without current, node voltages and all other currents stay valid.
 - `solver_warning` is `warning`.
 - `not_solved` is `warning`; only an instant reading gives it ([§02_07](#SP_AGA_02_07)).
+- `undersampled` is `warning`; only a run gives it ([§02_10](#SP_AGA_02_10)).
 - The culprit element is in `elements` when the simulator names one.
 
 **Operation codes**
@@ -1287,7 +1297,7 @@ A **content lifetime** begins when a document is created or its content is repla
 | defineModel | logic bad rule | rule `"1=11"` | `invalid_value` naming `rules[0]`; no alert or dialog opened; nothing registered |
 | defineModel | logic limits | 33 inputs; a pin name of 9 chars; duplicate input names; a pin name `CLK` (empty after markup); 257 rules; a rule line of 101 chars; `info` of 201 chars | `invalid_value` naming the field (`inputs`, `inputs[<i>]`, `rules`, `rules[<i>]`, `info`); nothing registered |
 | defineModel | logic pin names | inputs `[D, CLK:C]`, outputs `[Q, /Q]`, a CustomLogic using it | element pins `D`, `C`, `Q`, `Q_2`; the record keeps `CLK:C` and `/Q` |
-| defineModel | subcircuit | `source:{doc}` of a document holding an RC with labels `in`, `out` | ok; record pins `pin1`↔`in`, `pin2`↔`out`; a `Subcircuit` with that `model_name` behaves as the RC; the source's selection, circuit text and simulated time are unchanged |
+| defineModel | subcircuit | `source:{doc}` of a document holding an RC with labels `in`, `out` | ok; record pins `in` and `out`; a `Subcircuit` with that `model_name` behaves as the RC; the source's selection, circuit text and simulated time are unchanged |
 | defineModel | subcircuit source errors | `source` an unknown handle; a source during an agent run; the target document itself; a source with no labels; a label on ground; a label no element uses; unconnected internal nodes (a floating part in a grounded source; two floating parts in a source without ground) | `unknown_document`; `busy`; `invalid_value` naming `source` with the reason for each of the others; no alert or dialog; source document unchanged. One floating part in a source without ground is accepted; on all three unconnected-node sources the editor's "Create Subcircuit" decides the same (it alerts "Some nodes are unconnected!" where the agent rejects) |
 | importCircuit | ModelText errors | ModelText with two lines; first token `32` with `kind:"diode"`; name token ≠ `name`; `name:"~x"`; a logic line whose rules hold `1=11` | `invalid_value` naming `modelText` (or `name`); no alert; nothing registered |
 | importCircuit | models rollback | AgentCircuit `models` [new `A`, `B` = an existing name with other values] | `name_taken`; `A` not in `listModels`; document unchanged |
@@ -1672,3 +1682,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-26 | §02_03, §02_05: `part` and `pin` of a scope name something inside a subcircuit (task_20261226_110000_subcircuit-scopes) |
 | 2026-12-26 | §01_05 `pinNotes`, `choices`, `note`; §01_09 default names of two quantities of one element; §02_01 filter and closest names by words; §02_07 `not_solved`; §02_09 `dcOnReset`; §02_10 `sampleAt` and `sweep` (task_20261226_130000_agent-friction) |
 | 2026-12-26 | §02_04 `wire`, `move` with `rewire`, `removed`, codes `no_route`, `already_joined` (task_20261226_180000_routed-wires) |
+| 2026-12-26 | Pins of a subcircuit have the names of its labels (§03_02, §01_13); §01_09 `part` and `pin`; §02_05 `parts`; §02_04 `detail`, concise at first; §01_06 `cleared` without texts; §02_10 `maxPoints: 0`, `undersampled`; §02_14 `openExample`; §03_05 `no_dc_path` (task_20261226_190000_agent-friction-rest) |

@@ -9,9 +9,10 @@ description: Builds, edits, simulates, measures and debugs circuits in the Circu
 
 This skill is for building, checking, simulating and repairing analog and digital circuits in a running CircuitJS1 Desktop app, through the `circuit_*` tools of its MCP server. You place parts on a grid, clear the connectivity report, run the transient simulator with probes, and report measured values. It does not cover PCB layout or frequency-domain (AC, Bode, noise) analysis: the simulator has transient analysis only, so you measure a frequency response by running the circuit at each frequency.
 
-**Compatibility.** This skill works with **toolsVersion 1.5**. The server instructions contain `toolsVersion X.Y`; through the bridge, `bridge_instances` (or `circuitjs-mcp instances`) shows it per instance. Compare it with 1.5 before the first call:
-- same MAJOR (1) and MINOR ≥ 5: go ahead (a newer MINOR only adds tools, issue codes or properties);
-- 1.4: `circuit_edit` has no `wire` edit and no `rewire`; add `Wire` elements with their corners;
+**Compatibility.** This skill works with **toolsVersion 1.6**. The server instructions contain `toolsVersion X.Y`; through the bridge, `bridge_instances` (or `circuitjs-mcp instances`) shows it per instance. Compare it with 1.6 before the first call:
+- same MAJOR (1) and MINOR ≥ 6: go ahead (a newer MINOR only adds tools, issue codes or properties);
+- 1.5: the pins of a `Subcircuit` are `pin1`…`pinN` in the order of its labels, `circuit_file open` takes no `example` (pass the text of the example to `circuit_import`), probes take no `part`, `circuit_edit` no `detail`, `circuit_run` no `maxPoints: 0`, and nothing reports `no_dc_path` and `undersampled`: check the bias of every base and gate and the time step yourself;
+- 1.4: as for 1.5, `circuit_edit` has no `wire` edit and no `rewire`; add `Wire` elements with their corners;
 - 1.3: as for 1.4, `circuit_run` has no `sweep` and no `sampleAt` (set each value with `circuit_edit` and run again), `circuit_sim` has no `dcOnReset` (use a settle run), and `circuit_read` does not warn with `not_solved`;
 - 1.2: as for 1.3, and there is no `circuit_sim` action `solver` and no `solver` block; do not compare solve paths;
 - 1.1: as for 1.2, and there is no `circuit_layout`; at step 10 do the render look only;
@@ -104,7 +105,7 @@ Hosts qualify tool names with the server name they were configured with; this sk
 Resources (read them with the host's resource reader):
 - `circuitjs://docs/agent-format` — the exact contracts: ElementSpec, edit ops, probe and result fields, limits, every issue code. Read it when an argument shape is unclear; this skill does not repeat it.
 - `circuitjs://catalogue`, `circuitjs://catalogue/{type}` — every type and its TypeInfo.
-- `circuitjs://examples`, `circuitjs://examples/{path}` — the bundled example circuits as text; pass the text to `circuit_import` as `circuit` to load one.
+- `circuitjs://examples`, `circuitjs://examples/{path}` — the bundled example circuits; `circuit_file {"action": "open", "example": "lrc.txt"}` opens one without reading its text.
 - `circuitjs://documents/{doc}/circuit` — a document's whole circuit in importable form.
 
 ## References

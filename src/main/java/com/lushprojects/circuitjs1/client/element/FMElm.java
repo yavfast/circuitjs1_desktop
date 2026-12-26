@@ -65,6 +65,11 @@ public class FMElm extends CircuitElm {
         return dumpValues(super.dump(), carrierfreq, signalfreq, maxVoltage, deviation);
     }
 
+    @Override
+    public double getHighestFrequency() {
+        return Math.abs(carrierfreq) + Math.abs(deviation);
+    }
+
     public void reset() {
         freqTimeZero = 0;
         lasttime = funcx = 0;

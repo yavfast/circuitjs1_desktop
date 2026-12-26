@@ -303,11 +303,11 @@ An RC low-pass (R = 1 kΩ, C = 100 nF, pattern 2) packed as one `Subcircuit` par
 ]}
 ```
 
-Then, in the document that uses it (here the block is document `d2`), define the model and place the part in one batch: `circuit_edit {"doc": "d3", "edits": [{"op": "defineModel", "model": {"kind": "subcircuit", "name": "rc-lowpass", "source": {"doc": "d2"}, "showLabel": false}}, {"op": "add", "element": {"id": "X1", "type": "Subcircuit", "start": {"x": 4, "y": 0}, "properties": {"model_name": "rc-lowpass"}}}]}`. The reply's model record gives `pins: [{"pin": "pin1", "label": "in", "side": "W"}, {"pin": "pin2", "label": "out", "side": "E"}]` and X1's posts: `pin1` at (4, 0), `pin2` at (10, 0). `showLabel: false` keeps the model name off a chip this small (it would cover the pin names). Wired up and read back with `circuit_get`, the circuit carries the model as one model line, so it imports alone:
+Then, in the document that uses it (here the block is document `d2`), define the model and place the part in one batch: `circuit_edit {"doc": "d3", "edits": [{"op": "defineModel", "model": {"kind": "subcircuit", "name": "rc-lowpass", "source": {"doc": "d2"}, "showLabel": false}}, {"op": "add", "element": {"id": "X1", "type": "Subcircuit", "start": {"x": 4, "y": 0}, "properties": {"model_name": "rc-lowpass"}}}]}`. The reply's model record gives `pins: [{"pin": "in", "label": "in", "side": "W"}, {"pin": "out", "label": "out", "side": "E"}]` and X1's posts: `X1.in` at (4, 0), `X1.out` at (12, 0): the box is as wide as the pin names need. `showLabel: false` leaves the model name out. Wired up and read back with `circuit_get`, the circuit carries the model as one model line, so it imports alone:
 
 ```json
 {"models": [
-  {"kind":"subcircuit","name":"rc-lowpass","modelText":". rc-lowpass 0 2 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s2\\rCapacitorElm\\s2\\s0 0\\\\s1000\\s4\\\\s1e-7\\\\s0\\\\s0.001\\\\s0.001"}
+  {"kind":"subcircuit","name":"rc-lowpass","modelText":". rc-lowpass 0 3 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s2\\rCapacitorElm\\s2\\s0 0\\\\s1000\\s4\\\\s1e-7\\\\s0\\\\s0.001\\\\s0.001"}
 ],
 "elements": [
   {"id":"V1","type":"VoltageSourceAC","start":{"x":0,"y":4},"end":{"x":0,"y":0},"properties":{"max_voltage":"1 V","frequency":"1 kHz"}},
@@ -315,7 +315,7 @@ Then, in the document that uses it (here the block is document `d2`), define the
   {"id":"X1","type":"Subcircuit","start":{"x":4,"y":0},"end":{"x":8,"y":0},"properties":{"model_name":"rc-lowpass"}},
   {"id":"GND1","type":"Ground","start":{"x":0,"y":4},"end":{"x":0,"y":6}},
   {"id":"IN","type":"LabeledNode","start":{"x":0,"y":0},"end":{"x":0,"y":-2},"properties":{"label":"in"}},
-  {"id":"OUT","type":"LabeledNode","start":{"x":10,"y":0},"end":{"x":13,"y":0},"properties":{"label":"out"}}
+  {"id":"OUT","type":"LabeledNode","start":{"x":12,"y":0},"end":{"x":15,"y":0},"properties":{"label":"out"}}
 ]}
 ```
 

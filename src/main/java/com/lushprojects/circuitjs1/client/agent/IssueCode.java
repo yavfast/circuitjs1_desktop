@@ -27,6 +27,7 @@ public enum IssueCode {
     ISOLATED_GROUP("isolated_group", Issue.Severity.ERROR),
     BAD_CONNECTION("bad_connection", Issue.Severity.WARNING),
     SINGLE_LABEL("single_label", Issue.Severity.INFO),
+    NO_DC_PATH("no_dc_path", Issue.Severity.WARNING),
     CURRENT_SOURCE_NO_PATH("current_source_no_path", Issue.Severity.WARNING),
     SYMBOL_OVERLAP("symbol_overlap", Issue.Severity.WARNING),
 
@@ -78,6 +79,9 @@ public enum IssueCode {
     // Model codes ([SP_AGA_03_11])
     UNKNOWN_MODEL("unknown_model", Issue.Severity.ERROR),
     NAME_TAKEN("name_taken", Issue.Severity.ERROR),
+
+    /** [SP_AGA_02_10] A source is too fast for the time step of the run. */
+    UNDERSAMPLED("undersampled", Issue.Severity.WARNING),
 
     // Run end causes
     BUDGET_EXHAUSTED("budget_exhausted", Issue.Severity.WARNING),

@@ -52,6 +52,8 @@ final class EditOps {
 
     /** Maximum number of edits in one batch. */
     static final int MAX_EDITS = 200;
+    /** [SP_AGA_02_04] What the answer gives of each created or changed element. */
+    private static final String[] DETAILS = { "concise", "full", "none" };
     /** Maximum number of element records returned. */
     static final int MAX_RECORDS = 50;
     /** Maximum number of PostRefs in one markOpen edit. */
@@ -146,6 +148,7 @@ final class EditOps {
         if (edits == null && !call.args.has("edits")) {
             call.args.invalid("edits", "is required", "Pass a list of 1 to " + MAX_EDITS + " edits.");
         }
+        final String detail = call.args.optEnum("detail", DETAILS, "concise");
         if (call.args.failed()) {
             return call.args.failure();
         }
@@ -171,7 +174,7 @@ final class EditOps {
             // nothing applied, catalogues untouched
             return OperationResult.failure(issues);
         }
-        return Mutation.run(call.sim, doc, ctx -> apply(ctx, plan, cat));
+        return Mutation.run(call.sim, doc, ctx -> apply(ctx, plan, cat, detail));
     }
 
     private static Model buildModel(CircuitDocument doc, Catalogue cat) {
@@ -610,7 +613,7 @@ final class EditOps {
 
     // ---------------------------------------------------------------- application
 
-    private static OperationResult apply(Mutation.Context ctx, List<Edit> plan, Catalogue cat) {
+    private static OperationResult apply(Mutation.Context ctx, List<Edit> plan, Catalogue cat, String detail) {
         CircuitDocument doc = ctx.doc;
         Map<String, CircuitElm> byId = CircuitView.byId(doc);
         List<Issue> warnings = new ArrayList<>();
@@ -797,6 +800,23 @@ final class EditOps {
             }
             data.put("removed", gone);
         }
+        if (!"none".equals(detail)) {
+            putRecords(data, ctx, touched, byId, cat, "full".equals(detail));
+        }
+        if (!defined.isEmpty()) {
+            data.put("models", ModelOps.records(ctx.sim, defined));
+        }
+        OperationResult result = OperationResult.success(data);
+        for (Issue w : warnings) {
+            result.addIssue(w);
+        }
+        return result;
+    }
+
+    /** {@code elements} and {@code truncated}: the records of the elements an edit made or changed. */
+    private static void putRecords(JSONObject data, Mutation.Context ctx, Set<String> touched, Map<String, CircuitElm> byId,
+            Catalogue cat, boolean full) {
+        CircuitDocument doc = ctx.doc;
         JSONArray records = new JSONArray();
         // Mutation.finish analysed the document; after a failed analysis no PostRecord gets a net.
         // The report is the one of the ConnectivityDelta (one analysis, nothing changes after it).
@@ -811,21 +831,13 @@ final class EditOps {
                 continue;
             }
             if (records.size() < MAX_RECORDS) {
-                records.set(records.size(), CircuitView.record(elm, doc, cat, true, nets));
+                records.set(records.size(), CircuitView.record(elm, doc, cat, full, nets));
             } else {
                 truncated++;
             }
         }
         data.put("elements", records);
         data.put("truncated", new JSONNumber(truncated));
-        if (!defined.isEmpty()) {
-            data.put("models", ModelOps.records(ctx.sim, defined));
-        }
-        OperationResult result = OperationResult.success(data);
-        for (Issue w : warnings) {
-            result.addIssue(w);
-        }
-        return result;
     }
 
     /** @return the element with this ID; a {@code rewire} earlier in the batch may have taken a wire away */

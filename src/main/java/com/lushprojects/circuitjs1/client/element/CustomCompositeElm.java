@@ -785,6 +785,11 @@ public class CustomCompositeElm extends CompositeElm {
         return modelName;
     }
 
+    /** @return the labels of the pins, in the order of the posts; null while the definition is not known */
+    public String[] getPinLabels() {
+        return model == null ? null : model.getPinLabels();
+    }
+
     /** @return the name a person knows the subcircuit by */
     public String getTitle() {
         return modelName.startsWith("~") ? modelName.substring(1) : modelName;

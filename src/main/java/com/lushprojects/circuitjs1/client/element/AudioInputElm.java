@@ -224,6 +224,11 @@ public class AudioInputElm extends RailElm {
     }
 
     @Override
+    public double getHighestFrequency() {
+        return 0; // the content of the file is not known
+    }
+
+    @Override
     public String getJsonTypeName() {
         return "AudioInput";
     }

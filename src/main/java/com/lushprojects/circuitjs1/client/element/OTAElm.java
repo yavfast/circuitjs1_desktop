@@ -62,6 +62,11 @@ public class OTAElm extends CompositeElm {
         return false;
     }
 
+    @Override
+    public boolean needsBias(int post) {
+        return post < 2;
+    }
+
     /** [SP_AGA_03_13] the input signs in the triangle, in the sign font */
     @Override
     public void layoutTexts(TextLayout out, boolean highlighted) {

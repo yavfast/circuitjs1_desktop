@@ -471,4 +471,10 @@ public class SwitchElm extends CircuitElm {
     boolean writeSpice(SpiceSheet sheet) {
         return true; // a closed switch joins its nets, an open one is nothing
     }
+
+    /** In some position; a switch of several poles is taken as one node. */
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return true;
+    }
 }

@@ -258,6 +258,11 @@ public class InvertingSchmittElm extends CircuitElm {
     }
 
     @Override
+    public boolean needsBias(int post) {
+        return post == 0;
+    }
+
+    @Override
     public boolean isIdealOutput(int n) {
         return n == 1;
     }

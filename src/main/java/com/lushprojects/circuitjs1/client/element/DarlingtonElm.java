@@ -208,4 +208,9 @@ public class DarlingtonElm extends CompositeElm {
     public String[] getJsonPinNames() {
         return new String[] { "base", "collector", "emitter" };
     }
+
+    @Override
+    public boolean needsBias(int post) {
+        return post == 0;
+    }
 }

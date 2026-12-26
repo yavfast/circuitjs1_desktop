@@ -1,6 +1,8 @@
 package com.lushprojects.circuitjs1.client.agent;
 
+import com.lushprojects.circuitjs1.client.CustomCompositeModel;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -8,8 +10,8 @@ import java.util.Set;
 
 /**
  * [SP_AGA_03_02] "Pin names": the agent-facing PinName list of an element, one name per post,
- * unique within the element. Built from the element's JSON pin names; the file formats keep
- * their own pin names. Used by TypeInfo, ElementRecord, PostRef and issues.
+ * unique within the element. Built from the element's JSON pin names, those of a subcircuit from
+ * the labels of its definition; the file formats keep their own pin names. Used by TypeInfo, ElementRecord, PostRef and issues.
  */
 public final class PinNames {
 
@@ -19,7 +21,15 @@ public final class PinNames {
     /** @return the PinName of every post of {@code elm}, indexed by post (0-based) */
     @SuppressWarnings("deprecation")
     public static String[] of(CircuitElm elm) {
+        if (elm instanceof CustomCompositeElm) {
+            return fromJsonNames(((CustomCompositeElm) elm).getPinLabels(), Math.max(0, elm.getPostCount()));
+        }
         return fromJsonNames(elm.getJsonPinNames(), Math.max(0, elm.getPostCount()));
+    }
+
+    /** @return the PinNames of a {@code Subcircuit} with this definition */
+    static String[] of(CustomCompositeModel model) {
+        return fromJsonNames(model.getPinLabels(), model.extList.size());
     }
 
     /**

@@ -74,14 +74,15 @@ public class CustomCompositeChipElm extends ChipElm {
     }
 
     @Override
-    boolean hasInnerLabel() {
-        return label != null;
+    String getInnerLabel() {
+        return label;
     }
 
     void drawLabel(Graphics g, int x, int y) {
         if (label == null)
             return;
         g.save();
+        g.setFont(getInnerLabelFont(PaintingTextLayout.of(this, g)));
         g.setTextBaseline(Context2d.TextBaseline.MIDDLE);
         g.setTextAlign(Context2d.TextAlign.CENTER);
         g.drawString(label, x, y);

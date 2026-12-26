@@ -1,12 +1,18 @@
 package com.lushprojects.circuitjs1.client.agent;
 
 import com.google.gwt.core.client.GWT;
+import com.google.gwt.http.client.Request;
+import com.google.gwt.http.client.RequestBuilder;
+import com.google.gwt.http.client.RequestCallback;
+import com.google.gwt.http.client.RequestException;
+import com.google.gwt.http.client.Response;
 import com.google.gwt.json.client.JSONNumber;
 import com.google.gwt.json.client.JSONObject;
 import com.google.gwt.json.client.JSONString;
 import com.google.gwt.json.client.JSONValue;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.DocumentManager;
 import com.lushprojects.circuitjs1.client.DocumentScope;
 import com.lushprojects.circuitjs1.client.PathFileAdapter;
@@ -24,8 +30,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * [SP_AGA_02_14] Path-based files: {@code openFile} and {@code saveFile}, through
- * {@link PathFileAdapter} under the file rules of [SP_AGA_03_09] (SP_MCP_DEC_03: circuit files
+ * [SP_AGA_02_14] Path-based files: {@code openFile} and {@code saveFile}, and the example circuits
+ * of the program: {@code openExample}. Files go through {@link PathFileAdapter} under the file rules of [SP_AGA_03_09] (SP_MCP_DEC_03: circuit files
  * only).
  * <ul>
  * <li>Without the desktop runtime both return {@code file_unavailable}, before any argument
@@ -63,6 +69,8 @@ final class FileOps {
         // openFile names its target with "into", not "doc": the busy rule (into a handle only) and
         // the transaction field (into a handle only) are applied by the handler
         api.register("openFile", AgentApi.DocPolicy.NONE, AgentApi.BusyPolicy.SERVED, FileOps::openFile);
+        // the files of the program itself, also without the desktop runtime
+        api.registerAsync("openExample", AgentApi.DocPolicy.NONE, AgentApi.BusyPolicy.SERVED, FileOps::openExample);
         api.register("saveFile", AgentApi.DocPolicy.OPTIONAL, AgentApi.BusyPolicy.SERVED, FileOps::saveFile);
     }
 
@@ -74,25 +82,10 @@ final class FileOps {
         }
         String path = call.args.requireString("path");
         boolean activate = call.args.optBool("activate", false);
-        CircuitDocument target = null;
-        JSONValue into = call.args.raw("into");
-        if (into != null) {
-            if (into.isString() == null) {
-                call.args.invalid("into", "must be \"new\" or a document handle",
-                        "Pass \"new\" or one of the open documents: " + DocumentHandles.listOpen(call.sim) + ".");
-            } else if (!"new".equals(into.isString().stringValue())) {
-                String handle = into.isString().stringValue();
-                target = DocumentHandles.find(call.sim, handle);
-                if (target == null) {
-                    return OperationResult.failure(DocumentHandles.unknown(call.sim, handle));
-                }
-            }
-        }
-        if (call.args.failed()) {
-            return withTransaction(call.args.failure(), target);
-        }
-        if (target != null && target.isAgentBusy()) {
-            return withTransaction(OperationResult.failure(AgentApi.busyIssue(target)), target);
+        CircuitDocument target = target(call);
+        OperationResult refused = refusal(call, target);
+        if (refused != null) {
+            return refused;
         }
         Issue notAllowed = checkPath(path, "path");
         if (notAllowed != null) {
@@ -112,7 +105,45 @@ final class FileOps {
         if (failed != null) {
             return withTransaction(failed, target);
         }
-        OperationResult result = target != null ? openInto(call, target, file) : openNew(call, file);
+        return open(call, target, file.text, activate, whole -> call.sim.setFileState(file.path, whole ? file.text : null));
+    }
+
+    /** @return the open document that {@code into} names, or null for a new one or a wrong argument */
+    private static CircuitDocument target(AgentApi.Call call) {
+        JSONValue into = call.args.raw("into");
+        if (into == null || into.isString() != null && "new".equals(into.isString().stringValue())) {
+            return null;
+        }
+        if (into.isString() == null) {
+            call.args.invalid("into", "must be \"new\" or a document handle",
+                    "Pass \"new\" or one of the open documents: " + DocumentHandles.listOpen(call.sim) + ".");
+            return null;
+        }
+        return DocumentHandles.find(call.sim, into.isString().stringValue());
+    }
+
+    /** @return the answer to a call with wrong arguments, to an unknown or to a busy document; null when it may go on */
+    private static OperationResult refusal(AgentApi.Call call, CircuitDocument target) {
+        if (call.args.failed()) {
+            return withTransaction(call.args.failure(), target);
+        }
+        JSONValue into = call.args.raw("into");
+        if (into != null && target == null && !"new".equals(into.isString().stringValue())) {
+            return OperationResult.failure(DocumentHandles.unknown(call.sim, into.isString().stringValue()));
+        }
+        if (target != null && target.isAgentBusy()) {
+            return withTransaction(OperationResult.failure(AgentApi.busyIssue(target)), target);
+        }
+        return null;
+    }
+
+    /** Sets the name and the path of a document after its circuit was read; {@code whole}: nothing was left out. */
+    private interface FileState {
+        void set(boolean whole);
+    }
+
+    private static OperationResult open(AgentApi.Call call, CircuitDocument target, String text, boolean activate, FileState state) {
+        OperationResult result = target != null ? openInto(call, target, text, state) : openNew(call, text, state);
         if (result.isOk() && activate) {
             CircuitDocument doc = target != null ? target : DocumentHandles.find(call.sim,
                     result.getData().get("doc").isString().stringValue());
@@ -121,9 +152,98 @@ final class FileOps {
         return withTransaction(result, target);
     }
 
+    // ---------------------------------------------------------------- openExample
+
+    /**
+     * [SP_AGA_02_14] {@code openExample(example, into = "new", activate = false)}: an example circuit
+     * of the program, by the path the list of examples gives. Only a listed path is read.
+     */
+    static void openExample(final AgentApi.Call call, final AgentApi.Completion done) {
+        final String example = call.args.requireString("example");
+        final boolean activate = call.args.optBool("activate", false);
+        OperationResult refused = refusal(call, target(call));
+        if (refused != null) {
+            done.complete(refused);
+            return;
+        }
+        fetch("setuplist.txt", call, done, list -> {
+            final String title = titleOf(example, list);
+            if (title == null) {
+                done.complete(OperationResult.failure(Issue.of(IssueCode.FILE_NOT_FOUND,
+                        "Argument 'example' names no example circuit: " + path(example) + ".",
+                        "Pass the path of a listed example, for example lrc.txt.")));
+                return;
+            }
+            fetch("circuits/" + example, call, done, text -> {
+                // the document may be closed or busy by now
+                CircuitDocument target = target(call);
+                OperationResult late = refusal(call, target);
+                done.complete(late != null ? late : open(call, target, text, activate, whole -> call.sim.setExampleState(title)));
+            });
+        });
+    }
+
+    /** @return the title of the example with this path in the list of the menu Circuits, or null */
+    private static String titleOf(String example, String list) {
+        for (String line : list.split("\r\n|\n|\r")) {
+            int space = line.indexOf(' ');
+            if (space <= 0 || "#+-".indexOf(line.charAt(0)) >= 0) {
+                continue;
+            }
+            if (line.substring(line.charAt(0) == '>' ? 1 : 0, space).equals(example)) {
+                return line.substring(space + 1).trim();
+            }
+        }
+        return null;
+    }
+
+    private interface TextReader {
+        void read(String text);
+    }
+
+    /** Reads a file of the program and goes on with its text; a failure completes the call. */
+    private static void fetch(final String file, final AgentApi.Call call, final AgentApi.Completion done, final TextReader next) {
+        RequestBuilder request = new RequestBuilder(RequestBuilder.GET, GWT.getModuleBaseURL() + file);
+        try {
+            request.sendRequest(null, new RequestCallback() {
+                @Override
+                public void onError(Request r, Throwable exception) {
+                    done.complete(unreadable(file));
+                }
+
+                @Override
+                public void onResponseReceived(Request r, Response response) {
+                    int status = response.getStatusCode();
+                    // 0: a page read from the disk
+                    if (status != Response.SC_OK && status != 0 || response.getText() == null || response.getText().isEmpty()) {
+                        done.complete(unreadable(file));
+                        return;
+                    }
+                    CircuitModels.bind(null);
+                    try {
+                        next.read(response.getText());
+                    } catch (Throwable t) {
+                        GWT.reportUncaughtException(t);
+                        done.complete(OperationResult.failure(Issue.of(IssueCode.INTERNAL_ERROR,
+                                "Internal error while opening the example: " + t.getMessage(), "Report the error.")));
+                    } finally {
+                        CircuitModels.bind(call.sim.getActiveDocument().getModels());
+                    }
+                }
+            });
+        } catch (RequestException e) {
+            done.complete(unreadable(file));
+        }
+    }
+
+    private static OperationResult unreadable(String file) {
+        return OperationResult.failure(Issue.of(IssueCode.FILE_ERROR, "The file " + path(file) + " of the program could not be read.",
+                "Try again; the program may be incomplete."));
+    }
+
     /** [SP_AGA_02_14] "Opening into a document": the importCircuit processing, then the file state. */
-    private static OperationResult openInto(AgentApi.Call call, final CircuitDocument doc, PathFileAdapter.Result file) {
-        OperationResult loaded = ImportOps.importString(call.sim, doc, file.text);
+    private static OperationResult openInto(AgentApi.Call call, final CircuitDocument doc, String text, FileState state) {
+        OperationResult loaded = ImportOps.importString(call.sim, doc, text);
         if (!loaded.isOk()) {
             OperationResult rejected = withoutContent(loaded);
             ImportOps.keepLastImport(doc, rejected);
@@ -131,8 +251,7 @@ final class FileOps {
         }
         ImportOps.keepLastImport(doc, loaded);
         // applied last: the modified flag the mutation set is cleared
-        final String path = file.path;
-        DocumentScope.run(call.sim, doc, () -> call.sim.setFileState(path, leftOut(loaded) || XmlCircuitImporter.isXmlCircuit(file.text) ? null : file.text));
+        DocumentScope.run(call.sim, doc, () -> state.set(!leftOut(loaded) && !XmlCircuitImporter.isXmlCircuit(text)));
         return loaded.withData(openData(doc));
     }
 
@@ -154,9 +273,8 @@ final class FileOps {
     }
 
     /** [SP_AGA_02_14] Into {@code "new"}: a user-like load into a new background document. */
-    private static OperationResult openNew(AgentApi.Call call, PathFileAdapter.Result file) {
+    private static OperationResult openNew(AgentApi.Call call, final String content, FileState state) {
         final CirSim sim = call.sim;
-        final String content = file.text;
         List<Issue> pre = new ArrayList<>();
         final String formatId = ImportOps.checkString(content, pre, null);
         if (!pre.isEmpty()) {
@@ -165,7 +283,6 @@ final class FileOps {
         DocumentManager dm = sim.documentManager;
         final CircuitDocument doc = dm.createDocument();
         final ImportReport report = new ImportReport();
-        final String path = file.path;
         try {
             DocumentScope.run(sim, doc, () -> {
                 doc.circuitLoader.readCircuit(content, formatId, 0, report);
@@ -178,7 +295,7 @@ final class FileOps {
                 // nodes only, as importCircuit: the stamp waits for a run or reading
                 doc.ensureNodesAnalysed();
                 // [SP_FBR_02_05] what the load left out is not lost unnoticed: the user's Save asks
-                sim.setFileState(path, report.isIncomplete() || XmlCircuitFormat.ID.equals(formatId) ? null : content);
+                state.set(!report.isIncomplete() && !XmlCircuitFormat.ID.equals(formatId));
             });
         } catch (Throwable t) {
             report.restoreModels();

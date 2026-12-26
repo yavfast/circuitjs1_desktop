@@ -610,6 +610,11 @@ public abstract class GateElm extends CircuitElm {
     }
 
     @Override
+    public boolean needsBias(int post) {
+        return post < inputCount;
+    }
+
+    @Override
     public boolean isIdealOutput(int n) {
         return n == inputCount;
     }

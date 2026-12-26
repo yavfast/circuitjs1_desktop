@@ -343,7 +343,7 @@ public abstract class CompositeElm extends CircuitElm {
                 voltageSources.add(vsRecord);
             }
         }
-        pinReach = null;
+        forgetPinReach();
 
         // dump new circuits with escape()
         flags |= FLAG_ESCAPE;
@@ -419,7 +419,7 @@ public abstract class CompositeElm extends CircuitElm {
         numPosts = numNodes = pins;
         nodes = new int[pins];
         posts = new Point[pins];
-        pinReach = null;
+        forgetPinReach();
     }
 
     /**
@@ -571,14 +571,26 @@ public abstract class CompositeElm extends CircuitElm {
 
     // by post; it depends on the parts alone, not on what is on the pins outside
     private PinReach[] pinReach;
+    private PinReach[] directCurrentReach; // the ways of a direct current alone
+
+    /** To be called when the parts are others. */
+    private void forgetPinReach() {
+        pinReach = directCurrentReach = null;
+    }
 
     private PinReach getPinReach(int post) {
         if (pinReach == null)
-            pinReach = findPinReach();
+            pinReach = findPinReach(false);
         return pinReach[post];
     }
 
-    private PinReach[] findPinReach() {
+    private PinReach getDirectCurrentReach(int post) {
+        if (directCurrentReach == null)
+            directCurrentReach = findPinReach(true);
+        return directCurrentReach[post];
+    }
+
+    private PinReach[] findPinReach(boolean directCurrent) {
         // the local node of each post of the parts, -1 for the ground of the model
         HashMap<CircuitElm, int[]> partNodes = new HashMap<>();
         for (CircuitElm ce : compElmList) {
@@ -594,11 +606,11 @@ public abstract class CompositeElm extends CircuitElm {
             }
         PinReach[] result = new PinReach[numPosts];
         for (int i = 0; i < numPosts; i++)
-            result[i] = sharedPost[i] == i ? findPinReach(i, partNodes) : result[sharedPost[i]];
+            result[i] = sharedPost[i] == i ? findPinReach(i, partNodes, directCurrent) : result[sharedPost[i]];
         return result;
     }
 
-    private PinReach findPinReach(int post, HashMap<CircuitElm, int[]> partNodes) {
+    private PinReach findPinReach(int post, HashMap<CircuitElm, int[]> partNodes, boolean directCurrent) {
         PinReach reach = new PinReach();
         reach.nodes = new boolean[numNodes];
         ArrayList<Integer> found = new ArrayList<>();
@@ -606,11 +618,12 @@ public abstract class CompositeElm extends CircuitElm {
         found.add(post);
         for (int i = 0; i < found.size(); i++) {
             for (CircuitNodeLink link : compNodeList.get(found.get(i)).links) {
-                if (link.elm.hasGroundConnection(link.num))
+                if (directCurrent ? link.elm.leadsDirectCurrentToGround(link.num) : link.elm.hasGroundConnection(link.num))
                     reach.ground = true;
                 int[] local = partNodes.get(link.elm);
                 for (int k = 0; k < local.length; k++) {
-                    if (k == link.num || (local[k] >= 0 && reach.nodes[local[k]]) || !link.elm.getConnection(link.num, k))
+                    if (k == link.num || (local[k] >= 0 && reach.nodes[local[k]])
+                            || !(directCurrent ? link.elm.passesDirectCurrent(link.num, k) : link.elm.getConnection(link.num, k)))
                         continue;
                     if (local[k] < 0) {
                         reach.ground = reach.modelGround = true;
@@ -626,14 +639,27 @@ public abstract class CompositeElm extends CircuitElm {
 
     // are n1 and n2 connected internally somehow?
     public boolean getConnection(int n1, int n2) {
-        PinReach reach = getPinReach(n1);
-        // a way to ground joins n1 only to the pins that lead to ground too
-        return reach.nodes[innerNode(n2)] || (reach.modelGround && getPinReach(n2).modelGround);
+        return isJoined(getPinReach(n1), getPinReach(n2), n2);
+    }
+
+    private boolean isJoined(PinReach reach, PinReach other, int n2) {
+        // a way to ground joins a pin only to the pins that lead to ground too
+        return reach.nodes[innerNode(n2)] || (reach.modelGround && other.modelGround);
+    }
+
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return isJoined(getDirectCurrentReach(a), getDirectCurrentReach(b), b);
     }
 
     // is n1 connected to ground somehow?
     public boolean hasGroundConnection(int n1) {
         return getPinReach(n1).ground;
+    }
+
+    @Override
+    public boolean leadsDirectCurrentToGround(int post) {
+        return getDirectCurrentReach(post).ground;
     }
 
     public void reset() {

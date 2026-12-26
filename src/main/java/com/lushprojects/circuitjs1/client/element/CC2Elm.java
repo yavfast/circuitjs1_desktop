@@ -75,6 +75,12 @@ public class CC2Elm extends ChipElm {
         return false;
     }
 
+    /** Z is the output of a current source to ground. */
+    @Override
+    public boolean leadsDirectCurrentToGround(int post) {
+        return post == 2 || super.leadsDirectCurrentToGround(post);
+    }
+
     public void stamp() {
         // X voltage = Y voltage
         CircuitSimulator simulator = simulator();

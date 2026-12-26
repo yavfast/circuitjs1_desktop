@@ -251,6 +251,11 @@ public class TriStateElm extends CircuitElm {
         return false;
     }
 
+    @Override
+    public boolean needsBias(int post) {
+        return post != 1;
+    }
+
     public boolean hasGroundConnection(int n1) {
         return (n1 == 1);
     }

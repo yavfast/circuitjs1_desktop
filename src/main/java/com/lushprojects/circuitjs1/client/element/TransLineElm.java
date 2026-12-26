@@ -455,4 +455,9 @@ public class TransLineElm extends CircuitElm {
                 "Z0=" + SpiceSheet.value(imped), "TD=" + SpiceSheet.value(delay));
         return true;
     }
+
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return true;
+    }
 }

@@ -147,14 +147,14 @@ final class ModelOps {
             CustomCompositeModel.BuildProblem problem = b.problem;
             CustomCompositeModel m = b.model;
             if (problem == null) {
+                m.name = name;
+                m.setShowLabel(showLabel);
                 problem = m.layoutPins();
             }
             if (problem != null) {
                 problems.add(sourceProblem(field, problem.reason, SOURCE_HINT));
                 return null;
             }
-            m.name = name;
-            m.setShowLabel(showLabel);
             bringInnerModels(m, src);
             // [SP_AGA_01_13] "Build": modelCircuit is the source document's own circuit dump
             m.modelCircuit = DocumentScope.call(sim, src,
@@ -529,10 +529,11 @@ final class ModelOps {
             r.put("showLabel", JSONBoolean.getInstance(cm.showLabel()));
             JSONArray pins = new JSONArray();
             if (cm.extList != null) {
+                String[] names = PinNames.of(cm);
                 for (int i = 0; i < cm.extList.size(); i++) {
                     ExtListEntry e = cm.extList.get(i);
                     JSONObject p = new JSONObject();
-                    p.put("pin", new JSONString("pin" + (i + 1)));
+                    p.put("pin", new JSONString(names[i]));
                     p.put("label", new JSONString(e.name == null ? "" : e.name));
                     p.put("side", new JSONString(side(e.side)));
                     pins.set(i, p);
@@ -588,8 +589,8 @@ final class ModelOps {
 
     /**
      * [SP_AGA_02_04] The PinNames of a {@code Subcircuit} with the subcircuit model {@code name}
-     * (an earlier definition of the call, else the session entry): {@code pin1}..{@code pinN} in
-     * the model's pin order ([SP_AGA_01_13] "Build").
+     * (an earlier definition of the call, else the session entry): the labels of its pins, in the
+     * model's pin order ([SP_AGA_01_13] "Build").
      *
      * @return the pin names, or null when no such model exists
      */
@@ -599,7 +600,7 @@ final class ModelOps {
         if (m == null || m.extList == null) {
             return null;
         }
-        return PinNames.fromJsonNames(null, m.extList.size());
+        return PinNames.of(m);
     }
 
     // ---------------------------------------------------------------- usage and closure

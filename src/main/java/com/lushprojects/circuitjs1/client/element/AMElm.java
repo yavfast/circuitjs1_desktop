@@ -62,6 +62,11 @@ public class AMElm extends CircuitElm {
     public String dump() {
         return dumpValues(super.dump(), carrierfreq, signalfreq, maxVoltage);
     }
+
+    @Override
+    public double getHighestFrequency() {
+        return Math.abs(carrierfreq);
+    }
     /*void setCurrent(double c) {
       current = c;
       System.out.print("v current set to " + c + "\n");

@@ -625,6 +625,14 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         setUnsavedChanges(false);
     }
 
+    /** The bound document holds an example circuit: it has its title, no file, and is not modified. */
+    public void setExampleState(String title) {
+        allowSave(false);
+        getActiveDocument().circuitInfo.unlinkFile();
+        getActiveDocument().circuitInfo.fileName = title;
+        setUnsavedChanges(false);
+    }
+
     /**
      * [SP_FBR_02_05] The content of the active document was replaced from another source: it is no
      * longer linked to its file (Save asks for a path) and is not saved anywhere.

@@ -99,6 +99,11 @@ public class AntennaElm extends RailElm {
     }
 
     @Override
+    public double getHighestFrequency() {
+        return 3000; // the highest of its three carriers
+    }
+
+    @Override
     public String getJsonTypeName() {
         return "Antenna";
     }

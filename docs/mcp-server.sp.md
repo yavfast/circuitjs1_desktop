@@ -104,7 +104,7 @@ Every tool takes the `doc` argument of SP_AGA contracts, optional except where t
 | circuit_types | listTypes / describeType / listModels | `type?` (describe when given), `filter?`, `models?: diode\|transistor\|logic\|subcircuit\|all` and `model?: name` (listModels when `models` is given, `all` = no `kind`; `model` = listModels `name` and needs one kind; SP_AGA §02_15). `type` together with `models`, `model` without `models`, and `model` with `models: all` are JSON-RPC -32602 (§02 argument rule) | true | false | true |
 | circuit_documents | listDocuments / createDocument / activateDocument / closeDocument | `action: list\|create\|activate\|close`, `title?`, `activate?`, `discardChanges?` | false | true (`close`) | false |
 | circuit_import | importCircuit | `circuit` (AgentCircuit object or text) | false | true (replaces the circuit) | false |
-| circuit_edit | applyEdits | `edits[]` (incl. `defineModel` with a ModelSpec, SP_AGA §01_13; create-only, no `replace`) | false | true (`delete`) | false |
+| circuit_edit | applyEdits | `edits[]` (incl. `defineModel` with a ModelSpec, SP_AGA §01_13; create-only, no `replace`), `detail?` | false | true (`delete`) | false |
 | circuit_get | getCircuit | `detail?`, `ids?`, `offset?`, `limit?` | true | false | true |
 | circuit_connectivity | getConnectivity | `includeNets?`, `netFilter?` | true | false | true |
 | circuit_read | read | `targets[]` | true | false | true |
@@ -115,7 +115,7 @@ Every tool takes the `doc` argument of SP_AGA contracts, optional except where t
 | circuit_diagnostics | getDiagnostics | `log?` | true | false | true |
 | circuit_checkpoint | checkpoint | `comment` | false | false | false |
 | circuit_history | getHistory / undo / redo / restoreCheckpoint | `action: list\|undo\|redo\|restore`, `steps?`, `checkpointId?`, `limit?` | false | true (`undo`, `restore`) | false |
-| circuit_file | openFile / saveFile / exportCircuit | `action: open\|save\|export`, `path?`, `into?`, `activate?`, `format?` (`text`, `json`; export also `spice`) | false | true (`save` overwrite) | false |
+| circuit_file | openFile / openExample / saveFile / exportCircuit | `action: open\|save\|export`, `path?`, `example?` (open, instead of `path`), `into?`, `activate?`, `format?` (`text`, `json`; export also `spice`) | false | true (`save` overwrite) | false |
 
 Annotations are the most conservative values over the tool's actions: a tool with any mutating action declares `readOnlyHint: false`, and `destructiveHint` is true when any action is destructive. `openWorldHint` is false for every tool.
 
@@ -318,7 +318,7 @@ The package manifest's Chromium arguments gain `--disable-background-timer-throt
 | Data/state changes | Four preference keys; instance files under `~/.circuitjs1/instances/` (safe to delete) |
 | Artifacts | The server script bundled into the package, the menu item and the info dialog |
 | Dependent modules | [SP_MCB](./mcp-bridge.sp.md) and [SP_AGS](./agent-skill.sp.md) need the endpoint; the Agent API does not depend on the server |
-| External contracts | Tool names, arguments and result shapes are the agent-facing contract, versioned by `toolsVersion` (initially `1.0`; `1.1` since the agent model definitions of [PL_AGA](./agent-api.plan.md) Phases 11–14 — `defineModel`, `circuit_types` `models`/`model`, AgentCircuit and `circuit_get` `models`; `1.2` since PL_AGA Phase 16a — the tool `circuit_layout`; `1.3` since PL_SLV Phase 5 — `circuit_sim` action `solver` with `mode`, the `solver` block of `circuit_sim` and `circuit_diagnostics`; `1.4` since 2026-12-26 — `circuit_run` `sweep` and `sampleAt`, `circuit_sim` `dcOnReset`, `pinNotes` and `note` of a type, the warning `not_solved`; `1.5` since 2026-12-26 — `circuit_edit` `wire`, `rewire` and `removed`, the error `no_route`): a breaking change bumps MAJOR, an addition bumps MINOR. Removing or renaming a released tool (for example `circuit_layout`) is breaking and bumps MAJOR. The skill states the `toolsVersion` it supports |
+| External contracts | Tool names, arguments and result shapes are the agent-facing contract, versioned by `toolsVersion` (initially `1.0`; `1.1` since the agent model definitions of [PL_AGA](./agent-api.plan.md) Phases 11–14 — `defineModel`, `circuit_types` `models`/`model`, AgentCircuit and `circuit_get` `models`; `1.2` since PL_AGA Phase 16a — the tool `circuit_layout`; `1.3` since PL_SLV Phase 5 — `circuit_sim` action `solver` with `mode`, the `solver` block of `circuit_sim` and `circuit_diagnostics`; `1.4` since 2026-12-26 — `circuit_run` `sweep` and `sampleAt`, `circuit_sim` `dcOnReset`, `pinNotes` and `note` of a type, the warning `not_solved`; `1.5` since 2026-12-26 — `circuit_edit` `wire`, `rewire` and `removed`, the error `no_route`; `1.6` since 2026-12-26 — pins of a subcircuit by their labels with `pin<k>` still accepted, `part` and `pin` of a probe, `parts` of a record, `circuit_edit` `detail` with concise records at first, `cleared` without texts, `circuit_run` `maxPoints: 0`, `circuit_file` `example`, the warnings `no_dc_path` and `undersampled`): a breaking change bumps MAJOR, an addition bumps MINOR. Removing or renaming a released tool (for example `circuit_layout`) is breaking and bumps MAJOR. The skill states the `toolsVersion` it supports |
 
 Minimum safe state: `mcpServerEnabled = false` disables the endpoint without code changes. To set it, open Options → "MCP Server...", untick "Enabled", Save and restart the app: nothing listens and no instance record is written. Verified by `tests/mcp/e2e.mjs` scenario `settings`, row `disable` (checks `statusDisabled`, `noRecord`, `noPortBound`, `menuOff`).
 
@@ -399,3 +399,4 @@ Minimum safe state: `mcpServerEnabled = false` disables the endpoint without cod
 | 2026-12-26 | §02_02: `circuit_file` exports SPICE; output `leftOut`, `simplified` (task_20261226_033709_spice-export) |
 | 2026-12-26 | `toolsVersion` 1.4: `circuit_run` `sweep`, `sampleAt`; `circuit_sim` `dcOnReset`; §01_04 hints name the tools of this server (task_20261226_130000_agent-friction) |
 | 2026-12-26 | `toolsVersion` 1.5: `circuit_edit` `wire`, `move` with `rewire`, `removed`, `no_route` (task_20261226_180000_routed-wires) |
+| 2026-12-26 | `toolsVersion` 1.6: `circuit_file` `example`, `circuit_edit` `detail`, probes inside a subcircuit, pins by labels (task_20261226_190000_agent-friction-rest) |

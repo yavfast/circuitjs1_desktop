@@ -464,4 +464,10 @@ public class SevenSegElm extends ChipElm {
     boolean writeSpice(SpiceSheet sheet) {
         return diodeDirection == 0;
     }
+
+    /** The diodes of the segments. */
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return a == commonPin || b == commonPin;
+    }
 }

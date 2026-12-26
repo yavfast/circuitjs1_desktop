@@ -788,7 +788,7 @@ CircuitJS1.allowSave(true);
 | Method | Description |
 |---|---|
 | `call(op, argsJson): string` | Runs a synchronous contract and returns its result as a JSON string. `argsJson` is a JSON object string (an object is also accepted). Calling `run` or `render` here returns `invalid_value`: they complete asynchronously |
-| `callAsync(op, argsJson, callback): void` | Runs any contract; `callback(resultJson)` is called exactly once. A synchronous contract or a rejection calls back before `callAsync` returns; an accepted `run` or `render` calls back when it ends |
+| `callAsync(op, argsJson, callback): void` | Runs any contract; `callback(resultJson)` is called exactly once. A synchronous contract or a rejection calls back before `callAsync` returns; an accepted `run`, `render` or `openExample` calls back when it ends |
 | `reportError(message): void` | Passes an unexpected exception of a JS caller (the MCP server) to the application's global uncaught-exception handler, where it is shown and logged like an application error |
 
 Every result is an OperationResult:
@@ -828,6 +828,7 @@ Common rules: `doc` (a document handle `d1`, `d2` …) selects the document, and
 | `getDiagnostics` | Solver state and events, the solver block (mode, path, sizes, counters; [SP_SLV_02_12](./linear-solver.sp.md#SP_SLV_02_12)), last import issues and the session log ([§02_11](./agent-api.sp.md#SP_AGA_02_11)) |
 | `checkpoint` | Seal the open agent transaction as one commented undo entry ([§02_12](./agent-api.sp.md#SP_AGA_02_12)) |
 | `getHistory`, `undo`, `redo`, `restoreCheckpoint` | Undo history with checkpoint comments, multi-step undo/redo, return to a checkpoint ([§02_13](./agent-api.sp.md#SP_AGA_02_13)) |
+| `openExample` | Opens an example circuit of the program by its path in the list of examples (`lrc.txt`), also without the desktop runtime; asynchronous ([§02_14](./agent-api.sp.md#SP_AGA_02_14)) |
 | `openFile`, `saveFile`, `exportCircuit` | Path-based open/save of `.txt`/`.json` circuit files (desktop runtime only, otherwise `file_unavailable`) and export as text or JSON; JSON is format 2.2 with a `models` section, and `openFile` loads a file's models as the editor does (same-named session models replaced, an unloadable entry skipped with `value_adjusted`) ([§02_14](./agent-api.sp.md#SP_AGA_02_14), [§03_12](./agent-api.sp.md#SP_AGA_03_12)) |
 
 Agent coordinates are grid cells (1 cell = 16 editor pixels, half-cell lattice); pins are named `<ElementId>.<PinName>` (for example `R1.pin1`, `V1.plus`; a two-post voltage source has `minus`/`plus`, a current source `in`/`out` — [§03_02](./agent-api.sp.md#SP_AGA_03_02) "Polar names"). Issue codes and their severities are listed in [§03_05](./agent-api.sp.md#SP_AGA_03_05) and [§03_06](./agent-api.sp.md#SP_AGA_03_06).

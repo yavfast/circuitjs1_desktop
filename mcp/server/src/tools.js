@@ -196,7 +196,7 @@ const TOOLS = [
       'the elements); move {id, start, end?} or {id, by: {dx, dy}}, rewire: true keeps it wired; delete {id}; set ' +
       '{id, properties, flags?} (a patch: other keys keep their value); describe {id, description}; ' +
       'addScope / removeScope {element, quantity?}; markOpen {posts: PostRef[], open?}; defineModel {model: ' +
-      'ModelSpec} (a new session model, create-only: an identical existing one is reported existing). Coordinates are ' +
+      'ModelSpec} (a new session model, create-only). Coordinates are ' +
       'grid cells (1 cell = 16 px) on a half-cell lattice; later edits see earlier ones (an added id can ' +
       'be set in the same batch). Returns {applied, created, elements} (records of changed elements with ' +
       'post positions and nets), removed (wires a rewire replaced) and the connectivity delta; values the element adjusts come back as ' +
@@ -205,6 +205,7 @@ const TOOLS = [
       '{"op": "set", "id": "R1", "properties": {"resistance": "10k"}}]}.',
     inputSchema: inputSchema({
       edits: { type: 'array', items: S.EDIT, minItems: 1, maxItems: 200 },
+      detail: { type: 'string', enum: ['concise', 'full', 'none'], description: 'The records in the answer: concise (default) without the properties that have their default value, full, or none.' },
     }, ['edits']),
     outputSchema: S.operationResult({
       applied: S.INT,
@@ -216,7 +217,7 @@ const TOOLS = [
     }, '{applied, created, removed?, elements, truncated, models?}'),
     annotations: hints(false, true, false, 'Edit the circuit'),
     map(args) {
-      return { op: 'applyEdits', args: pick(args, ['edits']) };
+      return { op: 'applyEdits', args: pick(args, ['edits', 'detail']) };
     },
   },
   {
@@ -229,7 +230,8 @@ const TOOLS = [
       '(default 200, max 500): continue at data.nextOffset. ids reads a subset. Also returns total, the ' +
       'simulation settings, the scope views and (offset 0 only) the models the circuit uses (ModelSpec or ' +
       'ModelText, importable with circuit_import). A result over the size limit is re-read with smaller ' +
-      'arguments (concise, then a halved limit) and the text names the reduction. Acts on the active ' +
+      'arguments (concise, then a halved limit) and the text names the reduction. ids with detail full lists the parts ' +
+      'inside a subcircuit. Acts on the active ' +
       'document unless `doc` is given. Example: {"detail": "full", "ids": ["R1", "C1"]}.',
     inputSchema: inputSchema({
       detail: { type: 'string', enum: ['concise', 'full'] },
@@ -434,8 +436,8 @@ const TOOLS = [
       'Advance simulated time under agent control (also in background documents) and record probes. ' +
       'mode span (default) needs span (seconds or "20 ms"); mode settle ends when every net voltage varies ' +
       'less than settle.tolerance over settle.window, at most settle.maxSpan. probes: up to 16 of {net}, ' +
-      '{post} or {element, quantity}; each returns stats (min, max, mean, rms, final, frequency, ' +
-      'dutyCycle, riseTime) and a series of at most maxPoints points (default 200, sum <= 2000). budgetMs ' +
+      '{post} or {element, part?, quantity}; each returns stats (min, max, mean, rms, final, frequency, ' +
+      'dutyCycle, riseTime) and a series of at most maxPoints points (default 200, sum <= 2000; 0: stats alone). budgetMs ' +
       'bounds wall time (default 10000, max 120000). reset: true starts from initial conditions - pass it ' +
       'for repeatable runs; without it the run continues from the current state. sampleAt [times]: ' +
       'a table of all probes at the same moments. sweep {element, property, values}: a run from the start for ' +
@@ -459,7 +461,7 @@ const TOOLS = [
       budgetMs: S.BUDGET,
       probes: { type: 'array', items: S.PROBE_SPEC, maxItems: 16 },
       recordFrom: { type: ['number', 'string'], description: 'Absolute simulated time from which probes record.' },
-      maxPoints: { type: 'integer', minimum: 10, maximum: 2000, description: 'Series points per probe.' },
+      maxPoints: { type: 'integer', minimum: 0, maximum: 2000, description: 'Series points per probe, 10 to 2000; 0: no series.' },
       reset: { type: 'boolean' },
       sampleAt: { type: 'array', items: { type: ['number', 'string'] }, minItems: 1, maxItems: 100, description: 'Increasing absolute simulated times (seconds or unit strings).' },
       sweep: {
@@ -477,7 +479,7 @@ const TOOLS = [
     outputSchema: S.operationResult({
       reason: { type: 'string', enum: ['span_reached', 'settled', 'settle_timeout', 'solver_stop', 'stop_trigger', 'budget_exhausted', 'cancelled', 'sweep_done'] },
       tStart: S.NUMBER, tEnd: S.NUMBER, steps: S.INT, wallMs: S.INT,
-      probes: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: '{name, unit, stats, series: {t, v}}' }),
+      probes: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: '{name, unit, stats, series?: {t, v}}' }),
       samples: Object.assign({}, S.OBJECT, { description: 'With sampleAt: {t: [], values: {<probe name>: []}}, the times reached.' }),
       sweep: S.OBJECT,
       runs: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'With sweep: {value, reason, tEnd, steps, probes, samples?, issues?}, one per value.' }),
@@ -583,7 +585,8 @@ const TOOLS = [
     description:
       'Circuit files and export. action open: read the absolute path (.txt or .json, at most 10 MB, ' +
       'content must be a circuit) into a new document (into "new", the default; activate shows it) or ' +
-      'into the open document `into`, replacing its circuit. save: write the document to path (absolute, ' +
+      'into the open document `into`, replacing its circuit; with `example` instead of path: a bundled example ' +
+      'circuit by its name in circuitjs://examples (lrc.txt). save: write the document to path (absolute, ' +
       '.txt or .json; absent = its current path) as text or json (default from the extension); an ' +
       'existing file is overwritten only when it is empty or a circuit. export: return the content as ' +
       'text or json (default json) without touching files, or as spice: a netlist for ngspice, with leftOut ' +
@@ -594,6 +597,7 @@ const TOOLS = [
     inputSchema: inputSchema({
       action: { type: 'string', enum: ['open', 'save', 'export'] },
       path: { type: 'string', description: 'Absolute path ending in .txt or .json.' },
+      example: { type: 'string', description: 'open: the path of a bundled example circuit, e.g. lrc.txt.' },
       into: { type: 'string', description: 'open: "new" (default) or a document handle.' },
       activate: { type: 'boolean', description: 'open: show the document (default false).' },
       format: { type: 'string', enum: ['text', 'json', 'spice'], description: 'spice: export only.' },
@@ -604,8 +608,11 @@ const TOOLS = [
     }, 'open: {doc, elements}; save: {path, bytes}; export: {content, leftOut?, simplified?}.'),
     annotations: hints(false, true, false, 'Circuit files and export'),
     map(args, name) {
+      const example = args.action === 'open' && args.example !== undefined;
+      if (example && args.path !== undefined) throw invalidParams(name, 'path', 'does not apply together with example');
       return route(name, args, {
-        open: { op: 'openFile', keys: ['path', 'into', 'activate'], required: ['path'] },
+        open: example ? { op: 'openExample', keys: ['example', 'into', 'activate'] }
+          : { op: 'openFile', keys: ['path', 'into', 'activate'], required: ['path'] },
         save: { op: 'saveFile', keys: ['path', 'format'] },
         export: { op: 'exportCircuit', keys: ['format'] },
       });

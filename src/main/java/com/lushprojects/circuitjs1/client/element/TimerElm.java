@@ -120,6 +120,11 @@ public class TimerElm extends ChipElm {
         return false;
     }
 
+    @Override
+    public boolean needsBias(int post) {
+        return post == N_TRIG || post == N_THRES || post == N_RST;
+    }
+
     public void stamp() {
         ground = hasGroundPin() ? getNode(N_GND) : 0;
         // stamp voltage divider to put ctl pin at 2/3 V
@@ -235,6 +240,17 @@ public class TimerElm extends ChipElm {
     public boolean hasGroundConnection(int n) {
         // without a ground pin the chip's ground is node 0
         return !hasGroundPin() && (n == N_CTL || n == N_OUT);
+    }
+
+    /** The discharge pin too: it conducts while the output is low. */
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return getConnection(a, b) || hasGroundPin() && comparePair(a, b, N_DIS, N_GND);
+    }
+
+    @Override
+    public boolean leadsDirectCurrentToGround(int post) {
+        return hasGroundConnection(post) || !hasGroundPin() && post == N_DIS;
     }
 
     public int getPostCount() {

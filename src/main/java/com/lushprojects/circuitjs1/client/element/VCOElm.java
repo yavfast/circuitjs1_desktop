@@ -174,4 +174,10 @@ public class VCOElm extends ChipElm {
 
     @Override
     public String getJsonTypeName() { return "VCO"; }
+
+    /** The pins of the capacitor; the input feeds the resistor at R1. */
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return comparePair(a, b, 2, 3) || comparePair(a, b, 0, 4);
+    }
 }

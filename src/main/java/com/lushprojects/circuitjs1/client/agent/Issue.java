@@ -169,6 +169,21 @@ public final class Issue {
         return o;
     }
 
+    /** @return the issue without its texts and its place: which one it was ([SP_AGA_01_06] {@code cleared}) */
+    JSONObject toShortJson() {
+        JSONObject o = new JSONObject();
+        o.put("code", new JSONString(code.code()));
+        o.put("severity", new JSONString(severity.wire()));
+        if (!elements.isEmpty()) {
+            o.put("elements", toArray(elements));
+        }
+        if (!posts.isEmpty()) {
+            o.put("posts", toArray(posts));
+        }
+        o.put("key", new JSONString(key()));
+        return o;
+    }
+
     private static JSONArray toArray(List<String> values) {
         JSONArray a = new JSONArray();
         for (int i = 0; i < values.size(); i++) {

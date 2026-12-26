@@ -911,6 +911,11 @@ public class TransistorElm extends CircuitElm {
     }
 
     @Override
+    public boolean needsBias(int post) {
+        return post == 0;
+    }
+
+    @Override
     public Point getJsonEndPoint() {
         // For transistor, point2 is not at any pin - it's a reference point
         // for calculating collector and emitter positions

@@ -1530,6 +1530,42 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return false;
     }
 
+    /**
+     * [SP_AGA_03_05] {@code no_dc_path}
+     *
+     * @return true when the element itself sets a direct current or a voltage between this post and
+     *         ground. A controlled current source to ground does, though for the solver
+     *         ({@link #hasGroundConnection}) it holds no node.
+     */
+    public boolean leadsDirectCurrentToGround(int post) {
+        return hasGroundConnection(post);
+    }
+
+    /**
+     * [SP_AGA_03_05] {@code no_dc_path}
+     *
+     * @return true when a direct current can pass inside the element between these posts in some state
+     *         of it; {@link #getConnection} is what the solver goes by
+     */
+    public boolean passesDirectCurrent(int a, int b) {
+        return getConnection(a, b);
+    }
+
+    /**
+     * [SP_AGA_03_05] {@code no_dc_path}
+     *
+     * @return true when the post is an input that sets no level itself: a base, a gate, an input of an
+     *         amplifier or of logic; something else in the circuit has to lead a direct current to it
+     */
+    public boolean needsBias(int post) {
+        return false;
+    }
+
+    /** @return the highest frequency the element makes itself, in Hz, or 0 */
+    public double getHighestFrequency() {
+        return 0;
+    }
+
     // is this a wire or equivalent to a wire? (used for circuit validation)
     public boolean isWireEquivalent() {
         return false;

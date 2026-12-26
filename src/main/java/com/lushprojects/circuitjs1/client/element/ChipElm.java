@@ -135,10 +135,14 @@ public abstract class ChipElm extends CircuitElm {
             int fsz = 10 * csize;
             Font f = new Font("normal", 0, fsz);
             double availSpace = cspc * 2 - 8;
-            // allow more space in a wide chip, except in a row with the name of a vertical pin;
-            // in a chip with a label inside, only when it has no vertical pin at all
-            if (flippedSizeX > 2 && !isInRowOfVerticalPin(p, n) && !(hasInnerLabel() && hasVerticalPin(n)))
-                availSpace = cspc * 2.5 + cspc * (flippedSizeX - 3);
+            // allow more space in a wide chip, up to the name of a vertical pin
+            int freeColumns = getFreeColumns(p, n);
+            if (flippedSizeX > 2 && freeColumns > 1) {
+                String label = getInnerLabel();
+                boolean besideLabel = label != null && Math.abs(p.textloc.y - labelY) < cspc;
+                double labelWidth = besideLabel ? out.measureWidth(label, getInnerLabelFont(out)) * 2 / csize : 0;
+                availSpace = Math.max(availSpace, Math.min(freeColumns * cspc2 - 8, getNameSpace(flippedSizeX, labelWidth) * csize / 2));
+            }
             int sw = (int) out.measureWidth(p.text, f);
             // scale font down if it's too big
             while (sw > availSpace && fsz > 1) {
@@ -164,30 +168,65 @@ public abstract class ChipElm extends CircuitElm {
         }
     }
 
-    /** A text of the chip itself is written in its middle. */
-    boolean hasInnerLabel() {
-        return false;
+    /** Font size of the pin names in a chip of the full size. */
+    public static final int NAME_FONT_SIZE = 20;
+
+    /**
+     * The space of a name on the west or east side of a chip of the full size (32 pixels a column),
+     * in pixels.
+     *
+     * @param label the width of a text in the middle of the same row, or 0
+     */
+    public static double getNameSpace(int columns, double label) {
+        double narrow = 24;
+        if (columns <= 2)
+            return narrow;
+        double half = 16 * columns - 8;
+        return Math.max(narrow, label == 0 ? half : half - label / 2);
     }
 
-    private boolean hasVerticalPin(int n) {
-        for (int i = 0; i != n; i++)
-            if (pins[i] != null && isVertical(pins[i]))
-                return true;
-        return false;
+    /** @return the text of the chip itself that is written in its middle, or null */
+    String getInnerLabel() {
+        return null;
+    }
+
+    /**
+     * The font of {@link #getInnerLabel}: that of the pin names, shrunk until the text fits the box,
+     * between the names in its row; a small one between two rows of names or beside the name of a
+     * vertical pin.
+     */
+    Font getInnerLabelFont(TextLayout out) {
+        boolean hasNeighbours = false, betweenRows = false;
+        for (Pin p : pins) {
+            int distance = p == null || p.textloc == null ? cspc2 : Math.abs(p.textloc.y - labelY);
+            hasNeighbours |= distance < cspc && !isVertical(p);
+            betweenRows |= distance == cspc || distance < cspc && isVertical(p);
+        }
+        double space = flippedSizeX * cspc2 - 4 * csize - (hasNeighbours ? 2 * (cspc2 - 8) : 0);
+        int size = (betweenRows ? 6 : 10) * csize;
+        while (size > 5 * csize && out.measureWidth(getInnerLabel(), new Font("normal", 0, size)) > space)
+            size--;
+        return new Font("normal", 0, size);
     }
 
     private static boolean isVertical(Pin p) {
         return p.side == SIDE_N || p.side == SIDE_S;
     }
 
-    /** The name of pin `p` stands in one row with the name of a pin on the top or the bottom side, or is one. */
-    private boolean isInRowOfVerticalPin(Pin p, int n) {
+    /**
+     * @return the columns from the side of the chip to the next name of a vertical pin in the row of
+     *         pin `p`; 1 for a vertical pin itself
+     */
+    private int getFreeColumns(Pin p, int n) {
+        if (isVertical(p))
+            return 1;
+        int free = flippedSizeX;
         for (int i = 0; i != n; i++) {
             Pin q = pins[i];
             if (q != null && q.textloc != null && isVertical(q) && q.textloc.y == p.textloc.y)
-                return true;
+                free = Math.min(free, Math.abs(q.textloc.x - p.textloc.x) / cspc2);
         }
-        return false;
+        return free;
     }
 
     void drawChip(Graphics g) {
@@ -610,6 +649,11 @@ public abstract class ChipElm extends CircuitElm {
 
     public boolean getConnection(int n1, int n2) {
         return false;
+    }
+
+    @Override
+    public boolean needsBias(int post) {
+        return isDigitalChip() && !pins[post].output;
     }
 
     @Override

@@ -546,6 +546,10 @@ final class Connectivity {
             }
         }
 
+        if (nets.analysed) {
+            inputsWithoutBias(sim, all, issues);
+        }
+
         // bad_connection: a lone post the analysis found inside another element's body
         for (Point p : sim.getBadConnections()) {
             List<PostAt> list = byPoint.get(p);
@@ -644,6 +648,85 @@ final class Connectivity {
             }
         }
         return implicitGround;
+    }
+
+    /**
+     * {@code no_dc_path}: inputs ({@link CircuitElm#needsBias}) that no direct current can reach from
+     * ground or from their own element, one issue per group of nodes that direct current joins. A
+     * switch counts as closed. A group without any connection to ground is an {@code isolated_group}.
+     */
+    private static void inputsWithoutBias(CircuitSimulator sim, List<PostAt> all, List<Issue> issues) {
+        List<PostAt> inputs = new ArrayList<>();
+        for (PostAt pa : all) {
+            if (pa.elm.needsBias(pa.index)) {
+                inputs.add(pa);
+            }
+        }
+        if (inputs.isEmpty()) {
+            return;
+        }
+        int[] group = new int[sim.nodeList.size()];
+        for (int i = 0; i < group.length; i++) {
+            group[i] = i;
+        }
+        for (CircuitElm elm : sim.elmList) {
+            int posts = elm.getPostCount();
+            for (int a = 0; a < posts; a++) {
+                if (elm.needsBias(a)) {
+                    continue;
+                }
+                if (elm.leadsDirectCurrentToGround(a)) {
+                    join(group, elm.getNode(a), 0);
+                }
+                for (int b = a + 1; b < posts; b++) {
+                    if (!elm.needsBias(b) && elm.passesDirectCurrent(a, b)) {
+                        join(group, elm.getNode(a), elm.getNode(b));
+                    }
+                }
+            }
+        }
+        Map<Integer, List<PostAt>> floating = new LinkedHashMap<>();
+        for (PostAt pa : inputs) {
+            int g = find(group, pa.node);
+            boolean reached = g == find(group, 0) || sim.getUnconnectedGroup(pa.node) >= 0;
+            for (int j = 0; j < pa.elm.getPostCount() && !reached; j++) {
+                reached = !pa.elm.needsBias(j) && g == find(group, pa.elm.getNode(j));
+            }
+            if (!reached) {
+                List<PostAt> list = floating.get(g);
+                if (list == null) {
+                    list = new ArrayList<>();
+                    floating.put(g, list);
+                }
+                list.add(pa);
+            }
+        }
+        for (List<PostAt> list : floating.values()) {
+            List<String> refs = new ArrayList<>();
+            List<String> ids = new ArrayList<>();
+            for (PostAt pa : list) {
+                refs.add(pa.ref);
+                ids.add(pa.elm.getElementId());
+            }
+            refs = sortedUnique(refs);
+            ids = sortedUnique(ids);
+            issues.add(Issue.of(IssueCode.NO_DC_PATH, "No direct current can reach " + first(refs, 6)
+                    + " (only capacitors or other inputs lead there), so nothing sets its level.",
+                    "Add a bias: a resistor from this net to a supply, to ground or to the output that sets the level.")
+                    .elements(ids.toArray(new String[0])).posts(refs.toArray(new String[0])));
+        }
+    }
+
+    private static int find(int[] group, int node) {
+        while (group[node] != node) {
+            group[node] = group[group[node]];
+            node = group[node];
+        }
+        return node;
+    }
+
+    private static void join(int[] group, int a, int b) {
+        group[find(group, a)] = find(group, b);
     }
 
     /** @return a grid of the post positions, indexed like {@code all} */
@@ -766,8 +849,8 @@ final class Connectivity {
 
     /**
      * [SP_AGA_01_06] ConnectivityDelta: issues of {@code after} whose key is not in {@code before}
-     * ({@code added}) and the reverse ({@code cleared}), errors first, at most {@link #MAX_DELTA}
-     * each, with the error and warning totals of {@code after}.
+     * ({@code added}) and the reverse ({@code cleared}, without their texts), errors first, at most
+     * {@link #MAX_DELTA} each, with the error and warning totals of {@code after}.
      */
     static JSONObject delta(Report before, Report after) {
         Set<String> beforeKeys = keys(before.issues);
@@ -785,8 +868,8 @@ final class Connectivity {
             }
         }
         JSONObject o = new JSONObject();
-        o.put("added", capped(added));
-        o.put("cleared", capped(cleared));
+        o.put("added", capped(added, false));
+        o.put("cleared", capped(cleared, true));
         o.put("errorCount", new JSONNumber(after.count(Issue.Severity.ERROR)));
         o.put("warningCount", new JSONNumber(after.count(Issue.Severity.WARNING)));
         o.put("truncatedAdded", new JSONNumber(Math.max(0, added.size() - MAX_DELTA)));
@@ -802,10 +885,10 @@ final class Connectivity {
         return keys;
     }
 
-    private static JSONArray capped(List<Issue> issues) {
+    private static JSONArray capped(List<Issue> issues, boolean brief) {
         JSONArray a = new JSONArray();
         for (int i = 0; i < issues.size() && i < MAX_DELTA; i++) {
-            a.set(i, issues.get(i).toJson());
+            a.set(i, brief ? issues.get(i).toShortJson() : issues.get(i).toJson());
         }
         return a;
     }

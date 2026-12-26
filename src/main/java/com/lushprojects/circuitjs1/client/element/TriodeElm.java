@@ -266,6 +266,11 @@ public class TriodeElm extends CircuitElm {
         return !(n1 == 1 || n2 == 1);
     }
 
+    @Override
+    public boolean needsBias(int post) {
+        return post == 1;
+    }
+
     public EditInfo getEditInfo(int n) {
         if (n == 0)
             return new EditInfo("mu", mu, 0, 0).setDimensionless();

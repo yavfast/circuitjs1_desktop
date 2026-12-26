@@ -456,4 +456,9 @@ public class VoltageElm extends CircuitElm {
         return waveformInstance.isDC() || waveformInstance.getSpice(this) == null || !waveformInstance.showFrequency() ? 0
                 : Math.abs(waveformInstance.frequency);
     }
+
+    @Override
+    public double getHighestFrequency() {
+        return waveformInstance.isDC() || !waveformInstance.showFrequency() ? 0 : Math.abs(waveformInstance.frequency);
+    }
 }

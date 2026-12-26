@@ -10,6 +10,7 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitNode;
 import com.lushprojects.circuitjs1.client.CircuitNodeLink;
 import com.lushprojects.circuitjs1.client.DocumentScope;
+import com.lushprojects.circuitjs1.client.PartPath;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
@@ -127,7 +128,7 @@ final class Readings {
             Set<String> severalQuantities, List<Issue> issues) {
         JSONObject o = v == null ? null : v.isObject();
         if (o == null) {
-            issues.add(invalid(where, "must be a ProbeSpec object", "Pass {net}, {post} or {element, quantity?}."));
+            issues.add(invalid(where, "must be a ProbeSpec object", "Pass {net}, {post} or {element, part?, quantity?}."));
             return null;
         }
         String net = string(o, "net", where, issues);
@@ -146,6 +147,10 @@ final class Readings {
         }
         if (quantity != null && !contains(QUANTITIES, quantity)) {
             issues.add(invalid(where + ".quantity", "is not one of the allowed values", "Use one of: voltage, current, power."));
+            return null;
+        }
+        if (element == null && (o.containsKey("part") || o.containsKey("pin"))) {
+            issues.add(invalid(where, "has part or pin without element", "Pass {element, part, quantity?} or {element, part, pin}."));
             return null;
         }
         if (net != null) {
@@ -181,14 +186,80 @@ final class Readings {
             issues.add(CircuitView.unknownElement(element, where + ".element"));
             return null;
         }
+        String place = placeOf(o);
+        if (o.containsKey("part")) {
+            elm = findPart(elm, element, o.get("part"), where, issues);
+            if (elm == null) {
+                return null;
+            }
+        }
+        if (o.containsKey("pin")) {
+            return partPin(o, elm, name, place, where, issues);
+        }
         String q = quantity != null ? quantity : "voltage";
         if (!definesQuantities(elm)) {
-            issues.add(Issue.of(IssueCode.INVALID_VALUE, "Element " + element + " of type " + elm.getJsonTypeName()
-                    + " defines no " + q + " (" + where + ").", "Probe one of its posts or nets instead.").elements(element));
+            issues.add(Issue.of(IssueCode.INVALID_VALUE, "Element " + place + " of type " + elm.getJsonTypeName()
+                    + " defines no " + q + " (" + where + ").", o.containsKey("part") ? "Probe one of its pins: {element, part, pin}."
+                    : "Probe one of its posts or nets instead.").elements(element));
             return null;
         }
-        String byDefault = severalQuantities.contains(element) ? element + "." + q : element;
+        String byDefault = severalQuantities.contains(place) ? place + "." + q : place;
         return new ProbeTarget(name != null ? name : byDefault, ProbeTarget.Kind.ELEMENT, -1, elm, -1, q);
+    }
+
+    /** [SP_AGA_01_09] An element, and a part inside it, as a name: {@code X1}, {@code X1[2]}, {@code X1[0.3]}. */
+    private static String placeOf(JSONObject spec) {
+        StringBuilder place = new StringBuilder(spec.get("element").isString().stringValue());
+        JSONArray part = spec.get("part") == null ? null : spec.get("part").isArray();
+        if (part != null) {
+            place.append('[');
+            for (int i = 0; i < part.size(); i++) {
+                JSONNumber n = part.get(i).isNumber();
+                place.append(i > 0 ? "." : "").append(n == null ? "?" : String.valueOf((long) n.doubleValue()));
+            }
+            place.append(']');
+        }
+        return place.toString();
+    }
+
+    /** @return the part of a subcircuit with these numbers, or null (the problem is in {@code issues}) */
+    private static CircuitElm findPart(CircuitElm elm, String id, JSONValue numbers, String where, List<Issue> issues) {
+        List<Integer> path = new ArrayList<>();
+        JSONArray list = numbers.isArray();
+        for (int i = 0; list != null && i < list.size(); i++) {
+            JSONNumber n = list.get(i).isNumber();
+            path.add(n == null || n.doubleValue() != Math.rint(n.doubleValue()) ? -1 : (int) n.doubleValue());
+        }
+        CircuitElm part = path.isEmpty() ? null : PartPath.find(elm, path);
+        if (part == null) {
+            issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument '" + where + ".part' names no part of " + id + ".",
+                    "Pass a list of numbers from 0, from " + id + " inward; getCircuit with ids: [\"" + id
+                            + "\"] and detail \"full\" lists the parts of a subcircuit.").elements(id));
+        }
+        return part;
+    }
+
+    /** The voltage of a pin of a part: {@code pin} is its name or its number from 0. */
+    private static ProbeTarget partPin(JSONObject o, CircuitElm part, String name, String place, String where, List<Issue> issues) {
+        if (!o.containsKey("part") || o.containsKey("quantity")) {
+            issues.add(invalid(where + ".pin", "is only allowed with part and without quantity",
+                    "For a pin of an element of the circuit pass {post: \"<element>.<pin>\"}."));
+            return null;
+        }
+        String[] pins = PinNames.of(part);
+        JSONValue v = o.get("pin");
+        double number = v.isNumber() != null ? v.isNumber().doubleValue() : 0;
+        String ref = v.isNumber() == null ? v.isString() != null ? v.isString().stringValue() : ""
+                : number == Math.rint(number) ? "#" + (long) number : String.valueOf(number);
+        String pin = OpenMarks.resolvePin("." + ref, pins);
+        for (int i = 0; pin != null && i < pins.length; i++) {
+            if (pins[i].equals(pin)) {
+                return new ProbeTarget(name != null ? name : place + "." + pin, ProbeTarget.Kind.POST, -1, part, i, "voltage");
+            }
+        }
+        issues.add(Issue.of(IssueCode.UNKNOWN_POST, "Argument '" + where + ".pin' names no pin of " + place + ": '" + EchoText.clip(ref) + "'.",
+                "Pins of " + place + ": " + String.join(", ", pins) + ".").elements(o.get("element").isString().stringValue()));
+        return null;
     }
 
     /**
@@ -201,16 +272,17 @@ final class Readings {
         for (int i = 0; i < specs.size(); i++) {
             JSONObject o = specs.get(i).isObject();
             JSONValue e = o == null ? null : o.get("element");
-            if (e == null || e.isString() == null || o.get("name") != null && o.get("name").isString() != null) {
+            if (e == null || e.isString() == null || o.containsKey("pin") || o.get("name") != null && o.get("name").isString() != null) {
                 continue;
             }
             JSONValue q = o.get("quantity");
             String quantity = q == null || q.isString() == null ? "voltage" : q.isString().stringValue();
-            String known = first.get(e.isString().stringValue());
+            String place = placeOf(o);
+            String known = first.get(place);
             if (known == null) {
-                first.put(e.isString().stringValue(), quantity);
+                first.put(place, quantity);
             } else if (!known.equals(quantity)) {
-                several.add(e.isString().stringValue());
+                several.add(place);
             }
         }
         return several;

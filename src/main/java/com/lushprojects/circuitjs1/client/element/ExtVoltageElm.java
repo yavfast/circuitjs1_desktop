@@ -109,6 +109,11 @@ public class ExtVoltageElm extends RailElm {
     }
 
     @Override
+    public double getHighestFrequency() {
+        return 0; // a script sets the voltage
+    }
+
+    @Override
     public String getJsonTypeName() {
         return "ExternalVoltage";
     }

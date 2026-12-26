@@ -225,5 +225,10 @@ public class TimeDelayRelayElm extends ChipElm {
             resistance = ((Number) state.get("resistance")).doubleValue();
         loadedSinceTransition = getJsonDouble(state, "sinceTransition", -1);
     }
-}
 
+    /** The coil and the contact. */
+    @Override
+    public boolean passesDirectCurrent(int a, int b) {
+        return a / 2 == b / 2;
+    }
+}
