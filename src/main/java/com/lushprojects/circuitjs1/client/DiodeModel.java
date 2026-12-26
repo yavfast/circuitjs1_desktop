@@ -323,6 +323,8 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
         if (n == 4)
             breakdownVoltage = ei.value = Math.abs(ei.value);
         updateModel();
+        createModelMap();
+        StoredModels.changed(modelMap, this);
         if (circuitDocument != null) {
             circuitDocument.simulator.updateModels();
         }

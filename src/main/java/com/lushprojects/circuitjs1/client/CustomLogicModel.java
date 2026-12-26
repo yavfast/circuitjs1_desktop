@@ -401,6 +401,7 @@ public class CustomLogicModel implements Editable, SimulationContextAware, Catal
             else
                 flags &= ~FLAG_SCHMITT;
         }
+        StoredModels.changed(modelMap, this);
         if (circuitDocument != null) {
             circuitDocument.simulator.updateModels();
         }

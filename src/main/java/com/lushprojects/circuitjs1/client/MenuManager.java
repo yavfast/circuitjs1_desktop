@@ -365,7 +365,7 @@ public class MenuManager extends BaseCirSimDelegate {
         mouseWheelEditCheckItem.setState(circuitInfo().mouseWheelEdit);
 
         m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Shortcuts..."), new MyCommand("options", "shortcuts")));
-        m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Subcircuits..."), new MyCommand("options", "subcircuits")));
+        m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Models..."), new MyCommand("options", "subcircuits")));
         m.addItem(optionsItem = new CheckboxAlignedMenuItem(Locale.LS("Other Options..."),
                 new MyCommand("options", "other")));
         m.addItem(modItem = new CheckboxAlignedMenuItem("Modification Setup...", new MyCommand("options", "modsetup")));

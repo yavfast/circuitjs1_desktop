@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | transistor_charge | mosfet_dynamics | wire_joins | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | transistor_charge | mosfet_dynamics | model_manager | wire_joins | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -14458,7 +14458,7 @@ async function scenarioCommandSearch(s) {
   // ---- every item of the main menu is among the commands, each once; its own label finds it
   const all = await E(`const f = (o, n) => o[Object.keys(o).find((k) => k.endsWith('_' + n))], mm = f(f(I.call(I.elm, 'getCircuitDocument'), 'cirSim'), 'menuManager'), list = I.call(mm, 'listCommands'), a = Object.values(list).find(Array.isArray);
     const ids = a.map((c) => f(c, 'id')); return [a.length, ids.length - new Set(ids).size, a.filter((c) => !(I.call(c, 'rank', f(c, 'label')) < 8)).map((c) => f(c, 'id')), ids.filter((x) => x.startsWith('circuits:')).length, ids.filter((x) => x.startsWith('option:'))];`);
-  ck('wholeMenu', all[0] > 600 && all[1] === 0 && same(all[2], []) && all[3] > 380 && all[4].every((x) => /^[ -~]+$/.test(x)), all);
+  ck('wholeMenu', all[0] > 600 && all[1] === 0 && same(all[2], []) && all[3] > 380 && all[4].every((x) => /^[ -~Ω]+$/.test(x)), all);
 
   ck('plainLabels', same(await E(`const f = (o, n) => o[Object.keys(o).find((k) => k.endsWith('_' + n))], mm = f(f(I.call(I.elm, 'getCircuitDocument'), 'cirSim'), 'menuManager'), a = Object.values(I.call(mm, 'listCommands')).find(Array.isArray); return a.map((c) => f(c, 'label')).filter((l) => /&nbsp;|\u00a0/.test(l));`), []));
   // the button of the toolbar names it in the language of the page
@@ -14771,6 +14771,226 @@ async function scenarioMosfetDynamics(s) {
   const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
   fs.writeFileSync(path.join(OUT_DIR, 'mosfet_dynamics.json'), JSON.stringify(out, null, 2));
   report('ETR.mosfet_dynamics', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
+// ---------------------------------------------------------------- model_manager
+// [SP_SHM_02_09] The model manager: the user's models of all kinds, who uses them, and where they belong: to the
+// circuit, to all open circuits, or kept in the browser storage. Real clicks open it, its lists and buttons are used.
+const MM_TRANSISTOR = '32 mybjt 0 2e-14 1 1.7 0 0 1.5 0 0 2 1 0 0';
+const MM_LOGIC = '! mylogic 0 A,B Y my 11=1';
+const MM_INNER = '. dd 0 2 1 2 in 1 0 2 out 2 0 3 DiodeElm\\s1\\s2 2\\\\smydiode';
+async function scenarioModelManager(s) {
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const J = (x) => JSON.stringify(x);
+  const sorted = (x) => Array.isArray(x) ? x.slice().sort() : x;
+  const same = (a, b) => J(a) === J(b);
+  const exMark = s.exceptions.length;
+  const ev = (e) => s.eval(e);
+  const A = async (op, args = {}) => { const r = await s.call('agentCall', op, args); return r.data || r; };
+  const docs = async () => (await A('listDocuments')).documents;
+  const go = async (doc) => { await A('activateDocument', { doc }); await sleep(100); };
+  const helpers = async () => {
+    await ev(`(() => { const M = window.__M = { asked: [], told: [], answer: true };
+      window.confirm = (m) => { M.asked.push(m); return M.answer; }; window.alert = (m) => { M.told.push(m); };
+      const boxes = () => Array.from(document.querySelectorAll('.gwt-DialogBox')).filter((b) => b.offsetWidth && !b.__always), always = Array.from(document.querySelectorAll('.gwt-DialogBox')).filter((b) => b.offsetWidth);
+      for (const b of always) b.__always = true; // the panel of the buttons is a dialog box too
+      M.boxes = () => boxes().length;
+      M.table = () => { const t = document.querySelector('.modelTable'); return t && t.offsetParent ? Array.from(t.rows).slice(1) : []; };
+      M.rows = () => M.table().map((r) => [r.cells[0].textContent, r.cells[2].textContent, r.querySelector('select').selectedIndex, r.cells[4].querySelector('button').disabled ? '' : 'e', r.cells[5].querySelector('button').disabled ? '' : 'd'].join(' '));
+      M.row = (name) => M.table().find((r) => r.cells[0].textContent === name);
+      M.move = (name, i) => { const c = M.row(name).querySelector('select'); c.selectedIndex = i; c.dispatchEvent(new Event('change', { bubbles: true })); return M.rows(); };
+      M.press = (name, i) => { M.row(name).cells[i].querySelector('button').click(); return M.rows(); };
+      M.ok = (n, text) => { const b = boxes().pop(), f = b.querySelectorAll('input.gwt-TextBox, input[type=text], textarea')[n]; if (text !== null) { f.focus(); f.value = text; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); } Array.from(b.querySelectorAll('button')).find((x) => /^(OK|Гаразд)$/.test(x.textContent.trim())).click(); };
+      M.close = () => { for (const b of boxes().reverse()) { const x = Array.from(b.querySelectorAll('button')).pop(); x.click(); } };
+      M.kept = () => Object.keys(localStorage).filter((k) => /^(model|subcircuit):/.test(k)).sort();
+      M.fresh = () => { const r = [M.asked.slice(), M.told.slice()]; M.asked.length = M.told.length = 0; return r; };
+      return 1; })()`);
+  };
+  // a page that throws gives empty lists, so an older build is told off check by check
+  const M = async (body) => { const r = await run(body); if (typeof r !== 'string') return r; out.notes['throws' + Object.keys(out.checks).length] = r.slice(0, 300); return Array.from({ length: 8 }, () => []); };
+  const run = (body) => ev(`(async () => { const M = window.__M, C = window.CircuitJS1; try { ${body} } catch (x) { return 'EXC ' + (x.stack || x); } })()`);
+  const open = async (name, text) => {
+    const n = (await docs()).length;
+    await ev(`(() => { const i = document.getElementById('LoadFileElement'); const d = new DataTransfer(); d.items.add(new File([${J(text)}], ${J(name)})); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`);
+    await waitFor(async () => { const l = await docs(); return l.length > n || l.some((d) => d.active && d.title.startsWith(name.replace('.txt', ''))); }, 5000, 'opening ' + name);
+    await sleep(150);
+    await ev('CircuitJS1.setSimRunning(false); true');
+    return (await docs()).find((d) => d.active).doc;
+  };
+  const manager = async () => { await s.call('clickMenuPath', [menuTexts('Options'), menuTexts('Models...')]); await sleep(150); return M('return M.rows();'); };
+  const closeAll = async () => { for (const d of await docs()) await A('closeDocument', { doc: d.doc, discardChanges: true }); };
+  const defs = async (re) => (await s.call('exportText')).split('\n').filter((l) => re.test(l));
+  const volts = () => ev(`(() => { const C = CircuitJS1; C.resetSimulation(); C.setSimRunning(false); for (let i = 0; i < 40; i++) C.stepSimulation(); return ['out', 'dn'].map((n) => +C.getNodeVoltage(n).toFixed(3)).join(' '); })()`);
+  const restart = async () => {
+    await sleep(1200); // the session is stored a second after a change
+    await s.cdp.send('Page.reload', { ignoreCache: false });
+    await sleep(500);
+    await waitFor(() => ev(`typeof CircuitJS1 !== 'undefined' && typeof CircuitJS1.getElementCount === 'function' && typeof CircuitJS1Agent !== 'undefined'`), LOAD_TIMEOUT_MS, 'restart');
+    await ev(`(${pageHelpers.toString()})()`);
+    await waitFor(() => s.call('ready'), 20000, 'app ready after restart');
+    await helpers();
+  };
+  // the models an empty circuit sees: what belongs to the session
+  const shared = async () => {
+    const doc = (await A('createDocument', { title: 'Empty' })).doc, l = (await A('listModels', { doc })).models || [];
+    const own = l.filter((m) => !m.builtIn && !m.doc && !(m.kind === 'logic' && m.name === 'default')).map((m) => m.name).sort();
+    await A('closeDocument', { doc, discardChanges: true });
+    return own;
+  };
+
+  await resetApp(s);
+  await helpers();
+  await M(`for (const k of M.kept()) localStorage.removeItem(k);`);
+  await closeAll();
+
+  // ---- the list of a file with two models of its own; both are in use, so neither can go
+  const b = await open('b.txt', mtFile('b'));
+  const a = await open('a.txt', mtFile('a'));
+  const list = await manager();
+  ck('list', same(list, ['mydiode 1 0 e ', 'amp 1 0 e ']) && same(await shared(), []), [list, await shared()]);
+
+  // ---- to all open circuits: an empty one sees it, the other file keeps its own of the name, nothing is asked
+  const moved = await M(`return [M.move('mydiode', 1), M.fresh(), M.kept()];`);
+  ck('toSession', same(moved, [['mydiode 1 1 e ', 'amp 1 0 e '], [[], []], []]) && same(await shared(), ['mydiode']), [moved, await shared()]);
+  // ---- kept: the stored line is that of the file, an edit and a new name go into it
+  const kept = await M(`M.move('mydiode', 2); const a = [M.kept(), localStorage['model:diode:mydiode']]; M.press('mydiode', 4); const n = M.boxes(); M.ok(1, '2e-9'); await new Promise((r) => setTimeout(r, 100)); a.push(n, M.boxes(), localStorage['model:diode:mydiode']);
+    M.press('mydiode', 4); M.ok(0, 'mine'); await new Promise((r) => setTimeout(r, 100)); return [...a, M.kept(), M.rows(), M.fresh()];`);
+  ck('kept', same(kept.slice(0, 4), [['model:diode:mydiode'], MT_DIODE.a, 2, 1]) && /^34 mydiode 0 2e-9 /.test(kept[4]) && same(kept.slice(5), [['model:diode:mine'], ['mine 1 2 e ', 'amp 1 0 e '], [[], []]]), kept);
+  // ---- a subcircuit is kept as with its own check box; Escape closes the window, the keys work again
+  const sub = await M(`M.move('amp', 2); const k = M.kept(); M.close(); return [k, M.boxes()];`);
+  ck('subcircuitKept', same(sub, [['model:diode:mine', 'subcircuit:amp'], 0]) && await volts() === '5 0.794', [sub, await volts()]);
+  await go(b);
+  const other = [await volts(), await defs(/^(\. |34 )/)];
+  ck('otherFile', same(other, [MT_VOLTS.b, [MT_AMP.b.line, MT_DIODE.b]]), other);
+
+  // ---- the name is taken: "no" leaves everything, "yes" replaces the session's model, its circuit keeps the old one
+  await manager();
+  const no = await M(`M.answer = false; M.move('amp', 1); const r = [M.rows(), M.fresh()[0].length]; M.answer = true; return r;`);
+  ck('asksNo', same(no, [['mine  2 e d', 'mydiode 1 0 e ', 'amp 1 0 e '], 1]) && /ResistorElm\\s1\\s3/.test(await ev(`localStorage['subcircuit:amp']`)), no);
+  const yes = await M(`M.move('amp', 1); const r = [M.rows(), M.fresh()[0].length, M.kept()]; M.close(); return r;`);
+  const bAfter = await volts();
+  await go(a);
+  const aAfter = [await volts(), (await defs(/^\. /))[0] === MT_AMP.a.line];
+  ck('asksYes', same(yes, [['mine  2 e d', 'mydiode 1 0 e ', 'amp 1 1 e '], 1, ['model:diode:mine']]) && bAfter === MT_VOLTS.b && same(aAfter, ['5 0.794', true]), [yes, bAfter, aAfter]);
+
+  // ---- back to one circuit: another circuit that uses it gets a copy of its own
+  const c = await open('c.txt', MT_OPTS + 'v 200 200 200 104 0 0 40 10 0 0 0.5\ng 200 200 200 216 0 0\nr 200 104 296 104 0 1000\nd 296 104 296 200 2 mine\ng 296 200 296 216 0 0\n207 296 104 344 104 4 dn\n207 200 104 200 56 4 out\n');
+  const cBefore = [await volts(), await manager()];
+  const alone = await M(`M.move('mine', 0); const r = [M.rows(), M.kept(), M.fresh()]; M.close(); return r;`);
+  const own = async () => ((await A('listModels', { name: 'mine', kind: 'diode' })).models || []).map((m) => !!m.doc);
+  await go(a); const aOwn = [await volts(), (await defs(/^34 mine /)).length];
+  ck('toCircuit', same(cBefore[1], ['amp  1 e d', 'mine 1 2 e ']) || same(cBefore[1], ['mine 1 2 e ', 'amp  1 e d']), cBefore);
+  ck('copies', same(sorted(alone[0]), ['amp  1 e d', 'mine 1 0 e ']) && same(alone.slice(1), [[], [[], []]]) && same(aOwn, ['5 0.794', 1]) && same(await shared(), ['amp']) && same(await own(), [true, true]), [alone, aOwn, await shared(), await own()]);
+  // an edit in one of them does not reach the other
+  await manager();
+  await M(`M.press('mine', 4); M.ok(1, '1e-12'); await new Promise((r) => setTimeout(r, 100)); M.close();`);
+  const aLine = (await defs(/^34 mine /))[0]; await go(c); const cLine = (await defs(/^34 mine /))[0];
+  ck('apart', /^34 mine 0 1e-12 /.test(aLine) && /^34 mine 0 2e-9 /.test(cLine), [aLine, cLine]);
+
+  // ---- delete: only what nothing in the circuit uses; circuit b goes on with a copy of its own
+  await manager();
+  const gone = await M(`M.answer = false; M.press('amp', 5); const n = M.rows().length; M.answer = true; M.press('amp', 5); const r = [n, M.rows(), M.fresh()[0].length]; M.close(); return r;`);
+  await go(b);
+  ck('delete', same(gone, [2, ['mine 1 0 e '], 2]) && same(await shared(), []) && await volts() === MT_VOLTS.b && (await defs(/^\. /))[0] === MT_AMP.b.line, [gone, await shared(), await volts()]);
+
+  // ---- a model with a built-in name stays the circuit's
+  await open('builtin.txt', MT_BUILTIN.replace('v 200', '34 1N4148 0 1e-9 0 2 0 0\nv 200'));
+  await manager();
+  const builtin = await M(`const a = M.rows(); M.move('1N4148', 1); const r = [a, M.rows(), M.fresh()]; M.close(); return r;`);
+  ck('builtInName', same(builtin[0], ['1N4148 1 0 e ']) && same(builtin[1], builtin[0]) && builtin[2][0].length === 0 && builtin[2][1].length === 1, builtin);
+
+  // ---- a subcircuit with a diode inside: neither the diode's deletion nor its leaving; the stored subcircuit follows an edit
+  await closeAll();
+  await open('inner.txt', MT_OPTS + MT_DIODE.a + '\n' + MM_INNER + '\n410 200 200 232 200 1 dd 2\\smydiode\nr 296 200 296 296 0 1000\ng 296 296 296 312 0 0\nR 200 200 152 200 0 0 40 5 0 0 0.5\n');
+  const inner = await manager();
+  const nested = await M(`M.move('mydiode', 1); M.move('dd', 2); const a = [M.rows(), M.kept()]; M.move('mydiode', 0); a.push(M.rows(), M.fresh()); M.press('mydiode', 4); M.ok(1, '3e-9'); await new Promise((r) => setTimeout(r, 100)); a.push(localStorage['subcircuit:dd'].split('\\n').filter((l) => /^34 /.test(l))); M.close(); return a;`);
+  ck('inner', same(inner, ['mydiode 1 0 e ', 'dd 1 0 e ']) && same(nested[0], ['mydiode 1 1 e ', 'dd 1 2 e ']) && same(nested[1], ['subcircuit:dd']) && same(nested[2], nested[0]) && nested[3][1].length === 1 && nested[4].length === 1 && /^34 mydiode 0 3e-9 /.test(nested[4][0]), [inner, nested]);
+  await closeAll();
+  await manager();
+  ck('fromEmpty', same(await M(`M.press('dd', 5); M.press('mydiode', 5); const r = [M.rows(), M.kept()]; M.close(); return r;`), [[], []]), await shared());
+
+  // ---- every kind stays after a restart; a file's own model of the name still wins in its circuit; a damaged entry stops nothing
+  await open('kinds.txt', MT_OPTS + [MM_TRANSISTOR, MM_LOGIC, MT_DIODE.a].join('\n') + '\nt 200 200 248 200 0 1 0 0 100 mybjt\n208 300 200 364 200 0 mylogic 0\nd 200 104 296 104 2 mydiode\n');
+  const kinds = await manager();
+  await M(`for (const n of ['mydiode', 'mybjt', 'mylogic']) M.move(n, 2); M.close(); localStorage['model:diode:broken'] = '34 broken x'; localStorage['model:diode:1N4148'] = '34 1N4148 0 1e-3 0 2 0 0';`);
+  const stored = await M('return M.kept();');
+  await closeAll();
+  await restart();
+  await closeAll();
+  const after = await shared();
+  const bAgain = await open('b.txt', mtFile('b'));
+  const again = [await volts(), await manager()];
+  await M('M.close();');
+  await open('builtin.txt', MT_BUILTIN);
+  const plain = await volts();
+  ck('restart', kinds.length === 3 && stored.length === 5 && same(after, ['mybjt', 'mydiode', 'mylogic']) && again[0] === MT_VOLTS.b && again[1].includes('mydiode 1 0 e ') && again[1].includes('mybjt  2 e d') && again[1].includes('mylogic  2 e d') && +plain.split(' ')[1] > .55, [kinds, stored, after, again, plain, bAgain]);
+  await manager();
+  const last = await M(`for (const n of ['mydiode', 'mybjt', 'mylogic']) M.press(n, 5); const r = [M.rows(), M.kept(), !!document.querySelector('.modelTable') && document.querySelector('.modelTable').offsetParent === null]; M.close(); return r;`);
+  ck('allGone', same(last, [[], ['model:diode:1N4148', 'model:diode:broken'], true]) && same(await shared(), []), last);
+  await M(`for (const k of M.kept()) localStorage.removeItem(k);`);
+
+  // ---- a subcircuit of the session that the circuit hides keeps its inner model, too
+  await closeAll();
+  const X = MT_OPTS + MT_DIODE.a + '\n' + MM_INNER + '\n410 200 200 232 200 1 dd 2\\smydiode\nr 296 200 296 296 0 1000\ng 296 296 296 312 0 0\nR 200 200 152 200 0 0 40 5 0 0 0.5\n';
+  const twinFile = MT_OPTS + MT_DIODE.a + '\nd 200 104 296 104 2 mydiode\n';
+  const twinDoc = await open('twin.txt', twinFile);
+  await open('inner.txt', X);
+  await manager();
+  await M(`M.move('mydiode', 1); M.move('dd', 2); M.close();`);
+  await open('hides.txt', X.replace(MT_DIODE.a + '\n', '').replace(MM_INNER, MM_INNER.replace('DiodeElm', 'ResistorElm').replace(/2\\*s?\\+smydiode/, '0\\\\s1000')).replace('2\\smydiode', '0\\s1000'));
+  const hides = await manager();
+  ck('hidden', hides.includes('dd 1 0 e ') && hides.includes('mydiode  1 e '), hides);
+
+  // ---- an empty name leaves the name; a move onto the same kept model keeps it, onto another one asks and stored subcircuits follow
+  const nameless = await M(`M.move('mydiode', 2); M.press('mydiode', 4); M.ok(0, ''); await new Promise((r) => setTimeout(r, 100)); const r = [M.rows(), M.kept()]; M.close(); return r;`);
+  ck('emptyName', nameless[0].includes('mydiode  2 e ') && same(nameless[1], ['model:diode:mydiode', 'subcircuit:dd']), nameless);
+  await go(twinDoc);
+  await manager();
+  const twin = await M(`M.asked = []; const a = M.rows(); M.move('mydiode', 1); const r = [a, M.rows(), M.kept(), M.asked.length]; M.close(); return r;`);
+  ck('sameKept', twin[0].includes('mydiode 1 0 e ') && twin[1].includes('mydiode 1 2 e ') && twin[2].includes('model:diode:mydiode') && twin[3] === 0, twin);
+  await open('other.txt', twinFile.replace(MT_DIODE.a, '34 mydiode 0 5e-9 0 2 0 0'));
+  await manager();
+  const follows = await M(`M.asked = []; M.move('mydiode', 1); const r = [M.rows(), M.kept(), M.asked, localStorage['subcircuit:dd'].split('\\n').filter((l) => /^34 /.test(l))]; M.close(); return r;`);
+  ck('storedFollow', follows[0].includes('mydiode 1 1 e ') && same(follows[1], ['subcircuit:dd']) && follows[2].length === 1 && follows[3].length === 1 && /^34 mydiode 0 5e-9 /.test(follows[3][0]), follows);
+  // ---- a former name goes over alone; a new name onto a kept model tells that the stored copy goes
+  await closeAll();
+  await open('alias.txt', MT_OPTS + '34 aa 0 1e-9 0 2 0 0\n34 kk 0 4e-9 0 2 0 0\nd 200 104 296 104 2 aa\nd 200 204 296 204 2 kk\n');
+  await manager();
+  await M(`M.move('aa', 2); M.move('kk', 2); M.press('aa', 4); M.ok(0, 'bb'); await new Promise((r) => setTimeout(r, 100)); M.close();`);
+  await open('alias2.txt', MT_OPTS + '34 aa 0 7e-9 0 2 0 0\nd 200 104 296 104 2 aa\n');
+  await manager();
+  const alias = await M(`M.asked = []; M.move('aa', 1); const r = [M.rows(), M.kept(), M.asked.length]; M.press('aa', 4); M.ok(0, 'kk'); await new Promise((r) => setTimeout(r, 100)); return [...r, M.kept(), M.asked[M.asked.length - 1], M.rows()];`);
+  ck('formerName', alias[1].includes('model:diode:bb') && alias[1].includes('model:diode:kk') && alias[0].includes('aa 1 1 e '), alias);
+  ck('ontoKept', !alias[3].includes('model:diode:kk') && alias[3].includes('model:diode:bb') && alias[4] !== undefined && alias[4].length > 60 && alias[5].includes('kk 1 1 e '), alias);
+  await M(`M.close(); for (const k of M.kept()) localStorage.removeItem(k);`);
+  // ---- the circuit's own model hides the kept one of the name: the question tells of the stored copy all the same
+  await closeAll();
+  await open('kk.txt', MT_OPTS + '34 kk 0 1e-9 0 2 0 0\n34 zz 0 1e-12 0 2 0 0\nd 200 104 296 104 2 kk\nd 200 204 296 204 2 zz\n');
+  await manager();
+  await M(`M.move('kk', 2); M.move('zz', 1); M.close();`);
+  await open('kk2.txt', MT_OPTS + '34 kk 0 3e-9 0 2 0 0\nd 200 104 296 104 2 kk\n');
+  await manager();
+  const hiddenKept = await M(`M.asked = []; M.press('zz', 4); M.ok(0, 'kk'); await new Promise((r) => setTimeout(r, 100)); const r = [M.kept(), M.asked]; M.close(); return r;`);
+  ck('hiddenKept', same(hiddenKept[0], []) && hiddenKept[1].length === 1 && hiddenKept[1][0].length > 60, hiddenKept);
+  // ---- an equal subcircuit with another model inside is another one
+  await closeAll();
+  const otherInside = await open('inside.txt', X.replace(MT_DIODE.a, '34 mydiode 0 1e-20 0 2 0 0'));
+  await open('inner.txt', X);
+  await manager();
+  await M(`M.move('mydiode', 1); M.move('dd', 2); M.close();`);
+  await go(otherInside);
+  await manager();
+  const inside = await M(`M.asked = []; const line = () => (localStorage['subcircuit:dd'] || '').split('\\n').filter((l) => /^34 /.test(l)); const a = line(); M.answer = false; M.move('dd', 1); M.answer = true; const r = [a, line(), M.rows(), M.asked]; M.close(); return r;`);
+  ck('otherInside', inside[0].length === 1 && same(inside[0], inside[1]) && inside[2].includes('dd 1 0 e ') && inside[3].length === 1 && inside[3][0].length > 60, inside);
+  await M(`for (const k of M.kept()) localStorage.removeItem(k);`);
+
+  const page = await ev(`document.body.innerText.includes('Uncaught exception')`);
+  ck('noExceptions', s.exceptions.length === exMark && !page, s.exceptions.slice(exMark));
+  await closeAll();
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'model_manager.json'), JSON.stringify(out, null, 1));
+  report('SHM.model_manager', !failed.length, { checks: Object.keys(out.checks).length, failed });
 }
 
 // ---------------------------------------------------------------- mirrored_parts
@@ -15830,7 +16050,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'text_shapes', 'transistor_charge', 'mosfet_dynamics', 'wire_joins', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'text_shapes', 'transistor_charge', 'mosfet_dynamics', 'model_manager', 'wire_joins', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -15875,7 +16095,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, text_shapes: scenarioTextShapes, transistor_charge: scenarioTransistorCharge, mosfet_dynamics: scenarioMosfetDynamics, wire_joins: scenarioWireJoins, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, text_shapes: scenarioTextShapes, transistor_charge: scenarioTransistorCharge, mosfet_dynamics: scenarioMosfetDynamics, model_manager: scenarioModelManager, wire_joins: scenarioWireJoins, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

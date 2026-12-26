@@ -222,11 +222,27 @@ Errors: a missing or malformed field throws; the importer skips the line and rep
 ### 02_08. Naming and replacing  {#SP_SHM_02_08}
 
 - **Create Subcircuit** (`EditCompositeModelDialog`): a name of a built-in model is refused with a message. A name in use (circuit or session tier) asks "A subcircuit named X already exists. Replace it?"; when a stored copy would go, the question says so. "No" leaves the dialog open. "Yes" puts the new model in the session tier and drops the circuit's own entry of that name.
-- **Diode and transistor dialogs**: a changed name that is in use asks the same question; "No", or a built-in name, gives the model the first free `<name>-N`. An empty name gets a generated one (both kinds).
+- **Diode and transistor dialogs**: a changed name that is in use asks the same question; "No", or a built-in name, gives the model the first free `<name>-N`. An empty name leaves a model the name it has; a new one gets a generated one (both kinds). When the replaced session model has a stored copy, the question says that the copy goes.
 - **A renamed model** stays reachable under the old name in its tier, and the references to it inside subcircuits get the new name: in the circuit's own subcircuits for its own model; in the session's and in those of every circuit that sees it for a session model. Another open circuit that uses the model and has a model of its own under the new name keeps a copy under the old name, and its elements look their models up again.
 - **Before a session entry is replaced**, every other open document whose circuit uses it gets the old model, and the session subcircuits it uses that depend on it, as its own entries (`CircuitModels.keepInOtherCircuits`).
 - **Save Across Sessions** is ticked only for the session's own entry. Ticking it for a circuit's own subcircuit moves it to the session tier (asks when that replaces another). Unticking removes the stored copy only of the session's own entry.
 - **Placing an element** with the last used model name that the current circuit does not see uses `default`.
+
+### 02_09. Model manager  {#SP_SHM_02_09}
+
+`ModelManagerDialog` (menu Options → Models...) over `ModelTiers`, for the circuit it was opened in. It lists the visible models of the four kinds without the built-in and internal ones, by kind, then by name; a renamed model once; the logic model `default` only while an element uses it.
+
+| Column | Content |
+|---|---|
+| Used | how many elements of the circuit use the model, directly or inside a subcircuit |
+| Available In | **This circuit only** (circuit tier) · **All open circuits** (session tier) · **All circuits, kept after closing** (session tier and browser storage, [§04_02](#SP_SHM_04_02)) |
+| Edit... | the dialog of the model above the manager; off for a model that an old `fwdrop` line made |
+| Delete | off while an element of the circuit, a visible subcircuit or a subcircuit of the session that the circuit hides uses the model; asks |
+
+- **From the circuit to the session**: a built-in name is refused with a message; another session model of the name with other values asks as [§02_08](#SP_SHM_02_08) does, the other open circuits that use it keep it, and its stored copy goes. A stored copy with the same values, for a subcircuit also those of the models inside, stays, and the model with it. Stored subcircuits that use the replaced model inside get the new one. A subcircuit takes its inner models along ([§02_07](#SP_SHM_02_07)).
+- **From the session to the circuit**, and deleting a session model: the stored copy goes; every other open circuit whose elements use the model gets a copy of its own, so a later edit in one does not reach the other. A model that a subcircuit of the session uses inside cannot leave: a message names the subcircuit.
+- The former names of a renamed model ([§02_08](#SP_SHM_02_08)) move with it, except one that another session model has.
+- These moves are no history steps: the elements stay the same. An Undo of an earlier step brings back the circuit's own models of that step.
 
 ## 03. Validation Rules  {#SP_SHM_03}
 
@@ -254,7 +270,11 @@ Errors: a missing or malformed field throws; the importer skips the line and rep
                                                   (consumers re-read next step)
 ```
 
-### 04_02. CustomCompositeModel local-storage  {#SP_SHM_04_02}
+### 04_02. Models in the browser storage  {#SP_SHM_04_02}
+
+**Diode, transistor and logic models** (`StoredModels`): key `model:<kind>:<name>`, value the model line. They are read into the session tier once, when the program starts, before the first circuit; an entry that does not parse, or has the name of a built-in model, is left out. A change of a stored model in its dialog changes the stored line, a new name moves the key; a stored subcircuit that uses the changed model inside is stored again.
+
+**Subcircuits** (`CustomCompositeModel.setSaved`):
 
 ```
   [session tier, unsaved]  --setSaved(true)-->  [localStorage "subcircuit:<name>"]
@@ -310,6 +330,8 @@ Element's `modelName` changes → element calls `Model.getModelWithNameOrCopy(mo
 | Stored subcircuit after a restart | `s1` stored | restart, place `s1` | same parameters |
 | Built-in redefined by a file | a file with its own `1N4148` | open it, export it, open another circuit | only that file's circuit uses it, and exports it |
 | Rejected `openFile` | a document with its own models | `openFile` of a broken file into it | content and models as before |
+| Kept model | `mydiode` of a file, "All circuits, kept after closing" | edit it, restart the program | an empty circuit offers it with the edited values; a file with its own `mydiode` computes with its own |
+| Back to one circuit | two open circuits use the session's `mine` | "This circuit only" in one of them; edit it there | the other keeps the old values |
 | BJT model not used by MOSFET | MosfetElm in circuit | inspect imports | no `TransistorModel` reference |
 
 ### 05_04. Edge Cases  {#SP_SHM_05_04}
@@ -329,6 +351,7 @@ The change adds no file format: files, clipboard text and JSON keep their form, 
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §02_09: the model manager; §04_02: diode, transistor and logic models in the browser storage (task_20261226_030316_model-manager) |
 | 2026-12-26 | §01_02, §03: the stored charge of a transistor model (task_20261226_023808_transistor-charge) |
 | 2026-12-24 | §01_05, §02_06–§02_08: session and circuit tiers, loading rule, moving subcircuits with their inner models, naming and replacing; §04_02 stored inner models; §06 |
 | 2026-12-25 | §01_01: built-in diode `BAT85`, a built-in of Falstad's program that its circuits name |

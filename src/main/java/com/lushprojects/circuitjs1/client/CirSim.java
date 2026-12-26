@@ -261,6 +261,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         topPanelCheckboxLabel.addClassName("toptriggerlabel");
         topPanelCheckboxLabel.setAttribute("for", "toptrigger");
 
+        StoredModels.load();
         menuManager.initMainMenuBar();
         MenuBar menuBar = menuManager.menuBar;
 

@@ -41,7 +41,7 @@ DialogManager extends BaseCirSimDelegate
 
 Tracked (set activeDialog + often call show()):
   HelpDialog, LicenseDialog, ModDialog, ImportFromTextDialog,
-  ShortcutsDialog, SubcircuitDialog, SearchDialog, EditOptionsDialog,
+  ShortcutsDialog, ModelManagerDialog, SearchDialog, EditOptionsDialog,
   EditElementDialog (generic), SliderDialog, ExportAsUrlDialog,
   ExportAsTextDialog, ExportAsJsonDialog, ExportAsImageDialog,
   EditCompositeModelDialog, ScopePropertiesDialog  (returns to caller)

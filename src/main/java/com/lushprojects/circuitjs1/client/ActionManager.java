@@ -305,7 +305,7 @@ public class ActionManager extends BaseCirSimDelegate {
             dialogManager.showShortcutsDialog();
         }
         if (menu == "options" && item == "subcircuits") {
-            dialogManager.showSubcircuitDialog();
+            dialogManager.showModelManagerDialog();
         }
         if (item == "search") {
             dialogManager.showSearchDialog();

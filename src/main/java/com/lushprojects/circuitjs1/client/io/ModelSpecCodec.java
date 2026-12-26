@@ -221,7 +221,7 @@ public final class ModelSpecCodec {
     }
 
     /** Adds a model to the session's models under its name, in place of one of that name. */
-    static void putSession(String kind, String name, CatalogueModel model) {
+    public static void putSession(String kind, String name, CatalogueModel model) {
         model.setCatalogueName(name);
         switch (kind) {
             case DIODE:
@@ -249,6 +249,14 @@ public final class ModelSpecCodec {
             }
         }
         return null;
+    }
+
+    /** As {@link #detached}, for a line that must be of that kind. */
+    public static CatalogueModel readLine(String kind, String line) {
+        if (!kind.equals(kindOfLine(line))) {
+            throw new IllegalArgumentException("no " + kind + " model");
+        }
+        return detached(kind, line);
     }
 
     /**

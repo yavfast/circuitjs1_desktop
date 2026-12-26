@@ -343,6 +343,8 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
         if (n == 19 && isChargeAmount(ei.value)) transitTimeF = ei.value;
         if (n == 20 && isChargeAmount(ei.value)) transitTimeR = ei.value;
         updateModel();
+        createModelMap();
+        StoredModels.changed(modelMap, this);
         if (circuitDocument != null) {
             circuitDocument.simulator.updateModels();
         }

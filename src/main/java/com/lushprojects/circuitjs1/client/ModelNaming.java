@@ -19,7 +19,7 @@ public final class ModelNaming {
     /**
      * Registers a diode or transistor model under the name typed in its dialog.
      *
-     * @param wanted the typed name; empty means the dialog generates one later
+     * @param wanted the typed name; empty leaves a model its name, and a new one gets one from the dialog later
      * @param doc    the document the dialog was opened in, or null
      * @return the name the model has now: {@code wanted}, or the first free {@code wanted-N} when
      *         it is a built-in model's or the user keeps the other model
@@ -27,7 +27,8 @@ public final class ModelNaming {
     static <T extends CatalogueModel> String claim(ModelCatalogue<T> catalogue, String wanted, T model,
             CircuitDocument doc) {
         if (wanted.isEmpty()) {
-            return wanted;
+            boolean named = catalogue.isCircuitEntry(model) || catalogue.isSessionEntry(model);
+            return named ? model.getCatalogueName() : wanted;
         }
         CircuitModels before = CircuitModels.bound();
         if (doc != null) {
@@ -39,12 +40,19 @@ public final class ModelNaming {
                 return wanted;
             }
             String name = wanted;
+            // the session's model of the name goes, and its stored copy with it
+            // (the circuit's own of the name may hide it)
+            T shared = catalogue.isCircuitEntry(model) ? null : catalogue.sessionEntry(wanted);
+            boolean storedCopyGoes = shared != null && shared != model && wanted.equals(shared.getCatalogueName())
+                    && StoredModels.has(catalogue.getKind(), wanted);
             if (other != null) {
                 if (isReserved(other)) {
                     refuseBuiltIn(wanted);
                     name = catalogue.freeName(wanted);
-                } else if (!confirmReplace(wanted, false)) {
+                } else if (!confirmReplace(wanted, storedCopyGoes)) {
                     name = catalogue.freeName(wanted);
+                } else if (storedCopyGoes) {
+                    StoredModels.remove(catalogue.getKind(), wanted);
                 }
             }
             if (doc != null && !catalogue.isCircuitEntry(model)) {
@@ -62,6 +70,7 @@ public final class ModelNaming {
             for (CircuitDocument d : apart) {
                 d.simulator.updateModels();
             }
+            StoredModels.changed(catalogue, model);
             return name;
         } finally {
             CircuitModels.bind(before);

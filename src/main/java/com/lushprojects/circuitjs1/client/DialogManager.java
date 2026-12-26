@@ -15,6 +15,7 @@ import com.lushprojects.circuitjs1.client.dialog.ExportAsTextDialog;
 import com.lushprojects.circuitjs1.client.dialog.ExportAsUrlDialog;
 import com.lushprojects.circuitjs1.client.dialog.HelpDialog;
 import com.lushprojects.circuitjs1.client.dialog.ImportFromTextDialog;
+import com.lushprojects.circuitjs1.client.dialog.ModelManagerDialog;
 import com.lushprojects.circuitjs1.client.dialog.LicenseDialog;
 import com.lushprojects.circuitjs1.client.dialog.McpServerDialog;
 import com.lushprojects.circuitjs1.client.dialog.ModDialog;
@@ -24,7 +25,6 @@ import com.lushprojects.circuitjs1.client.dialog.RunForDialog;
 import com.lushprojects.circuitjs1.client.dialog.SearchDialog;
 import com.lushprojects.circuitjs1.client.dialog.ShortcutsDialog;
 import com.lushprojects.circuitjs1.client.dialog.SliderDialog;
-import com.lushprojects.circuitjs1.client.dialog.SubcircuitDialog;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.DiodeElm;
 import com.lushprojects.circuitjs1.client.element.TransistorElm;
@@ -91,10 +91,48 @@ public class DialogManager extends BaseCirSimDelegate {
         activeDialog.show();
     }
 
-    void showSubcircuitDialog() {
+    void showModelManagerDialog() {
         CirSim cirSim = (CirSim) this.cirSim;
-        activeDialog = new SubcircuitDialog(cirSim);
+        activeDialog = new ModelManagerDialog(cirSim);
         activeDialog.show();
+    }
+
+    /**
+     * [SP_SHM_02_09] Opens the editor of a model above the model manager, which is the dialog in
+     * use again when the editor closes.
+     *
+     * @param closed runs when the editor closes
+     */
+    public void editModel(CatalogueModel model, CircuitDocument document, Runnable closed) {
+        CirSim cirSim = (CirSim) this.cirSim;
+        final Dialog manager = getShowingDialog();
+        if (model instanceof SimulationContextAware) {
+            ((SimulationContextAware) model).setSimulationContext(document);
+        }
+        Dialog editor;
+        if (model instanceof DiodeModel) {
+            if (((DiodeModel) model).isSimple()) {
+                ((DiodeModel) model).setForwardVoltage();
+            }
+            editor = new EditDiodeModelDialog((DiodeModel) model, cirSim, null);
+            editor.show();
+        } else if (model instanceof TransistorModel) {
+            editor = new EditTransistorModelDialog((TransistorModel) model, cirSim, null);
+            editor.show();
+        } else if (model instanceof CustomCompositeModel) {
+            showEditCompositeModelDialog((CustomCompositeModel) model);
+            editor = getShowingDialog();
+        } else {
+            editor = new EditDialog((Editable) model, cirSim);
+            editor.show();
+        }
+        activeDialog = editor;
+        editor.addCloseHandler(event -> {
+            if (manager != null && manager.isShowing()) {
+                activeDialog = manager;
+            }
+            closed.run();
+        });
     }
 
     void showSearchDialog() {

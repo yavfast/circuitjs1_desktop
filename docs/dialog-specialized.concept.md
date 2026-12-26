@@ -14,7 +14,7 @@
 >
 > Backing analysis: `.dev_flow/onboard/analysis/domain-core__dialog-specialized.md` (10 files in `client/dialog/`).
 >
-> The ten dialogs whose data model, widget layout, or apply/cancel semantics do not fit the generic `EditInfo`-row pipeline — or that augment `EditDialog` with post-apply hooks to keep shared-model catalogs consistent. Covers ControlsDialog, EditCompositeModelDialog, EditDiodeModelDialog, EditTransistorModelDialog, ScopePropertiesDialog, ScrollValuePopup, SearchDialog, SliderDialog, SlidersDialog, SubcircuitDialog.
+> The ten dialogs whose data model, widget layout, or apply/cancel semantics do not fit the generic `EditInfo`-row pipeline — or that augment `EditDialog` with post-apply hooks to keep shared-model catalogs consistent. Covers ControlsDialog, EditCompositeModelDialog, EditDiodeModelDialog, EditTransistorModelDialog, ScopePropertiesDialog, ScrollValuePopup, SearchDialog, SliderDialog, SlidersDialog, ModelManagerDialog.
 
 ## 1. Philosophy  {#C_DSP_01}
 
@@ -46,7 +46,7 @@ dialog/
     SearchDialog                  — search over the main menu: elements, commands, examples
     SliderDialog                  — per-element Adjustable editor; hijacks EditInfo extra fields
     SlidersDialog                 — passive Scrollbar container; fed by AdjustableManager
-    SubcircuitDialog              — ListBox of CustomCompositeModel; delete only
+    ModelManagerDialog            — table of the models of all kinds: place, edit, delete ([SP_SHM_02_09](./shared-models.sp.md#SP_SHM_02_09))
 
   Pattern 3 — PopupPanel escape hatch
     ScrollValuePopup              — mouse-wheel inline R/L/C editor with E12 preferred-value table
@@ -108,7 +108,7 @@ element right-click → SliderDialog(elm, sim)
   → apply: adjustableManager.adjustables ±=; adj.{min,max,sliderText,sharedSlider}
 ```
 
-**SearchDialog / SubcircuitDialog / SlidersDialog:** fuzzy-filter menu items → execute `ScheduledCommand`; composite-model list → `Window.confirm` + `model.remove`; passive container fed by `AdjustableManager.addSlider/removeSlider`.
+**SearchDialog / ModelManagerDialog / SlidersDialog:** fuzzy-filter menu items → execute `ScheduledCommand`; table of models → `ModelTiers.move` / `delete`; passive container fed by `AdjustableManager.addSlider/removeSlider`.
 
 ## 3. Mechanisms  {#C_DSP_03}
 
@@ -133,7 +133,6 @@ element right-click → SliderDialog(elm, sim)
 - **`ScopePropertiesDialog.closeDialog` auto-applies** — inconsistent with other dialogs; title-bar X treated as Save.
 - **`ScopePropertiesDialog` is 970 LOC** — god-dialog; 30+ inner classes.
 - **`EditCompositeModelDialog` duplicates `Editable` pipeline** — because `CustomCompositeModel` doesn't implement `Editable`; making it would reduce bespoke code.
-- **`SubcircuitDialog` doesn't refresh MenuManager** after delete — placement may re-seed model or fail.
 - **`ControlsDialog` stashes widgets on `cirSim`** — global state; re-creation orphans old scrollbars.
 - **`SlidersDialog` state exposed raw** — AdjustableManager must keep its list in sync; no invariant checks.
 - **`EditCompositeModelDialog` split commit timing** — `labelCheck` toggles `model.setShowLabel` immediately; `saveCheck` commits only on enterPressed.
@@ -143,7 +142,7 @@ element right-click → SliderDialog(elm, sim)
 ### 4.1. Dependencies  {#C_DSP_04_01}
 
 - **[C_EIC](./edit-info-contract.concept.md)** — all 10 dialogs depend on `dialog.Dialog` or `EditDialog`; `parseUnits`/`unitString` reused across 3 dialogs.
-- **C_SHM (shared-models)** — `DiodeModel`, `TransistorModel`, `CustomCompositeModel` are data sinks for Diode/Transistor/Composite dialogs; `SubcircuitDialog` lists the composite catalog.
+- **C_SHM (shared-models)** — `DiodeModel`, `TransistorModel`, `CustomCompositeModel` are data sinks for Diode/Transistor/Composite dialogs; `ModelManagerDialog` lists the models of all kinds.
 - **C_ADJ (adjustable-sliders, pending)** — `AdjustableManager.findAdjustable/adjustables/reorderAdjustables`; `Adjustable.{min,max,sliderText,sharedSlider,createSlider,deleteSlider}`. `SliderDialog` + `SlidersDialog` are the UI surfaces.
 - **C_SCP (scope-viz, pending)** — `Scope`, `ScopeCheckBox`, `setManualScale/Position/TriggerLevel/HistoryDepth`, `handleMenu`. `ScopePropertiesDialog` is the dedicated editor.
 - **Simulator core** — `ControlsDialog` writes `simulator.maxTimeStep/timeStep`; `EditCompositeModelDialog` calls `simulator.updateModels + needAnalyze`; `ScrollValuePopup` calls `needAnalyze` after setElmValue.

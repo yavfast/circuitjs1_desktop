@@ -94,6 +94,22 @@ public class CircuitDocument {
     }
 
     /**
+     * [SP_SHM_02_09] Before the session's model {@code name} goes: every other open circuit that
+     * uses it gets a copy as its own.
+     *
+     * @return those circuits; their elements must look their models up afterwards
+     */
+    java.util.List<CircuitDocument> copyModelToOtherCircuits(String kind, String name) {
+        java.util.List<CircuitDocument> copied = new java.util.ArrayList<>();
+        for (CircuitDocument doc : cirSim.documentManager.getDocuments()) {
+            if (doc != this && ModelTransfer.keepCopy(doc.models, doc.simulator.elmList, kind, name)) {
+                copied.add(doc);
+            }
+        }
+        return copied;
+    }
+
+    /**
      * [SP_SHM_02_08] To be called before the visible model {@code name} gets the name
      * {@code newName}: another open circuit that uses it, but knows a model of its own as
      * {@code newName}, keeps a copy under the old name.

@@ -63,6 +63,27 @@ public final class ModelCatalogue<T extends CatalogueModel> {
         return c != null && c.entries(kind).containsValue(model);
     }
 
+    /** @return the names under which the session holds this very model */
+    public List<String> sessionNames(T model) {
+        return namesOf(session, model);
+    }
+
+    /** @return the names under which the bound circuit holds this very model as its own */
+    public List<String> circuitNames(T model) {
+        CircuitModels c = CircuitModels.bound();
+        return c == null ? new ArrayList<>() : namesOf(c.entries(kind), model);
+    }
+
+    private static List<String> namesOf(Map<String, ? extends CatalogueModel> models, CatalogueModel model) {
+        List<String> names = new ArrayList<>();
+        for (Map.Entry<String, ? extends CatalogueModel> e : models.entrySet()) {
+            if (e.getValue() == model) {
+                names.add(e.getKey());
+            }
+        }
+        return names;
+    }
+
     /** @return the visible models, unordered; a model known under two names is listed twice */
     @SuppressWarnings("unchecked")
     public List<T> visible() {

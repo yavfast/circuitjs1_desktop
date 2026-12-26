@@ -29,7 +29,8 @@ Tracked (assign + some call `show()`):
 | showModDialog | no | — |
 | showImportFromTextDialog | no | — |
 | showShortcutsDialog | yes | — |
-| showSubcircuitDialog | yes | — |
+| showModelManagerDialog | yes | — |
+| editModel | yes, until the editor closes; then the model manager again | — |
 | showSearchDialog | yes | — |
 | showEditOptionsDialog | yes | — |
 | showEditElementDialog | yes | — |
@@ -120,4 +121,5 @@ Bypass (do not assign `activeDialog`):
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | `showModelManagerDialog`, `editModel` (task_20261226_030316_model-manager) |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |

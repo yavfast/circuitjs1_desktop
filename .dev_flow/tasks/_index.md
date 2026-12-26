@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [model-manager](task_20261226_030316_model-manager.md) | review | done | main | 2026-12-26 |
 | [mosfet-dynamics](task_20261226_024926_mosfet-dynamics.md) | review | done | main | 2026-12-26 |
 | [transistor-charge](task_20261226_023808_transistor-charge.md) | review | done | main | 2026-12-26 |
 | [text-and-shapes](task_20261226_021614_text-and-shapes.md) | review | done | main | 2026-12-26 |

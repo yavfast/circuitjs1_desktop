@@ -31,14 +31,14 @@
 | `SearchDialog` | 2 | `sim.menuManager.listCommands()` ([SP_MEN_02_06](./menus-actions.sp.md#SP_MEN_02_06)) | `MenuCommand.execute()` after the dialog has closed | `TextBox`, list of rows | `SearchDialog.java` |
 | `SliderDialog` | 2 | `elm.getEditInfo(i)` (skip `!canCreateAdjustable`); `adjustableManager.findAdjustable(elm, i)` | `adjustableManager.adjustables`±; `adj.{min,max,sliderText,sharedSlider,createSlider,deleteSlider}` | hijacks `ei.{checkbox,choice,minBox,maxBox,labelBox}` | `SliderDialog.java:57-93, 95-163, 170-193, 195-248` |
 | `SlidersDialog` | 2 | passive — fed by `AdjustableManager.addSlider(...)` | `Scrollbar` callbacks registered by caller | `VerticalPanel` rows (title, value, `Scrollbar`, 2× edit Button) | `SlidersDialog.java:17-24, 27-46, 53-97` |
-| `SubcircuitDialog` | 2 | `CustomCompositeModel.getModelList()` (non-builtin) | `model.remove()` → local-storage unregister | `ListBox` (5 visible), Delete + Done | `SubcircuitDialog.java:23-70, 72-88` |
+| `ModelManagerDialog` | 2 | `ModelTiers.list(kind)` (the user's models of all kinds) | `ModelTiers.move`, `delete`; `DialogManager.editModel` | table, a list and two buttons per row, Close | `ModelManagerDialog.java` |
 
 ### 01_02. Integration patterns (legend)  {#SP_DSP_01_02}
 
 | Pattern | Members |
 |---------|---------|
 | 1 — `EditDialog` subclass + post-apply hook | `EditDiodeModelDialog`, `EditTransistorModelDialog` |
-| 2 — Hand-rolled `Dialog` subclass | `ControlsDialog`, `EditCompositeModelDialog`, `ScopePropertiesDialog`, `SearchDialog`, `SliderDialog`, `SlidersDialog`, `SubcircuitDialog` |
+| 2 — Hand-rolled `Dialog` subclass | `ControlsDialog`, `EditCompositeModelDialog`, `ScopePropertiesDialog`, `SearchDialog`, `SliderDialog`, `SlidersDialog`, `ModelManagerDialog` |
 | 3 — `PopupPanel` escape hatch | `ScrollValuePopup` |
 
 ### 01_03. Persistence / side-effect matrix  {#SP_DSP_01_03}
@@ -54,7 +54,7 @@
 | `ScrollValuePopup` | `needAnalyze` | **yes** (on open) | — |
 | `ScopePropertiesDialog` | none (scope is display) | no | `scope.saveAsDefault` |
 | `SearchDialog` | what the command does | what the command does | `recentCommands` |
-| `SubcircuitDialog` | none | no | `model.remove` unregisters key |
+| `ModelManagerDialog` | `ModelManagerDialog` | position, collapsed state | the models themselves: [SP_SHM_04_02](./shared-models.sp.md#SP_SHM_04_02) |
 
 ### 01_04. Constants (dialog-specific)  {#SP_DSP_01_04}
 
@@ -189,7 +189,7 @@ refreshDraw (every sim step):
 - `ScrollValuePopup` assumes `getEditInfo(0)` is numeric; NPE otherwise.
 - `ScrollValuePopup` pushes undo on open; `close(false)` revert does not push a second undo.
 - `ScopePropertiesDialog.closeDialog` auto-applies (titlebar-X = Save, not Dismiss).
-- `SubcircuitDialog.handleDelete` prompts `Window.confirm`; no refresh of `MenuManager` after delete.
+- `ModelManagerDialog`: contract in [SP_SHM_02_09](./shared-models.sp.md#SP_SHM_02_09). A model's editor opens above it; when that closes, the manager is the dialog in use again and shows the new values.
 - `ControlsDialog` stashes widgets on `cirSim` (global state).
 
 ## 04. State Transitions  {#SP_DSP_04}
@@ -258,7 +258,7 @@ idle ──right-click elm──▶ buildDialog (hijacked EditInfo rows)
 |----------|---------------|-------|----------|
 | Create and save subcircuit | circuit with external pins | Create Subcircuit → name + save checkbox + OK | model persisted with the models its inner elements use; `CustomCompositeElm.lastModelName` set |
 | Name in use | a subcircuit `amp` exists | Create Subcircuit → `amp` → OK | asked once; "no" keeps the dialog and the old model, "yes" replaces it |
-| Delete subcircuit | saved custom model | SubcircuitDialog → select → Delete → confirm | model removed from the tier that holds it; the stored copy goes only with the session's model |
+| Delete a model | a subcircuit nothing uses | Models... → Delete in its row → confirm | model removed from the tier that holds it; the stored copy goes only with the session's model |
 | Slider share | two elements + Adjustable on one | SliderDialog on the other → Share → existing slider | `adj.sharedSlider` set; redundant slider deleted |
 | Scope transistor | attach scope to BJT | open ScopePropertiesDialog | checkbox set shows Ib/Ic/Ie/Vbe/Vbc/Vce rather than voltage/current |
 | Search execute | — | type "new blank" → Enter | the dialog closes, then the command runs |
@@ -280,13 +280,14 @@ idle ──right-click elm──▶ buildDialog (hijacked EditInfo rows)
 Grouped per-dialog in §01_04. Additional:
 - `ControlsDialog.getOptionPrefix() = "ControlsDialog"`.
 - `SlidersDialog.getOptionPrefix() = "SlidersDialog"`.
-- `SubcircuitDialog` is modal (`setGlassEnabled(true)`); no position persistence.
+- `ModelManagerDialog` is modal (`setGlassEnabled(true)`).
 - `EditCompositeModelDialog.closeOnEnter = true`.
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | `ModelManagerDialog` in place of `SubcircuitDialog` (task_20261226_030316_model-manager) |
 | 2026-12-24 | §02_01, §03_01, §05_03: names in use ask (SP_SHM_02_08); unnamed transistor models get a name |
 | 2026-12-25 | `ShortcutsDialog`: a field takes the key pressed in it ([SP_MEN_02_02](./menus-actions.sp.md#SP_MEN_02_02)) |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |

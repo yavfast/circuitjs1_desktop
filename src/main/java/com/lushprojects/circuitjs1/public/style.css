@@ -103,6 +103,16 @@ try it:
 	width: 100%;
 	box-sizing: border-box;
 }
+.modelList {
+	max-width: 85vw;
+	max-height: 60vh;
+}
+.modelTable td {
+	padding: 2px 8px 2px 0;
+}
+.modelTableHead {
+	font-weight: bold;
+}
 .commandList {
 	width: 520px;
 	max-width: 85vw;

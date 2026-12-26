@@ -92,7 +92,7 @@ Each model owns:
 
 **CustomLogicModel rule parser:** one rule per line, `LEFT = RIGHT`. Left-side chars: `0`/`1` literal, `?` don't-care, `+`/`-` edge, `a–z` capture, `A–Z` match-saved. Right-side: `0`/`1`/`a–z`/`_` (tri-state). Validation only on edit (via `Window.alert`); `undump` trusts stored rules.
 
-**CustomCompositeModel local-storage:** `initModelMap` seeds from browser `OptionsManager` (every `subcircuit:*` key). `setSaved(true)` writes, `setSaved(false)` removes.
+**Storage across sessions:** diode, transistor and logic models that the user keeps are model lines in the browser storage (`StoredModels`), read when the program starts. **CustomCompositeModel local-storage:** `initModelMap` seeds from browser `OptionsManager` (every `subcircuit:*` key). `setSaved(true)` writes, `setSaved(false)` removes.
 
 ### 3.2. Edge Cases  {#C_SHM_03_02}
 
@@ -120,7 +120,7 @@ A model name used to mean one definition for the whole session, so the last defi
 - **A subcircuit carries its parts.** A subcircuit names the models its inner elements use. When it moves to another tier (Create Subcircuit, storing, placing it in a circuit with other models of those names), those models move with it, renamed where the name is taken.
 - **Replacing asks.** Giving a new model the name of an existing one asks first. Other open circuits that use the old model keep it as their own.
 
-**Not included:** a dialog that moves models between tiers or lists them by tier (todo `TD_20261224_093025_model-scopes`). A model that came with one tab's file is therefore not offered in other tabs; copying an element brings it along.
+**The model manager** (menu Options → Models...) lists the user's models of all kinds that the circuit sees, with the number of elements that use them, and moves a model between three places: this circuit only, all open circuits, all circuits and kept after closing the program. It edits a model and deletes one that nothing uses. A model that came with one tab's file is offered in other tabs after such a move; copying an element brings it along as well. Contract: [SP_SHM_02_09](./shared-models.sp.md#SP_SHM_02_09).
 
 ## 4. Integration Points  {#C_SHM_04}
 
@@ -170,6 +170,7 @@ Shared helpers exposed project-wide:
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §3.2, §3.3: the model manager; diode, transistor and logic models can be kept (task_20261226_030316_model-manager) |
 | 2026-12-26 | §3.2: checked values of the stored charge (task_20261226_023808_transistor-charge) |
 | 2026-12-24 | §3.3 two tiers (session, circuit), DEC_01: loading changes only its own circuit |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
