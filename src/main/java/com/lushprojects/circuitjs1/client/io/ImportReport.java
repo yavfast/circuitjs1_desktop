@@ -214,6 +214,12 @@ public final class ImportReport {
         items.add(new Item(code, severity, message, 0, key));
     }
 
+    /** [SP_SCP_02_12] A scope that is left out: the part or the pin it plots is not there. */
+    public void addScopeOfMissingPart(String key) {
+        items.add(new Item(VALUE_ADJUSTED, Severity.WARNING, "a scope is left out: its subcircuit does not have the part or the pin", 0, key,
+                "Give part and pin of a scope as an export of this circuit has them."));
+    }
+
     /** @return every item in report order (read-only) */
     public List<Item> getItems() {
         return Collections.unmodifiableList(items);

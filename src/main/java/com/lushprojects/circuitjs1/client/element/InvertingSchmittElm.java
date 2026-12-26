@@ -193,6 +193,20 @@ public class InvertingSchmittElm extends CircuitElm {
         arr[2] = "Vo = " + getVoltageText(getNodeVoltage(1));
     }
 
+    @Override
+    double getLogicVoltage() {
+        return logicOnLevel;
+    }
+
+    @Override
+    void setLogicVoltage(double voltage) {
+        if (logicOnLevel > 0) {
+            lowerTrigger *= voltage / logicOnLevel;
+            upperTrigger *= voltage / logicOnLevel;
+        }
+        logicOnLevel = voltage;
+    }
+
     public EditInfo getEditInfo(int n) {
         if (n == 0) {
             dlt = lowerTrigger;

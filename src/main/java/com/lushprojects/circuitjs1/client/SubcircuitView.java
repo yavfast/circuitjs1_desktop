@@ -34,6 +34,17 @@ public class SubcircuitView extends BaseCirSimDelegate {
         }
     }
 
+    /** [SP_SCP_02_12] What a scope plots: an element and a value, or -1 for the default plots of the element. */
+    static final class Source {
+        final CircuitElm elm;
+        final int value;
+
+        Source(CircuitElm elm, int value) {
+            this.elm = elm;
+            this.value = value;
+        }
+    }
+
     private final List<Level> levels = new ArrayList<>();
 
     SubcircuitView(BaseCirSim cirSim, CircuitDocument circuitDocument) {
@@ -51,6 +62,14 @@ public class SubcircuitView extends BaseCirSimDelegate {
     /** @return the elements on the sheet that is shown, or those of the circuit */
     List<CircuitElm> getShownElements() {
         return isOpen() ? inner().sheet : simulator().elmList;
+    }
+
+    /** @return what a scope plots of an element of the circuit, or of the sheet that is shown; null when it has nothing */
+    Source getScopeSource(CircuitElm elm) {
+        if (!isOpen() || inner().parts.contains(elm)) {
+            return elm.canViewInScope() ? new Source(elm, -1) : null;
+        }
+        return inner().wiring.getSource(elm);
     }
 
     List<Point> getJoints() {

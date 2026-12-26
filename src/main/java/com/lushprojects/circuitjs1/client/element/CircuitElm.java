@@ -1486,6 +1486,15 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return (x == Scope.VAL_CURRENT) ? Scope.UNITS_A : (x == Scope.VAL_POWER) ? Scope.UNITS_W : Scope.UNITS_V;
     }
 
+    /** [SP_ELB_02_09] @return the voltage of a logic 1 this element gives, or NaN when it has none */
+    double getLogicVoltage() {
+        return Double.NaN;
+    }
+
+    /** Changes the voltage of a logic 1, not the one a new element gets. */
+    void setLogicVoltage(double voltage) {
+    }
+
     public EditInfo getEditInfo(int n) {
         return null;
     }
@@ -1607,7 +1616,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return mouseElmRef == this || selected || circuitEditor().plotYElm == this ||
         // Test if the current mouseElm is a ScopeElm and, if so, does it belong to this
         // elm
-                (mouseElmRef instanceof ScopeElm && ((ScopeElm) mouseElmRef).elmScope.getElm() == this);
+                (mouseElmRef instanceof ScopeElm && ((ScopeElm) mouseElmRef).elmScope.getCircuitElm() == this);
     }
 
     public boolean isSelected() {

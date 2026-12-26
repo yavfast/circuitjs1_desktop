@@ -1635,3 +1635,5 @@
 "Back"="Назад"
 "Look Inside"="Заглянути всередину"
 "The inside of a subcircuit is shown. Go back to edit the circuit."="Показано вміст підсхеми. Щоб редагувати схему, поверніться до неї."
+"pin"="вивід"
+"High Logic Voltage (0 = different ones)"="Напр. високого рівня [В] (0 = різні)"

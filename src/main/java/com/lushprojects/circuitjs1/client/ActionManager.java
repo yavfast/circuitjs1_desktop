@@ -80,6 +80,8 @@ public class ActionManager extends BaseCirSimDelegate {
                     dlg.closeDialog();
                 if (code == KEY_ENTER)
                     dlg.enterPressed();
+            } else if (code == KEY_ESCAPE && (t & Event.ONKEYDOWN) != 0 && menuManager().contextPanel != null) {
+                menuManager().contextPanel.hide();
             }
             return;
         }
@@ -424,9 +426,11 @@ public class ActionManager extends BaseCirSimDelegate {
         if (item == "sliders")
             circuitEditor().doSliders(circuitEditor().menuElm);
 
-        if (item == "viewInScope" && circuitEditor().menuElm != null && scopeManager().getFreeScopeSlots() > 0) {
+        SubcircuitView.Source source = circuitEditor().menuElm == null ? null
+                : subcircuitView().getScopeSource(circuitEditor().menuElm);
+        if (item == "viewInScope" && source != null && scopeManager().getFreeScopeSlots() > 0) {
             circuitEditor().pushUndo();
-            scopeManager().addScope(circuitEditor().menuElm);
+            scopeManager().addScopeView(source.elm, source.value);
             cirSim.setUnsavedChanges(true);
         }
 
@@ -444,10 +448,10 @@ public class ActionManager extends BaseCirSimDelegate {
             cirSim.setUnsavedChanges(true);
         }
 
-        if (item.startsWith("addToScope") && circuitEditor().menuElm != null) {
+        if (item.startsWith("addToScope") && source != null) {
             int n = Integer.parseInt(item.substring(10));
             circuitEditor().pushUndo();
-            scopeManager().addToScope(n, circuitEditor().menuElm);
+            scopeManager().addToScope(n, source.elm, source.value);
             cirSim.setUnsavedChanges(true);
             scopeManager().scopeMenuSelected = -1;
         }
@@ -489,7 +493,7 @@ public class ActionManager extends BaseCirSimDelegate {
                 }
             }
             if (item == "undock") {
-                CircuitElm elm = s.getElm();
+                CircuitElm elm = s.getCircuitElm();
                 ScopeElm newScope = new ScopeElm(getActiveDocument(),
                         circuitEditor().snapGrid(elm.getX() + 50),
                         circuitEditor().snapGrid(elm.getY() + 50));

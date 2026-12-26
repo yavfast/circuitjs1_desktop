@@ -215,6 +215,18 @@ public class DelayBufferElm extends CircuitElm {
         arr[3] = "Vo = " + getVoltageText(getNodeVoltage(1));
     }
 
+    @Override
+    double getLogicVoltage() {
+        return highVoltage;
+    }
+
+    @Override
+    void setLogicVoltage(double voltage) {
+        if (highVoltage > 0)
+            threshold *= voltage / highVoltage;
+        highVoltage = voltage;
+    }
+
     public EditInfo getEditInfo(int n) {
         if (n == 0)
             return new EditInfo("Delay (s)", delay, 0, 0);

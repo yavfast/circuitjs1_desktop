@@ -34,6 +34,7 @@ import com.lushprojects.circuitjs1.client.element.WireElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Vector;
 
@@ -74,6 +75,8 @@ public class Scope extends BaseCirSimDelegate {
     public static final int VAL_VBC = 5;
     public static final int VAL_VCE = 6;
     public static final int VAL_R = 2;
+    /** [SP_SCP_02_12] The voltage of pin n is the value VAL_PIN + n. */
+    public static final int VAL_PIN = 100;
     public static final int UNITS_V = 0;
     public static final int UNITS_A = 1;
     public static final int UNITS_W = 2;
@@ -1032,7 +1035,7 @@ public class Scope extends BaseCirSimDelegate {
     boolean showingVoltageAndMaybeCurrent() {
         boolean gotv = false;
         for (ScopePlot sp : plots) {
-            if (sp.value == VAL_VOLTAGE) {
+            if (sp.value == VAL_VOLTAGE || sp.value >= VAL_PIN) {
                 gotv = true;
             } else if (sp.value != VAL_CURRENT) {
                 return false;
@@ -1640,7 +1643,7 @@ public class Scope extends BaseCirSimDelegate {
         for (ScopePlot plot : traces) {
             if (plot.elm != null) {
                 // the label of the scope names its only trace
-                String name = text != null && traces.size() == 1 ? text : Locale.LS(plot.elm.getScopeText(plot.value));
+                String name = text != null && traces.size() == 1 ? text : plot.getText();
                 export.add(name + " (" + getScaleUnitsText(plot.units) + ")", getDisplayedColumns(plot));
             }
         }
@@ -2290,7 +2293,12 @@ public class Scope extends BaseCirSimDelegate {
 
     void drawElmInfo(Graphics g) {
         String[] info = new String[1];
-        getElm().getInfo(info);
+        ScopePlot plot = getMainPlot();
+        if (plot.getPath() != null) {
+            info[0] = plot.getText();
+        } else {
+            plot.elm.getInfo(info);
+        }
         for (String s : info) {
             drawInfoText(g, s);
         }
@@ -2411,7 +2419,7 @@ public class Scope extends BaseCirSimDelegate {
         if (plot.elm == null) {
             return "";
         } else {
-            return plot.elm.getScopeText(plot.value);
+            return plot.getText();
         }
     }
 
@@ -2431,7 +2439,7 @@ public class Scope extends BaseCirSimDelegate {
             if (t == null) {
                 return "";
             }
-            return Locale.LS(t);
+            return t;
         } else {
             return t;
         }
@@ -2527,7 +2535,7 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     boolean canMenu() {
-        return (plots.get(0).elm != null);
+        return !plots.isEmpty() && (plots.get(0).elm != null);
     }
 
     public boolean canShowResistance() {
@@ -2584,6 +2592,9 @@ public class Scope extends BaseCirSimDelegate {
                 triggerSource != 0;
     }
 
+    /** Follows -1 in a line that names parts of subcircuits: programs that do not know them leave the scope out. */
+    private static final String PARTS_MARK = "p";
+
     private boolean shouldDumpHistorySettings() {
         return historyEnabled ||
                 historyDepth != 8 ||
@@ -2600,8 +2611,8 @@ public class Scope extends BaseCirSimDelegate {
         if (plots.isEmpty()) {
             return false;
         }
-        CircuitElm elm = plots.get(0).elm;
-        return elm != null && elm.hasDumpLine() && simulator().locateElm(elm) >= 0;
+        ScopePlot plot = plots.get(0);
+        return plot.elm != null && plot.getCircuitElm().hasDumpLine() && plot.findElm();
     }
 
     public String dump() {
@@ -2613,18 +2624,19 @@ public class Scope extends BaseCirSimDelegate {
 
         CircuitSimulator simulator = simulator();
         int flags = getFlags();
-        int eno = simulator.locateElmForDump(vPlot.elm);
         // extra plots on an element without a dump line cannot be bound on reload: leave them out
         Vector<ScopePlot> dumpPlots = new Vector<ScopePlot>();
-        Vector<Integer> dumpIndices = new Vector<Integer>();
-        for (int i = 0; i < plots.size(); i++) {
-            int pe = (i == 0) ? eno : simulator.locateElmForDump(plots.get(i).elm);
+        Vector<String> dumpIndices = new Vector<String>();
+        boolean hasParts = false;
+        for (ScopePlot plot : plots) {
+            int pe = plot.findElm() ? simulator.locateElmForDump(plot.getCircuitElm()) : -1;
             if (pe >= 0) {
-                dumpPlots.add(plots.get(i));
-                dumpIndices.add(pe);
+                dumpPlots.add(plot);
+                dumpIndices.add(plot.getPath() == null ? "" + pe : plot.getPath().toText(pe));
+                hasParts |= plot.getPath() != null;
             }
         }
-        String x = CircuitElm.dumpValues("o", eno,
+        String x = CircuitElm.dumpValues(hasParts ? "o -1 " + PARTS_MARK : "o", dumpIndices.get(0),
                 vPlot.scopePlotSpeed, vPlot.value,
                 exportAsDecOrHex(flags, FLAG_PERPLOTFLAGS),
                 plot2d ? axes.getX() : scale[UNITS_V], plot2d ? axes.getY() : scale[UNITS_A], position,
@@ -2671,13 +2683,43 @@ public class Scope extends BaseCirSimDelegate {
         return x;
     }
 
+    /** [SP_SCP_02_12] A line names a part or a pin that is not there: the rest of it cannot be read. */
+    private static class MissingPartException extends IllegalArgumentException {
+        MissingPartException(String name) {
+            super("no part or pin " + name);
+        }
+    }
+
+    /** [SP_SCP_02_12] The element of a text line: its number, or the place of a part ({@code 5.3.1}). */
+    private CircuitElm findElm(String name) {
+        if (name.indexOf('.') < 0) {
+            return simulator().getElm(CircuitElm.parseInt(name));
+        }
+        List<Integer> numbers = PartPath.parse(name);
+        CircuitElm element = simulator().getElm(numbers.get(0));
+        CircuitElm part = PartPath.find(element, numbers.subList(1, numbers.size()));
+        if (part == null) {
+            throw new MissingPartException(name);
+        }
+        return part;
+    }
+
+    private static void requirePin(CircuitElm elm, int value) {
+        if (!ScopePlot.hasValue(elm, value)) {
+            throw new MissingPartException("" + value);
+        }
+    }
+
     public void undump(StringTokenizer st) {
         initialize(false);
-        int e = CircuitElm.parseInt(st.nextToken());
-        if (e == -1) {
-            return;
+        String name = st.nextToken();
+        if (name.equals("-1")) {
+            if (!st.hasMoreTokens() || !st.nextToken().equals(PARTS_MARK)) {
+                return;
+            }
+            name = st.nextToken();
         }
-        CircuitElm ce = simulator().getElm(e);
+        CircuitElm ce = findElm(name);
         setElm(ce, false);
         speed = CircuitElm.parseInt(st.nextToken());
         int value = CircuitElm.parseInt(st.nextToken());
@@ -2686,6 +2728,8 @@ public class Scope extends BaseCirSimDelegate {
         if (!(ce instanceof TransistorElm) && value == VAL_POWER_OLD) {
             value = VAL_POWER;
         }
+
+        requirePin(ce, value);
 
         int flags = importDecOrHex(st.nextToken());
         scale[UNITS_V] = CircuitElm.parseDouble(st.nextToken());
@@ -2731,9 +2775,9 @@ public class Scope extends BaseCirSimDelegate {
                         }
                     }
                     if (i != 0) {
-                        int ne = CircuitElm.parseInt(st.nextToken());
+                        CircuitElm elm = findElm(st.nextToken());
                         int val = CircuitElm.parseInt(st.nextToken());
-                        CircuitElm elm = simulator().getElm(ne);
+                        requirePin(elm, val);
                         u = elm.getScopeUnits(val);
                         if (u > UNITS_A) {
                             scale[u] = CircuitElm.parseDouble(st.nextToken());
@@ -2778,6 +2822,8 @@ public class Scope extends BaseCirSimDelegate {
                         text += " " + st.nextToken();
                     }
                 }
+            } catch (MissingPartException e) {
+                throw e;
             } catch (Exception ee) {
             }
         } else {
@@ -2833,7 +2879,7 @@ public class Scope extends BaseCirSimDelegate {
                 }
             } catch (Exception ee) {
             }
-            setValues(value, ivalue, simulator().getElm(e), yElm);
+            setValues(value, ivalue, ce, yElm);
         }
         if (text != null) {
             text = CustomLogicModel.unescape(text);
@@ -3105,7 +3151,7 @@ public class Scope extends BaseCirSimDelegate {
                     if (plots.size() == 1) {
                         plots.add(new ScopePlot(cirSim, circuitDocument, yElm, UNITS_V));
                     } else {
-                        plots.get(1).elm = yElm;
+                        plots.get(1).setElm(yElm);
                         plots.get(1).units = UNITS_V;
                     }
                     return;
@@ -3131,11 +3177,21 @@ public class Scope extends BaseCirSimDelegate {
         }
     }
 
-    public CircuitElm getElm() {
+    /** @return the chosen trace, or the first one */
+    private ScopePlot getMainPlot() {
         if (selectedPlot >= 0 && visiblePlots.size() > selectedPlot) {
-            return visiblePlots.get(selectedPlot).elm;
+            return visiblePlots.get(selectedPlot);
         }
-        return visiblePlots.size() > 0 ? visiblePlots.get(0).elm : plots.get(0).elm;
+        return visiblePlots.size() > 0 ? visiblePlots.get(0) : plots.get(0);
+    }
+
+    public CircuitElm getElm() {
+        return getMainPlot().elm;
+    }
+
+    /** @return the element of the circuit that {@link #getElm()} is, or is a part of ([SP_SCP_02_12]) */
+    public CircuitElm getCircuitElm() {
+        return getMainPlot().getCircuitElm();
     }
 
     boolean viewingWire() {
@@ -3161,10 +3217,8 @@ public class Scope extends BaseCirSimDelegate {
     boolean needToRemove() {
         boolean ret = true;
         boolean removed = false;
-        CircuitSimulator simulator = simulator();
         for (int i = 0; i != plots.size(); i++) {
-            ScopePlot plot = plots.get(i);
-            if (simulator.locateElm(plot.elm) < 0) {
+            if (!plots.get(i).findElm()) {
                 plots.remove(i--);
                 removed = true;
             } else {

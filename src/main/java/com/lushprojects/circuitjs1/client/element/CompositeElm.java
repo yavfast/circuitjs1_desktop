@@ -980,6 +980,29 @@ public abstract class CompositeElm extends CircuitElm {
             ((CompositeElm) part).applyJsonParts((List<?>) entry.get("parts"));
     }
 
+    /** [SP_ELB_02_09] @return the voltage of a logic 1 of the parts, 0 when they have different ones, NaN when none has one */
+    @Override
+    double getLogicVoltage() {
+        double shared = Double.NaN;
+        if (compElmList == null) // a definition that is missing or cannot be built
+            return shared;
+        for (CircuitElm part : compElmList) {
+            double voltage = part.getLogicVoltage();
+            if (Double.isNaN(voltage))
+                continue;
+            if (!Double.isNaN(shared) && shared != voltage)
+                return 0;
+            shared = voltage;
+        }
+        return shared;
+    }
+
+    @Override
+    void setLogicVoltage(double voltage) {
+        for (CircuitElm part : compElmList)
+            part.setLogicVoltage(voltage);
+    }
+
     /** The elements inside, in the order of the model. */
     public List<CircuitElm> getParts() {
         return java.util.Collections.unmodifiableList(compElmList);

@@ -37,6 +37,8 @@ public class ScopeElm extends CircuitElm {
      * otherwise the line's export depended on whether the scope had been drawn yet.
      */
     private int dumpPosition = -1;
+    /** The settings of a 403 line until {@link #readScope}. */
+    private String scopeText;
 
     public ScopeElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -66,14 +68,32 @@ public class ScopeElm extends CircuitElm {
                     StringTokenizer st) {
         super(circuitDocument, xa, ya, xb, yb, f);
         noDiagonal = false;
-        String sStr = st.nextToken();
-        StringTokenizer sst = new StringTokenizer(sStr, "_");
+        scopeText = st.nextToken();
         elmScope = newElmScope();
-        elmScope.undump(sst);
-        dumpPosition = elmScope.position;
         elmScope.position = -1;
         setPoints();
-        elmScope.resetGraph();
+    }
+
+    /**
+     * Reads the settings of the 403 line. They name elements by number, and an element can stand after
+     * the scope, so the importer calls this when it has made all of them. Settings that cannot be read
+     * leave the scope without a target: the element stays, as the numbers of the ones after it count on
+     * it, and saves no line.
+     */
+    public void readScope() {
+        StringTokenizer st = new StringTokenizer(scopeText, "_");
+        scopeText = null;
+        try {
+            elmScope.undump(st);
+        } catch (RuntimeException e) {
+            elmScope = newElmScope();
+            throw e;
+        } finally {
+            dumpPosition = elmScope.position;
+            elmScope.position = -1;
+            setPoints();
+            elmScope.resetGraph();
+        }
     }
 
     /**
@@ -220,7 +240,7 @@ public class ScopeElm extends CircuitElm {
      * element of the content exists, so the JSON importer calls this after creating them all; the
      * key is not read by {@link #applyJsonProperties} (an agent {@code set} re-applies the current
      * properties and must not touch the scope). A scope whose {@code element} names no element of
-     * the content keeps no target (its element saves no line).
+     * the content, or whose parts of a subcircuit are not there, keeps no target (its element saves no line).
      *
      * @param resolve the element of a JSON key of the content, or null
      */
@@ -233,7 +253,9 @@ public class ScopeElm extends CircuitElm {
         if (target == null) {
             return;
         }
-        JsonScopeCodec.apply(elmScope, target, json, resolve, circuitDocument);
+        if (!JsonScopeCodec.apply(elmScope, target, json, resolve, circuitDocument)) {
+            elmScope = newElmScope();
+        }
         Object pos = json.get("position");
         dumpPosition = pos instanceof Number ? ((Number) pos).intValue() : -1;
         elmScope.position = -1;

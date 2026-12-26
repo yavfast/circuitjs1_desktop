@@ -247,6 +247,15 @@ Purpose: a definition names its parts and their nodes, not where they stood or w
 - **`CustomCompositeElm.placeParts()`** puts the running parts at their places (`takePlace`: the end points, then `setPoints()`; the two transformers take their size from the end points first) with the look of the symbols they were saved with, and creates the elements between them. It returns all in the order of the sheet. Whatever draws the parts, a frame or the measuring for the centred window, sets that look for each of them and gives the circuit its own back. No line that a part writes changes by it, and the simulation goes on as if nobody looked.
 - **The circuit back.** "Load Model Circuit" of the edit dialog also works for a definition that came with a file: the circuit is put together from the sheet and the settings of the definition, with the models it uses.
 
+### 02_09. One logic voltage for a subcircuit  {#SP_ELB_02_09}
+
+Purpose: the same definition works with 5 V and with 3.3 V logic, without a second definition.
+
+- `getLogicVoltage()` is the voltage an element gives for a logic 1, NaN for an element without one. It is known to gates, inverters, Schmitt triggers, tri-state and delay buffers, digital chips and logic inputs; a composite element has the one its parts share, 0 when they differ.
+- `setLogicVoltage(v)` changes it, in a composite element for all parts at any depth. Thresholds with a value of their own (Schmitt triggers, delay buffer) keep their ratio to it; the others are half of it by definition. The low level of a Schmitt trigger or a logic input stays.
+- **The row** "High Logic Voltage (0 = different ones)" is the last one of the edit dialog of a subcircuit that has such parts, built-in ones included. An unchanged value and 0 change nothing. It has no slider: its number depends on the other rows.
+- The voltage is saved as every other setting of the parts of an instance ([SP_IOF_02_08](./io-framework.sp.md#SP_IOF_02_08)); no format changes.
+
 ## 03. Validation Rules  {#SP_ELB_03}
 
 ### 03_01. Input Validation  {#SP_ELB_03_01}
@@ -389,3 +398,4 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | 2026-12-25 | §02_02 `getUnknownReference`, §02_06 labels that expressions name, an open pin beside one that leads to ground (was "Matrix error") (task_20261225_084800_two-terminal-sources) |
 | 2026-12-26 | §02_01: `writeSpice(SpiceSheet)`, an element writes its lines of a SPICE netlist (task_20261226_033709_spice-export) |
 | 2026-12-26 | §02_08 added: the sheet of a subcircuit (task_20261226_092659_subcircuit-view) |
+| 2026-12-26 | §02_09 added: one logic voltage for a subcircuit (task_20261226_110000_subcircuit-scopes) |

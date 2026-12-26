@@ -630,6 +630,17 @@ public abstract class ChipElm extends CircuitElm {
         return hasFlag(FLAG_FLIP_XY);
     }
 
+    @Override
+    double getLogicVoltage() {
+        return isDigitalChip() ? highVoltage : Double.NaN;
+    }
+
+    @Override
+    void setLogicVoltage(double voltage) {
+        if (isDigitalChip())
+            highVoltage = voltage;
+    }
+
     public EditInfo getEditInfo(int n) {
         if (!isDigitalChip())
             return getChipEditInfo(n);

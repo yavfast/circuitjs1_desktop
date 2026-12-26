@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [subcircuit-scopes](task_20261226_110000_subcircuit-scopes.md) | review | done | main | 2026-12-26 |
 | [subcircuit-view](task_20261226_092659_subcircuit-view.md) | review | done | main | 2026-12-26 |
 | [spice-export](task_20261226_033709_spice-export.md) | review | done | main | 2026-12-26 |
 | [model-manager](task_20261226_030316_model-manager.md) | review | done | main | 2026-12-26 |

@@ -164,6 +164,16 @@ public class LogicInputElm extends SwitchElm {
         return true;
     }
 
+    @Override
+    double getLogicVoltage() {
+        return hiV;
+    }
+
+    @Override
+    void setLogicVoltage(double voltage) {
+        hiV = voltage;
+    }
+
     public EditInfo getEditInfo(int n) {
         if (n == 0) {
             EditInfo ei = new EditInfo("", 0, 0, 0);

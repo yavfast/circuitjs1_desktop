@@ -211,6 +211,13 @@ class SheetWiring {
         }
     }
 
+    /** @return what a scope plots of a wire or a label: the pin its voltage comes from; null without one */
+    SubcircuitView.Source getSource(CircuitElm other) {
+        int i = others.indexOf(other);
+        Pin pin = i < 0 ? null : sources.get(i);
+        return pin == null ? null : new SubcircuitView.Source(pin.part, Scope.VAL_PIN + pin.post);
+    }
+
     /** @return the points that are drawn as joints: where not just two pins meet */
     List<Point> getJoints() {
         List<Point> joints = new ArrayList<>();

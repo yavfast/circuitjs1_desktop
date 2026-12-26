@@ -208,7 +208,11 @@ const AGENT_CIRCUIT = {
       maxItems: 20,
       items: {
         type: 'object',
-        properties: { element: ELEMENT_ID, quantity: QUANTITY },
+        properties: {
+          element: ELEMENT_ID, quantity: QUANTITY,
+          part: { type: 'array', items: { type: 'integer', minimum: 0 }, description: 'A part inside a subcircuit, as circuit_get gives it.' },
+          pin: { type: 'integer', minimum: 0, description: 'With part: the post whose voltage is shown, instead of quantity.' },
+        },
         required: ['element'],
       },
     },

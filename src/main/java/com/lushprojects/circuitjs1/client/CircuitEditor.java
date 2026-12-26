@@ -742,7 +742,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                     plotYElm = scope.getYElm();
                 }
                 scopeManager.scopeSelected = i;
-                return scope.getElm();
+                CircuitElm elm = scope.getElm();
+                // a part that is not shown stands for its subcircuit ([SP_SCP_02_12])
+                return subcircuitView().getShownElements().contains(elm) ? elm : scope.getCircuitElm();
             }
         }
         return null;
@@ -1067,7 +1069,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                         && scopeManager.scopes[scopeManager.scopeSelected].cursorInSettingsWheel()) ||
                         (scopeManager.scopeSelected == -1 && mouseElm instanceof ScopeElm
                                 && ((ScopeElm) mouseElm).elmScope.cursorInSettingsWheel()))) {
-            if (isEditingOff()) {
+            if (isEditingDisabled()) {
                 return true;
             }
             Scope scope;

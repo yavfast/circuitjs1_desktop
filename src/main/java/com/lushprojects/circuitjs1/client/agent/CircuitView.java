@@ -13,6 +13,7 @@ import com.lushprojects.circuitjs1.client.ElementIdRegistry;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.ScopeManager;
+import com.lushprojects.circuitjs1.client.ScopePlot;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.io.CircuitFormat;
 import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
@@ -213,7 +214,7 @@ final class CircuitView {
         return r;
     }
 
-    /** {@code {element, quantity?}} of every docked scope view, in slot order. */
+    /** {@code {element, part?, quantity? | pin?}} of every docked scope view, in slot order. */
     static JSONArray scopes(CircuitDocument doc) {
         ScopeManager sm = doc.scopeManager;
         JSONArray list = new JSONArray();
@@ -222,12 +223,21 @@ final class CircuitView {
             if (s == null || s.plots == null || s.plots.isEmpty() || s.plots.get(0).getElm() == null) {
                 continue;
             }
-            CircuitElm elm = s.plots.get(0).getElm();
+            ScopePlot plot = s.plots.get(0);
             JSONObject o = new JSONObject();
-            o.put("element", new JSONString(elm.getElementId()));
-            String q = AgentCircuitConverter.scopeQuantity(s.plots.get(0).getValue());
+            o.put("element", new JSONString(plot.getCircuitElm().getElementId()));
+            if (plot.getPath() != null) { // [SP_SCP_02_12]
+                JSONArray part = new JSONArray();
+                for (int number : plot.getPath().getNumbers()) {
+                    part.set(part.size(), new JSONNumber(number));
+                }
+                o.put("part", part);
+            }
+            String q = AgentCircuitConverter.scopeQuantity(plot.getValue());
             if (q != null) {
                 o.put("quantity", new JSONString(q));
+            } else if (plot.getValue() >= Scope.VAL_PIN) {
+                o.put("pin", new JSONNumber(plot.getValue() - Scope.VAL_PIN));
             }
             list.set(list.size(), o);
         }

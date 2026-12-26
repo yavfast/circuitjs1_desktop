@@ -186,6 +186,16 @@ public class InverterElm extends CircuitElm {
         arr[2] = "Vo = " + getVoltageText(getNodeVoltage(1));
     }
 
+    @Override
+    double getLogicVoltage() {
+        return highVoltage;
+    }
+
+    @Override
+    void setLogicVoltage(double voltage) {
+        highVoltage = voltage;
+    }
+
     public EditInfo getEditInfo(int n) {
         if (n == 0)
             return new EditInfo("Slew Rate (V/ns)", slewRate, 0, 0);

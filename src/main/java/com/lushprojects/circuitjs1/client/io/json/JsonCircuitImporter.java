@@ -977,7 +977,12 @@ public class JsonCircuitImporter implements CircuitImporter {
 
             // Create scope (one form for docked and in-circuit scopes: JsonScopeCodec)
             Scope scope = new Scope(cirSim, document);
-            JsonScopeCodec.apply(scope, elm, CircuitElementFactory.jsonObjectToMap(scopeJson), importedElements::get, document);
+            if (!JsonScopeCodec.apply(scope, elm, CircuitElementFactory.jsonObjectToMap(scopeJson), importedElements::get, document)) {
+                if (report != null) {
+                    report.addScopeOfMissingPart("#" + i);
+                }
+                continue;
+            }
 
             // Add scope at current index
             scopeManager.setScope(count, scope);

@@ -255,6 +255,16 @@ public class TriStateElm extends CircuitElm {
         return (n1 == 1);
     }
 
+    @Override
+    double getLogicVoltage() {
+        return highVoltage;
+    }
+
+    @Override
+    void setLogicVoltage(double voltage) {
+        highVoltage = voltage;
+    }
+
     public EditInfo getEditInfo(int n) {
         if (n == 0)
             return new EditInfo("On Resistance (ohms)", r_on, 0, 0);

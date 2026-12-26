@@ -699,7 +699,17 @@ public class CustomCompositeElm extends CompositeElm {
             ei.button = new Button(Locale.LS("Load Model Circuit"));
             return ei;
         }
+        if (n == getLogicVoltageRow() && !Double.isNaN(getLogicVoltage())) {
+            EditInfo ei = new EditInfo("High Logic Voltage (0 = different ones)", getLogicVoltage(), 0, 0);
+            ei.noSliders = true; // the number of the row depends on those before it
+            return ei;
+        }
         return null;
+    }
+
+    /** [SP_ELB_02_09] The last row; the ones with the numbers of an internal model start at 2. */
+    private int getLogicVoltageRow() {
+        return 2 + (canLookInside() ? 1 : 0) + (hasCircuit() ? 1 : 0);
     }
 
     public void setEditValue(int n, EditInfo ei) {
@@ -710,10 +720,16 @@ public class CustomCompositeElm extends CompositeElm {
             int index = ei.choice.getSelectedIndex() - (isUndefined() ? 1 : 0);
             if (index < 0 || models.get(index) == brokenModel)
                 return;
-            boolean wasMissing = model == null;
             lastModelName = models.get(index).name;
             chooseModel(lastModelName);
-            ei.newDialog = wasMissing || model == null; // the list has the missing one or not, and other rows
+            ei.newDialog = true; // another definition has other rows and another logic voltage
+            return;
+        }
+        if (model == null)
+            return;
+        if (ei.button == null) {
+            if (n == getLogicVoltageRow() && ei.value > 0 && ei.value != getLogicVoltage())
+                setLogicVoltage(ei.value);
             return;
         }
         if (n == 1) {

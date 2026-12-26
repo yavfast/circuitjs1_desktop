@@ -62,7 +62,7 @@ public class MenuManager extends BaseCirSimDelegate {
     public CheckboxMenuItem toolbarCheckItem;
     public CheckboxMenuItem mouseModeCheckItem;
 
-    MenuBar elmMenuBar;
+    ListedMenuBar elmMenuBar;
     MenuItem elmEditMenuItem;
     MenuItem elmInsideMenuItem;
     MenuItem elmCutMenuItem;
@@ -705,7 +705,7 @@ public class MenuManager extends BaseCirSimDelegate {
     }
 
     void initElmMenuBar() {
-        elmMenuBar = new MenuBar(true);
+        elmMenuBar = new ListedMenuBar(true);
         elmMenuBar.setAutoOpen(true);
         selectScopeMenuBar = new MenuBar(true) {
             @Override
@@ -877,7 +877,8 @@ public class MenuManager extends BaseCirSimDelegate {
         CirSim.console("noEditCheckItem state: " + noEditCheckItem.getState());
         CirSim.console("dialogIsShowing: " + cirSim.dialogIsShowing());
 
-        if (isEditingOff() || cirSim.dialogIsShowing()) {
+        boolean inside = subcircuitView().isOpen();
+        if (isEditingDisabled() || cirSim.dialogIsShowing()) {
             CirSim.console("Popup menu blocked - editing disabled or dialog showing");
             return;
         }
@@ -902,7 +903,7 @@ public class MenuManager extends BaseCirSimDelegate {
                 menuPlot = scopeManager.scopes[scopeManager.scopeSelected].selectedPlot;
                 scopePopupMenu.doScopePopupChecks(false, scopeManager.canStackScope(scopeManager.scopeSelected),
                         scopeManager.canCombineScope(scopeManager.scopeSelected),
-                        scopeManager.canUnstackScope(scopeManager.scopeSelected),
+                        scopeManager.canUnstackScope(scopeManager.scopeSelected), !inside,
                         scopeManager.scopes[scopeManager.scopeSelected]);
 
                 showContextPanel(scopePopupMenu.getMenuBar(), menuClientX, menuClientY);
@@ -913,19 +914,24 @@ public class MenuManager extends BaseCirSimDelegate {
         } else if (mouseElm != null) {
             CirSim.console("Element menu for: " + mouseElm.getClass().getSimpleName());
             if (!(mouseElm instanceof ScopeElm)) {
-                elmScopeMenuItem.setEnabled(mouseElm.canViewInScope());
-                elmFloatScopeMenuItem.setEnabled(mouseElm.canViewInScope());
+                boolean canViewInScope = subcircuitView().getScopeSource(mouseElm) != null;
+                elmScopeMenuItem.setEnabled(canViewInScope);
+                elmFloatScopeMenuItem.setEnabled(canViewInScope);
                 CircuitSimulator simulator = simulator();
                 if ((scopeManager.scopeCount + simulator.countScopeElms()) <= 1) {
                     elmAddScopeMenuItem.setCommand(new MyCommand("elm", "addToScope0"));
                     elmAddScopeMenuItem.setSubMenu(null);
                     elmAddScopeMenuItem.setEnabled(
-                            mouseElm.canViewInScope() && (scopeManager.scopeCount + simulator.countScopeElms()) > 0);
+                            canViewInScope && (scopeManager.scopeCount + simulator.countScopeElms()) > 0);
                 } else {
                     composeSelectScopeMenu(selectScopeMenuBar);
                     elmAddScopeMenuItem.setCommand(null);
                     elmAddScopeMenuItem.setSubMenu(selectScopeMenuBar);
-                    elmAddScopeMenuItem.setEnabled(mouseElm.canViewInScope());
+                    elmAddScopeMenuItem.setEnabled(canViewInScope);
+                }
+                // [SP_EDI_02_14] the inside of a subcircuit is looked at, not edited
+                for (MenuItem item : elmMenuBar.getItems()) {
+                    item.setVisible(!inside || item == elmScopeMenuItem || item == elmAddScopeMenuItem);
                 }
                 elmEditMenuItem.setEnabled(mouseElm.getEditInfo(0) != null);
                 elmInsideMenuItem.setVisible(mouseElm instanceof CustomCompositeElm
@@ -956,7 +962,7 @@ public class MenuManager extends BaseCirSimDelegate {
                 ScopeElm s = (ScopeElm) mouseElm;
                 if (s.elmScope.canMenu()) {
                     menuPlot = s.elmScope.selectedPlot;
-                    scopePopupMenu.doScopePopupChecks(true, false, false, false, s.elmScope);
+                    scopePopupMenu.doScopePopupChecks(true, false, false, false, false, s.elmScope);
 
                     showContextPanel(scopePopupMenu.getMenuBar(), menuClientX, menuClientY);
                     CirSim.console("ScopeElm popup menu shown");
@@ -964,7 +970,7 @@ public class MenuManager extends BaseCirSimDelegate {
                     CirSim.console("ScopeElm cannot show menu");
                 }
             }
-        } else {
+        } else if (!inside) {
             CirSim.console("Main popup menu");
             doMainMenuChecks();
 

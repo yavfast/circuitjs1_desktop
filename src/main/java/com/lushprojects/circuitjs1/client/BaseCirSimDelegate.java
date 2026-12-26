@@ -64,7 +64,12 @@ public class BaseCirSimDelegate {
 
     /** @return true while the circuit cannot be edited: "Disable Editing" is on, or the inside of a subcircuit is shown */
     boolean isEditingOff() {
-        return menuManager().noEditCheckItem.getState() || subcircuitView().isOpen();
+        return isEditingDisabled() || subcircuitView().isOpen();
+    }
+
+    /** @return true when "Disable Editing" is on: the scopes stay as they are too */
+    boolean isEditingDisabled() {
+        return menuManager().noEditCheckItem.getState();
     }
 
     CircuitInfo circuitInfo() {

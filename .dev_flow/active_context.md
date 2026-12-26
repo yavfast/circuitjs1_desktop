@@ -6,6 +6,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Started | Contributors | Next |
 |------|-------|---------|--------------|------|
+| [task_20261226_110000_subcircuit-scopes](tasks/task_20261226_110000_subcircuit-scopes.md) — Scopes and one logic voltage inside a subcircuit | implement | 2026-12-26 | main | done, committed |
 | [task_20261226_092659_subcircuit-view](tasks/task_20261226_092659_subcircuit-view.md) — Look inside a running subcircuit | implement | 2026-12-26 | main | done, committed |
 | [task_20261226_033709_spice-export](tasks/task_20261226_033709_spice-export.md) — Export to SPICE | implement | 2026-12-26 | main | done, committed |
 | [task_20261226_030316_model-manager](tasks/task_20261226_030316_model-manager.md) — A manager for all models | implement | 2026-12-26 | main | done, committed |

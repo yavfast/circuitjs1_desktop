@@ -292,12 +292,13 @@ Purpose: to see what goes on in one instance of a subcircuit. Its parts are show
 - **Ways in.** "Look Inside" in the context menu of a subcircuit and in its edit dialog, both only when the definition has a sheet ([SP_ELB_02_08](./element-base.sp.md#SP_ELB_02_08)). With "Disable Editing" on, and inside, a double click does it. A subcircuit inside opens the same way; there is no limit to the depth.
 - **Ways out.** The button of the bar above the canvas (`SubcircuitBar`) or Esc, one level at a time. The bar shows the names from the circuit to the shown subcircuit. The view of the circuit is as it was before.
 - **What is shown.** The parts themselves, so a value under the cursor, a net with Shift ([§02_09](#SP_EDI_02_09)) and the info lines work. The solver knows no wires, labels and grounds of a subcircuit: `SheetWiring` finds their voltage from the pins of the parts on their net and their current by Kirchhoff's law. In a ring of wires one wire carries nothing. When several labels or grounds stand on wires that hang together, the first takes the current that leaves there.
+- **Scopes.** The context menu of a shown element has "Look Inside" (of a subcircuit), "View in New Scope" and "Add to Existing Scope"; what is plotted: [SP_SCP_02_12](./scope-visualization.sp.md#SP_SCP_02_12). Docked scopes keep their menu and their settings button, without "Undock Scope". These are steps of the history. With "Disable Editing" on there is no menu, as in the circuit.
 - **Read only** (`isEditingOff()`). A drag moves the view, the wheel zooms; keys that edit do nothing, commands of the menus that edit answer with a message. Centring and zoom act on what is shown. The switches inside are not operated.
-- **Not in the history.** No undo step comes from looking; the steps of others keep the view of the circuit, not that of the inside.
+- **Not in the history.** No undo step comes from looking itself; the steps of others keep the view of the circuit, not that of the inside.
 - **What changes meanwhile.** The subcircuit is deleted, the circuit replaced, or an undo builds its elements anew: the view closes. The parts are others after a change of the model: the view shows the new ones. This is found before each frame.
 - Each tab has its own. A picture for a file, a print and `render` of the agent show the circuit, not the inside.
 
-Decision (2026-12-26): a view of the running parts in the same tab, as the original program has it. A tab of its own would need a copy of the state of every element class, or a document whose elements belong to another one. Left out: scopes on the parts, editing the source circuit from here (it is loaded by "Load Model Circuit"), a logic voltage for all parts of an instance.
+Decision (2026-12-26): a view of the running parts in the same tab, as the original program has it. A tab of its own would need a copy of the state of every element class, or a document whose elements belong to another one. Left out: editing the source circuit from here (it is loaded by "Load Model Circuit").
 
 ## 03. Validation Rules  {#SP_EDI_03}
 
@@ -374,3 +375,4 @@ Decision (2026-12-26): a view of the running parts in the same tab, as the origi
 | 2026-12-26 | §02_05: a click with Shift; §02_11, §02_12 added: pins, several copies (task_20261226_000019_selection-tools). |
 | 2026-12-26 | §02_13 added: a gesture joins pins and wires (task_20261226_003506_wire-auto-split). |
 | 2026-12-26 | §02_14 added: the inside of a subcircuit (task_20261226_092659_subcircuit-view). |
+| 2026-12-26 | §02_14: a context menu inside, scopes on what is shown (task_20261226_110000_subcircuit-scopes) |

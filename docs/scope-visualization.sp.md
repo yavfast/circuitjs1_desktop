@@ -159,6 +159,19 @@ A press of the left button in a docked scope and a drag from there compare two p
 - An X/Y picture and a scope with a spectrum have no such drag. A scope in the circuit is moved by a drag, as before.
 - It is no edit: no history step, no change of the circuit. State: `Scope.measuredScope`, set by `startMeasuring` from `CircuitEditor.onMouseDown`, cleared by the end of the gesture.
 
+### 02_12. A part of a subcircuit  {#SP_SCP_02_12}
+
+Purpose: a scope can show what goes on inside a running subcircuit, seen with "Look Inside" ([SP_EDI_02_14](./canvas-editor.sp.md#SP_EDI_02_14)).
+
+- **What can be plotted.** A part, with the same values as an element of that type in the circuit. A wire or a label of the sheet: the solver has no such element, so the plot is the voltage of the pin its net takes its voltage from, value `VAL_PIN + n` (100 + the number of the pin). A net without a pin of a part, or on ground, has nothing to plot.
+- **The place** (`PartPath`): the element of the circuit, then the number of the part in it, and so on inward, all from 0 in the order of the definition. A `ScopePlot` finds it for its element when it is made. `getCircuitElm()` is the element of the circuit the plot belongs to: the plotted one itself, or the subcircuit around it.
+- **Parts that are built anew** (another setting, an edited definition). Before each frame, and before a save, a plot takes the part that is at its place now, when that is of the same class; else the plot goes, as that of a deleted element.
+- **Names.** The text of such a plot starts with the names of the subcircuits, from the circuit inward: `adder › inverter: …`. A pin is `pin 2`, counted from 1.
+- **Under the pointer.** A scope of a part highlights the part while it is shown, else its subcircuit.
+- **Text file.** A line with such a plot is `o -1 p <the usual fields>`, and each element number in it may be a place: `5.3.1`. Older versions of this program and Falstad's take -1 for "no element" and leave the scope out; with a place in the usual field they would plot another element. The same after `403`, with `_` between the fields; the settings of a `403` line are read after the last line, as the elements they name can stand after it. A place or a pin that is not there, for any plot of the line: the whole line is left out and reported as one that could not be read, since the length of its other fields depends on the plot.
+- **JSON.** `element` is the ID of the subcircuit, `part` of the plot the list of numbers. A plot whose part or pin is not there is left out; a scope that loses all its plots so is left out with a warning.
+- **Agent API.** `getCircuit` lists such a view as `{element, part, quantity?}`, of a pin as `{element, part, pin}` (post number from 0), and `importCircuit` takes these back; `removeScope` and `delete` of the subcircuit take it away.
+
 ## 03. Validation Rules  {#SP_SCP_03}
 
 - `scopePointCount` is always a power of two; 512 before the first layout.
@@ -229,3 +242,4 @@ Trigger lifecycle:
 | 2026-12-25 | §02_08: the value at the cursor. |
 | 2026-12-25 | §02_10 new: a scope is saved as CSV, PNG or SVG from its menu. |
 | 2026-12-25 | §02_11 new: a drag measures time and value. §02_04: peak-to-peak, phase angle. §02_05: levels in dB. §02_08: the cursor stays under the mouse with a trigger (task_20261225_234554_scope-measure). |
+| 2026-12-26 | §02_12 added: a part of a subcircuit (task_20261226_110000_subcircuit-scopes) |

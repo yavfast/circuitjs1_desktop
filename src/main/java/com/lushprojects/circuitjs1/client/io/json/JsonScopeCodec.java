@@ -2,6 +2,7 @@ package com.lushprojects.circuitjs1.client.io.json;
 
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.PartPath;
 import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.ScopePlot;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
@@ -38,7 +39,7 @@ public final class JsonScopeCodec {
         LinkedHashMap<String, Object> scopeObj = new LinkedHashMap<>();
 
         // Reference to main element
-        String elmId = idOf.apply(scope.getElm());
+        String elmId = idOf.apply(scope.getCircuitElm());
         if (elmId != null) {
             scopeObj.put("element", elmId);
         }
@@ -149,12 +150,19 @@ public final class JsonScopeCodec {
                 }
                 // Element reference for this plot; a plot of an element the export does not hold
                 // (a selection) is left out, as Scope.dump leaves out a plot it cannot bind
-                String plotElmId = idOf.apply(plot.getElm());
+                String plotElmId = idOf.apply(plot.getCircuitElm());
                 if (plotElmId == null) {
                     continue;
                 }
                 LinkedHashMap<String, Object> plotObj = new LinkedHashMap<>();
                 plotObj.put("element", plotElmId);
+                if (plot.getPath() != null) { // [SP_SCP_02_12]
+                    List<Object> part = new ArrayList<>();
+                    for (int number : plot.getPath().getNumbers()) {
+                        part.add((double) number);
+                    }
+                    plotObj.put("part", part);
+                }
 
                 // Units type (0=V, 1=A, 2=W, 3=Ohm)
                 plotObj.put("units", unitsName(plot.units));
@@ -193,9 +201,11 @@ public final class JsonScopeCodec {
      * dropped), then labels, display, plot modes, trigger, scales, manual scale, plots and
      * history; the speed last, so it re-initializes the plot buffers with the restored settings.
      * {@code position} is applied as written; an in-circuit scope's caller overrides it.
+     *
+     * @return false when the scope plots only parts or pins that are not there: it is of no use then
      */
     @SuppressWarnings("unchecked")
-    public static void apply(Scope scope, CircuitElm elm, Map<String, Object> json, Function<String, CircuitElm> resolve,
+    public static boolean apply(Scope scope, CircuitElm elm, Map<String, Object> json, Function<String, CircuitElm> resolve,
             CircuitDocument document) {
         CirSim cirSim = document.getCirSim();
         scope.setElm(elm, false);
@@ -277,6 +287,7 @@ public final class JsonScopeCodec {
         }
 
         // Plots (individual traces)
+        boolean partMissing = false;
         Object plotsValue = json.get("plots");
         if (plotsValue instanceof List) {
             java.util.Vector<ScopePlot> restoredPlots = new java.util.Vector<>();
@@ -298,6 +309,14 @@ public final class JsonScopeCodec {
                     }
                 }
 
+                if (plotJson.get("part") instanceof List) { // [SP_SCP_02_12]
+                    plotElm = PartPath.find(plotElm, (List<?>) plotJson.get("part"));
+                    if (plotElm == null) {
+                        partMissing = true;
+                        continue;
+                    }
+                }
+
                 // Plot value (preferred). If missing, infer from units.
                 int value = Scope.VAL_VOLTAGE;
                 Object valueValue = plotJson.get("value");
@@ -305,6 +324,11 @@ public final class JsonScopeCodec {
                     value = ((Number) valueValue).intValue();
                 } else if (plotJson.get("units") instanceof String) {
                     value = valueFromUnits((String) plotJson.get("units"));
+                }
+
+                if (!ScopePlot.hasValue(plotElm, value)) {
+                    partMissing = true;
+                    continue;
                 }
 
                 int units = plotElm.getScopeUnits(value);
@@ -335,6 +359,7 @@ public final class JsonScopeCodec {
             }
             if (!restoredPlots.isEmpty()) {
                 scope.plots = restoredPlots;
+                partMissing = false;
             }
         }
 
@@ -350,6 +375,7 @@ public final class JsonScopeCodec {
 
         // Apply speed last so it reinitializes plot buffers with restored settings.
         scope.setSpeed(scopeSpeed);
+        return !partMissing;
     }
 
     /** Convert units constant to string name. */

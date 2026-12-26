@@ -386,7 +386,7 @@ final class AgentCircuitConverter {
         }
     }
 
-    /** {@code scopes: {element, quantity?}[]} → JSON v2 scopes (one plot when a quantity is given). */
+    /** {@code scopes: {element, part?, quantity? | pin?}[]} → JSON v2 scopes (one plot when more than the element is given). */
     private static JSONArray convertScopes(JSONValue v, Set<String> ids, List<Issue> issues) {
         if (v == null || v.isNull() != null) {
             return null;
@@ -422,12 +422,33 @@ final class AgentCircuitConverter {
                     continue;
                 }
             }
+            JSONArray part = null; // [SP_SCP_02_12]
+            if (s.get("part") != null && s.get("part").isNull() == null) {
+                part = s.get("part").isArray();
+                if (part == null || part.size() == 0 || !hasOnlyIndices(part)) {
+                    issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument '" + where + ".part' must be a list of part numbers.",
+                            "Pass it as getCircuit gives it: from the subcircuit inward, each from 0."));
+                    continue;
+                }
+                value = Math.max(value, Scope.VAL_VOLTAGE);
+            }
+            if (s.get("pin") != null && s.get("pin").isNull() == null) {
+                if (part == null || qv != null || !isIndex(s.get("pin"))) {
+                    issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument '" + where + ".pin' must be a post number, with 'part' and without 'quantity'.",
+                            "Pass it as getCircuit gives it."));
+                    continue;
+                }
+                value = Scope.VAL_PIN + (int) s.get("pin").isNumber().doubleValue();
+            }
             JSONObject scope = new JSONObject();
             scope.put("element", el);
             if (value >= 0) {
                 JSONObject plot = new JSONObject();
                 plot.put("element", el);
                 plot.put("value", new JSONNumber(value));
+                if (part != null) {
+                    plot.put("part", part);
+                }
                 JSONArray plots = new JSONArray();
                 plots.set(0, plot);
                 scope.put("plots", plots);
@@ -435,6 +456,20 @@ final class AgentCircuitConverter {
             out.set(out.size(), scope);
         }
         return out;
+    }
+
+    private static boolean hasOnlyIndices(JSONArray list) {
+        for (int i = 0; i < list.size(); i++) {
+            if (!isIndex(list.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isIndex(JSONValue v) {
+        double n = v.isNumber() == null ? -1 : v.isNumber().doubleValue();
+        return n >= 0 && n == (int) n;
     }
 
     /** @return the scope value ({@code Scope.VAL_*}) of a quantity name, or -1 */

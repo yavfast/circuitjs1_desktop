@@ -152,6 +152,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             scopesHeight = 0;
         }
         circuitArea = new Rectangle(0, 0, width, height - scopesHeight);
+        scopeManager().oldScopeCount = scopeManager().scopeCount;
     }
 
     void zoomCircuit(double zoomIncrement) {

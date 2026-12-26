@@ -38,6 +38,7 @@ import com.lushprojects.circuitjs1.client.TransistorModel;
 import com.lushprojects.circuitjs1.client.dialog.ControlsDialog;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
+import com.lushprojects.circuitjs1.client.element.ScopeElm;
 import com.lushprojects.circuitjs1.client.io.CircuitFormat;
 import com.lushprojects.circuitjs1.client.io.CircuitImporter;
 import com.lushprojects.circuitjs1.client.io.ImportLifecycle;
@@ -77,6 +78,8 @@ public class TextCircuitImporter implements CircuitImporter {
     private Runnable endPastedGrid;
     /** The subcircuits of this load. */
     private final java.util.List<CustomCompositeElm> subcircuits = new java.util.ArrayList<>();
+    /** The scopes in the circuit of this load, by their lines: read when all elements are there. */
+    private final java.util.Map<Integer, ScopeElm> circuitScopes = new java.util.LinkedHashMap<>();
 
     public TextCircuitImporter(TextCircuitFormat format) {
         this.format = format;
@@ -121,6 +124,7 @@ public class TextCircuitImporter implements CircuitImporter {
             }
             this.report = null;
             subcircuits.clear();
+            circuitScopes.clear();
         }
     }
 
@@ -165,6 +169,15 @@ public class TextCircuitImporter implements CircuitImporter {
         }
         unresolvedModels.clear();
         unresolvedLines.clear();
+
+        for (java.util.Map.Entry<Integer, ScopeElm> scope : circuitScopes.entrySet()) {
+            lineNumber = scope.getKey();
+            try {
+                scope.getValue().readScope();
+            } catch (RuntimeException e) {
+                reportUnreadable("the scope at " + where(lineNumber), e);
+            }
+        }
 
         afterLines(document, flags);
 
@@ -290,11 +303,15 @@ public class TextCircuitImporter implements CircuitImporter {
             }
 
         } catch (Exception e) {
-            CirSim.console("Exception while parsing: " + tokenizer.getOriginalString() + " (" + e + ")");
-            // A line whose parsing throws counts as failed (SP_AGA_03_04)
-            reportItem(ImportReport.ELEMENT_SKIPPED, ImportReport.Severity.ERROR,
-                    where(lineNumber) + ": the line could not be parsed");
+            reportUnreadable(tokenizer.getOriginalString(), e);
         }
+    }
+
+    /** A line whose parsing throws counts as failed (SP_AGA_03_04) */
+    private void reportUnreadable(String what, Exception e) {
+        CirSim.console("Exception while parsing: " + what + " (" + e + ")");
+        reportItem(ImportReport.ELEMENT_SKIPPED, ImportReport.Severity.ERROR,
+                where(lineNumber) + ": the line could not be parsed");
     }
 
     /** [SP_ELB_02_06] "Settings that do not fit" */
@@ -583,6 +600,8 @@ public class TextCircuitImporter implements CircuitImporter {
         document.simulator.elmList.add(element);
         if (element instanceof CustomCompositeElm) {
             subcircuits.add((CustomCompositeElm) element);
+        } else if (element instanceof ScopeElm) {
+            circuitScopes.put(lineNumber, (ScopeElm) element);
         }
     }
 

@@ -115,13 +115,37 @@ Functions of pfalstad/circuitjs1 that are missing here. Details, sources and dep
 | [TD_20261224_093025_buses](upstream-features.md#td_20261224_093025_buses--buses) | One wire that carries several bits, chips with bus pins, splitter, bus input, transceiver, instruction display | Architectural · L | concept → spec → plan → implement | a large digital circuit that needs them, or the TD4 examples | candidate |
 | [TD_20261224_093025_routed-wires](upstream-features.md#td_20261224_093025_routed-wires--routed-wires) | Wires that go around elements and re-route when something moves | Architectural · L | concept → spec → plan → implement | after TD_20261224_093025_wire-auto-split, or developer picks it | candidate |
 | [TD_20261224_093025_upstream-refresh](upstream-features.md#td_20261224_093025_upstream-refresh--look-at-upstream-again) | Repeat the comparison when upstream releases what is only in its development branch: dark theme, IGBT, scope dragging, 74259 / 74194 / 7485 | Standard · S | adopt | upstream merges `dev-ts` into `master`, or 2027-03-31 | candidate |
-| [TD_20261226_095000_subcircuit-scopes](upstream-features.md#td_20261226_095000_subcircuit-scopes--scopes-and-the-logic-voltage-of-a-subcircuits-inside) | A scope on a part inside a subcircuit; one logic voltage for all gates and chips of an instance | Standard · M | spec → implement | a request, or the next planning | candidate |
+| [TD_20261226_095000_subcircuit-scopes](upstream-features.md#td_20261226_095000_subcircuit-scopes--scopes-and-the-logic-voltage-of-a-subcircuits-inside) | A scope on a part inside a subcircuit; one logic voltage for all gates and chips of an instance | Standard · M | spec → implement | a request, or the next planning | promoted — [task_20261226_110000_subcircuit-scopes](../tasks/task_20261226_110000_subcircuit-scopes.md) (done) |
 | [TD_20261226_095000_scenario-order](#td_20261226_095000_scenario-order--two-live-scenarios-depend-on-what-ran-before) | `mouse_gestures` and `spice_export` fail in one check each when they run after `net_highlight` and `wheel_zoom` | Trivial · S | fix | the developer asks for it: work on the exports is put off (2026-12-26) | candidate |
 | [TD_20261224_130735_gwt-update](#td_20261224_130735_gwt-update--update-gwt) | Update GWT from 2.12.2 to the current release (2.13.1 on 2026-12-24) | Standard · S | plan → implement → verify | after the state-after-load fix is committed; before the next packaged release | promoted — task_20261224_140547_build-settings (was candidate) |
+| [TD_20261226_130000_agent-friction](#td_20261226_130000_agent-friction--what-slows-an-agent-down-in-the-tools) | Fifteen obstacles an agent met in seven jobs with the MCP tools | Standard · L | spec → implement | the person asked for it on 2026-12-26 | candidate |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
 
 ## Entries
+
+### TD_20261226_130000_agent-friction — What slows an agent down in the tools
+
+- **Idea:** A helper worked as an agent on seven jobs with the MCP tools alone (2026-12-26). Most valuable first:
+  1. The DC operating point cannot be found: key `dc_on_reset` of `simulation` is in no tool text and `circuit_sim configure` rejects it; `settle` spends its budget instead. Document, add to `configure`, a per-run option, a pointer from `settle` and `budget_exhausted`.
+  2. `circuit_read` after an edit or import, before a run, answers with old or zero node voltages and no warning (`agent/Readings.java`, `simulator.isSolved()`).
+  3. Clock pins are `pin4`, `pin1`, … and nothing tells the clock or that `Q_2` is inverted: `pinNotes` in TypeInfo from the pin flags.
+  4. `OpAmp.gbw` is offered and does nothing: say so in TypeInfo and in the skill, name `OpAmpReal`.
+  5. No parameter sweep: `circuit_run` with `sweep: {id, property, values}` — reset, run, stats per value, the value put back, no undo entry.
+  6. Closest names of an unknown type are misleading (`NPN` → ADC, AM); the filter ignores no case, space or hyphen (`agent/Catalogue.java`).
+  7. `OpAmpReal.model` has no `choices`; a wrong name becomes LM741 with a vague warning.
+  8. Logic over time: every probe has its own time stamps. `sampleAt: [times]` or `sampleEvery`: one table for all probes.
+  9. A base or gate that hangs on capacitors alone raises no issue: `no_dc_path`.
+  10. Two quantities of one element in a run collide by name.
+  11. Pins of a subcircuit are not accepted by their label (`X1.out`); an inner part cannot be probed.
+  12. The default box of a subcircuit is too narrow for the names of its pins.
+  13. Long answers: full records after an edit, cleared issues with hints, no way to leave out the series of a run.
+  14. An example goes through the agent twice: `circuit_file open` takes no example name.
+  15. Hints name functions of the page API (`getConnectivity`, `listTypes`) that an MCP client does not have; `single_label` says "remove it" of a probe label.
+  - Smaller: the sign of a BJT's `voltage` is not in agent-format; samples are labelled one step late; no warning when a source is undersampled.
+- **Scope / suggested phase:** Standard, size L — spec → implement
+- **Return trigger:** the person asked for it on 2026-12-26 («Паралельно можеш вдосконалювати інструменти для ші-агентів»).
+- **To keep:** the net list, the connectivity delta after an edit, atomic batches with post positions, run statistics, argument errors that list the known arguments.
 
 ### TD_20261005_145712_forced-run — Run for a set time
 

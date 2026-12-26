@@ -30,9 +30,66 @@ public class ScopePlot {
     double lastValue;
     public String color;
     CircuitElm elm;
-    
+    /** Where the element is, when it is a part of a subcircuit ([SP_SCP_02_12]), else null. */
+    private PartPath path;
+
     public CircuitElm getElm() {
         return elm;
+    }
+
+    public PartPath getPath() {
+        return path;
+    }
+
+    /** @return the element of the circuit the plot belongs to: the plotted one, or the one it is a part of */
+    public CircuitElm getCircuitElm() {
+        return path == null ? elm : path.getElement();
+    }
+
+    void setElm(CircuitElm e) {
+        elm = e;
+        path = e == null || circuitDocument == null || circuitDocument.simulator == null ? null
+                : PartPath.of(e, circuitDocument.simulator.elmList);
+    }
+
+    /** Takes the part that is at the place now. @return false when the plotted element is not there any more */
+    boolean findElm() {
+        if (circuitDocument.simulator.locateElm(getCircuitElm()) < 0) {
+            return false;
+        }
+        if (path == null) {
+            return true;
+        }
+        CircuitElm part = path.find();
+        if (part == null || part.getClass() != elm.getClass()) {
+            return false;
+        }
+        elm = part;
+        return true;
+    }
+
+    /** @return the pin whose voltage is plotted, or -1 */
+    private int getPin() {
+        return value >= Scope.VAL_PIN ? value - Scope.VAL_PIN : -1;
+    }
+
+    /** @return false for the voltage of a pin the element does not have */
+    public static boolean hasValue(CircuitElm elm, int value) {
+        return value < Scope.VAL_PIN || value - Scope.VAL_PIN < elm.getPostCount();
+    }
+
+    private double getElmValue() {
+        int pin = getPin();
+        return pin < 0 ? elm.getScopeValue(value) : pin < elm.getPostCount() ? elm.getPostVoltage(pin) : 0;
+    }
+
+    /** @return what is plotted, in the language of the user, or null */
+    String getText() {
+        String text = Locale.LS(elm.getScopeText(getPin() < 0 ? value : Scope.VAL_VOLTAGE));
+        if (getPin() >= 0) {
+            text += ", " + Locale.LS("pin") + " " + (getPin() + 1);
+        }
+        return path == null ? text : path.getTitle() + ": " + text;
     }
 
     public int getValue() {
@@ -61,14 +118,14 @@ public class ScopePlot {
     ScopePlot(BaseCirSim cirSim, CircuitDocument circuitDocument, CircuitElm e, int u) {
         this.cirSim = cirSim;
         this.circuitDocument = circuitDocument;
-        elm = e;
+        setElm(e);
         units = u;
     }
 
     ScopePlot(BaseCirSim cirSim, CircuitDocument circuitDocument, CircuitElm e, int u, int v, double manS) {
         this.cirSim = cirSim;
         this.circuitDocument = circuitDocument;
-        elm = e;
+        setElm(e);
         units = u;
         value = v;
         manScale = manS;
@@ -193,7 +250,7 @@ public class ScopePlot {
             lastUpdateTime -= step;
             stepTime = step;
         }
-        double v = elm.getScopeValue(value);
+        double v = getElmValue();
         lastValue = v;
         // AC coupling filter. 1st order IIR high pass: the output is x[i] - dc[i], where
         // dc[i] = dc[i-1] + (1 - alpha) (x[i] - dc[i-1]).

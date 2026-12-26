@@ -1148,6 +1148,7 @@ o [parameters...]
 ```
 - `o`: Defines settings for a scope plot. The position of the scope is determined by its order in the file.
 - `parameters...`: Parameters defining the scope's state and appearance, parsed by the `Scope.undump()` method: `element speed value flags scaleV scaleA position ...`. For an X/Y scope (flag 64) `scaleV` and `scaleA` are the scales of the X and the Y axis, whatever their units are. The bits `1<<24` and `1<<25` of `flags` show the peak-to-peak value and the phase angle.
+- `o -1 p element speed ...`: a scope that plots a part of a subcircuit. The same fields follow; an element is its number, or a place such as `5.3.1`: element 5 of the circuit, its part 3, the part 1 of that one, all counted from 0. The value 100 + n is the voltage of pin n. Older versions leave such a scope out.
 
 ### Hint
 ```

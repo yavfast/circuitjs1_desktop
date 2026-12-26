@@ -422,7 +422,7 @@ Input:
 | doc | DocumentHandle? | no | — |
 | circuit | AgentCircuit \| string | yes | An AgentCircuit object (`elements` ≤ 5000, `scopes` ≤ 20), a JSON v2 circuit text, a legacy text circuit, or Falstad XML ([SP_IOF_02_07](./io-framework.sp.md#SP_IOF_02_07)) (string ≤ 10 MB) |
 
-AgentCircuit (coordinates may be any multiple of 1/16 cell, [§01_01](#SP_AGA_01_01)): `{elements: (ElementSpec | ElementRecord)[], simulation: map<string, number|string|bool>?, scopes: {element: ElementId, quantity: "voltage"|"current"|"power"?}[]?, models: (ModelSpec | ModelText)[]?}`
+AgentCircuit (coordinates may be any multiple of 1/16 cell, [§01_01](#SP_AGA_01_01)): `{elements: (ElementSpec | ElementRecord)[], simulation: map<string, number|string|bool>?, scopes: {element: ElementId, quantity: "voltage"|"current"|"power"?, part: int[]?, pin: int?}[]?, models: (ModelSpec | ModelText)[]?}`. `part` and `pin` name something inside a subcircuit, as `getCircuit` gives them ([SP_SCP_02_12](./scope-visualization.sp.md#SP_SCP_02_12)).
 
 `models` ([§01_13](#SP_AGA_01_13), at most 200 entries, each a ModelSpec or a ModelText; the `models` section of a JSON v2 text has no count limit, [§03_12](#SP_AGA_03_12)) are validated with the elements and defined before the elements are created, in array order (dependencies first), under the rules of [§03_11](#SP_AGA_03_11): a name that exists is accepted unchanged when the entry is identical and is otherwise `name_taken`; a rejected import removes every entry it created. `simulation` keys are those of the JSON v2 `simulation` object.
 
@@ -525,7 +525,7 @@ Purpose: read the circuit in agent form.
 
 Input: `doc?`, `detail: "concise" | "full" = "concise"`, `ids: ElementId[]?` (subset), `offset: int = 0`, `limit: int = 200` (≤ 500).
 
-Output: `data: {elements: ElementRecord[], total: int, nextOffset: int?, simulation: map, scopes: {element, quantity}[], models: (ModelSpec | ModelText)[]?, modelsTruncated: int?}`.
+Output: `data: {elements: ElementRecord[], total: int, nextOffset: int?, simulation: map, scopes: {element, quantity?, part?, pin?}[], models: (ModelSpec | ModelText)[]?, modelsTruncated: int?}`.
 - **`models`.** Present only on the page with `offset = 0` (and empty there when the document uses no non-built-in model). It holds the document's models ([§03_11](#SP_AGA_03_11) Dependencies: the transitive closure of the non-built-in models its elements reference, including those the element dumps of its subcircuit models reference), dependencies first, otherwise in the record order of `getCircuit` (first referencing element by ID), each once.
 - **Form.** A diode, transistor or logic model is a ModelSpec when its ModelSpec passes the validation of [§01_13](#SP_AGA_01_13) and applying it reproduces the entry's model line exactly; otherwise, and always for a subcircuit model (whose ModelSpec `source` is input-only), it is a ModelText. Values are lossless (RULE_STYLE_010).
 - **Structured properties.** Element properties whose value is a list or an object (the `Scope` element's `scope`, [§03_12](#SP_AGA_03_12)) are not agent properties: records omit them.
@@ -1642,3 +1642,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-25 | §01_10: an undo entry has the time of the circuit (SP_UND_02_06, task_20261225_132100_time-after-undo) |
 | 2026-12-26 | §02_14: `exportCircuit` with `format: "spice"` (task_20261226_033709_spice-export) |
 | 2026-12-26 | §03_11: the sheet of a subcircuit does not count when two definitions are compared (task_20261226_092659_subcircuit-view) |
+| 2026-12-26 | §02_03, §02_05: `part` and `pin` of a scope name something inside a subcircuit (task_20261226_110000_subcircuit-scopes) |

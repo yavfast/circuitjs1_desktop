@@ -538,6 +538,16 @@ public abstract class GateElm extends CircuitElm {
         simulator.updateVoltageSource(0, getNode(inputCount), voltSource, res);
     }
 
+    @Override
+    double getLogicVoltage() {
+        return highVoltage;
+    }
+
+    @Override
+    void setLogicVoltage(double voltage) {
+        highVoltage = voltage;
+    }
+
     public EditInfo getEditInfo(int n) {
         if (n == 0)
             return new EditInfo("# of Inputs", inputCount, 1, 8).

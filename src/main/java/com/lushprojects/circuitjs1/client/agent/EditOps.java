@@ -183,7 +183,7 @@ final class EditOps {
             Set<String> view = new HashSet<>();
             if (s != null && s.plots != null) {
                 for (int p = 0; p < s.plots.size(); p++) {
-                    CircuitElm e = s.plots.get(p).getElm();
+                    CircuitElm e = s.plots.get(p).getCircuitElm();
                     if (e != null) {
                         view.add(e.getElementId());
                     }

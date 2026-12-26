@@ -76,6 +76,7 @@ public class ScopeManager extends BaseCirSimDelegate {
             scopes[i].setRect(scopes[i].rect);
     }
 
+    /** The number of scopes the room below the circuit was made for (setCircuitArea()). */
     int oldScopeCount = -1;
 
     boolean scopeMenuIsSelected(Scope s) {
@@ -234,24 +235,6 @@ public class ScopeManager extends BaseCirSimDelegate {
         cirSim.setUnsavedChanges(true);
     }
 
-    void addScope(CircuitElm ce) {
-        int i;
-        for (i = 0; i != scopeCount; i++)
-            if (scopes[i].getElm() == null)
-                break;
-        if (i == scopeCount) {
-            if (scopeCount == scopes.length)
-                return;
-            scopeCount++;
-            scopes[i] = new Scope(cirSim, getActiveDocument());
-            scopes[i].position = i;
-            // handleResize();
-        }
-        scopes[i].setElm(ce);
-        if (i > 0)
-            scopes[i].speed = scopes[i - 1].speed;
-    }
-
     /**
      * [SP_AGA_02_04] {@code addScope}: adds an on-screen (docked) scope view of {@code ce}, as
      * "View in Scope" does, in the first free slot.
@@ -310,7 +293,7 @@ public class ScopeManager extends BaseCirSimDelegate {
             Scope s = scopes[i];
             boolean shows = false;
             for (int p = s.plots.size() - 1; p >= 0; p--) {
-                if (s.plots.get(p).elm == ce) {
+                if (s.plots.get(p).getCircuitElm() == ce) {
                     s.plots.remove(p);
                     shows = true;
                 }
@@ -334,13 +317,15 @@ public class ScopeManager extends BaseCirSimDelegate {
         return affected;
     }
 
-    void addToScope(int n, CircuitElm ce) {
+    /** @param value the value to plot, or -1 for the default plots of the element */
+    void addToScope(int n, CircuitElm ce, int value) {
         CircuitSimulator simulator = simulator();
         if (n < scopeCount + simulator.countScopeElms()) {
-            if (n < scopeCount)
-                scopes[n].addElm(ce);
+            Scope scope = n < scopeCount ? scopes[n] : simulator.getNthScopeElm(n - scopeCount).elmScope;
+            if (value < 0)
+                scope.addElm(ce);
             else
-                simulator.getNthScopeElm(n - scopeCount).elmScope.addElm(ce);
+                scope.addValue(value, ce);
         }
     }
 
@@ -409,7 +394,6 @@ public class ScopeManager extends BaseCirSimDelegate {
         }
         if (oldScopeCount != scopeCount) {
             renderer.setCircuitArea();
-            oldScopeCount = scopeCount;
             layoutChanged = true;
         }
         // setupScopes() runs inside render(); an unconditional repaint() here queued a second
