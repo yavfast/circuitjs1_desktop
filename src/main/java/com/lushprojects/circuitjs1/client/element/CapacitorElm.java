@@ -432,4 +432,11 @@ public class CapacitorElm extends CircuitElm {
             current = getJsonDouble(state, "current", 0);
         }
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        String end = sheet.behindResistor(sheet.net(1), seriesResistance);
+        sheet.line(sheet.name("C"), sheet.net(0), end, SpiceSheet.value(capacitance), "IC=" + SpiceSheet.value(initialVoltage));
+        return true;
+    }
 }

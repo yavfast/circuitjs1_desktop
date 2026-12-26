@@ -305,4 +305,12 @@ public class ProbeElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "+", "-" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        if (resistance != 0) {
+            sheet.resistor(sheet.net(0), sheet.net(1), resistance);
+        }
+        return true;
+    }
 }

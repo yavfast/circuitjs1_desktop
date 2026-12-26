@@ -304,4 +304,10 @@ public class AmmeterElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] {"in+", "in-"};
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.ammeter(sheet.net(0), sheet.net(1));
+        return true;
+    }
 }

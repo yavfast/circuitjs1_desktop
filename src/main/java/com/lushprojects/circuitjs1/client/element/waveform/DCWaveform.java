@@ -107,4 +107,9 @@ public class DCWaveform extends Waveform {
     public boolean isDC() {
         return true;
     }
+
+    @Override
+    public String getSpice(VoltageElm elm) {
+        return getSpiceStill(elm);
+    }
 }

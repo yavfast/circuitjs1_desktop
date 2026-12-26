@@ -258,4 +258,9 @@ public class StopTriggerElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "in" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return true;
+    }
 }

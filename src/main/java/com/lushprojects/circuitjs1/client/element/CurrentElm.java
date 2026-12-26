@@ -290,4 +290,18 @@ public class CurrentElm extends CircuitElm {
         if (hasVoltageLimit())
             setMaxVoltage(getJsonDouble(props, "max_voltage", 0));
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        if (broken) {
+            // without a path for the current the simulator puts a resistor in its place
+            sheet.resistor(sheet.net(0), sheet.net(1), 1e8);
+            return true;
+        }
+        if (isVoltageLimited()) {
+            sheet.noteSimplified("its voltage has no limit");
+        }
+        sheet.line(sheet.name("I"), sheet.net(0), sheet.net(1), "DC", SpiceSheet.value(currentValue));
+        return true;
+    }
 }

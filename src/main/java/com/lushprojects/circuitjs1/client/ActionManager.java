@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_A;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_BACKSPACE;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_C;
@@ -282,6 +283,9 @@ public class ActionManager extends BaseCirSimDelegate {
         if (item == "exportasjson") {
             doExportAsJson();
             cirSim.setUnsavedChanges(false);
+        }
+        if (item == "exportasspice") {
+            dialogManager().showExportAsSpiceDialog(getSpiceNetlist(getActiveDocument()));
         }
         if (item == "exportasimage")
             doExportAsImage();
@@ -689,6 +693,12 @@ public class ActionManager extends BaseCirSimDelegate {
             circuitInfo().fileName = null;
             CirSim.changeWindowTitle(false);
         }
+    }
+
+    /** [SP_IOF_02_09] The circuit of a document as a SPICE netlist, named after its file. */
+    public static SpiceNetlist getSpiceNetlist(CircuitDocument document) {
+        String fileName = document.circuitInfo.getFileName();
+        return new SpiceNetlist(document, fileName == null || fileName.isEmpty() ? "Circuit" : fileName);
     }
 
     /**

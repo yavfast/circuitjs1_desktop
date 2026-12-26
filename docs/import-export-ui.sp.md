@@ -3,7 +3,7 @@
 > **Code:** SP_IEU
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_IEU](./import-export-ui.concept.md)
 > **Depends on specs:** [SP_EIC](./edit-info-contract.sp.md), [SP_IOF](./io-framework.sp.md), [SP_UTL](./util-locale-log.sp.md)
@@ -26,6 +26,7 @@
 | `ExportAsJsonDialog` | JSON | TextArea 500×400 + OK + Copy + Re-Import | `JsonCircuitExporter` via `ActionManager.dumpCircuit("json")` | `copyToClipboard()` | `ExportAsJsonDialog.java:42-94` |
 | `ExportAsUrlDialog` | `https://www.falstad.com/circuit/circuitjs.html?ctz=<LZ>` | TextArea 400×300 + OK + Copy + optional Short URL | `ActionManager.dumpCircuit()` + `LZString.compressToEncodedURIComponent` | `copyToClipboard()`, `compress(String)`, `shortrelay.php` via GWT `RequestBuilder` | `ExportAsUrlDialog.java:91-150` |
 | `ExportAsImageDialog` | PNG (`CAC_IMAGE`) or SVG (`CAC_SVG`) | Anchor Download="circuit-yyyyMMdd-HHmm.{png,svg}" | `CircuitRenderer.getCircuitAsCanvas(type)` (PNG) / `getCircuitAsSVG()` (SVG) | `b64encode(String)` (Unicode-safe btoa) | `ExportAsImageDialog.java:44-75` |
+| `ExportAsSpiceDialog` | SPICE netlist ([SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09)) | what is left out and simplified (12 names each, then `...`) + read-only TextArea 500×400 + Save File + Copy to Clipboard + Close | `ActionManager.getSpiceNetlist(document)` | `copySelection()` | `ExportAsSpiceDialog.java` |
 
 The data and the picture of one scope are saved from its own menu, without a dialog: [SP_SCP_02_10](./scope-visualization.sp.md#SP_SCP_02_10).
 
@@ -226,6 +227,7 @@ idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with
 | Images hold all | chip, labels, texts, very large circuit; print of a tall one | — | nothing at the edge, no empty image, one page (live scenario `export_bounds`) |
 | SVG export | any | CAC_SVG (canvas2svg loaded) | base64 SVG anchor; filename `circuit-yyyyMMdd-HHmm.svg` |
 | LocalFile export | text payload | — | browser triggers .txt download; Blob URL revokes previous |
+| SPICE export | circuit with a chip | — | the chip is named above the text; the file is the text; the circuit stays (live scenario `spice_export`) |
 | Import from Text | pasted legacy dump, subOnly=false | — | replaces current circuit; `allowSave(false)` |
 | Import from Text, subOnly=true | pasted `.` lines | — | merges subcircuit definitions; existing elements retained |
 | Dropbox unsupported | Firefox | isSupported()==false | chooser button absent; link form shown |
@@ -274,3 +276,4 @@ idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-01 | `ExportAsLocalFileDialog` rows removed (class deleted, BL-C08). |
 | 2026-12-24 | §02_07 added: what an image, a print and the centred window show. |
+| 2026-12-26 | §01_01: `ExportAsSpiceDialog` (task_20261226_033709_spice-export) |

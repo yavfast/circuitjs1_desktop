@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client.element;
 
+import java.util.List;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 // contributed by Edward Calver
@@ -330,5 +331,18 @@ public class TriStateElm extends CircuitElm {
     @Override
     public String[] getJsonPinNames() {
         return new String[] { "in", "out", "enable" };
+    }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        List<String> body = sheet.logicOutput("out",
+                SpiceSheet.value(highVoltage) + "*" + SpiceSheet.level("V(a)", SpiceSheet.value(highVoltage / 2), highVoltage), 0);
+        body.add("Scontact out y c 0 " + sheet.file.model("S", "switch", "SW", "VT=" + SpiceSheet.value(highVoltage / 2)
+                + " VH=0 RON=" + SpiceSheet.value(r_on) + " ROFF=" + SpiceSheet.value(r_off)));
+        if (r_off_ground > 0) {
+            body.add("Rground y 0 " + SpiceSheet.value(r_off_ground));
+        }
+        sheet.instance("tristate", "tri-state buffer", new String[] { "a", "y", "c" }, body);
+        return true;
     }
 }

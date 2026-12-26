@@ -11,6 +11,7 @@ import com.lushprojects.circuitjs1.client.SymbolFlags;
 import com.lushprojects.circuitjs1.client.io.json.CircuitElementFactory;
 
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -357,6 +358,50 @@ public abstract class CompositeElm extends CircuitElm {
     /** @return true when the parts were built from that node list */
     boolean hasPartsOf(String nodeList) {
         return nodeList.equals(partNodes);
+    }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        SpiceSheet inner = spiceSheet(sheet.file);
+        if (inner == null)
+            return false;
+        List<String> pins = new ArrayList<>();
+        for (int i = 0; i < numPosts; i++)
+            pins.add(getSpicePlace(i));
+        return sheet.instance(getSpiceName(), inner, pins);
+    }
+
+    /** The node of a pin in the sheet of the parts. */
+    String getSpicePlace(int post) {
+        return "node " + innerNode(post);
+    }
+
+    /** @return a sheet of the parts with their nets, or null when they cannot be written */
+    SpiceSheet spiceSheet(SpiceNetlist file) {
+        if (compElmList.isEmpty() || getMisfitPart() != null)
+            return null;
+        Map<CircuitElm, String[]> places = new HashMap<>();
+        List<String[]> partPlaces = new ArrayList<>();
+        for (CircuitElm part : compElmList) {
+            String[] at = new String[part.getPostCount()];
+            Arrays.fill(at, "0"); // the posts without a link are on the ground
+            places.put(part, at);
+            partPlaces.add(at);
+        }
+        for (int n = 0; n < numNodes; n++)
+            for (CircuitNodeLink link : compNodeList.get(n).links) {
+                String[] at = places.get(link.elm);
+                if (at != null && link.num < at.length)
+                    at[link.num] = "node " + n;
+            }
+        SpiceSheet inner = new SpiceSheet(file, compElmList, partPlaces);
+        inner.joinNets();
+        return inner;
+    }
+
+    /** The name of the subcircuit in a SPICE netlist. */
+    String getSpiceName() {
+        return getJsonTypeName();
     }
 
     /** No parts, and {@code pins} pins with nothing on them. */

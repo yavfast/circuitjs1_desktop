@@ -3,7 +3,7 @@
 > **Code:** SP_IOF
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_IOF](./io-framework.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_MDS](./math-dsp.sp.md)
@@ -433,6 +433,41 @@ Rules:
 - The models that the parts of a composite element use are in the `models` section, also when the definition of a subcircuit does not use them.
 - An agent's import checks the model names in `parts` as those of elements.
 
+### 02_09. SPICE netlist  {#SP_IOF_02_09}
+
+Purpose: the circuit as text for another simulator. Write only; the dialect is ngspice (LTspice reads the same lines apart from conditions `a ? b : c` in expressions). It is no `CircuitFormat`: the text does not come back as a circuit.
+
+`SpiceNetlist(document, title)` gives `getText()`, `getLeftOut()`, `getNotes()`, `getFileName()` (`<file of the circuit>.cir`). Used by the menu (File → Export As SPICE Netlist..., [SP_IEU_01_01](./import-export-ui.sp.md#SP_IEU_01_01)), `CircuitJS1.exportAsSpice()` and the agent ([SP_AGA_02_14](./agent-api.sp.md#SP_AGA_02_14)).
+
+    FUNCTION netlist(document):
+        the posts at one point are one net; wires, closed contacts, ground symbols and labels of one text join nets
+        no ground symbol and no rail: the minus pin of the first voltage source, else of the first battery, is net 0
+        FOR each element that is no wire:
+            IF element.writeSpice(sheet): its lines stay
+            ELSE: a comment with its nets; its name goes to leftOut
+        a net without a way to ground gets 100 MOhm to it, as in the simulator
+        text = title; leftOut and notes as comments; .model and .subckt lines; the elements; .tran ... uic; .end
+
+An element writes itself by `CircuitElm.writeSpice(SpiceSheet)`; `false` means that SPICE has no equivalent. `SpiceSheet` gives it its nets and names.
+
+- **Names.** A device has the ID of its element, with the letter of its SPICE type in front when the ID begins with another one (`M_...`). A net has the text of its label, else a number (`n1`). Everything but letters, digits and `_` becomes `_`; names that differ only in capitals get a number, since SPICE does not tell capitals apart. `0` and `gnd` are ground alone: a label or a subcircuit with such a name gets a `_` in front.
+- **Once.** Equal models and equal subcircuits are written once. A subcircuit whose parts have settings of their own ([§02_08](#SP_IOF_02_08)) is a definition of its own.
+- **Composite elements** (subcircuits, real op-amp, comparator, crystal, Darlington, optocoupler, OTA, UJT) become a `.subckt` of their parts. One part without an equivalent leaves out the whole element. Pins that the parts join, with each other or with the ground, are one net outside too.
+- **Sources** start at the level and in the phase the simulator starts with: a square wave with a phase is a `PULSE` that begins in the middle of a period, a triangle with a phase is a `B` source over `time`.
+- **Expressions** of controlled sources go to `B` sources. One that reads the past (`dadt`, `integrate`, `last...`) has no equivalent. A power with a whole exponent keeps the sign of its base, which SPICE drops.
+- **Currents** are read through a voltage source: an ammeter and the current pins are sources of 0 V, a `B` source has one behind it. None is written with both ends on one net; one in parallel with others gets 1 uOhm and a note, since the others take its current. A controlled source beside a voltage source without an equivalent is left out with it.
+- **An op-amp** with a gain below 20000 is a straight line cut at its limits, above it a `tanh`, which SPICE settles better.
+- **Logic** (gates, inverters, Schmitt triggers, tri-state and delay buffers) is a behavioural `.subckt` with levels of its own logic voltage. Its output follows a quarter of a time step later (1 kOhm and a capacitor), because a loop of gates has nothing to settle with otherwise; a delay of the element is a matched line.
+- **Switches** are as they stand: a closed one is a wire, an open one nothing.
+- **Left out**: chips, the 555 timer, relays, motors, thyristors, tubes, sweep, noise and modulated sources, sources that read a file, and other types without an equivalent. The list stands in the first lines, in the dialog and in the result of the agent, because the rest is another circuit without them.
+- **Simplified**, named in the same places with what is simpler: a battery (constant voltage), a lamp, a fuse and a memristor (their resistance now), a saturating core (its inductance without saturation), a current source with a maximum voltage, a power whose exponent changes (the magnitude of its base).
+- **Run.** `.tran step stop 0 step uic`: the step is the time step of the circuit, the length 1000 steps or five periods of the slowest source, at most 200000 steps. The initial values of capacitors and coils are those a reset gives.
+
+Rules:
+- The export reads the circuit as it is and changes nothing: no step, no history entry, no modified flag.
+- A number has up to eight places after the point and a scale letter of SPICE (`m` milli, `meg` mega); below `1e-15` and from `1e15` on it has an exponent instead.
+- A new element type without `writeSpice` is left out and named; it needs no entry anywhere else.
+
 ## 03. Validation Rules  {#SP_IOF_03}
 
 ### 03_01. Input Validation  {#SP_IOF_03_01}
@@ -497,6 +532,7 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | UnitParser.parse | garbage | `"abc"` | `0.0` |
 | createFromJson | known type | `{"type":"Resistor",...}` | `ResistorElm` instance |
 | createFromJson | unknown type | `{"type":"Flux"}` | `null`, log |
+| SPICE netlist | one circuit of each family, menu, JS API, agent | — | live scenario `spice_export`; numbers and expressions in `SpiceValueTest`, `ExprParserTest` |
 
 ### 05_02. Invariant Checks  {#SP_IOF_05_02}
 
@@ -544,3 +580,4 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | 2026-12-25 | 01_08, 02_07: axes of a 2-D plot; its brightness and colour are named as ignored (task_20261225_074600_examples-and-curves) |
 | 2026-12-25 | 02_07: names in expressions of a subcircuit (task_20261225_084800_two-terminal-sources) |
 | 2026-12-25 | 01_04, 02_06, 02_08: settings of the elements inside a composite (`parts`) (task_20261225_092700_json-parts) |
+| 2026-12-26 | §02_09: the circuit as a SPICE netlist (task_20261226_033709_spice-export) |

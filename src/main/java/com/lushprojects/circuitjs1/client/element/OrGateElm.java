@@ -62,4 +62,13 @@ public class OrGateElm extends GateElm {
     public String getJsonTypeName() {
         return isInverting() ? "NORGate" : "ORGate";
     }
+
+    @Override
+    String getSpiceFunction(String[] inputs) {
+        StringBuilder s = new StringBuilder();
+        for (String x : inputs) {
+            s.append(s.length() == 0 ? "" : "*").append("(1-").append(x).append(')');
+        }
+        return "(1-" + s + ")";
+    }
 }

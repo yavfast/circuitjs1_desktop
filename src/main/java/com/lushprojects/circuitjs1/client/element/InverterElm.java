@@ -268,4 +268,12 @@ public class InverterElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "in", "out" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.instance("inverter", "inverter, " + SpiceSheet.value(highVoltage) + " V logic", new String[] { "a", "y" },
+                sheet.logicOutput("y", SpiceSheet.value(highVoltage) + "*(1-"
+                        + SpiceSheet.level("V(a)", SpiceSheet.value(highVoltage / 2), highVoltage) + ")", 0));
+        return true;
+    }
 }

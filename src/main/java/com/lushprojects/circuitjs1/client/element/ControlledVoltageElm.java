@@ -118,4 +118,14 @@ public class ControlledVoltageElm extends ControlledSourceElm {
     public String[] getJsonPinNames() {
         return new String[] { "minus", "plus" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        String function = this.function.toSpice(sheet, new String[0]);
+        if (function == null) {
+            return false;
+        }
+        sheet.line(sheet.name("B"), sheet.net(1), sheet.net(0), "V=" + function);
+        return true;
+    }
 }

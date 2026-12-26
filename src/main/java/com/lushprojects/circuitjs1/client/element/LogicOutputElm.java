@@ -237,4 +237,12 @@ public class LogicOutputElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "input" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        if (needsPullDown()) {
+            sheet.resistor(sheet.net(0), "0", 1e6);
+        }
+        return true;
+    }
 }

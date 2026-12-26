@@ -191,4 +191,10 @@ public class ResistorElm extends CircuitElm {
         super.applyJsonProperties(properties);
         resistance = getJsonDouble(properties, "resistance", 1000);
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.resistor(sheet.net(0), sheet.net(1), resistance);
+        return true;
+    }
 }

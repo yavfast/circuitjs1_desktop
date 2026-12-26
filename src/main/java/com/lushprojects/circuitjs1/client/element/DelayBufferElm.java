@@ -282,4 +282,12 @@ public class DelayBufferElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "in", "out" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.instance("delay", "buffer with a delay of " + SpiceSheet.value(delay) + " s", new String[] { "a", "y" },
+                sheet.logicOutput("y", SpiceSheet.value(highVoltage) + "*"
+                        + SpiceSheet.level("V(a)", SpiceSheet.value(threshold), highVoltage), delay));
+        return true;
+    }
 }

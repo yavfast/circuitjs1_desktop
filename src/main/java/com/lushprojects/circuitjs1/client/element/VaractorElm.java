@@ -214,4 +214,11 @@ public class VaractorElm extends DiodeElm {
         if (state.containsKey("capCurrent"))
             capCurrent = lastCapCurrent = ((Number) state.get("capCurrent")).doubleValue();
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.diode(sheet.net(0), sheet.net(1), getSpiceModel(model,
+                "CJO=" + SpiceSheet.value(baseCapacitance) + " VJ=" + SpiceSheet.value(model.fwdrop) + " M=0.5"));
+        return true;
+    }
 }

@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client.element;
 
+import com.lushprojects.circuitjs1.client.DiodeModel;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.lushprojects.circuitjs1.client.Checkbox;
@@ -1014,6 +1015,37 @@ public class MosfetElm extends CircuitElm {
             ids = getJsonDouble(state, "ids", 0);
             double[] v = { getNodeVoltage(0), getNodeVoltage(1), getNodeVoltage(2) };
             loadedVoltages = isZero(v) ? null : v;
+        }
+    }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        String drain = sheet.net(pnp == 1 ? 2 : 1);
+        String source = sheet.net(pnp == 1 ? 1 : 2);
+        String body = getPostCount() > 3 ? sheet.net(3) : source;
+        // the body diodes are lines of their own: those of the simulator have the default diode model
+        sheet.line(sheet.name("M"), drain, sheet.net(0), source, body, sheet.file.model("M", pnp == 1 ? "nmos" : "pmos",
+                pnp == 1 ? "NMOS" : "PMOS", "LEVEL=1 IS=0 VTO=" + SpiceSheet.value(pnp * vt) + " KP=" + SpiceSheet.value(beta)
+                        + (lambda > 0 ? " LAMBDA=" + SpiceSheet.value(lambda) : "")));
+        if (doBodyDiode()) {
+            for (int post = 1; post != 3; post++) {
+                String end = sheet.net(post);
+                if (!end.equals(body)) {
+                    sheet.diode(pnp == 1 ? body : end, pnp == 1 ? end : body,
+                            DiodeElm.getSpiceModel(DiodeModel.getDefaultModel(), null));
+                }
+            }
+        }
+        writeSpiceGate(sheet);
+        return true;
+    }
+
+    void writeSpiceGate(SpiceSheet sheet) {
+        if (sourceCapacitance > 0) {
+            sheet.line(sheet.name("C"), sheet.net(0), sheet.net(sourcePost()), SpiceSheet.value(sourceCapacitance));
+        }
+        if (drainCapacitance > 0) {
+            sheet.line(sheet.name("C"), sheet.net(0), sheet.net(drainPost()), SpiceSheet.value(drainCapacitance));
         }
     }
 }

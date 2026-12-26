@@ -403,4 +403,26 @@ public class DiodeElm extends CircuitElm {
         }
     }
 
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.diode(sheet.net(0), sheet.net(1), getSpiceModel(model, null));
+        return true;
+    }
+
+    /** The values of a diode model in SPICE; {@code more} is null or further values. */
+    static SpiceSheet.DiodeElmModel getSpiceModel(DiodeModel model, String more) {
+        StringBuilder s = new StringBuilder("IS=").append(SpiceSheet.value(model.saturationCurrent));
+        s.append(" N=").append(SpiceSheet.value(model.emissionCoefficient));
+        if (model.seriesResistance > 0) {
+            s.append(" RS=").append(SpiceSheet.value(model.seriesResistance));
+        }
+        if (model.breakdownVoltage > 0) {
+            // as Diode.setup(): 5 mA at the breakdown voltage
+            s.append(" BV=").append(SpiceSheet.value(model.breakdownVoltage)).append(" IBV=5m NBV=1");
+        }
+        if (more != null) {
+            s.append(' ').append(more);
+        }
+        return new SpiceSheet.DiodeElmModel(model.name, s.toString());
+    }
 }

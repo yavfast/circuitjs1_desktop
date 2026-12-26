@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client.element;
 
+import com.lushprojects.circuitjs1.client.DiodeModel;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.lushprojects.circuitjs1.client.Diode;
@@ -339,5 +340,20 @@ public class JfetElm extends MosfetElm {
             gateCurrentGS = ((Number) state.get("gateCurrentGS")).doubleValue();
         if (state.containsKey("gateCurrentGD"))
             gateCurrentGD = ((Number) state.get("gateCurrentGD")).doubleValue();
+    }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.line(sheet.name("J"), sheet.net(pnp == 1 ? 2 : 1), sheet.net(0), sheet.net(pnp == 1 ? 1 : 2),
+                sheet.file.model("J", pnp == 1 ? "njf" : "pjf", pnp == 1 ? "NJF" : "PJF",
+                        "IS=1e-20 VTO=" + SpiceSheet.value(vt) + " BETA=" + SpiceSheet.value(beta / 2)
+                                + (lambda > 0 ? " LAMBDA=" + SpiceSheet.value(lambda) : "")));
+        // the gate junctions of the simulator have the default diode model
+        for (int post = 1; post != 3; post++) {
+            sheet.diode(sheet.net(pnp == 1 ? 0 : post), sheet.net(pnp == 1 ? post : 0),
+                    DiodeElm.getSpiceModel(DiodeModel.getDefaultModel(), null));
+        }
+        writeSpiceGate(sheet);
+        return true;
     }
 }

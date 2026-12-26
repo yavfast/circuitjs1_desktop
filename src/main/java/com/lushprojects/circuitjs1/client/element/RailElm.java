@@ -198,4 +198,9 @@ public class RailElm extends VoltageElm {
     public java.util.Map<String, Integer> getJsonPinAliases() {
         return java.util.Collections.emptyMap();
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return writeSpiceSource(sheet, sheet.net(0), "0");
+    }
 }

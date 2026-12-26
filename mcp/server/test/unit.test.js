@@ -152,6 +152,7 @@ const MAPPING = [
   ['circuit_file', { action: 'open', path: '/a.txt', into: 'new', activate: true }, 'openFile', { path: '/a.txt', into: 'new', activate: true }],
   ['circuit_file', { action: 'save', path: '/a.json', format: 'json', doc: 'd1' }, 'saveFile', { doc: 'd1', path: '/a.json', format: 'json' }],
   ['circuit_file', { action: 'export', format: 'text' }, 'exportCircuit', { format: 'text' }],
+  ['circuit_file', { action: 'export', format: 'spice' }, 'exportCircuit', { format: 'spice' }],
 ];
 
 test('every tool maps to its SP_AGA contract with the SP_AGA argument names', async () => {

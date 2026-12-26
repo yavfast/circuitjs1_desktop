@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client.element;
 
+import com.lushprojects.circuitjs1.client.DiodeModel;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.Diode;
 import com.lushprojects.circuitjs1.client.Graphics;
@@ -158,5 +159,14 @@ public class NortonAmpElm extends OpAmpElm {
     @Override
     public String getJsonTypeName() {
         return "NortonAmp";
+    }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        super.writeSpice(sheet);
+        for (int i = 0; i != 2; i++) {
+            sheet.diode(sheet.net(i), "0", DiodeElm.getSpiceModel(DiodeModel.getDefaultModel(), null));
+        }
+        return true;
     }
 }

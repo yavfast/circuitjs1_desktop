@@ -167,5 +167,12 @@ public class AnalogSwitch2Elm extends AnalogSwitchElm {
     public String[] getJsonPinNames() {
         return new String[] { "common", "out1", "out2", "control" };
     }
-}
 
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        writeSpiceContact(sheet, 0, 1, 3, hasFlag(FLAG_INVERT));
+        writeSpiceContact(sheet, 0, 2, 3, !hasFlag(FLAG_INVERT));
+        writeSpicePulldown(sheet, 1, 2);
+        return true;
+    }
+}

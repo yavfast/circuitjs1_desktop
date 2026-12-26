@@ -19,6 +19,8 @@
 
 package com.lushprojects.circuitjs1.client.element;
 
+import java.util.List;
+import java.util.ArrayList;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.lushprojects.circuitjs1.client.CircuitSimulator;
@@ -699,4 +701,31 @@ public abstract class GateElm extends CircuitElm {
             loadedRemaining = getJsonDouble(state, "remaining", -1);
         }
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        List<String> body = new ArrayList<>();
+        String[] pins = new String[inputCount + 1];
+        String[] levels = new String[inputCount];
+        for (int i = 0; i != inputCount; i++) {
+            pins[i] = "i" + (i + 1);
+            levels[i] = hasSchmittInputs() ? sheet.hysteresisInput(pins[i], .35 * highVoltage, .55 * highVoltage, highVoltage, body)
+                    : SpiceSheet.level("V(" + pins[i] + ")", SpiceSheet.value(highVoltage / 2), highVoltage);
+            if (hasFlag(FLAG_INVERT_INPUTS)) {
+                levels[i] = "(1-" + levels[i] + ")";
+            }
+        }
+        pins[inputCount] = "y";
+        String output = getSpiceFunction(levels);
+        if (isInverting()) {
+            output = "(1-" + output + ")";
+        }
+        body.addAll(sheet.logicOutput("y", SpiceSheet.value(highVoltage) + "*" + output, propagationDelay));
+        sheet.instance(SpiceSheet.clean(getJsonTypeName()).toLowerCase() + inputCount,
+                inputCount + "-input " + getGateName() + ", " + SpiceSheet.value(highVoltage) + " V logic", pins, body);
+        return true;
+    }
+
+    /** {@link #calcFunction} for levels from 0 to 1. */
+    abstract String getSpiceFunction(String[] inputs);
 }

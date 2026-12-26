@@ -275,5 +275,28 @@ public class VCCSElm extends ChipElm implements SourceFunction.Owner {
         super.applyJsonState(state);
         function.applyJsonState(state);
     }
-}
 
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        if (broken) {
+            // without a path for the current the simulator puts a resistor in its place
+            sheet.resistor(sheet.net(inputCount), sheet.net(inputCount + 1), 1e8);
+            return true;
+        }
+        String function = this.function.toSpice(sheet, getSpiceInputs(sheet));
+        if (function == null) {
+            return false;
+        }
+        sheet.line(sheet.name("B"), sheet.net(inputCount + 1), sheet.net(inputCount), "I=" + function);
+        return true;
+    }
+
+    /** What the inputs of the pins are in an expression; writes what is needed to read them. */
+    String[] getSpiceInputs(SpiceSheet sheet) {
+        String[] inputs = new String[inputCount];
+        for (int i = 0; i != inputCount; i++) {
+            inputs[i] = SpiceSheet.voltage(sheet.net(i));
+        }
+        return inputs;
+    }
+}

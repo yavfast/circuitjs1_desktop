@@ -55,4 +55,31 @@ class ExprParserTest {
         s.timeStep = .5;
         assertEquals(40 + 12, e.eval(s), 1e-12);
     }
+
+    private static String spice(String expression) {
+        ExprParser parser = new ExprParser(expression);
+        Expr e = parser.parseExpression();
+        assertNull(parser.gotError(), expression);
+        return e.toSpice(new String[] { "V(p)", "V(q)" }, new String[] { "V(out)" });
+    }
+
+    /** [SP_IOF_02_09] */
+    @Test
+    void spiceNotation() {
+        assertEquals("(V(p)+(2.0*V(q)))", spice("a+2*b"));
+        assertEquals("(V(p)*V(p)*V(p))", spice("a^3"));
+        assertEquals("pow(V(p),0.5)", spice("a^0.5"));
+        assertEquals("(sgn(V(p))*pow(abs(V(p)),9.0))", spice("a^9"));
+        assertEquals("pow(abs(V(p)),10.0)", spice("a^10"));
+        assertEquals("ln(V(out))", spice("log(v(out))"));
+        assertEquals("(V(p)>1.0 ? 1 : 0)", spice("a>1"));
+        assertEquals("max(max(V(p),V(q)),1.0)", spice("max(a,b,1)"));
+        assertEquals("0", spice("c"));
+    }
+
+    @Test
+    void whatReadsThePastHasNoSpiceNotation() {
+        assertNull(spice("1+dadt"));
+        assertNull(spice("lastoutput+a"));
+    }
 }

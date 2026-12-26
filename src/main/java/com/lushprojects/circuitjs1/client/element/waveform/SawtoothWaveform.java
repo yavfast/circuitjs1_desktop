@@ -71,4 +71,9 @@ public class SawtoothWaveform extends Waveform {
     public String getJsonRailTypeName() {
         return "SawtoothRail";
     }
+
+    @Override
+    public String getSpice(VoltageElm elm) {
+        return getSpiceRamp(elm, 1);
+    }
 }

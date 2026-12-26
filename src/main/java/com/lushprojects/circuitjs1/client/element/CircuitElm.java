@@ -1562,6 +1562,15 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         simulator().stampResistor(node, 0, 1e8);
     }
 
+    /**
+     * [SP_IOF_02_09] Writes the element into a SPICE netlist; nets and names come from the sheet.
+     *
+     * @return false when it has no equivalent there, true also when it has no influence on the circuit
+     */
+    boolean writeSpice(SpiceSheet sheet) {
+        return getPostCount() == 0;
+    }
+
     public boolean isIdealCapacitor() {
         return false;
     }

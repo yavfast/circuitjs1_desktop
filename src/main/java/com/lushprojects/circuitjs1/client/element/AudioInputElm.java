@@ -262,4 +262,9 @@ public class AudioInputElm extends RailElm {
         startPosition = getJsonDouble(properties, "start_position", startPosition);
         // file_name is informational: the samples live in the session file map
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return false; // the signal comes from outside the circuit
+    }
 }

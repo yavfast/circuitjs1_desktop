@@ -130,4 +130,19 @@ public class ControlledCurrentElm extends ControlledSourceElm {
     public String[] getJsonPinNames() {
         return new String[] { "in", "out" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        if (broken) {
+            // without a path for the current the simulator puts a resistor in its place
+            sheet.resistor(sheet.net(0), sheet.net(1), 1e8);
+            return true;
+        }
+        String function = this.function.toSpice(sheet, new String[0]);
+        if (function == null) {
+            return false;
+        }
+        sheet.line(sheet.name("B"), sheet.net(0), sheet.net(1), "I=" + function);
+        return true;
+    }
 }

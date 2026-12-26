@@ -448,4 +448,11 @@ public class TransLineElm extends CircuitElm {
         }
         return true;
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.line(sheet.name("T"), sheet.net(2), sheet.net(0), sheet.net(3), sheet.net(1),
+                "Z0=" + SpiceSheet.value(imped), "TD=" + SpiceSheet.value(delay));
+        return true;
+    }
 }

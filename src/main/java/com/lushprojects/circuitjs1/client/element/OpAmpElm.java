@@ -463,4 +463,22 @@ public class OpAmpElm extends CircuitElm {
             lastvd = getJsonDouble(stateMap, "lastvd", 0);
         }
     }
+
+    /** From this gain on the bend of tanh near the limits is less than 1 mV at the inputs, and SPICE settles better. */
+    private static final double SPICE_SMOOTH_GAIN = 2e4;
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        String difference = SpiceSheet.voltage(sheet.net(1)) + "-" + SpiceSheet.voltage(sheet.net(0));
+        if (gain < SPICE_SMOOTH_GAIN) {
+            sheet.line(sheet.name("B"), sheet.net(2), "0", "V=min(max(" + SpiceSheet.value((maxOut + minOut) / 2) + "+" + SpiceSheet.value(gain) + "*(" + difference + "),"
+                    + SpiceSheet.value(minOut) + ")," + SpiceSheet.value(maxOut) + ")");
+            return true;
+        }
+        double middle = (maxOut + minOut) / 2;
+        double half = (maxOut - minOut) / 2;
+        sheet.line(sheet.name("B"), sheet.net(2), "0", "V=" + SpiceSheet.value(middle) + "+" + SpiceSheet.value(half) + "*tanh("
+                + SpiceSheet.value(gain / half) + "*(" + difference + "))");
+        return true;
+    }
 }

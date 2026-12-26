@@ -1038,4 +1038,17 @@ public class TransformerElm extends CircuitElm {
         }
     }
 
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        if (isSaturable()) {
+            sheet.noteSimplified("its core does not saturate");
+        }
+        String first = sheet.name("L");
+        String second = sheet.name("L");
+        sheet.line(first, sheet.behindResistor(sheet.net(0), primaryResistance), sheet.net(2), SpiceSheet.value(inductance));
+        sheet.line(second, sheet.behindResistor(sheet.net(1), secondaryResistance), sheet.net(3),
+                SpiceSheet.value(inductance * ratio * ratio));
+        sheet.line(sheet.name("K"), first, second, SpiceSheet.value(couplingCoef));
+        return true;
+    }
 }

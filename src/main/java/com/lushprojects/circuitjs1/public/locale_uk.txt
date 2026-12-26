@@ -1627,3 +1627,8 @@
 "Transistor"="Транзистор"
 "Custom Logic"="Власна логіка"
 "Subcircuit"="Підсхема"
+"Export As SPICE Netlist..."="Експортувати як список з'єднань SPICE..."
+"Export as SPICE Netlist"="Експорт списку з'єднань SPICE"
+"Left out, SPICE has no equivalent:"="Пропущено, у SPICE немає відповідника:"
+"Simplified:"="Спрощено:"
+"Save File"="Зберегти файл"

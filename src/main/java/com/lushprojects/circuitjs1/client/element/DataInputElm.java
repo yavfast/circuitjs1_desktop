@@ -282,4 +282,9 @@ public class DataInputElm extends RailElm {
             flags &= ~FLAG_REPEAT;
         // file_name is informational (data lives in the file map)
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return false; // the signal comes from outside the circuit
+    }
 }

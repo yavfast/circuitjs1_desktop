@@ -359,4 +359,9 @@ public class WattmeterElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "I1+", "I1-", "V+", "V-" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return true;
+    }
 }

@@ -314,4 +314,14 @@ public class InductorElm extends CircuitElm {
                     getNodeVoltage(0) - getNodeVoltage(1) - current * seriesResistance });
         }
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        if (saturationCurrent > 0) {
+            sheet.noteSimplified("its core does not saturate");
+        }
+        String end = sheet.behindResistor(sheet.net(1), seriesResistance);
+        sheet.line(sheet.name("L"), sheet.net(0), end, SpiceSheet.value(inductance), "IC=" + SpiceSheet.value(initialCurrent));
+        return true;
+    }
 }

@@ -466,4 +466,9 @@ public class SwitchElm extends CircuitElm {
             position = getJsonInt(state, "position", 0);
         }
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return true; // a closed switch joins its nets, an open one is nothing
+    }
 }

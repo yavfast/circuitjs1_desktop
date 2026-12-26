@@ -123,4 +123,10 @@ public class PowerMeterElm extends WattmeterElm {
     public String[] getJsonPinNames() {
         return new String[] { "V-", "V+", "I+", "I-" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.resistor(sheet.net(0), sheet.net(1), INPUT_RESISTANCE);
+        return true;
+    }
 }

@@ -281,4 +281,11 @@ public class FuseElm extends CircuitElm {
         if (state.containsKey("blown"))
             blown = (Boolean) state.get("blown");
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.resistor(sheet.net(0), sheet.net(1), blown ? blownResistance : resistance);
+        sheet.noteSimplified("its present resistance stays the same");
+        return true;
+    }
 }

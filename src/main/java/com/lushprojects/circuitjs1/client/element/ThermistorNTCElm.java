@@ -309,4 +309,10 @@ public class ThermistorNTCElm extends CircuitElm implements HasBuiltInSlider, Mo
         temperature = temprFromSliderPos();
         resistance = calcResistance(temperature);
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.resistor(sheet.net(0), sheet.net(1), resistance);
+        return true;
+    }
 }

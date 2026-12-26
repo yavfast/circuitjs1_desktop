@@ -233,5 +233,37 @@ public class CCCSElm extends VCCSElm {
         // make sure number of inputs is even (same check as the edit dialog)
         return super.isValidInputCount(n) && (n % 2) == 0;
     }
-}
 
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        if (broken) {
+            // without a path for the current the simulator puts a resistor in its place
+            sheet.resistor(sheet.net(inputCount), sheet.net(inputCount + 1), 1e8);
+            return true;
+        }
+        String function = this.function.toSpice(sheet, getSpiceInputs(sheet));
+        if (function == null) {
+            return false;
+        }
+        sheet.line(sheet.name("B"), sheet.net(inputCount + 1), sheet.net(inputCount), "I=" + function);
+        return true;
+    }
+
+    @Override
+    String[] getSpiceInputs(SpiceSheet sheet) {
+        String[] inputs = new String[inputPairCount];
+        for (int i = 0; i != inputPairCount; i++) {
+            if (isSpiceStyle()) {
+                // SPICE counts the current of a source from its plus into it
+                String current = sheet.currentOfSourceAt(sheet.net(i * 2), sheet.net(i * 2 + 1));
+                if (current == null) {
+                    return null;
+                }
+                inputs[i] = "(-" + current + ")";
+            } else {
+                inputs[i] = sheet.sensedCurrent(sheet.net(i * 2), sheet.net(i * 2 + 1));
+            }
+        }
+        return inputs;
+    }
+}

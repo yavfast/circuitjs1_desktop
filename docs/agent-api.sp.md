@@ -3,7 +3,7 @@
 > **Code:** SP_AGA
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_AGA](./agent-api.concept.md)
 > **Depends on:** [SP_DOC](./document-model.sp.md), [SP_UND](./commands-undo.sp.md), [SP_SIM](./simulator-engine.sp.md), [SP_IOF](./io-framework.sp.md), [SP_EIC](./edit-info-contract.sp.md), [SP_FBR](./browser-file-bridge.sp.md) (existing mechanisms this spec changes or consumes)
@@ -722,7 +722,7 @@ Errors: `nothing_to_undo`, `nothing_to_redo` (fewer entries than `steps`; nothin
 |----------|-------|-----------------|
 | openFile | `path: string`, `into: "new" | DocumentHandle = "new"`, `activate: bool = false` | `{doc, elements: int}` |
 | saveFile | `doc?`, `path: string?` (absent = document's current path), `format: "text" | "json"?` (default from extension: `.json` → json, else text) | `{path, bytes: int}` |
-| exportCircuit | `doc?`, `format: "text" | "json" = "json"` | `{content: string}` (JSON element keys = element IDs) |
+| exportCircuit | `doc?`, `format: "text" | "json" | "spice" = "json"` | `{content: string}` (JSON element keys = element IDs); for `spice` also `leftOut?: string[]`, `simplified?: string[]` ([SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09)), absent when empty |
 
 Rules:
 - **File access.** `openFile` and `saveFile` access the file system through a new path-based read/write adapter ([§03_09](#SP_AGA_03_09)) and obey the file rules there.
@@ -1640,3 +1640,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-25 | §03_03: `openFile` keeps a `Subcircuit` whose definition is missing, without pins (task_20261225_101200_missing-subcircuit) |
 | 2026-12-25 | §03_04: a subcircuit line whose settings do not fit its definition (task_20261225_104500_inner-pin-count) |
 | 2026-12-25 | §01_10: an undo entry has the time of the circuit (SP_UND_02_06, task_20261225_132100_time-after-undo) |
+| 2026-12-26 | §02_14: `exportCircuit` with `format: "spice"` (task_20261226_033709_spice-export) |

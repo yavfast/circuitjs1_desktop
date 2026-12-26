@@ -106,5 +106,14 @@ public class VCVSElm extends VCCSElm {
     public String getJsonTypeName() {
         return "VCVS";
     }
-}
 
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        String function = this.function.toSpice(sheet, getSpiceInputs(sheet));
+        if (function == null) {
+            return false;
+        }
+        sheet.line(sheet.name("B"), sheet.net(inputCount), sheet.net(inputCount + 1), "V=" + function);
+        return true;
+    }
+}

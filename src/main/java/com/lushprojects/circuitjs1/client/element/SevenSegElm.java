@@ -459,4 +459,9 @@ public class SevenSegElm extends ChipElm {
         // recomputes segment/pin counts, nodes and pins
         setPinCount();
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return diodeDirection == 0;
+    }
 }

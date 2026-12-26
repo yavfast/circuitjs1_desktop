@@ -257,4 +257,11 @@ public class MemristorElm extends CircuitElm {
             resistance = getJsonDouble(stateMap, "resistance", resistance);
         }
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.resistor(sheet.net(0), sheet.net(1), resistance);
+        sheet.noteSimplified("its present resistance stays the same");
+        return true;
+    }
 }

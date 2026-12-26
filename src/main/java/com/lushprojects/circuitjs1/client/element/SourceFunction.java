@@ -186,6 +186,26 @@ final class SourceFunction {
             arr[i] = null;
     }
 
+    /** @return the expression for SPICE with these texts for the pin inputs, or null when it has no equivalent */
+    String toSpice(SpiceSheet sheet, String[] pinTexts) {
+        if (expr == null || pinTexts == null)
+            return null;
+        String[] texts = new String[references.size()];
+        for (int k = 0; k != texts.length; k++) {
+            CircuitElm target = targets[k] != null ? targets[k] : find(references.get(k), sheet.getElements());
+            if (target instanceof AmmeterElm)
+                texts[k] = sheet.sourceCurrent(target);
+            else if (target instanceof ProbeElm)
+                texts[k] = "(" + SpiceSheet.voltage(sheet.netOf(target, 0)) + "-" + SpiceSheet.voltage(sheet.netOf(target, 1)) + ")";
+            else if (target != null)
+                texts[k] = SpiceSheet.voltage(sheet.netOf(target, 0));
+        }
+        String text = expr.toSpice(pinTexts, texts);
+        if (text != null && expr.hasOpenPower())
+            sheet.noteSimplified("a power with a changing exponent takes the magnitude of its base");
+        return text;
+    }
+
     // ---- solution
 
     private boolean isCurrent(int i) {

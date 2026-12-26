@@ -298,6 +298,7 @@ const SOLVER = {
 const OBJECT = { type: 'object' };
 const ARRAY_OF_OBJECTS = { type: 'array', items: OBJECT };
 const STRING = { type: 'string' };
+const STRING_LIST = { type: 'array', items: STRING };
 const INT = { type: 'integer' };
 const NUMBER = { type: 'number' };
 const BOOL = { type: 'boolean' };
@@ -341,6 +342,7 @@ module.exports = {
   OBJECT,
   ARRAY_OF_OBJECTS,
   STRING,
+  STRING_LIST,
   INT,
   NUMBER,
   BOOL,

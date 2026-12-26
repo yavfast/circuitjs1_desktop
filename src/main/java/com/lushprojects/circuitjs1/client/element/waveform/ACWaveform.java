@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client.element.waveform;
 
+import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
 import com.lushprojects.circuitjs1.client.element.VoltageElm;
 
 import com.lushprojects.circuitjs1.client.Graphics;
@@ -85,5 +86,16 @@ public class ACWaveform extends Waveform {
     @Override
     public String getJsonRailTypeName() {
         return "ACRail";
+    }
+
+    @Override
+    public String getSpice(VoltageElm elm) {
+        if (frequency == 0) {
+            return getSpiceStill(elm);
+        }
+        // a wave that runs backwards is one that runs forwards from the other side
+        double phase = (frequency < 0 ? Math.PI - phaseShift : phaseShift) * 180 / Math.PI;
+        return "SIN(" + SpiceNetlist.value(bias) + " " + SpiceNetlist.value(maxVoltage) + " " + SpiceNetlist.value(Math.abs(frequency))
+                + " 0 0 " + SpiceNetlist.value(phase) + ")";
     }
 }

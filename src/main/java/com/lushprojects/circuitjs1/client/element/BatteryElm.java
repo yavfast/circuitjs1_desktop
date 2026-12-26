@@ -631,4 +631,20 @@ public class BatteryElm extends CircuitElm {
             setSlowDrop(getJsonDouble(state, "polarization_voltage", 0));
         }
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.noteSimplified("its voltage stays the same");
+        String inner = sheet.innerNet();
+        sheet.line(sheet.name("V"), inner, sheet.net(0), "DC", SpiceSheet.value(getOpenVoltage()));
+        String slow = r1 > 0 ? sheet.innerNet() : inner;
+        sheet.resistor(slow, sheet.net(1), cells * r0);
+        if (r1 > 0) {
+            sheet.resistor(inner, slow, cells * r1);
+            if (c1 > 0) {
+                sheet.line(sheet.name("C"), inner, slow, SpiceSheet.value(c1 / cells));
+            }
+        }
+        return true;
+    }
 }

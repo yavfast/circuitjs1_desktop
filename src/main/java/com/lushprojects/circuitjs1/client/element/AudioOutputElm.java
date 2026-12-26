@@ -475,4 +475,9 @@ public class AudioOutputElm extends CircuitElm implements HasControlWidget {
         }
         playJS(arr, samplingRate);
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return true;
+    }
 }

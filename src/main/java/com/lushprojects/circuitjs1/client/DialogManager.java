@@ -1,5 +1,7 @@
 package com.lushprojects.circuitjs1.client;
 
+import com.lushprojects.circuitjs1.client.dialog.ExportAsSpiceDialog;
+import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
 import com.google.gwt.user.client.ui.DialogBox;
 import com.lushprojects.circuitjs1.client.dialog.AboutBox;
 import com.lushprojects.circuitjs1.client.dialog.Dialog;
@@ -94,6 +96,11 @@ public class DialogManager extends BaseCirSimDelegate {
     void showModelManagerDialog() {
         CirSim cirSim = (CirSim) this.cirSim;
         activeDialog = new ModelManagerDialog(cirSim);
+        activeDialog.show();
+    }
+
+    public void showExportAsSpiceDialog(SpiceNetlist netlist) {
+        activeDialog = new ExportAsSpiceDialog(netlist);
         activeDialog.show();
     }
 

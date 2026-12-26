@@ -562,7 +562,8 @@ const TOOLS = [
       'into the open document `into`, replacing its circuit. save: write the document to path (absolute, ' +
       '.txt or .json; absent = its current path) as text or json (default from the extension); an ' +
       'existing file is overwritten only when it is empty or a circuit. export: return the content as ' +
-      'text or json (default json) without touching files; content over the 60000-character limit is ' +
+      'text or json (default json) without touching files, or as spice: a netlist for ngspice, with leftOut ' +
+      '(elements without an equivalent) and simplified (elements in a simpler form); content over the 60000-character limit is ' +
       'rejected with result_too_large - use save, or circuit_get pages. Any other path is ' +
       'file_not_allowed. Acts on the active document unless `doc` is given. Example: {"action": "save", ' +
       '"path": "/home/me/rc.json"}.',
@@ -571,11 +572,12 @@ const TOOLS = [
       path: { type: 'string', description: 'Absolute path ending in .txt or .json.' },
       into: { type: 'string', description: 'open: "new" (default) or a document handle.' },
       activate: { type: 'boolean', description: 'open: show the document (default false).' },
-      format: { type: 'string', enum: ['text', 'json'] },
+      format: { type: 'string', enum: ['text', 'json', 'spice'], description: 'spice: export only.' },
     }, ['action']),
     outputSchema: S.operationResult({
       doc: S.STRING, elements: S.INT, path: S.STRING, bytes: S.INT, content: S.STRING,
-    }, 'open: {doc, elements}; save: {path, bytes}; export: {content}.'),
+      leftOut: S.STRING_LIST, simplified: S.STRING_LIST,
+    }, 'open: {doc, elements}; save: {path, bytes}; export: {content, leftOut?, simplified?}.'),
     annotations: hints(false, true, false, 'Circuit files and export'),
     map(args, name) {
       return route(name, args, {

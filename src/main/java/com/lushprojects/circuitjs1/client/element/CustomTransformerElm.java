@@ -1323,4 +1323,19 @@ public class CustomTransformerElm extends CircuitElm {
         }
         coilMemory.applyJsonState(state, coilCount);
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        String[] coils = new String[coilCount];
+        for (int i = 0; i != coilCount; i++) {
+            Winding w = windings[i];
+            coils[i] = sheet.name("L");
+            String start = sheet.behindResistor(sheet.net(w.startNode), windingResistance);
+            String end = sheet.net(w.startNode + 1);
+            boolean reversed = w.polarity < 0;
+            sheet.line(coils[i], reversed ? end : start, reversed ? start : end, SpiceSheet.value(w.inductance));
+        }
+        sheet.couple(coils, couplingCoef);
+        return true;
+    }
 }

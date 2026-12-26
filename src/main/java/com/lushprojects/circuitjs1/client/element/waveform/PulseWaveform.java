@@ -109,4 +109,9 @@ public class PulseWaveform extends Waveform {
     public String getJsonRailTypeName() {
         return "PulseRail";
     }
+
+    @Override
+    public String getSpice(VoltageElm elm) {
+        return getSpicePulse(elm, bias, bias + maxVoltage);
+    }
 }

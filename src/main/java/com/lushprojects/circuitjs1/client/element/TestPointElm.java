@@ -226,4 +226,9 @@ public class TestPointElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "probe" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return true;
+    }
 }

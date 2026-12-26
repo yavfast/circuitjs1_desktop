@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.dialog.Editable;
 import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
@@ -447,5 +448,55 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
                 BCleakCur + " " + leakBCemissionCoeff + " " + emissionCoeffF + " " + emissionCoeffR + " " + invEarlyVoltF + " " + invEarlyVoltR + " " + betaR
                 + (hasChargeValues() ? " " + junctionCapBE + " " + junctionPotBE + " " + junctionGradBE + " " + junctionCapBC + " "
                         + junctionPotBC + " " + junctionGradBC + " " + transitTimeF + " " + transitTimeR : "");
+    }
+
+    /** [SP_IOF_02_09] The values of a SPICE model card for a transistor with this current gain. */
+    public String getSpiceValues(double beta) {
+        StringBuilder s = new StringBuilder();
+        addSpice(s, "IS", satCur);
+        addSpice(s, "BF", beta);
+        addSpice(s, "BR", betaR);
+        addSpice(s, "NF", emissionCoeffF);
+        addSpice(s, "NR", emissionCoeffR);
+        addSpice(s, "VAF", 1 / invEarlyVoltF);
+        addSpice(s, "VAR", 1 / invEarlyVoltR);
+        addSpice(s, "IKF", 1 / invRollOffF);
+        addSpice(s, "IKR", 1 / invRollOffR);
+        if (BEleakCur > 0) {
+            addSpice(s, "ISE", BEleakCur);
+            addSpice(s, "NE", leakBEemissionCoeff);
+        }
+        if (BCleakCur > 0) {
+            addSpice(s, "ISC", BCleakCur);
+            addSpice(s, "NC", leakBCemissionCoeff);
+        }
+        if (junctionCapBE > 0) {
+            addSpice(s, "CJE", junctionCapBE);
+            addSpice(s, "VJE", junctionPotBE);
+            addSpice(s, "MJE", junctionGradBE);
+        }
+        if (junctionCapBC > 0) {
+            addSpice(s, "CJC", junctionCapBC);
+            addSpice(s, "VJC", junctionPotBC);
+            addSpice(s, "MJC", junctionGradBC);
+        }
+        if (transitTimeF > 0) {
+            addSpice(s, "TF", transitTimeF);
+        }
+        if (transitTimeR > 0) {
+            addSpice(s, "TR", transitTimeR);
+        }
+        return s.toString();
+    }
+
+    /** An infinite value is left to the default of SPICE, which is infinite too. */
+    private static void addSpice(StringBuilder s, String name, double value) {
+        if (Double.isInfinite(value)) {
+            return;
+        }
+        if (s.length() > 0) {
+            s.append(' ');
+        }
+        s.append(name).append('=').append(SpiceNetlist.value(value));
     }
 }

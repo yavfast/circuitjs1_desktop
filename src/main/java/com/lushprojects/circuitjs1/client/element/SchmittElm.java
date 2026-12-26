@@ -122,4 +122,10 @@ public class SchmittElm extends InvertingSchmittElm {
     public String getJsonTypeName() {
         return "Schmitt";
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        writeSpiceTrigger(sheet, "schmitt", logicOnLevel, logicOffLevel);
+        return true;
+    }
 }

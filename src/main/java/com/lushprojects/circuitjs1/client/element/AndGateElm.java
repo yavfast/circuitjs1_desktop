@@ -62,4 +62,9 @@ public class AndGateElm extends GateElm {
     public String getJsonTypeName() {
         return isInverting() ? "NANDGate" : "ANDGate";
     }
+
+    @Override
+    String getSpiceFunction(String[] inputs) {
+        return String.join("*", inputs);
+    }
 }

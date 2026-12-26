@@ -102,4 +102,9 @@ public class AntennaElm extends RailElm {
     public String getJsonTypeName() {
         return "Antenna";
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return false; // the signal comes from outside the circuit
+    }
 }

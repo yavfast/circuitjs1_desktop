@@ -114,4 +114,9 @@ public class SquareWaveform extends Waveform {
     public String getJsonRailTypeName() {
         return "SquareRail";
     }
+
+    @Override
+    public String getSpice(VoltageElm elm) {
+        return getSpicePulse(elm, bias - maxVoltage, bias + maxVoltage);
+    }
 }

@@ -179,4 +179,9 @@ public class DataRecorderElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "input" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return true;
+    }
 }

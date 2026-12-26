@@ -288,4 +288,14 @@ public class LogicInputElm extends SwitchElm {
     public String[] getJsonPinNames() {
         return new String[] { "output" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        double v = position == 0 ? loV : hiV;
+        if (isTernary()) {
+            v = loV + position * (hiV - loV) * .5;
+        }
+        sheet.line(sheet.name("V"), sheet.net(0), "0", "DC", SpiceSheet.value(v));
+        return true;
+    }
 }

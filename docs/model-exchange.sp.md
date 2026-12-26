@@ -3,7 +3,7 @@
 > **Code:** SP_MXC
 > **Status:** draft
 > **Created:** 2026-12-24
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_MXC](./model-exchange.concept.md)
 > **Depends on:** [SP_EDF](./element-definitions.sp.md) (definitions, the library, the check), [SP_EBL](./behaviour-language.sp.md) (equations), [SP_DED](./definition-editor.sp.md) (correction of pins), [SP_SHM](./shared-models.sp.md) (diode and transistor models, naming), [SP_AGA](./agent-api.sp.md) (model parameters, type names, agent calls)
@@ -381,6 +381,8 @@ Purpose: give an imported definition pins and a symbol that work before the auth
 - **One item fails, the others stay.** Each item with what it needs is stored on its own; `stored` says which were.
 
 ### 02_07. exportSpice  {#SP_MXC_02_07}
+
+The export of a whole circuit as a netlist exists already and is another thing: [SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09). Its lines for the elements inside are the ones to use here.
 
 Purpose: write a definition with a `circuit` behaviour as a subcircuit, and a diode or transistor model or a copy of a device template as a `.model`.
 

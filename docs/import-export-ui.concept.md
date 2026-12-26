@@ -3,7 +3,7 @@
 > **Code:** C_IEU
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-01
+> **Updated:** 2026-12-26
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** [C_EIC](./edit-info-contract.concept.md), [C_IOF](./io-framework.concept.md), [C_UTL](./util-locale-log.concept.md)
@@ -39,6 +39,7 @@ dialog/
   ExportAsTextDialog        — TextArea + Copy + Re-Import
   ExportAsJsonDialog        — TextArea + Copy + Re-Import  (near-duplicate of Text)
   ExportAsUrlDialog         — TextArea + Copy + optional shortrelay.php
+  ExportAsSpiceDialog       — what is left out + TextArea + Save File + Copy
   ExportAsImageDialog       — PNG (Canvas.toDataUrl) or SVG (base64 via canvas2svg)
   ImportFromTextDialog      — TextArea paste → ActionManager.importCircuitFromText
   ImportFromDropboxDialog   — Dropbox.choose() chooser OR pasted-link XHR
@@ -149,7 +150,7 @@ center()
 
 ### 4.2. API Surface  {#C_IEU_04_02}
 
-- `DialogManager.showExportAs{Text,Json,Url,Image}Dialog(...)` — dismiss-previous + show factory.
+- `DialogManager.showExportAs{Text,Json,Url,Image,Spice}Dialog(...)` — dismiss-previous + show factory.
 - `DialogManager.showImportFromTextDialog()` — single factory for text-paste import.
 - `EditDialog.resetDialog()` integration — `SRAMLoadFile` refresh after load.
 - `ImportFromDropbox.isSupported()` — feature detect.
@@ -162,3 +163,4 @@ center()
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-01 | `ExportAsLocalFileDialog` deleted (dead code, BL-C08). |
+| 2026-12-26 | `ExportAsSpiceDialog` (task_20261226_033709_spice-export) |

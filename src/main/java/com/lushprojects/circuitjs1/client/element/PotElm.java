@@ -452,4 +452,11 @@ public class PotElm extends CircuitElm implements HasBuiltInSlider, MouseWheelHa
         // Parse slider text (the Sliders dialog is rebuilt by the importer)
         sliderText = getJsonString(props, "slider_text", "Resistance");
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.resistor(sheet.net(0), sheet.net(2), maxResistance * position);
+        sheet.resistor(sheet.net(2), sheet.net(1), maxResistance * (1 - position));
+        return true;
+    }
 }

@@ -1,5 +1,7 @@
 package com.lushprojects.circuitjs1.client.agent;
 
+import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
+import com.lushprojects.circuitjs1.client.ActionManager;
 import com.google.gwt.json.client.JSONArray;
 import com.google.gwt.json.client.JSONBoolean;
 import com.google.gwt.json.client.JSONNumber;
@@ -113,11 +115,14 @@ final class CircuitView {
         });
     }
 
-    /** {@code exportCircuit(format = "json")} → {@code {content}}; JSON element keys are the element IDs. */
+    /** {@code exportCircuit(format = "json")} → {@code {content}}; JSON element keys and SPICE names are the element IDs. */
     static OperationResult exportCircuit(AgentApi.Call call) {
-        String format = call.args.optEnum("format", new String[] { "text", "json" }, "json");
+        String format = call.args.optEnum("format", new String[] { "text", "json", "spice" }, "json");
         if (call.args.failed()) {
             return call.args.failure();
+        }
+        if ("spice".equals(format)) {
+            return DocumentScope.call(call.sim, call.doc, () -> exportSpice(call.doc));
         }
         final CircuitFormat f = CircuitFormatRegistry.getById(format);
         return DocumentScope.call(call.sim, call.doc, () -> {
@@ -125,6 +130,27 @@ final class CircuitView {
             data.put("content", new JSONString(f.createExporter().export(call.doc)));
             return OperationResult.success(data);
         });
+    }
+
+    /** [SP_IOF_02_09] {@code {content, leftOut, simplified}}; the lists are there when they are not empty. */
+    private static OperationResult exportSpice(CircuitDocument doc) {
+        SpiceNetlist netlist = ActionManager.getSpiceNetlist(doc);
+        JSONObject data = new JSONObject();
+        data.put("content", new JSONString(netlist.getText()));
+        putNames(data, "leftOut", netlist.getLeftOut());
+        putNames(data, "simplified", netlist.getNotes());
+        return OperationResult.success(data);
+    }
+
+    private static void putNames(JSONObject data, String key, List<String> names) {
+        if (names.isEmpty()) {
+            return;
+        }
+        JSONArray array = new JSONArray();
+        for (String name : names) {
+            array.set(array.size(), new JSONString(name));
+        }
+        data.put(key, array);
     }
 
     // ---------------------------------------------------------------- records

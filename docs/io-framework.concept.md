@@ -3,7 +3,7 @@
 > **Code:** C_IOF
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-26
 > **Author:** OnboardDocGen
 >
 > **Depends on:** [C_ELB](./element-base.concept.md) (element types), [C_UTL](./util-locale-log.concept.md), [C_MDS](./math-dsp.concept.md) (StringTokenizer)
@@ -89,6 +89,9 @@ first touch of CircuitFormatRegistry
        -> map = {"text": ..., "json": ..., "xml": ...}
 ```
 
+**SPICE netlist (`element/SpiceNetlist`, `element/SpiceSheet`), written only**
+- Not a dialect of the registry, because it does not come back as a circuit. Each element writes its own lines, as it writes its own text and JSON; the sheet finds the nets and gives the names. What has no equivalent in SPICE is left out and named. Contract: [SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09).
+
 ## 3. Mechanisms  {#C_IOF_03}
 
 ### 3.1. Core Algorithm  {#C_IOF_03_01}
@@ -147,3 +150,4 @@ Round-trip test dialogs (`ExportAsJsonDialog`, `ExportAsTextDialog`) exercise th
 | 2026-04-19 | Initial version derived from .dev_flow/onboard/analysis/io-framework.md |
 | 2026-10-02 | PL_AGA Phase 10 propagate: flag values corrected (`RC_NO_CENTER=2`, `RC_SUBCIRCUITS=4`); `importCircuit(..., ImportReport)` overload, `ImportReport` (codes, model restorers) and `ImportLifecycle` entities; JSON keys from the runtime ID registry (per-prefix, duplicates suffixed), `auto_time_step` always written; edge cases for the 5 µs max-step fallback, time-step bar without its command, content replacement (seal, ID reset, open marks, ID settle), JSON keys as IDs, model-catalogue restore. |
 | 2026-12-24 | Falstad XML (4.0+) as a third, read-only dialect: translated into text lines, not read by a second set of element readers. |
+| 2026-12-26 | SPICE netlist: written, never read (task_20261226_033709_spice-export) |

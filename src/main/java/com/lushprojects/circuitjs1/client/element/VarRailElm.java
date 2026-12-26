@@ -211,4 +211,15 @@ public class VarRailElm extends RailElm implements HasBuiltInSlider, MouseWheelH
         sliderText = getJsonString(properties, "slider_text", sliderText);
         waveformInstance.frequency = getJsonDouble(properties, "voltage", waveformInstance.frequency);
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.line(sheet.name("V"), sheet.net(0), "0", "DC", SpiceSheet.value(getVoltage()));
+        return true;
+    }
+
+    @Override
+    double getSpiceFrequency() {
+        return 0; // the frequency holds the voltage of the slider
+    }
 }

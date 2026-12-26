@@ -913,4 +913,15 @@ public class TappedTransformerElm extends CircuitElm {
             current[3] = ((Number) state.get("current3")).doubleValue();
         coilMemory.applyJsonState(state, 3);
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        String[] coils = { sheet.name("L"), sheet.name("L"), sheet.name("L") };
+        String half = SpiceSheet.value(inductance * ratio * ratio / 4);
+        sheet.line(coils[0], sheet.behindResistor(sheet.net(0), primaryResistance), sheet.net(1), SpiceSheet.value(inductance));
+        sheet.line(coils[1], sheet.behindResistor(sheet.net(2), secondaryResistance1), sheet.net(3), half);
+        sheet.line(coils[2], sheet.behindResistor(sheet.net(3), secondaryResistance2), sheet.net(4), half);
+        sheet.couple(coils, couplingCoef);
+        return true;
+    }
 }

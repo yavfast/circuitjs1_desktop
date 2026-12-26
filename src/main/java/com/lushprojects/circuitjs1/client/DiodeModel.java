@@ -190,7 +190,7 @@ public class DiodeModel implements Editable, Comparable<DiodeModel>, SimulationC
         return dm;
     }
 
-    static DiodeModel getDefaultModel() {
+    public static DiodeModel getDefaultModel() {
         return getModelWithName("default");
     }
 

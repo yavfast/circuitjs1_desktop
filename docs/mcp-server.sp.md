@@ -3,7 +3,7 @@
 > **Code:** SP_MCP
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-10-04
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_MCP](./mcp-server.concept.md)
 > **Depends on:** [SP_AGA](./agent-api.sp.md), [SP_USR](./user-preferences.sp.md)
@@ -113,7 +113,7 @@ Every tool takes the `doc` argument of SP_AGA contracts, optional except where t
 | circuit_diagnostics | getDiagnostics | `log?` | true | false | true |
 | circuit_checkpoint | checkpoint | `comment` | false | false | false |
 | circuit_history | getHistory / undo / redo / restoreCheckpoint | `action: list\|undo\|redo\|restore`, `steps?`, `checkpointId?`, `limit?` | false | true (`undo`, `restore`) | false |
-| circuit_file | openFile / saveFile / exportCircuit | `action: open\|save\|export`, `path?`, `into?`, `activate?`, `format?` | false | true (`save` overwrite) | false |
+| circuit_file | openFile / saveFile / exportCircuit | `action: open\|save\|export`, `path?`, `into?`, `activate?`, `format?` (`text`, `json`; export also `spice`) | false | true (`save` overwrite) | false |
 
 Annotations are the most conservative values over the tool's actions: a tool with any mutating action declares `readOnlyHint: false`, and `destructiveHint` is true when any action is destructive. `openWorldHint` is false for every tool.
 
@@ -394,3 +394,4 @@ Minimum safe state: `mcpServerEnabled = false` disables the endpoint without cod
 | 2026-10-04 | `toolsVersion` 1.1 (§06_01: an addition bumps MINOR): the agent model definitions of PL_AGA Phases 11–14; the skill compatibility line, agent-format header and the version checks of the tests follow (PL_AGA Phase 15) |
 | 2026-10-04 | Tool `circuit_layout` → SP_AGA `checkLayout` (developer decision SP_AGA_DEC_10, PL_AGA Phase 16a): §02_02 row, §02_01 server instructions name it in the verify loop, §03_04 reduction `includeBoxes: false` (2000 boxes ≈ 150–180k chars), §05_01 15 tools and two rows, DEC_01 amended (15th tool), §06_01 `toolsVersion` 1.2 and removing a released tool is MAJOR |
 | 2026-10-05 | `toolsVersion` 1.3 (PL_SLV Phase 5, SP_SLV_02_13): `circuit_sim` action `solver` with `mode`, output `solver`; `circuit_diagnostics` output `solver`; skill, agent-format header and test version checks follow |
+| 2026-12-26 | §02_02: `circuit_file` exports SPICE; output `leftOut`, `simplified` (task_20261226_033709_spice-export) |

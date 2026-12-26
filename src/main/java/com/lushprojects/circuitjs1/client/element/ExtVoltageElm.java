@@ -125,4 +125,9 @@ public class ExtVoltageElm extends RailElm {
         super.applyJsonProperties(properties);
         name = getJsonString(properties, "name", name);
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return false; // the signal comes from outside the circuit
+    }
 }

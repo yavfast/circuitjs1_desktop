@@ -675,6 +675,11 @@ public class CustomCompositeElm extends CompositeElm {
     }
 
     @Override
+    String getSpiceName() {
+        return modelName;
+    }
+
+    @Override
     public String getJsonTypeName() {
         return "Subcircuit";
     }

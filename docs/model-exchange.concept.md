@@ -3,7 +3,7 @@
 > **Code:** C_MXC
 > **Status:** approved
 > **Created:** 2026-12-24
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-26
 > **Author:** main
 > **Owner:** project developer
 > **Complexity:** medium
@@ -38,7 +38,7 @@ No common format holds the symbol, parameters and logic together. So exchange is
 **This concept is:** translation of single models and subcircuits.
 
 **This concept is not:**
-- export of a whole circuit as a SPICE netlist (a separate todo from the upstream comparison);
+- export of a whole circuit as a SPICE netlist (it exists: [SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09));
 - running analyses or commands found in a foreign file: they are listed in the report and skipped;
 - a collection of manufacturers' models: they are not shipped with the application, because their terms often forbid passing them on.
 
@@ -46,7 +46,7 @@ No common format holds the symbol, parameters and logic together. So exchange is
 - Foreign text is never executed and never becomes a script. It is read into a definition and checked like any other.
 - Every imported definition keeps its origin, and the licence text when the file has one.
 
-**What exists.** The application has no reader or writer for either format. SPICE numbers differ from the application's own: letter case does not matter, `M` means milli, and mega is `MEG`.
+**What exists.** The application reads neither format. It writes a whole circuit as a SPICE netlist ([SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09)), and no single model. SPICE numbers differ from the application's own: letter case does not matter, `M` means milli, and mega is `MEG`.
 
 ## 2. Domain Model  {#C_MXC_02}
 

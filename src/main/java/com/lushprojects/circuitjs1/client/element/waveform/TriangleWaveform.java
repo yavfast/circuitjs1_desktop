@@ -80,4 +80,9 @@ public class TriangleWaveform extends Waveform {
     public String getJsonRailTypeName() {
         return "TriangleRail";
     }
+
+    @Override
+    public String getSpice(VoltageElm elm) {
+        return getSpiceRamp(elm, .5);
+    }
 }

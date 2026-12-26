@@ -161,4 +161,9 @@ public class DecimalDisplayElm extends ChipElm {
             setupPins();
         }
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return true;
+    }
 }

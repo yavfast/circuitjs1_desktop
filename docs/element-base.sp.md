@@ -3,7 +3,7 @@
 > **Code:** SP_ELB
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_ELB](./element-base.concept.md)
 > **Depends on specs:** [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_MDS](./shared-models.sp.md), [SP_EIC](./edit-info-contract.sp.md)
@@ -175,6 +175,7 @@ Invariants:
 | `getEditInfo(int n)` | null | n-th dialog row; null terminates. |
 | `setEditValue(int n, EditInfo ei)` | no-op | Pull user value back. |
 | `getInfo(String[] arr)` | — | Fill info-pane (up to 20 slots). |
+| `writeSpice(SpiceSheet)` | `false` for an element with posts | Writes its lines of a SPICE netlist; `false`: SPICE has no equivalent ([SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09)). |
 | `getShortcut()` | 0 | Creation keyboard shortcut. |
 | `getBasicInfo(String[])` | — | Helper for 2-terminal. |
 | `updateModels()` | no-op | For elements bound to named models. |
@@ -374,3 +375,4 @@ Inductor: `FLAG_BACK_EULER = 2`.
 | 2026-12-25 | §02_06 settings and pins of a part that do not fit the definition around it (task_20261225_104500_inner-pin-count) |
 | 2026-12-25 | §02_06 an instance without a definition keeps its place (task_20261225_101200_missing-subcircuit) |
 | 2026-12-25 | §02_02 `getUnknownReference`, §02_06 labels that expressions name, an open pin beside one that leads to ground (was "Matrix error") (task_20261225_084800_two-terminal-sources) |
+| 2026-12-26 | §02_01: `writeSpice(SpiceSheet)`, an element writes its lines of a SPICE netlist (task_20261226_033709_spice-export) |

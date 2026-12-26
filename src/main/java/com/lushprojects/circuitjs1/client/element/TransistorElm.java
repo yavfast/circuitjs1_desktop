@@ -1017,4 +1017,11 @@ public class TransistorElm extends CircuitElm {
             setLoadedVoltages(getNodeVoltage(0) - getNodeVoltage(1), getNodeVoltage(0) - getNodeVoltage(2));
         }
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.line(sheet.name("Q"), sheet.net(1), sheet.net(0), sheet.net(2),
+                sheet.file.model("Q", model.name, pnp == 1 ? "NPN" : "PNP", model.getSpiceValues(beta)));
+        return true;
+    }
 }

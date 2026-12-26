@@ -168,6 +168,7 @@ public class MenuManager extends BaseCirSimDelegate {
         fileMenuBar.addItem(exportAsTextItem);
         exportAsJsonItem = iconMenuItem("export", "Export As JSON...", new MyCommand("file", "exportasjson"));
         fileMenuBar.addItem(exportAsJsonItem);
+        fileMenuBar.addItem(iconMenuItem("export", "Export As SPICE Netlist...", new MyCommand("file", "exportasspice")));
         fileMenuBar.addItem(iconMenuItem("image", "Export As Image...", new MyCommand("file", "exportasimage")));
         fileMenuBar.addItem(iconMenuItem("image", "Copy Circuit Image to Clipboard", new MyCommand("file", "copypng")));
         fileMenuBar.addItem(iconMenuItem("image", "Export As SVG...", new MyCommand("file", "exportassvg")));

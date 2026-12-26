@@ -431,4 +431,29 @@ public class VoltageElm extends CircuitElm {
         if (hasSourceParams())
             setInternalResistance(getJsonDouble(properties, "internal_resistance", 0));
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return writeSpiceSource(sheet, sheet.net(1), sheet.net(0));
+    }
+
+    boolean writeSpiceSource(SpiceSheet sheet, String plus, String minus) {
+        String wave = waveformInstance.getSpice(this);
+        if (wave == null) {
+            return false;
+        }
+        sheet.source(sheet.behindResistor(plus, internalResistance), minus, wave);
+        return true;
+    }
+
+    /** @return true when SPICE has the waveform */
+    boolean hasSpiceWave() {
+        return waveformInstance.getSpice(this) != null;
+    }
+
+    /** The frequency of a wave that repeats, else 0. */
+    double getSpiceFrequency() {
+        return waveformInstance.isDC() || waveformInstance.getSpice(this) == null || !waveformInstance.showFrequency() ? 0
+                : Math.abs(waveformInstance.frequency);
+    }
 }

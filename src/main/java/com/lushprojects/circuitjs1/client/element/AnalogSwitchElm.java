@@ -327,5 +327,26 @@ public class AnalogSwitchElm extends CircuitElm {
     public String[] getJsonPinNames() {
         return new String[] { "in", "out", "control" };
     }
-}
 
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        writeSpiceContact(sheet, 0, 1, 2, hasFlag(FLAG_INVERT));
+        writeSpicePulldown(sheet, 0, 1);
+        return true;
+    }
+
+    /** @param offAbove the contact is open while the control voltage is above the threshold */
+    void writeSpiceContact(SpiceSheet sheet, int from, int to, int control, boolean offAbove) {
+        String off = SpiceSheet.value(needsPulldown() ? 1e12 : r_off);
+        String on = SpiceSheet.value(r_on);
+        sheet.line(sheet.name("S"), sheet.net(from), sheet.net(to), sheet.net(control), "0",
+                sheet.file.model("S", "switch", "SW", "VT=" + SpiceSheet.value(threshold) + " VH=0 RON=" + (offAbove ? off : on)
+                        + " ROFF=" + (offAbove ? on : off)));
+    }
+
+    void writeSpicePulldown(SpiceSheet sheet, int... posts) {
+        for (int i = 0; needsPulldown() && i != posts.length; i++) {
+            sheet.resistor(sheet.net(posts[i]), "0", r_off);
+        }
+    }
+}

@@ -281,4 +281,10 @@ public class LDRElm extends CircuitElm implements HasBuiltInSlider, MouseWheelHa
     public String[] getJsonPinNames() {
         return new String[] { "a", "b" };
     }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        sheet.resistor(sheet.net(0), sheet.net(1), resistance);
+        return true;
+    }
 }

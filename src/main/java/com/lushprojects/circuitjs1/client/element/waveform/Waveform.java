@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client.element.waveform;
 
+import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.RailElm;
 import com.lushprojects.circuitjs1.client.element.VoltageElm;
@@ -135,6 +136,75 @@ public abstract class Waveform {
 
     public boolean isPulse() {
         return false;
+    }
+
+    /**
+     * [SP_IOF_02_09] The wave as the value of a SPICE source, or an expression that begins with {@code V=}, for
+     * a run that starts at 0; null when SPICE has none.
+     */
+    public String getSpice(VoltageElm elm) {
+        return null;
+    }
+
+    /** A wave that does not move has the voltage of its phase. */
+    protected String getSpiceStill(VoltageElm elm) {
+        return "DC " + SpiceNetlist.value(getVoltage(elm));
+    }
+
+    /** The part of the period at the time 0. */
+    private double getStartPart() {
+        double x = phaseShift / VoltageElm.PI_2;
+        x -= Math.floor(x);
+        return x > 1 - 1e-9 ? 0 : x;
+    }
+
+    /** The part of the period that has passed, as an expression. */
+    private String getSpicePart() {
+        String x = "(time*" + SpiceNetlist.value(frequency) + "+" + SpiceNetlist.value(getStartPart()) + ")";
+        return "(" + x + "-floor" + x + ")";
+    }
+
+    /** A wave with two levels; the source begins with the level of the time 0. */
+    protected String getSpicePulse(VoltageElm elm, double low, double high) {
+        if (frequency == 0 || dutyCycle <= 0 || dutyCycle >= 1) {
+            return getSpiceStill(elm);
+        }
+        if (frequency < 0) {
+            return null;
+        }
+        double period = 1 / frequency;
+        double jump = Math.min(elm.simulator().maxTimeStep / 10, period / 1000);
+        double edge = Math.max(edgePart() * period, jump);
+        double start = getStartPart();
+        boolean startsHigh = start < dutyCycle;
+        double change = ((startsHigh ? dutyCycle : 1) - start) * period - edge / 2;
+        double width = (startsHigh ? 1 - dutyCycle : dutyCycle) * period - edge;
+        return "PULSE(" + SpiceNetlist.value(startsHigh ? high : low) + " " + SpiceNetlist.value(startsHigh ? low : high) + " "
+                + SpiceNetlist.value(Math.max(change, 0)) + " " + SpiceNetlist.value(edge) + " " + SpiceNetlist.value(edge) + " "
+                + SpiceNetlist.value(Math.max(width, jump)) + " " + SpiceNetlist.value(period) + ")";
+    }
+
+    /** A wave of straight lines: up during the part {@code rise} of the period, down during the rest. */
+    protected String getSpiceRamp(VoltageElm elm, double rise) {
+        if (frequency == 0) {
+            return getSpiceStill(elm);
+        }
+        if (frequency < 0) {
+            return null;
+        }
+        if (getStartPart() != 0) {
+            // SPICE holds the first value until a delay is over, so a phase needs an expression
+            String part = getSpicePart();
+            return "V=" + SpiceNetlist.value(bias) + "+" + SpiceNetlist.value(maxVoltage)
+                    + (rise < 1 ? "*(1-4*abs(" + part + "-0.5))" : "*(2*" + part + "-1)");
+        }
+        double period = 1 / frequency;
+        double jump = Math.min(elm.simulator().maxTimeStep / 10, period / 1000);
+        double up = rise < 1 ? rise * period - jump / 2 : period - 2 * jump;
+        double down = rise < 1 ? up : jump;
+        return "PULSE(" + SpiceNetlist.value(bias - maxVoltage) + " " + SpiceNetlist.value(bias + maxVoltage) + " 0 "
+                + SpiceNetlist.value(up) + " " + SpiceNetlist.value(down) + " " + SpiceNetlist.value(jump) + " "
+                + SpiceNetlist.value(period) + ")";
     }
 
     /** Whether the wave jumps between two levels, with edges that can take time. */

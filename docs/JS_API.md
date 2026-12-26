@@ -577,6 +577,14 @@ const jsonData = CircuitJS1.exportAsJson();
 console.log(JSON.parse(jsonData));
 ```
 
+### exportAsSpice(): string
+Export circuit as a SPICE netlist in the dialect of ngspice. Device names are the element IDs, net names the texts of the labels. Elements without an equivalent in SPICE stand in the first lines (`* Left out, no SPICE equivalent: ...`), those in a simpler form after them (`* Simplified: ...`).
+
+```javascript
+const netlist = CircuitJS1.exportAsSpice();
+const missing = netlist.split('\n').filter(l => l.startsWith('* Left out'));
+```
+
 ### exportAsJsonWithState(): string
 Export circuit in JSON format (version 2.2) including simulation state (pin voltages, currents, internal element states).
 

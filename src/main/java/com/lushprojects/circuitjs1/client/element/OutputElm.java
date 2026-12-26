@@ -235,4 +235,8 @@ public class OutputElm extends CircuitElm {
     // g.fillRect(x-3, y-3, 7, 7);
     // }
 
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        return true;
+    }
 }

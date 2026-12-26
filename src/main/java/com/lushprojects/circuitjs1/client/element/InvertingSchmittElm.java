@@ -19,6 +19,8 @@
 
 package com.lushprojects.circuitjs1.client.element;
 
+import java.util.List;
+import java.util.ArrayList;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 // contributed by Edward Calver
@@ -314,5 +316,20 @@ public class InvertingSchmittElm extends CircuitElm {
     @Override
     public String[] getJsonPinNames() {
         return new String[] { "in", "out" };
+    }
+
+    @Override
+    boolean writeSpice(SpiceSheet sheet) {
+        writeSpiceTrigger(sheet, "schmitt_inv", logicOffLevel, logicOnLevel);
+        return true;
+    }
+
+    /** @param above the output while the input is high */
+    void writeSpiceTrigger(SpiceSheet sheet, String name, double above, double below) {
+        List<String> body = new ArrayList<>();
+        String state = sheet.hysteresisInput("a", lowerTrigger, upperTrigger, upperTrigger - lowerTrigger, body);
+        body.addAll(sheet.logicOutput("y", SpiceSheet.value(below) + "+(" + SpiceSheet.value(above - below) + ")*" + state, 0));
+        sheet.instance(name, "Schmitt trigger, " + SpiceSheet.value(lowerTrigger) + " V and " + SpiceSheet.value(upperTrigger) + " V",
+                new String[] { "a", "y" }, body);
     }
 }

@@ -163,6 +163,115 @@ public class Expr {
         return 0;
     }
 
+    /**
+     * [SP_IOF_02_09] The expression in the notation of ngspice.
+     *
+     * @param inputs     the texts of the inputs a, b...
+     * @param references the texts of the quantities read by name
+     * @return null when a part of it has no equivalent there
+     */
+    public String toSpice(String[] inputs, String[] references) {
+        String[] parts = new String[children == null ? 0 : children.size()];
+        for (int i = 0; i != parts.length; i++) {
+            parts[i] = children.get(i).toSpice(inputs, references);
+            if (parts[i] == null)
+                return null;
+        }
+        String a = parts.length > 0 ? parts[0] : null;
+        String b = parts.length > 1 ? parts[1] : null;
+        switch (type) {
+            case E_ADD: return "(" + a + "+" + b + ")";
+            case E_SUB: return "(" + a + "-" + b + ")";
+            case E_MUL: return "(" + a + "*" + b + ")";
+            case E_DIV: return "(" + a + "/" + b + ")";
+            case E_POW: return powerToSpice(a, b);
+            case E_PWR: return "pow(abs(" + a + ")," + b + ")";
+            case E_PWRS: return "(" + a + "<0 ? -pow(abs(" + a + ")," + b + ") : pow(abs(" + a + ")," + b + "))";
+            case E_UMINUS: return "(-" + a + ")";
+            case E_OR: return "(" + a + "!=0 || " + b + "!=0 ? 1 : 0)";
+            case E_AND: return "(" + a + "!=0 && " + b + "!=0 ? 1 : 0)";
+            case E_NOT: return "(" + a + "==0 ? 1 : 0)";
+            case E_EQUALS: return "(" + a + "==" + b + " ? 1 : 0)";
+            case E_NEQ: return "(" + a + "!=" + b + " ? 1 : 0)";
+            case E_LEQ: return "(" + a + "<=" + b + " ? 1 : 0)";
+            case E_GEQ: return "(" + a + ">=" + b + " ? 1 : 0)";
+            case E_LESS: return "(" + a + "<" + b + " ? 1 : 0)";
+            case E_GREATER: return "(" + a + ">" + b + " ? 1 : 0)";
+            case E_TERNARY: return "(" + a + "!=0 ? " + b + " : " + parts[2] + ")";
+            case E_SELECT: return "(" + a + ">0 ? " + parts[2] + " : " + b + ")";
+            case E_STEP: return b == null ? "(" + a + "<0 ? 0 : 1)" : "(" + a + ">" + b + " || " + a + "<0 ? 0 : 1)";
+            case E_VAL: return value < 0 ? "(" + value + ")" : "" + value;
+            case E_T: return "time";
+            case E_REF: return references[(int) value];
+            case E_SIN: return "sin(" + a + ")";
+            case E_COS: return "cos(" + a + ")";
+            case E_TAN: return "tan(" + a + ")";
+            case E_ASIN: return "asin(" + a + ")";
+            case E_ACOS: return "acos(" + a + ")";
+            case E_ATAN: return "atan(" + a + ")";
+            case E_SINH: return "sinh(" + a + ")";
+            case E_COSH: return "cosh(" + a + ")";
+            case E_TANH: return "tanh(" + a + ")";
+            case E_ABS: return "abs(" + a + ")";
+            case E_EXP: return "exp(" + a + ")";
+            case E_LOG: return "ln(" + a + ")";
+            case E_SQRT: return "sqrt(" + a + ")";
+            case E_FLOOR: return "floor(" + a + ")";
+            case E_CEIL: return "ceil(" + a + ")";
+            case E_MIN: return nestToSpice("min", parts);
+            case E_MAX: return nestToSpice("max", parts);
+            case E_CLAMP: return "min(max(" + a + "," + b + ")," + parts[2] + ")";
+            default:
+                // the first current stands in the ninth place, too
+                if (type >= E_A && type < E_DADT) {
+                    int i = type - E_A;
+                    return i < inputs.length ? inputs[i] : i == 8 && inputs.length > 0 && inputs[0].contains("I(") ? inputs[0] : "0";
+                }
+                return null;
+        }
+    }
+
+    /** A function of two values in SPICE, of any number here. */
+    private static String nestToSpice(String function, String[] parts) {
+        String s = parts[0];
+        for (int i = 1; i < parts.length; i++)
+            s = function + "(" + s + "," + parts[i] + ")";
+        return s;
+    }
+
+    /** SPICE takes the magnitude of the base: a small whole exponent is a product instead, others get the sign. */
+    private String powerToSpice(String base, String exponent) {
+        double n = constantOf(children.get(1));
+        if (n >= 1 && n <= 8 && n == Math.floor(n)) {
+            StringBuilder s = new StringBuilder("(").append(base);
+            for (int i = 1; i < n; i++)
+                s.append('*').append(base);
+            return s.append(')').toString();
+        }
+        if (n != Math.floor(n)) // NaN, too
+            return "pow(" + base + "," + exponent + ")";
+        String power = "pow(abs(" + base + ")," + exponent + ")";
+        return n % 2 == 0 ? power : "(sgn(" + base + ")*" + power + ")";
+    }
+
+    /** @return the value of a number, also of one with a minus, or NaN for another expression */
+    private static double constantOf(Expr e) {
+        if (e.type == E_UMINUS)
+            return -constantOf(e.children.get(0));
+        return e.type == E_VAL ? e.value : Double.NaN;
+    }
+
+    /** @return true when the expression has a power whose exponent changes: SPICE loses the sign of its base */
+    public boolean hasOpenPower() {
+        if (type == E_POW && Double.isNaN(constantOf(children.get(1))))
+            return true;
+        if (children != null)
+            for (Expr child : children)
+                if (child != null && child.hasOpenPower())
+                    return true;
+        return false;
+    }
+
     /** Whether the value depends on earlier steps: on the last output, a last value or a rate. */
     public boolean readsPast() {
         if (type == E_LASTOUTPUT || type == E_REFDT || type >= E_DADT)

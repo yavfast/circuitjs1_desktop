@@ -686,7 +686,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     }-*/;
 
     /** Offers a text as a file to save; the desktop program asks where. */
-    static native void downloadFile(String fileName, String type, String text) /*-{
+    public static native void downloadFile(String fileName, String type, String text) /*-{
 		@com.lushprojects.circuitjs1.client.CirSim::downloadBlob(Ljava/lang/String;Lcom/google/gwt/core/client/JavaScriptObject;)(
 			fileName, new Blob([text], {type: type + ';charset=utf-8'}));
     }-*/;
@@ -1236,6 +1236,11 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     // JSInterface - Extended API for JSON export/import
     String exportAsJson() {
         return actionManager.dumpCircuit("json");
+    }
+
+    // JSInterface - Export as a SPICE netlist; what it leaves out stands in its first lines
+    String exportAsSpice() {
+        return ActionManager.getSpiceNetlist(getActiveDocument()).getText();
     }
 
     // JSInterface - Export JSON with simulation state (voltages, currents, internal state)
@@ -1801,6 +1806,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 	        // Circuit export/import - JSON format
 	        exportAsJson: $entry(function() { return that.@com.lushprojects.circuitjs1.client.CirSim::exportAsJson()(); } ),
 	        exportAsJsonWithState: $entry(function() { return that.@com.lushprojects.circuitjs1.client.CirSim::exportAsJsonWithState()(); } ),
+	        exportAsSpice: $entry(function() { return that.@com.lushprojects.circuitjs1.client.CirSim::exportAsSpice()(); } ),
 	        importFromJson: $entry(function(json) { that.@com.lushprojects.circuitjs1.client.CirSim::importFromJson(Ljava/lang/String;)(json); } ),
 	        
 	        // Circuit management
