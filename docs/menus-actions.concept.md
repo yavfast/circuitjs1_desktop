@@ -40,6 +40,8 @@ MyCommand implements GWT Command
   execute()  -> circuitjs1.mysim.actionManager.menuPerformed(menuName, itemName)
   setItemName(String)  -- used by Toolbar variant-button swaps
 
+MenuCommand                                     -- a menu item as the search shows it ([SP_MEN_02_06])
+
 ActionManager extends BaseCirSimDelegate
   onPreviewNativeEvent(Event.NativePreviewEvent)  -- global keyboard preview
   menuPerformed(menu, item)                       -- ~300-line dispatcher

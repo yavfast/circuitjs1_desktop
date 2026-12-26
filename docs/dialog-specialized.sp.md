@@ -28,7 +28,7 @@
 | `EditTransistorModelDialog` | 1 | inherited row polling on `TransistorModel` | model fields; `TransistorElm.newModelCreated(model)`; `pickName()` **commented out** | inherited form; Apply removed | `EditTransistorModelDialog.java:12-25` |
 | `ScopePropertiesDialog` | 2 | `Scope.visiblePlots/manScale/maxScale/trigger/history/...`; `ScopeCheckBox` menu cmds | `scope.set*/handleMenu`, `scope.setText`, `scope.saveAsDefault` | `Grid(25..27, 3)`, `FlowPanel`, `Scrollbar`, 3× `RadioButton`, ~20 `CheckBox`/`ScopeCheckBox`, 3× `ListBox`, 7× `TextBox` | `ScopePropertiesDialog.java:243-632, 701-752, 754-821, 835-883, 917-933, 935-961, 963-967` |
 | `ScrollValuePopup` | 3 | `elm.getEditInfo(0)` single row; `e12[]` × decades | `ei.value` → `setEditValue(0, ei)`; `needAnalyze`; `pushUndo` on open | 5× `Label` rolling strip; mouse-wheel | `ScrollValuePopup.java:59-93, 95-139, 142-155, 157-181, 200-213, 217-225` |
-| `SearchDialog` | 2 | `sim.menuManager.mainMenuItems` (stop at multi-char shortcut) | `item.getScheduledCommand().execute()` | `TextBox` (maxLength 15), `ListBox` (10 visible) | `SearchDialog.java:52-107, 109-122, 124-145` |
+| `SearchDialog` | 2 | `sim.menuManager.listCommands()` ([SP_MEN_02_06](./menus-actions.sp.md#SP_MEN_02_06)) | `MenuCommand.execute()` after the dialog has closed | `TextBox`, list of rows | `SearchDialog.java` |
 | `SliderDialog` | 2 | `elm.getEditInfo(i)` (skip `!canCreateAdjustable`); `adjustableManager.findAdjustable(elm, i)` | `adjustableManager.adjustables`±; `adj.{min,max,sliderText,sharedSlider,createSlider,deleteSlider}` | hijacks `ei.{checkbox,choice,minBox,maxBox,labelBox}` | `SliderDialog.java:57-93, 95-163, 170-193, 195-248` |
 | `SlidersDialog` | 2 | passive — fed by `AdjustableManager.addSlider(...)` | `Scrollbar` callbacks registered by caller | `VerticalPanel` rows (title, value, `Scrollbar`, 2× edit Button) | `SlidersDialog.java:17-24, 27-46, 53-97` |
 | `SubcircuitDialog` | 2 | `CustomCompositeModel.getModelList()` (non-builtin) | `model.remove()` → local-storage unregister | `ListBox` (5 visible), Delete + Done | `SubcircuitDialog.java:23-70, 72-88` |
@@ -53,7 +53,7 @@
 | `SlidersDialog` | none | no | position/collapse `"SlidersDialog"` |
 | `ScrollValuePopup` | `needAnalyze` | **yes** (on open) | — |
 | `ScopePropertiesDialog` | none (scope is display) | no | `scope.saveAsDefault` |
-| `SearchDialog` | indirect via `ScheduledCommand` | — | — |
+| `SearchDialog` | what the command does | what the command does | `recentCommands` |
 | `SubcircuitDialog` | none | no | `model.remove` unregisters key |
 
 ### 01_04. Constants (dialog-specific)  {#SP_DSP_01_04}
@@ -63,7 +63,7 @@
 - `ScrollValuePopup` decade ranges: R `1e-1..1e7`; C `1e-11..1e-3`; L `1e-6..1e0`.
 - `EditCompositeModelDialog` chip anchor: `(50,50)-(200,50)`; canvas 400×400.
 - `ScopePropertiesDialog` adaptive thresholds: `displayAll = height>600`, `displayScales = height>470`.
-- `SearchDialog.textBox.maxLength = 15`; `listBox.visibleItemCount = 10`.
+- `SearchDialog`: at most 100 rows, the last 8 commands.
 
 ## 02. Contracts  {#SP_DSP_02}
 
@@ -190,7 +190,6 @@ refreshDraw (every sim step):
 - `ScrollValuePopup` pushes undo on open; `close(false)` revert does not push a second undo.
 - `ScopePropertiesDialog.closeDialog` auto-applies (titlebar-X = Save, not Dismiss).
 - `SubcircuitDialog.handleDelete` prompts `Window.confirm`; no refresh of `MenuManager` after delete.
-- `SearchDialog` substring match is simple `contains` (no fuzzy ranking); early-break at shortcut > 1 char may truncate corpus.
 - `ControlsDialog` stashes widgets on `cirSim` (global state).
 
 ## 04. State Transitions  {#SP_DSP_04}
@@ -240,7 +239,7 @@ idle ──right-click elm──▶ buildDialog (hijacked EditInfo rows)
 | ControlsDialog timestep | drag slider to 1µS | — | `simulator.maxTimeStep = 1e-6`; label updates |
 | Slider sync | existing Adjustable | drag scope property | SlidersDialog row reflects live value |
 | ScrollValuePopup wheel | right-click 10k resistor, wheel down | — | value traverses E12 series; element updates each tick |
-| Search | type "resi" | — | ListBox shows matching top-level menu items |
+| Search | type "resi" | — | the elements, commands and examples that match, the best name first |
 | Scope property | click manual mode + type "500m" | — | `scope.setManualScale(0.5)` |
 
 ### 05_02. Invariant Checks  {#SP_DSP_05_02}
@@ -262,7 +261,7 @@ idle ──right-click elm──▶ buildDialog (hijacked EditInfo rows)
 | Delete subcircuit | saved custom model | SubcircuitDialog → select → Delete → confirm | model removed from the tier that holds it; the stored copy goes only with the session's model |
 | Slider share | two elements + Adjustable on one | SliderDialog on the other → Share → existing slider | `adj.sharedSlider` set; redundant slider deleted |
 | Scope transistor | attach scope to BJT | open ScopePropertiesDialog | checkbox set shows Ib/Ic/Ie/Vbe/Vbc/Vce rather than voltage/current |
-| Search execute | menu with "New Blank Circuit" | type "new" → Enter | command executed |
+| Search execute | — | type "new blank" → Enter | the dialog closes, then the command runs |
 
 ### 05_04. Edge Cases  {#SP_DSP_05_04}
 
@@ -273,7 +272,7 @@ idle ──right-click elm──▶ buildDialog (hijacked EditInfo rows)
 | ScrollValuePopup on Choice row | — | NPE on `inf.value` |
 | ScopePropertiesDialog titlebar X | open, change manual scale, click X | auto-applied (unexpected) |
 | Composite dialog with unsaved `labelCheck` toggle | — | `showLabel` committed immediately, `saved` only on Enter |
-| SearchDialog menu with early multi-char shortcut | — | rest of menu invisible |
+| SearchDialog on a disabled command | Enter | the dialog stays open |
 | ControlsDialog re-created | hypothetical | old Scrollbars orphaned in `cirSim` |
 
 ## 06. Constants  {#SP_DSP_06}

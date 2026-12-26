@@ -109,6 +109,16 @@ Rules for an example:
 - An example that Falstad's program changes later follows the change only where it simulates or shows better here; ours keeps its saved state otherwise.
 - A changed example renews its values in `tests/live/fixtures/solver_corpus.json` and its texts in `LAYOUT_CALIBRATION` of the live harness.
 
+### 02_06. Search over the menu  {#SP_MEN_02_06}
+
+"Find Component or Command..." (menu Edit, key `/`) opens `SearchDialog`: one field and one list for elements, modes of the mouse, menu commands, options and example circuits.
+
+- **What is searched:** `MenuManager.listCommands` walks the main menu as it stands when the dialog opens, so a new menu item, a subcircuit or a line of `setuplist.txt` is found without a second list. The menus are of the class `ListedMenuBar`, because GWT does not give out the items of a `MenuBar`. The menus of an element and of a scope are left out: they need an element under the mouse.
+- **Matching** (`SearchRank`): capital letters do not count; every word typed has to be in the label, in its English text, in the names of its menus or in its command (the class of an element, the file of an example). The order: the whole name, which for an element is the label without "Add" ("diode" finds "Add Diode" before the examples), its beginning, the beginning of a word, the middle of a word, the words apart, then the rest. The better of the two names counts, the shown one or the English one; among equals the shown name comes before the English one, an element before a command or an example, and then the order of the menu holds.
+- **The list** shows at most 100 results and tells how many more there are; a row has the label with the text found in bold, its menu and its key. An option that is on has a check mark; an item that is disabled in the menu is grey, and choosing it does nothing.
+- **An empty field** shows the last eight commands chosen here (storage key `recentCommands`, ids of commands divided by line breaks, the same in every language), then every element and mode.
+- **Keys:** Up, Down, Page Up and Page Down move the choice while the field keeps the focus; Enter, OK or a click chooses; Escape closes. The command runs after the dialog has closed, because it may open a dialog of its own.
+
 ## 03. Validation Rules  {#SP_MEN_03}
 
 - Menu + item values must be interned string literals (enforced by convention; breaks silently otherwise).
@@ -133,6 +143,8 @@ Rules for an example:
 | onPreviewNativeEvent | Ctrl+Z | no dialog | `doUndo` |
 | onPreviewNativeEvent | r key | no dialog, shortcuts[r]="Resistor" | enters ADD_ELM Resistor |
 | onPreviewNativeEvent | the same key, Ukrainian layout («к») | as above | enters ADD_ELM Resistor |
+| search | "diode", "діод" | — | "Add Diode" is the first row |
+| search | Enter on a row | — | what a click on the menu item does |
 | onPreviewNativeEvent | F3, Ctrl+Alt+K, Space, 0 given to an element | no dialog | enters ADD_ELM; 0 does not zoom |
 
 ### 05_02. Invariants  {#SP_MEN_05_02}
@@ -161,3 +173,4 @@ Rules for an example:
 | 2026-12-25 | §02_05: the Circuits menu and what an example must meet; 53 examples of Falstad's program added |
 | 2026-12-25 | §02_02: F1–F12, Home and combinations with Ctrl, Alt or Meta as shortcuts; other alphabets; keys of switches |
 | 2026-12-25 | §02_05: when an example follows Falstad's program and what is renewed with it; 24 examples updated |
+| 2026-12-26 | §02_06 search over the menu (task_20261226_015816_command-palette). |

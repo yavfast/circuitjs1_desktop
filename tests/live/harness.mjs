@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | wire_joins | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | wire_joins | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -14347,6 +14347,135 @@ async function scenarioDigitalChips(s) {
   report('ECH.digital_chips', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- command_search
+// command_search: the search over the main menu (SP_MEN_02_06): elements, commands, options and examples, in both languages
+async function scenarioCommandSearch(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})(); true`);
+  await s.eval(`(() => { const C = window.CircuitJS1, I = window.__I;
+    I.load('r 200 200 296 200 0 1000'); I.elm = C.getElements()[0];
+    I.editor = () => I.call(I.elm, 'circuitEditor');
+    I.mode = () => { const e = I.editor(); return e[Object.keys(e).find((k) => k.includes('mouseModeStr'))]; };
+    I.field = () => { const f = document.querySelector('.commandSearch, .gwt-DialogBox .gwt-TextBox'); return f && f.offsetWidth ? f : null; };
+    I.rows = () => Array.from(document.querySelectorAll('.commandRow')).map((r) => ({ label: r.children[0].textContent, path: r.children[1].textContent, key: r.children[2].textContent, bold: (r.querySelector('b') || {}).textContent, off: r.classList.contains('commandRow-disabled'), on: r.classList.contains('commandRow-selected') }));
+    I.notes = () => Array.from(document.querySelectorAll('.commandNote')).map((n) => n.textContent);
+    I.chosen = () => I.rows().findIndex((r) => r.on);
+    localStorage.removeItem('recentCommands'); return 1; })()`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1, H = window.__H; try { ${body} } catch (x) { return 'EXC ' + (x.stack || x); } })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const codes = { ArrowDown: 40, ArrowUp: 38, PageDown: 34, PageUp: 33, Enter: 13, Escape: 27 };
+  const press = async (key, up = true) => {
+    const base = { key, code: key, windowsVirtualKeyCode: codes[key], nativeVirtualKeyCode: codes[key] };
+    await s.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
+    if (up) await s.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+    await sleep(60);
+  };
+  const slash = async () => {
+    const base = { key: '/', code: 'Slash', windowsVirtualKeyCode: 191, nativeVirtualKeyCode: 191 };
+    await s.call('focus');
+    await s.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', text: '/', unmodifiedText: '/', ...base });
+    await s.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+    await sleep(100);
+  };
+  // the text comes as from an input method, a key that writes nothing ends it, so that the field sees a key go up
+  const type = async (text) => { await E(`if (I.field()) I.field().value = ''; return 1;`); await s.cdp.send('Input.insertText', { text }); await press('ArrowUp'); };
+  const find = async (text) => { await slash(); await type(text); return E('const r = I.rows(); return r.length ? r : [{ label: "", path: "" }];'); };
+  const isOpen = () => E('return !!I.field();');
+  const texts = (key) => menuTexts(key);
+
+  // ---- the key opens it with an empty, focused field and every element; the arrows move the choice
+  await slash();
+  const start = await E(`return [I.field() && I.field().value, document.activeElement === I.field(), I.rows().length, I.notes(), I.chosen(), I.rows()[0] && I.rows()[0].label];`);
+  ck('opens', start[0] === '' && start[1] && start[2] > 150 && same(start[3], []) && start[4] === 0 && texts('Add Wire').includes(start[5]), start);
+  const moves = [];
+  for (const key of ['ArrowDown', 'ArrowDown', 'PageDown', 'ArrowUp', 'PageUp', 'PageUp']) { await press(key); moves.push(await E('return I.chosen();')); }
+  ck('arrows', same(moves, [1, 2, 12, 11, 1, 0]), moves);
+  await press('PageDown'); await press('PageDown'); await press('PageDown');
+  const seen = await E(`const l = (document.querySelector('.commandList') || document.body).getBoundingClientRect(), r = (document.querySelector('.commandRow-selected') || document.body).getBoundingClientRect(); return [I.chosen(), r.top >= l.top - 1 && r.bottom <= l.bottom + 1];`);
+  ck('chosenIsVisible', same(seen, [30, true]), seen);
+
+  // ---- names in the language of the page, in English, by the class; the best name first
+  const first = {};
+  for (const [q, want] of [['resistor', 'Add Resistor'], ['add diode', 'Add Diode'], ['Додати резистор', 'Add Resistor'], ['DIODE', 'Add Diode'], ['ZenerElm', 'Add Zener Diode'], ['undo', 'Undo'], ['new blank', 'New Blank Circuit'], ['white print', null]]) {
+    await type(q); const r = await E('return [I.rows().slice(0, 3), I.notes()];'); if (want ? !texts(want).includes(r[0][0] && r[0][0].label) : r[0].length || r[1].length !== 1) first[q] = r;
+  }
+  const own = texts('Add Diode'), page = await E(`return I.rows().length;`);
+  ck('bestFirst', same(first, {}), first);
+  ck('nothingFound', page === 0, page);
+  await press('Enter');
+  ck('nothingChosen', await isOpen());
+  const local = await (async () => { await type('діод'); return E('return I.rows().concat({ label: "", path: "", bold: "" }).slice(0, 2);'); })();
+  ck('ownLanguage', own.includes(local[0].label) && local[0].bold.toLowerCase() === 'діод' && local[0].path.length > 5, local);
+
+  // ---- Enter chooses, also when the last letter is still held down; the dialog is closed and the mode is set
+  await type('capacitor'); await press('Enter');
+  const cap = [await isOpen(), await E('return I.mode();')];
+  ck('enterChooses', same(cap, [false, 'CapacitorElm']), cap);
+  await slash(); await s.cdp.send('Input.insertText', { text: 'InductorElm' }); await press('Enter');
+  const quick = [await isOpen(), await E('return I.mode();')];
+  ck('quickEnter', same(quick, [false, 'InductorElm']), quick);
+  // a text that comes without a key: a drop, an input method
+  await slash(); await s.cdp.send('Input.insertText', { text: 'PotElm' }); await sleep(60);
+  const pasted = await E(`return I.rows().length;`);
+  ck('textWithoutKey', pasted > 0 && pasted < 5, pasted);
+  await press('Escape');
+  ck('escapeCloses', !(await isOpen()) && (await E('return I.mode();')) === 'InductorElm');
+
+  // ---- an option: its state is shown, and chosen it changes; the grid is off at the start
+  const grid = [];
+  for (let i = 0; i < 2; i++) { const r = await find('Small Grid'); grid.push(r[0].label.startsWith('\u2714')); await press('Enter'); }
+  const last = await find('Small Grid'); grid.push(last[0].label.startsWith('\u2714'));
+  ck('option', same(grid, [false, true, false]), grid);
+  // a command that cannot run now is grey, and Enter leaves the dialog open
+  await type('duplicateMultiple');
+  const off = await E('return I.rows()[0];'); await press('Enter');
+  ck('disabled', off && off.off && await isOpen(), off);
+  // a command with a dialog of its own: that one stays
+  await type('options:other'); await press('Enter'); await sleep(150);
+  const other = await E(`return [!!document.querySelector('.commandSearch'), !!I.dlg(), I.boxes().length];`);
+  ck('opensDialog', !other[0] && other[1] && other[2] > 2, other);
+  await E(`I.press('Cancel'); return 1;`);
+
+  // ---- an example by its file, by a click; the last commands stand first in an empty field, in their order
+  const found = await find('lrc.txt');
+  const click = await E(`const r = (document.querySelector('.commandRow') || document.body).getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2];`);
+  for (const [type, buttons] of [['mousePressed', 1], ['mouseReleased', 0]]) await s.cdp.send('Input.dispatchMouseEvent', { type, x: click[0], y: click[1], button: 'left', buttons, clickCount: 1 });
+  await sleep(700);
+  const example = [await isOpen(), await E('return C.getElements().length;')];
+  ck('example', found.length === 1 && found[0].path.length > 5 && !example[0] && example[1] > 5, { found, example });
+  await slash();
+  const recent = await E(`return [I.notes().length, I.rows().slice(0, 5).map((r) => r.label), JSON.parse(JSON.stringify(localStorage.getItem('recentCommands')))];`);
+  ck('recent', recent[0] === 2 && recent[1][0] === found[0].label && texts('Add Inductor').includes(recent[1][3]) && texts('Add Capacitor').includes(recent[1][4]) && recent[2].split('\n').length === 5 && recent[2].split('\n')[0] === 'circuits:setup lrc.txt', recent);
+  // many results: a hundred rows and the number of the others
+  await type('a');
+  const many = await E('return [I.rows().length, I.notes()];');
+  ck('many', many[0] === 100 && many[1].length === 1 && /\d+$/.test(many[1][0]), many);
+  await press('Escape');
+
+  // ---- every item of the main menu is among the commands, each once; its own label finds it
+  const all = await E(`const f = (o, n) => o[Object.keys(o).find((k) => k.endsWith('_' + n))], mm = f(f(I.call(I.elm, 'getCircuitDocument'), 'cirSim'), 'menuManager'), list = I.call(mm, 'listCommands'), a = Object.values(list).find(Array.isArray);
+    const ids = a.map((c) => f(c, 'id')); return [a.length, ids.length - new Set(ids).size, a.filter((c) => !(I.call(c, 'rank', f(c, 'label')) < 8)).map((c) => f(c, 'id')), ids.filter((x) => x.startsWith('circuits:')).length, ids.filter((x) => x.startsWith('option:'))];`);
+  ck('wholeMenu', all[0] > 600 && all[1] === 0 && same(all[2], []) && all[3] > 380 && all[4].every((x) => /^[ -~]+$/.test(x)), all);
+
+  ck('plainLabels', same(await E(`const f = (o, n) => o[Object.keys(o).find((k) => k.endsWith('_' + n))], mm = f(f(I.call(I.elm, 'getCircuitDocument'), 'cirSim'), 'menuManager'), a = Object.values(I.call(mm, 'listCommands')).find(Array.isArray); return a.map((c) => f(c, 'label')).filter((l) => /&nbsp;|\u00a0/.test(l));`), []));
+  // the button of the toolbar names it in the language of the page
+  const title = await E(`return Array.from(document.querySelectorAll('.cirjsicon-search')).map((b) => (b.closest('[title]') || b).title);`);
+  ck('buttonTitle', title.length === 1 && title[0] !== 'Find Component or Command...' && texts('Find Component or Command...').includes(title[0]), title);
+
+  // ---- the menu Edit opens it as well
+  const item = await s.call('clickMenuPath', [texts('Edit'), texts('Find Component or Command...').map((t) => t + '/')]); await sleep(150);
+  ck('menu', await isOpen(), item);
+  await press('Escape');
+  ck('noExceptions', s.exceptions.length === exMark && await E(`return !/Uncaught exception/.test(document.body.innerText);`) === true, s.exceptions.slice(exMark, exMark + 3));
+  await E('delete window.__I; return 1;');
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'command_search.json'), JSON.stringify(out, null, 2));
+  report('MEN.command_search', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- mirrored_parts
 // mirrored_parts: a mirrored element keeps each pin on its (mirrored) wire, in every direction; files of older
 // versions and of the original program keep their look; linked switches stay together (SP_EDI_02_06).
@@ -15404,7 +15533,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'wire_joins', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'wire_joins', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -15449,7 +15578,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, wire_joins: scenarioWireJoins, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, wire_joins: scenarioWireJoins, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

@@ -1,5 +1,7 @@
 package com.lushprojects.circuitjs1.client;
 
+import com.google.gwt.core.client.Scheduler;
+import com.google.gwt.dom.client.Element;
 import com.google.gwt.safehtml.shared.SafeHtmlUtils;
 import com.google.gwt.user.client.Command;
 import com.google.gwt.user.client.DOM;
@@ -12,8 +14,12 @@ import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.ScopeElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.Vector;
 
@@ -103,8 +109,8 @@ public class MenuManager extends BaseCirSimDelegate {
     protected MenuManager(BaseCirSim cirSim) {
         super(cirSim);
 
-        mainMenuBar = new MenuBar(true);
-        menuBar = new MenuBar();
+        mainMenuBar = new ListedMenuBar(true);
+        menuBar = new ListedMenuBar();
 
         scopePopupMenu = new ScopePopupMenu(cirSim);
 
@@ -129,7 +135,7 @@ public class MenuManager extends BaseCirSimDelegate {
     }
 
     void initFileMenuBar() {
-        fileMenuBar = new MenuBar(true);
+        fileMenuBar = new ListedMenuBar(true);
         fileMenuBar.addItem(menuItemWithShortcut("doc-new", "New Tab", Locale.LS(ctrlMetaKey + "T"),
                 new MyCommand("file", "newtab")));
         fileMenuBar.addItem(menuItemWithShortcut("window", "New Window...", Locale.LS(ctrlMetaKey + "N"),
@@ -191,7 +197,7 @@ public class MenuManager extends BaseCirSimDelegate {
     }
 
     void initEditMenuBar() {
-        MenuBar m = new MenuBar(true);
+        MenuBar m = new ListedMenuBar(true);
         m.addItem(undoItem = menuItemWithShortcut("ccw", "Undo", Locale.LS(ctrlMetaKey + "Z"),
                 new MyCommand("edit", "undo")));
         m.addItem(redoItem = menuItemWithShortcut("cw", "Redo", Locale.LS(ctrlMetaKey + "Y"),
@@ -215,7 +221,7 @@ public class MenuManager extends BaseCirSimDelegate {
         m.addItem(selectAllItem = menuItemWithShortcut("select-all", "Select All", Locale.LS(ctrlMetaKey + "A"),
                 new MyCommand("edit", "selectAll")));
         m.addSeparator();
-        m.addItem(menuItemWithShortcut("search", "Find Component...", "/", new MyCommand("edit", "search")));
+        m.addItem(menuItemWithShortcut("search", "Find Component or Command...", "/", new MyCommand("edit", "search")));
         m.addItem(iconMenuItem("target", "Center Circuit", new MyCommand("edit", "centrecircuit")));
         m.addItem(menuItemWithShortcut("zoom-11", "Zoom 100%", "0", new MyCommand("zoom", "zoom100")));
         m.addItem(menuItemWithShortcut("zoom-in", "Zoom In", "+", new MyCommand("zoom", "zoomin")));
@@ -229,14 +235,14 @@ public class MenuManager extends BaseCirSimDelegate {
     }
 
     void initDrawMenuBar() {
-        drawMenuBar = new MenuBar(true);
+        drawMenuBar = new ListedMenuBar(true);
         drawMenuBar.setAutoOpen(true);
 
         menuBar.addItem(Locale.LS("Draw"), drawMenuBar);
     }
 
     void initScopesMenuBar() {
-        MenuBar m = new MenuBar(true);
+        MenuBar m = new ListedMenuBar(true);
         m.addItem(stackAllItem = iconMenuItem("lines", "Stack All", new MyCommand("scopes", "stackAll")));
         m.addItem(unstackAllItem = iconMenuItem("columns", "Unstack All", new MyCommand("scopes", "unstackAll")));
         m.addItem(combineAllItem = iconMenuItem("object-group", "Combine All", new MyCommand("scopes", "combineAll")));
@@ -248,7 +254,7 @@ public class MenuManager extends BaseCirSimDelegate {
     void initOptionsMenuBar() {
         CirSim cirSim = (CirSim) this.cirSim;
         MenuBar m;
-        optionsMenuBar = m = new MenuBar(true);
+        optionsMenuBar = m = new ListedMenuBar(true);
         menuBar.addItem(Locale.LS("Options"), optionsMenuBar);
         m.addItem(dotsCheckItem = new CheckboxMenuItem(cirSim, Locale.LS("Show Current")));
         dotsCheckItem.setState(true);
@@ -380,7 +386,7 @@ public class MenuManager extends BaseCirSimDelegate {
         mainMenuBar.addItem(getClassCheckItem("Add Wire", "WireElm"));
         mainMenuBar.addItem(getClassCheckItem("Add Resistor", "ResistorElm"));
 
-        MenuBar passMenuBar = new MenuBar(true);
+        MenuBar passMenuBar = new ListedMenuBar(true);
         passMenuBar.addItem(getClassCheckItem("Add Capacitor", "CapacitorElm"));
         passMenuBar.addItem(getClassCheckItem("Add Capacitor (polarized)", "PolarCapacitorElm"));
         passMenuBar.addItem(getClassCheckItem("Add Inductor", "InductorElm"));
@@ -407,7 +413,7 @@ public class MenuManager extends BaseCirSimDelegate {
         mainMenuBar.addItem(SafeHtmlUtils.fromTrustedString(
                 CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Passive Components")), passMenuBar);
 
-        MenuBar inputMenuBar = new MenuBar(true);
+        MenuBar inputMenuBar = new ListedMenuBar(true);
         inputMenuBar.addItem(getClassCheckItem("Add Ground", "GroundElm"));
         inputMenuBar.addItem(getClassCheckItem("Add Voltage Source (2-terminal)", "DCVoltageElm"));
         inputMenuBar.addItem(getClassCheckItem("Add A/C Voltage Source (2-terminal)", "ACVoltageElm"));
@@ -430,7 +436,7 @@ public class MenuManager extends BaseCirSimDelegate {
         mainMenuBar.addItem(SafeHtmlUtils.fromTrustedString(
                 CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Inputs and Sources")), inputMenuBar);
 
-        MenuBar outputMenuBar = new MenuBar(true);
+        MenuBar outputMenuBar = new ListedMenuBar(true);
         outputMenuBar.addItem(getClassCheckItem("Add Analog Output", "OutputElm"));
         outputMenuBar.addItem(getClassCheckItem("Add LED", "LEDElm"));
         outputMenuBar.addItem(getClassCheckItem("Add Lamp", "LampElm"));
@@ -454,7 +460,7 @@ public class MenuManager extends BaseCirSimDelegate {
         mainMenuBar.addItem(SafeHtmlUtils.fromTrustedString(
                 CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Outputs and Labels")), outputMenuBar);
 
-        MenuBar activeMenuBar = new MenuBar(true);
+        MenuBar activeMenuBar = new ListedMenuBar(true);
         activeMenuBar.addItem(getClassCheckItem("Add Diode", "DiodeElm"));
         activeMenuBar.addItem(getClassCheckItem("Add Zener Diode", "ZenerElm"));
         activeMenuBar.addItem(getClassCheckItem("Add Transistor (bipolar, NPN)", "NTransistorElm"));
@@ -475,7 +481,7 @@ public class MenuManager extends BaseCirSimDelegate {
         mainMenuBar.addItem(SafeHtmlUtils.fromTrustedString(
                 CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Active Components")), activeMenuBar);
 
-        MenuBar activeBlocMenuBar = new MenuBar(true);
+        MenuBar activeBlocMenuBar = new ListedMenuBar(true);
         activeBlocMenuBar.addItem(getClassCheckItem("Add Op Amp (ideal, - on top)", "OpAmpElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Op Amp (ideal, + on top)", "OpAmpSwapElm"));
         activeBlocMenuBar.addItem(getClassCheckItem("Add Op Amp (real)", "OpAmpRealElm"));
@@ -515,7 +521,7 @@ public class MenuManager extends BaseCirSimDelegate {
                         CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Active Building Blocks")),
                 activeBlocMenuBar);
 
-        MenuBar gateMenuBar = new MenuBar(true);
+        MenuBar gateMenuBar = new ListedMenuBar(true);
         gateMenuBar.addItem(getClassCheckItem("Add Logic Input", "LogicInputElm"));
         gateMenuBar.addItem(getClassCheckItem("Add Logic Output", "LogicOutputElm"));
         gateMenuBar.addItem(getClassCheckItem("Add Inverter", "InverterElm"));
@@ -530,7 +536,7 @@ public class MenuManager extends BaseCirSimDelegate {
                         CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Logic Gates, Input and Output")),
                 gateMenuBar);
 
-        MenuBar chipMenuBar = new MenuBar(true);
+        MenuBar chipMenuBar = new ListedMenuBar(true);
         chipMenuBar.addItem(getClassCheckItem("Add D Flip-Flop", "DFlipFlopElm"));
         chipMenuBar.addItem(getClassCheckItem("Add JK Flip-Flop", "JKFlipFlopElm"));
         chipMenuBar.addItem(getClassCheckItem("Add T Flip-Flop", "TFlipFlopElm"));
@@ -560,7 +566,7 @@ public class MenuManager extends BaseCirSimDelegate {
                 SafeHtmlUtils.fromTrustedString(CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Digital Chips")),
                 chipMenuBar);
 
-        MenuBar achipMenuBar = new MenuBar(true);
+        MenuBar achipMenuBar = new ListedMenuBar(true);
         achipMenuBar.addItem(getClassCheckItem("Add 555 Timer", "TimerElm"));
         achipMenuBar.addItem(getClassCheckItem("Add Phase Comparator", "PhaseCompElm"));
         achipMenuBar.addItem(getClassCheckItem("Add DAC", "DACElm"));
@@ -574,12 +580,12 @@ public class MenuManager extends BaseCirSimDelegate {
 
         if (subcircuitMenuBar == null)
             subcircuitMenuBar = new MenuBar[2];
-        subcircuitMenuBar[num] = new MenuBar(true);
+        subcircuitMenuBar[num] = new ListedMenuBar(true);
         mainMenuBar.addItem(
                 SafeHtmlUtils.fromTrustedString(CheckboxMenuItem.checkBoxHtml + Locale.LS("&nbsp;</div>Subcircuits")),
                 subcircuitMenuBar[num]);
 
-        MenuBar otherMenuBar = new MenuBar(true);
+        MenuBar otherMenuBar = new ListedMenuBar(true);
         CheckboxMenuItem mi;
         otherMenuBar.addItem(mi = getClassCheckItem("Drag All", "DragAll"));
         mi.setShortcut(Locale.LS("(Alt-drag)"));
@@ -740,14 +746,14 @@ public class MenuManager extends BaseCirSimDelegate {
     }
 
     MenuBar initCircuitsMenuBar() {
-        circuitsMenuBar = new MenuBar(true);
+        circuitsMenuBar = new ListedMenuBar(true);
         circuitsMenuBar.setAutoOpen(true);
         menuBar.addItem(Locale.LS("Circuits"), circuitsMenuBar);
         return circuitsMenuBar;
     }
 
     void initHelpMenuBar() {
-        MenuBar h = new MenuBar(true);
+        MenuBar h = new ListedMenuBar(true);
         helpItem = iconMenuItem("book-open", "User Guide", (Command) null);
         h.addItem(helpItem);
         helpItem.setScheduledCommand(new MyCommand("file", "help"));
@@ -1003,6 +1009,71 @@ public class MenuManager extends BaseCirSimDelegate {
         // also update the subcircuit menu if necessary
         if (lastSubcircuitMenuUpdate != CustomCompositeModel.sequenceNumber)
             composeSubcircuitMenu();
+    }
+
+    /** [SP_MEN_02_06] What the main menu offers now, in its order, without the search itself. */
+    public List<MenuCommand> listCommands() {
+        doMainMenuChecks();
+        cirSim.enableDisableMenuItems();
+        HashMap<String, String> english = new HashMap<>();
+        for (Map.Entry<String, String> text : Locale.localizationMap.entrySet()) {
+            english.put(text.getValue(), text.getKey());
+        }
+        List<MenuCommand> commands = new ArrayList<>();
+        listCommands(menuBar, "", english, new HashSet<>(), commands);
+        return commands;
+    }
+
+    private void listCommands(MenuBar menu, String path, Map<String, String> english, Set<String> ids,
+            List<MenuCommand> commands) {
+        for (MenuItem item : ((ListedMenuBar) menu).getItems()) {
+            CheckboxMenuItem option = item instanceof CheckboxMenuItem ? (CheckboxMenuItem) item : null;
+            String shortcut = option == null ? "" : KeyNames.displayText(option.getShortcut());
+            String label = option == null ? plainText(item.getElement().getInnerText()) : option.getName();
+            Element line = item.getElement().getFirstChildElement();
+            Element text = line == null ? null : line.getFirstChildElement();
+            if (option == null && text != null && "div".equalsIgnoreCase(text.getTagName())) {
+                // the form of menuItemWithShortcut
+                shortcut = plainText(line.getInnerText().substring(text.getInnerText().length()));
+                label = plainText(text.getInnerText());
+            }
+            if (item.getSubMenu() != null) {
+                listCommands(item.getSubMenu(), path.isEmpty() ? label : path + " \u203a " + label, english, ids,
+                        commands);
+                continue;
+            }
+            Scheduler.ScheduledCommand command = item.getScheduledCommand();
+            if (command == null) {
+                continue;
+            }
+            String source = english.containsKey(label) ? english.get(label) : label;
+            MyCommand action = command instanceof MyCommand ? (MyCommand) command : null;
+            // one mode has spaces for its key in the label
+            label = label.replace("&nbsp;", " ").trim();
+            source = source.replace("&nbsp;", " ").trim();
+            String id = action == null ? "option:" + source : action.getMenuName() + ":" + withoutTitle(action.getItemName());
+            boolean isMode = action != null && action.getMenuName().equals("main");
+            String exact = isMode ? classToEnglishLabelMap.get(action.getItemName()) : null;
+            if (exact != null) {
+                // two English texts may have one translation
+                source = exact.replace("&nbsp;", " ").trim();
+            }
+            // an example may stand in two submenus
+            if (!id.equals("edit:search") && ids.add(id)) {
+                commands.add(new MenuCommand(id, label, source, id, path, shortcut, item.isEnabled(),
+                        option != null && !isMode && option.getState(), isMode, command));
+            }
+        }
+    }
+
+    /** Of "setup file title" the title is left out: it is another one in every language. */
+    private static String withoutTitle(String item) {
+        int end = item.startsWith("setup ") ? item.indexOf(' ', 6) : -1;
+        return end < 0 ? item : item.substring(0, end);
+    }
+
+    private static String plainText(String text) {
+        return text.replace('\u00a0', ' ').trim();
     }
 
     // save shortcuts to local storage

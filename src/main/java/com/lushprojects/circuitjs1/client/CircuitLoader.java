@@ -140,7 +140,7 @@ public class CircuitLoader extends BaseCirSimDelegate implements CircuitConst {
                 continue;
             else if (line.charAt(0) == '+') {
                 // MenuBar n = new Menu(line.substring(1));
-                MenuBar n = new MenuBar(true);
+                MenuBar n = new ListedMenuBar(true);
                 n.setAutoOpen(true);
                 circuitsMenuBar.addItem(Locale.LS(line.substring(1)), n);
                 circuitsMenuBar = stack[stackptr++] = n;

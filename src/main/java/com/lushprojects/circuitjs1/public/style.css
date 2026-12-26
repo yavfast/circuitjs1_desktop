@@ -97,3 +97,46 @@ try it:
 		padding-top: 0.5vw;
 	}
 }
+
+/* the search over the menu */
+.commandSearch {
+	width: 100%;
+	box-sizing: border-box;
+}
+.commandList {
+	width: 520px;
+	max-width: 85vw;
+	height: 320px;
+	max-height: 50vh;
+	margin-top: 5px;
+	overflow-y: auto;
+	background: #fff;
+	color: #000;
+	border: 1px solid #aaa;
+}
+.commandRow, .commandNote {
+	padding: 3px 6px;
+}
+.commandRow {
+	display: flex;
+	gap: 10px;
+	cursor: pointer;
+}
+.commandRow-selected {
+	background: #cfe0ff;
+}
+.commandRow-disabled {
+	opacity: 0.45;
+}
+.commandNote, .commandPath, .commandKey {
+	color: #666;
+	font-size: 85%;
+}
+.commandPath {
+	flex: 1;
+	text-align: right;
+}
+.commandKey {
+	min-width: 50px;
+	text-align: right;
+}

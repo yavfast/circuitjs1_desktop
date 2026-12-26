@@ -106,7 +106,6 @@ Items deferred from current cycle (from `dialog-specialized.md` §Issues):
 - **`EditCompositeModelDialog` duplicates Editable pipeline (#8).** Because `CustomCompositeModel` doesn't implement `Editable`. Making it so would reduce bespoke code to canvas pin-drag only.
 - **`SubcircuitDialog` doesn't refresh MenuManager (#9).** After delete, Components menu may still contain the subcircuit — re-seeds or fails on placement.
 - **`ControlsDialog` stashes widgets on `cirSim` (#10).** Global state coupling; re-creation orphans old scrollbars.
-- **`SearchDialog` early-break at shortcut > 1 char (#11).** Fragile heuristic for "top-level vs submenu" boundary.
 - **`SlidersDialog.isEmpty()/clear()` expose raw panel state (#12).** Caller (`AdjustableManager`) must keep list in sync; no invariant checks.
 - **`EditCompositeModelDialog` split commit timing (#13).** `labelCheck` → `model.setShowLabel` immediately; `saveCheck` committed only on enterPressed. Two checkboxes on same dialog with different commit semantics.
 

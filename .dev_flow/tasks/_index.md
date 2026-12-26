@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [command-palette](task_20261226_015816_command-palette.md) | review | done | main | 2026-12-26 |
 | [digital-chips](task_20261226_014556_digital-chips.md) | review | done | main | 2026-12-26 |
 | [latching-relay](task_20261226_013038_latching-relay.md) | review | done | main | 2026-12-26 |
 | [core-saturation](task_20261226_012019_core-saturation.md) | review | done | main | 2026-12-26 |

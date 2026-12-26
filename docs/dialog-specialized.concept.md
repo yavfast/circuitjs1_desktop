@@ -43,7 +43,7 @@ dialog/
     ControlsDialog                — log-scale timestep + 3 scrollbars; stashes widgets on CirSim
     EditCompositeModelDialog      — Canvas interactive pin drag; builds CustomCompositeModel
     ScopePropertiesDialog         — 4-section Grid + 30+ widgets (970 LOC god-dialog)
-    SearchDialog                  — substring filter over mainMenuItems; ListBox
+    SearchDialog                  — search over the main menu: elements, commands, examples
     SliderDialog                  — per-element Adjustable editor; hijacks EditInfo extra fields
     SlidersDialog                 — passive Scrollbar container; fed by AdjustableManager
     SubcircuitDialog              — ListBox of CustomCompositeModel; delete only
@@ -135,7 +135,6 @@ element right-click → SliderDialog(elm, sim)
 - **`EditCompositeModelDialog` duplicates `Editable` pipeline** — because `CustomCompositeModel` doesn't implement `Editable`; making it would reduce bespoke code.
 - **`SubcircuitDialog` doesn't refresh MenuManager** after delete — placement may re-seed model or fail.
 - **`ControlsDialog` stashes widgets on `cirSim`** — global state; re-creation orphans old scrollbars.
-- **`SearchDialog` early-break at shortcut > 1 char** — fragile heuristic for top-level boundary.
 - **`SlidersDialog` state exposed raw** — AdjustableManager must keep its list in sync; no invariant checks.
 - **`EditCompositeModelDialog` split commit timing** — `labelCheck` toggles `model.setShowLabel` immediately; `saveCheck` commits only on enterPressed.
 
@@ -148,7 +147,7 @@ element right-click → SliderDialog(elm, sim)
 - **C_ADJ (adjustable-sliders, pending)** — `AdjustableManager.findAdjustable/adjustables/reorderAdjustables`; `Adjustable.{min,max,sliderText,sharedSlider,createSlider,deleteSlider}`. `SliderDialog` + `SlidersDialog` are the UI surfaces.
 - **C_SCP (scope-viz, pending)** — `Scope`, `ScopeCheckBox`, `setManualScale/Position/TriggerLevel/HistoryDepth`, `handleMenu`. `ScopePropertiesDialog` is the dedicated editor.
 - **Simulator core** — `ControlsDialog` writes `simulator.maxTimeStep/timeStep`; `EditCompositeModelDialog` calls `simulator.updateModels + needAnalyze`; `ScrollValuePopup` calls `needAnalyze` after setElmValue.
-- **`MenuManager`** — `SearchDialog` filters `mainMenuItems` then executes `ScheduledCommand`.
+- **`MenuManager`** — `SearchDialog` lists the main menu (`listCommands`) and runs the chosen command.
 
 ### 4.2. API Surface  {#C_DSP_04_02}
 
@@ -157,7 +156,7 @@ element right-click → SliderDialog(elm, sim)
 - `DiodeElm.getEditInfo` button → `EditDiodeModelDialog`; analogous for Transistor.
 - Scope right-click → `ScopePropertiesDialog(cirSim, scope)`.
 - R/L/C right-click → `ScrollValuePopup(elm)`.
-- Ctrl+F / menu "Find" → `SearchDialog`.
+- `/` / menu "Find Component or Command..." → `SearchDialog`.
 - Element right-click → `SliderDialog(elm, sim)`.
 - `AdjustableManager` lifecycle → `SlidersDialog.addSlider/removeSlider`.
 - `ControlsDialog.syncTimeStepBar()` — external refresh of the bar and label from the document's step, without the bar's command (programmatic updates never re-quantise the step).

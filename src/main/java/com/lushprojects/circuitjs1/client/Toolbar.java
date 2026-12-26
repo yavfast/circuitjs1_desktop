@@ -53,7 +53,7 @@ public class Toolbar extends HorizontalPanel {
         add(createIconButton("paste", "Paste", new MyCommand("edit", "paste")));
         add(createIconButton("clone", "Duplicate", new MyCommand("edit", "duplicate")));
         add(new HTML(SEPARATOR));
-        add(createIconButton("search", "Find Component...", new MyCommand("edit", "search")));
+        add(createIconButton("search", "Find Component or Command...", new MyCommand("edit", "search")));
         add(new HTML(SEPARATOR));
 
         add(createIconButton("target", "Centre Circuit", new MyCommand("edit", "centrecircuit")));
