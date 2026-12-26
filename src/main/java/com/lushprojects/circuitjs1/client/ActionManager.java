@@ -1,6 +1,7 @@
 package com.lushprojects.circuitjs1.client;
 
 import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
+import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_A;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_BACKSPACE;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_C;
@@ -85,6 +86,11 @@ public class ActionManager extends BaseCirSimDelegate {
 
         if ((t & Event.ONKEYDOWN) != 0) {
             downKeyCode = code;
+            if (code == KEY_ESCAPE && subcircuitView().isOpen()) {
+                subcircuitView().back();
+                e.cancel();
+                return;
+            }
             if (!ctrl && !alt && !meta && circuitEditor().pressSwitchKey(CirSim.keyText(e.getNativeEvent()), code)) {
                 e.cancel();
                 return;
@@ -92,7 +98,7 @@ public class ActionManager extends BaseCirSimDelegate {
         }
 
         // a key given to an element does not zoom or search, unless editing is disabled
-        if ((t & Event.ONKEYPRESS) != 0 && (menuManager().noEditCheckItem.getState() || !menuManager().shortcuts.containsKey(cc))) {
+        if ((t & Event.ONKEYPRESS) != 0 && (isEditingOff() || !menuManager().shortcuts.containsKey(cc))) {
             if (cc == '-') {
                 menuPerformed("key", "zoomout");
                 e.cancel();
@@ -112,7 +118,7 @@ public class ActionManager extends BaseCirSimDelegate {
         }
 
         // all other shortcuts are ignored when editing disabled
-        if (menuManager().noEditCheckItem.getState())
+        if (isEditingOff())
             return;
 
         if ((t & Event.ONKEYDOWN) != 0) {
@@ -225,7 +231,13 @@ public class ActionManager extends BaseCirSimDelegate {
         ScopeManager scopeManager = scopeManager();
         CirSim cirSim = (CirSim) this.cirSim;
 
-        if ((menu == "edit" || menu == "main" || menu == "scopes") && menuManager.noEditCheckItem.getState()) {
+        boolean inside = subcircuitView().isOpen();
+        if ((menu == "edit" || menu == "main" || menu == "scopes") && isEditingOff()
+                && !(inside && (item == "centrecircuit" || item == "search"))) {
+            if (inside) {
+                Window.alert(Locale.LS("The inside of a subcircuit is shown. Go back to edit the circuit."));
+                return;
+            }
             Window.alert(Locale.LS("Editing disabled.  Re-enable from the Options menu."));
             return;
         }
@@ -405,6 +417,9 @@ public class ActionManager extends BaseCirSimDelegate {
             if (menu != "elm")
                 circuitEditor().menuElm = null;
             circuitEditor().doDelete(true);
+        }
+        if (item == "lookinside" && circuitEditor().menuElm instanceof CustomCompositeElm) {
+            subcircuitView().open((CustomCompositeElm) circuitEditor().menuElm);
         }
         if (item == "sliders")
             circuitEditor().doSliders(circuitEditor().menuElm);

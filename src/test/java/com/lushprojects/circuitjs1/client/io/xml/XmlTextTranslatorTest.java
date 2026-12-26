@@ -221,11 +221,13 @@ class XmlTextTranslatorTest {
     void subcircuits() {
         String half = "<ccm nm=\"half\" f=\"0\" sx=\"2\" sy=\"1\"><ext nm=\"in\" nd=\"1\" ps=\"0\" sd=\"2\"/><ext nm=\"out\" nd=\"2\" ps=\"0\" sd=\"3\"/>"
                 + "<r nn=\"1 2\" x=\"0 0 64 0\" f=\"0\" r=\"10\"/><w nn=\"2 2\" x=\"0 0 1 1\" f=\"0\"/><r nn=\"2 0\" x=\"0 0 0 64\" f=\"0\" r=\"20\"/><ln nn=\"1\" x=\"0 0 1 1\" te=\"in\"/></ccm>";
-        String model = ". half 0 2 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s2\\rResistorElm\\s2\\s0 0\\\\s10\\s0\\\\s20";
+        String model = ". half 0 2 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s2\\rResistorElm\\s2\\s0 0\\\\s10\\s0\\\\s20"
+                // the sheet: the places of the parts, then the wires, grounds and labels
+                + " 0\\s0\\s64\\s0\\rw\\s0\\s0\\s1\\s1\\s0\\r0\\s0\\s0\\s64\\r207\\s0\\s0\\s1\\s1\\s4\\sin";
         becomes(half + "<cc x=\"0 0 64 0\" f=\"0\" mo=\"half\"/>", model + "\n410 0 0 64 0 1 half 0\\s10 0\\s20");
         String outer = "<ccm nm=\"outer\" f=\"0\" sx=\"1\" sy=\"1\"><ext nm=\"p\" nd=\"1\" ps=\"0\" sd=\"2\"/><cc nn=\"1 1\" x=\"0 0 64 0\" f=\"0\" mo=\"half\"/></ccm>";
         // the inner one first, whatever the order of the file
-        becomes(outer + half, model + "\n. outer 0 1 1 1 p 1 0 2 CustomCompositeElm\\s1\\s1 1\\\\shalf\\\\s0\\\\\\\\s10\\\\s0\\\\\\\\s20");
+        becomes(outer + half, model + "\n. outer 0 1 1 1 p 1 0 2 CustomCompositeElm\\s1\\s1 1\\\\shalf\\\\s0\\\\\\\\s10\\\\s0\\\\\\\\s20 0\\s0\\s64\\s0");
         becomes("<cc x=\"0 0 64 0\" f=\"0\" mo=\"~known\"/>", "410 0 0 64 0 1 ~known 0\\s5");
         becomes("<cc x=\"0 0 64 0\" f=\"0\" mo=\"gone\"/>", "", "- subcircuit 'gone' is not in the file");
         String self = "<ccm nm=\"s\" sx=\"1\" sy=\"1\"><ext nm=\"p\" nd=\"1\" ps=\"0\" sd=\"2\"/><cc nn=\"1\" x=\"0 0 1 1\" mo=\"s\"/></ccm>";

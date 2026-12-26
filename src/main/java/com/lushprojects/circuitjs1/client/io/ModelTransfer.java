@@ -136,7 +136,7 @@ public final class ModelTransfer {
             CatalogueModel there = to.entry(kind, candidate);
             if (there == null) {
                 to.add(kind, candidate, copy);
-            } else if (!there.modelLine().equals(copy.modelLine())) {
+            } else if (!there.isSameAs(copy)) {
                 continue;
             }
             done.put(key, candidate);
@@ -272,23 +272,28 @@ public final class ModelTransfer {
     public static String innerLines(CustomCompositeModel model) {
         CircuitModels before = CircuitModels.bind(null);
         try {
-            Map<String, List<ModelDependencies.Ref>> cache = new HashMap<>();
-            List<String> seen = new ArrayList<>();
-            List<ModelDependencies.Ref> refs = new ArrayList<>();
-            for (ModelDependencies.Ref r : ModelDependencies.innerRefsOf(model)) {
-                ModelDependencies.closure(r, seen, refs, cache);
-            }
-            StringBuilder sb = new StringBuilder();
-            for (ModelDependencies.Ref r : refs) {
-                Object entry = ModelSpecCodec.entry(r.kind, r.name);
-                if (entry != null && !ModelSpecCodec.isBuiltIn(entry)) {
-                    sb.append(ModelSpecCodec.lineOf(entry)).append('\n');
-                }
-            }
-            return sb.toString();
+            return visibleInnerLines(model);
         } finally {
             CircuitModels.bind(before);
         }
+    }
+
+    /** The lines of {@link #innerLines} for the models as the bound circuit sees them. */
+    public static String visibleInnerLines(CustomCompositeModel model) {
+        Map<String, List<ModelDependencies.Ref>> cache = new HashMap<>();
+        List<String> seen = new ArrayList<>();
+        List<ModelDependencies.Ref> refs = new ArrayList<>();
+        for (ModelDependencies.Ref r : ModelDependencies.innerRefsOf(model)) {
+            ModelDependencies.closure(r, seen, refs, cache);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (ModelDependencies.Ref r : refs) {
+            Object entry = ModelSpecCodec.entry(r.kind, r.name);
+            if (entry != null && !ModelSpecCodec.isBuiltIn(entry)) {
+                sb.append(ModelSpecCodec.lineOf(entry)).append('\n');
+            }
+        }
+        return sb.toString();
     }
 
     /**

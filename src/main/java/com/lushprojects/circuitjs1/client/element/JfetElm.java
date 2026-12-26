@@ -59,9 +59,10 @@ public class JfetElm extends MosfetElm {
         diodeGD.setupForDefaultModel();
     }
 
-    /** A JFET has neither a digital symbol nor a bulk: its flags say nothing of the MOSFETs. */
+    /** A JFET has neither a digital symbol nor a bulk: its flags say nothing of the MOSFETs, nor theirs of it. */
     @Override
-    public void takeSymbolFlags(int savedFlags) {
+    boolean sharesSymbolFlags() {
+        return false;
     }
 
     public void reset() {

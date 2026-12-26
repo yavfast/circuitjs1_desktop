@@ -1191,10 +1191,12 @@ h <type> <item1> <item2>
 
 ### Custom Composite Model
 ```
-. [model data...]
+. <name> <flags> <size_x> <size_y> <pin_count> (<label> <node> <position> <side>)... <node_list> <settings> [<sheet>]
 ```
 - `.`: Defines a custom composite model (subcircuit) using `CustomCompositeModel.undumpModel()`.
-- `model data...`: The definition of the composite model.
+- `node_list`: The parts, one per line (`\r`): the class name and the node of each pin; node 0 is the ground.
+- `settings`: The parameters of the parts in the same order, escaped once more and separated by spaces.
+- `sheet`: Where the parts stand and what joins them ([SP_ELB_02_08](./element-base.sp.md#SP_ELB_02_08)). Absent in files of older versions, which also skip it when they read a newer one.
 
 ### AFilter-Specific Data
 ```

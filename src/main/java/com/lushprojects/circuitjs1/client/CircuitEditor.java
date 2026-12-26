@@ -312,7 +312,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
             case SELECT:
                 if (mouseElm == null) {
                     selectArea(gridX, gridY, event.isShiftKeyDown());
-                } else if (!menuManager().noEditCheckItem.getState()) {
+                } else if (!isEditingOff()) {
                     if (System.currentTimeMillis() - mouseDownTime < DRAG_DELAY) {
                         return;
                     }
@@ -713,9 +713,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
             int bestDist = Integer.MAX_VALUE;
             CircuitElm bestElm = null;
-            CircuitSimulator simulator = simulator();
-            for (int i = 0; i != simulator.elmList.size(); i++) {
-                CircuitElm element = simulator.elmList.get(i);
+            for (CircuitElm element : subcircuitView().getShownElements()) {
                 if (element.getBoundingBox().contains(gridX, gridY)) {
                     int dist = element.getMouseDistance(gridX, gridY);
                     if (dist >= 0) {
@@ -757,9 +755,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         CircuitElm bestPostElm = null;
         int bestPost = -1;
 
-        CircuitSimulator simulator = simulator();
-        for (int i = 0; i != simulator.elmList.size(); i++) {
-            CircuitElm element = simulator.elmList.get(i);
+        for (CircuitElm element : subcircuitView().getShownElements()) {
             if (mouseMode == MouseMode.DRAG_POST) {
                 if (element.getHandleGrabbedClose(gridX, gridY, POST_GRAB_SQ, 0) >= 0) {
                     return element;
@@ -811,6 +807,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     /** The elements of the circuit are taken away: another content, or an undo that builds them anew. */
     public void forgetElements() {
+        subcircuitView().close();
         clearMouseElm();
         postSelection.clear();
     }
@@ -850,7 +847,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
         setTemporaryMouseMode(event);
 
-        if (menuManager().noEditCheckItem.getState()) {
+        if (subcircuitView().isOpen()) {
+            tempMouseMode = MouseMode.DRAG_ALL; // [SP_EDI_02_14] nothing else to do here with a drag
+        } else if (isEditingOff()) {
             tempMouseMode = MouseMode.SELECT;
         }
 
@@ -860,10 +859,13 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         if (scopeManager().scopeSelected != -1 && pressedButton == NativeEvent.BUTTON_LEFT) {
             scopeManager().scopes[scopeManager().scopeSelected].startMeasuring(event.getX(), event.getY());
         }
+        if (subcircuitView().isOpen()) {
+            return;
+        }
 
         int gridX = renderer().inverseTransformX(event.getX());
         int gridY = renderer().inverseTransformY(event.getY());
-        boolean editable = !menuManager().noEditCheckItem.getState();
+        boolean editable = !isEditingOff();
         boolean shift = event.isShiftKeyDown() && editable;
         if (tempMouseMode == MouseMode.SELECT_POSTS) {
             postSelection.refresh(simulator().elmList);
@@ -917,7 +919,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     /** [SP_EDI_02_10] The left button went down on the icon of an element: a drag of it may follow. */
     void pressToolbarIcon(String className, int clientX, int clientY) {
-        if (!menuManager().noEditCheckItem.getState() && !cirSim.dialogIsShowing()) {
+        if (!isEditingOff() && !cirSim.dialogIsShowing()) {
             toolbarClass = className;
             toolbarX = clientX;
             toolbarY = clientY;
@@ -1065,7 +1067,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                         && scopeManager.scopes[scopeManager.scopeSelected].cursorInSettingsWheel()) ||
                         (scopeManager.scopeSelected == -1 && mouseElm instanceof ScopeElm
                                 && ((ScopeElm) mouseElm).elmScope.cursorInSettingsWheel()))) {
-            if (menuManager().noEditCheckItem.getState()) {
+            if (isEditingOff()) {
                 return true;
             }
             Scope scope;
@@ -1093,7 +1095,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
         boolean onElement = mouseElm != null && scopeManager().scopeSelected == -1;
         if (shiftOnEnd || tempMouseMode == MouseMode.SELECT && selectedArea == null && event.isShiftKeyDown()
-                && onElement && !menuManager().noEditCheckItem.getState()) {
+                && onElement && !isEditingOff()) {
             if (mouseElm != null) {
                 mouseElm.setSelected(!mouseElm.isSelected());
                 cirSim.enableDisableMenuItems();
@@ -1198,7 +1200,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         mouseCursorY = event.getY();
 
         boolean zoomOnly = System.currentTimeMillis() < zoomTime + 1000;
-        if (menuManager().noEditCheckItem.getState() || !menuManager().mouseWheelEditCheckItem.getState()) {
+        if (isEditingOff() || !menuManager().mouseWheelEditCheckItem.getState()) {
             zoomOnly = true;
         }
 
@@ -1248,7 +1250,11 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     public void onDoubleClick(DoubleClickEvent event) {
         event.preventDefault();
-        if (mouseElm != null && !(mouseElm instanceof SwitchElm) && !menuManager().noEditCheckItem.getState()) {
+        if (isEditingOff() && scopeManager().scopeSelected == -1 && mouseElm instanceof CustomCompositeElm) {
+            subcircuitView().open((CustomCompositeElm) mouseElm);
+            return;
+        }
+        if (mouseElm != null && !(mouseElm instanceof SwitchElm) && !isEditingOff()) {
             doEditElementOptions(mouseElm);
         }
     }
@@ -1256,7 +1262,8 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     ScrollValuePopup scrollValuePopup;
 
     void scrollValues(int x, int y, double deltay) {
-        if (mouseElm != null && !cirSim.dialogIsShowing() && scopeManager().scopeSelected == -1) {
+        if (mouseElm != null && !cirSim.dialogIsShowing() && scopeManager().scopeSelected == -1
+                && !subcircuitView().isOpen()) {
             if (mouseElm instanceof ResistorElm || mouseElm instanceof CapacitorElm
                     || mouseElm instanceof InductorElm) {
                 CirSim cirSim = (CirSim) this.cirSim;
@@ -1714,6 +1721,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     /** The undo step of a command that changes only the view. */
     void pushViewUndo() {
+        if (subcircuitView().isOpen()) {
+            return; // the history has the view of the circuit, not that of the inside of a subcircuit
+        }
         undoManager().pushViewUndo();
         cirSim.enableUndoRedo();
     }

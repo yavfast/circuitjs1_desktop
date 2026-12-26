@@ -11,6 +11,7 @@ import com.google.gwt.user.client.ui.MenuBar;
 import com.google.gwt.user.client.ui.MenuItem;
 import com.google.gwt.user.client.ui.PopupPanel;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import com.lushprojects.circuitjs1.client.element.ScopeElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
@@ -63,6 +64,7 @@ public class MenuManager extends BaseCirSimDelegate {
 
     MenuBar elmMenuBar;
     MenuItem elmEditMenuItem;
+    MenuItem elmInsideMenuItem;
     MenuItem elmCutMenuItem;
     MenuItem elmCopyMenuItem;
     MenuItem elmDeleteMenuItem;
@@ -732,6 +734,7 @@ public class MenuManager extends BaseCirSimDelegate {
         };
 
         elmMenuBar.addItem(elmEditMenuItem = new MenuItem(Locale.LS("Edit..."), new MyCommand("elm", "edit")));
+        elmMenuBar.addItem(elmInsideMenuItem = new MenuItem(Locale.LS("Look Inside"), new MyCommand("elm", "lookinside")));
         elmMenuBar.addItem(
                 elmScopeMenuItem = new MenuItem(Locale.LS("View in New Scope"), new MyCommand("elm", "viewInScope")));
         elmMenuBar.addItem(elmFloatScopeMenuItem = new MenuItem(Locale.LS("View in New Undocked Scope"),
@@ -874,7 +877,7 @@ public class MenuManager extends BaseCirSimDelegate {
         CirSim.console("noEditCheckItem state: " + noEditCheckItem.getState());
         CirSim.console("dialogIsShowing: " + cirSim.dialogIsShowing());
 
-        if (noEditCheckItem.getState() || cirSim.dialogIsShowing()) {
+        if (isEditingOff() || cirSim.dialogIsShowing()) {
             CirSim.console("Popup menu blocked - editing disabled or dialog showing");
             return;
         }
@@ -925,6 +928,8 @@ public class MenuManager extends BaseCirSimDelegate {
                     elmAddScopeMenuItem.setEnabled(mouseElm.canViewInScope());
                 }
                 elmEditMenuItem.setEnabled(mouseElm.getEditInfo(0) != null);
+                elmInsideMenuItem.setVisible(mouseElm instanceof CustomCompositeElm
+                        && ((CustomCompositeElm) mouseElm).canLookInside());
                 elmSwapMenuItem.setEnabled(mouseElm.getPostCount() == 2);
                 elmSplitMenuItem.setEnabled(CircuitUtils.canSplit(mouseElm));
                 elmSliderMenuItem.setEnabled(CircuitUtils.sliderItemEnabled(mouseElm));

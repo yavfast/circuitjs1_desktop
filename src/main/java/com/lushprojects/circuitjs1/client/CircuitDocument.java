@@ -31,6 +31,7 @@ public class CircuitDocument {
     public final UndoManager undoManager;
     public final AdjustableManager adjustableManager;
     public final CircuitEditor circuitEditor;
+    public final SubcircuitView subcircuitView;
     public final CircuitLoader circuitLoader;
     public final SimulationLoop simulationLoop;
     public final LogBuffer logBuffer;
@@ -428,6 +429,7 @@ public class CircuitDocument {
         undoManager = new UndoManager(cirSim, this);
         adjustableManager = new AdjustableManager(cirSim, this);
         circuitEditor = new CircuitEditor(cirSim, this);
+        subcircuitView = new SubcircuitView(cirSim, this);
         circuitLoader = new CircuitLoader(cirSim, this);
         simulationLoop = new SimulationLoop();
         logBuffer = new LogBuffer();

@@ -299,6 +299,17 @@
   - Do TD_20261224_093025_models-overwritten and TD_20261224_093025_subcircuit-inner first.
 - **Return trigger:** developer picks it, or the next planning.
 
+### TD_20261226_095000_subcircuit-scopes — Scopes and the logic voltage of a subcircuit's inside
+
+- **Idea:** A scope on a part seen with "Look Inside"; one row in the dialog of a subcircuit that sets the high logic voltage of all its gates and chips.
+- **Source:** the logic voltage: `00f32d4d` · Java (`setHighVoltage`). The scopes: left out of task_20261226_092659_subcircuit-view.
+- **Scope / suggested phase:** Standard, size M — spec → implement
+- **Relevant docs:** [SP_EDI_02_14](../../docs/canvas-editor.sp.md#SP_EDI_02_14) · [SP_ELB_02_08](../../docs/element-base.sp.md#SP_ELB_02_08)
+- **For pickup:**
+  - The parts' settings are saved with the instance already, so the voltage needs no new field.
+  - A saved scope names its element by its number in the circuit; a part has none.
+- **Return trigger:** a request, or the next planning.
+
 ### TD_20261224_093025_model-scopes — Models of the circuit, the session, or kept
 
 - **Idea:** A model belongs to one circuit, to the session, or is kept for good; an opened circuit cannot replace the user's own models. Then a manager for all model types.

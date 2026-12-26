@@ -1632,3 +1632,6 @@
 "Left out, SPICE has no equivalent:"="Пропущено, у SPICE немає відповідника:"
 "Simplified:"="Спрощено:"
 "Save File"="Зберегти файл"
+"Back"="Назад"
+"Look Inside"="Заглянути всередину"
+"The inside of a subcircuit is shown. Go back to edit the circuit."="Показано вміст підсхеми. Щоб редагувати схему, поверніться до неї."

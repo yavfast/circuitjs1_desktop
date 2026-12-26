@@ -90,6 +90,8 @@ Render loop (per frame):
 
 **Parts of a circuit.** The mode `SELECT_POSTS` chooses pins instead of elements; a drag of them moves some elements and stretches others, so that a part of a circuit moves without coming off ([SP_EDI_02_11](./canvas-editor.sp.md#SP_EDI_02_11)).
 
+**The inside of a subcircuit.** The canvas can show the running parts of one instance in place of the circuit, for looking only: the parts keep the places they had in the circuit the subcircuit was made from ([SP_EDI_02_14](./canvas-editor.sp.md#SP_EDI_02_14)).
+
 **Render pipeline.** Affine transform mixes user zoom/pan with devicePixelRatio only inside `drawCircuit`; export paths (`drawCircuitInContext`, `getCircuitAsCanvas`, `getCircuitAsSVG`) save/restore the transform and temporarily flip `printableCheckItem`/`dotsCheckItem`. `setCircuitScale` re-anchors transform so the point under the cursor stays stationary during zoom. `PerfMonitor` wraps `render()` and `graphics` sub-phases.
 
 ### 3.2. Edge Cases  {#C_EDI_03_02}

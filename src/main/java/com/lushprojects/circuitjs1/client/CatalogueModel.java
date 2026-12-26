@@ -22,6 +22,18 @@ public interface CatalogueModel {
      */
     void undump(StringTokenizer st);
 
+    /**
+     * [SP_SHM_02_06] Equal definitions: the same model line. A subcircuit without a sheet is also
+     * equal to the one that has it.
+     */
+    default boolean isSameAs(CatalogueModel other) {
+        return modelLine().equals(other.modelLine());
+    }
+
+    /** Takes from an equal definition what this one lacks: the sheet of a subcircuit. */
+    default void completeFrom(CatalogueModel equal) {
+    }
+
     String getCatalogueName();
 
     /** Changes the name only; the catalogue entry is the caller's. */

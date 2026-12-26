@@ -262,10 +262,20 @@ public class CustomTransformerElm extends CircuitElm {
 
         // Apply saved thickness (if any) by deriving the shared per-coil width.
         if (savedThickness > 0) {
-            int minCoilWidth = minCoilWidth();
-            width = max(minCoilWidth, requiredCoilWidthForThickness(savedThickness));
+            takeThickness(savedThickness);
             setPoints();
         }
+    }
+
+    private void takeThickness(int thickness) {
+        width = max(minCoilWidth(), requiredCoilWidthForThickness(thickness));
+    }
+
+    @Override
+    void takePlace(int x, int y, int x2, int y2) {
+        if (y2 != y)
+            takeThickness(abs(y2 - y));
+        super.takePlace(x, y, x2, y2);
     }
 
     // the end is the corner of the resize box, not a point on the drawing axis

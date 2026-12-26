@@ -169,6 +169,8 @@ Dump format: `<token> <fields...>` single-line.
 | DiodeModel | `"34 "` | `DiodeModel.java:327` | `TextCircuitImporter.java:263` |
 | CustomCompositeModel | `". "` | `CustomCompositeModel.java:197` | `TextCircuitImporter.java:275` |
 
+The last field of a subcircuit's line is its sheet, absent when it has none ([SP_ELB_02_08](./element-base.sp.md#SP_ELB_02_08)).
+
 The exporter calls `clearDumpedFlags()` on all four before each dump run so only models actually referenced by the circuit (and not yet emitted) are written.
 
 ### 02_03. Editable contract  {#SP_SHM_02_03}
@@ -205,6 +207,8 @@ The exporter calls `clearDumpedFlags()` on all four before each dump run so only
 4. Otherwise the model is added to that tier.
 
 A definition that hides a session model after an element of the same content had already taken that model is *late*: at the end of a text load all elements of the circuit look their models up again.
+
+Equal means the same line, with one exception: a subcircuit without a sheet equals the same one with a sheet (`CatalogueModel.isSameAs`), and the entry that lacks it takes it (`completeFrom`). So a file saved by an older version is linked to the user's own subcircuit as before.
 
 Errors: a missing or malformed field throws; the importer skips the line and reports it as before.
 
@@ -351,6 +355,7 @@ The change adds no file format: files, clipboard text and JSON keep their form, 
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §02_02, §02_06: the sheet of a subcircuit (task_20261226_092659_subcircuit-view) |
 | 2026-12-26 | §02_09: the model manager; §04_02: diode, transistor and logic models in the browser storage (task_20261226_030316_model-manager) |
 | 2026-12-26 | §01_02, §03: the stored charge of a transistor model (task_20261226_023808_transistor-charge) |
 | 2026-12-24 | §01_05, §02_06–§02_08: session and circuit tiers, loading rule, moving subcircuits with their inner models, naming and replacing; §04_02 stored inner models; §06 |

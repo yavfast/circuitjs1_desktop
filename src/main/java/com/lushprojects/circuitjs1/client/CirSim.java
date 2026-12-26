@@ -82,10 +82,12 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     public static int MENU_BAR_HEIGHT = 30;
     public static int TOOLBAR_HEIGHT = 40;
     public static int TAB_BAR_HEIGHT = 28;
+    private static final int SUBCIRCUIT_BAR_HEIGHT = 28;
     public static int INFO_WIDTH = 160;
 
     Toolbar toolbar;
     TabBarPanel tabBarPanel;
+    private SubcircuitBar subcircuitBar;
 
     DockLayoutPanel layoutPanel;
 
@@ -143,6 +145,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 
             height = height - (getActiveDocument().circuitInfo.hideMenu ? 0 : MENU_BAR_HEIGHT);
             height -= TAB_BAR_HEIGHT;
+            if (subcircuitBar != null && !subcircuitBar.isEmpty()) {
+                height -= SUBCIRCUIT_BAR_HEIGHT;
+            }
 
             if (menuManager.toolbarCheckItem.getState()) {
                 height -= TOOLBAR_HEIGHT;
@@ -286,6 +291,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         // add toolbar immediately after menuBar
         layoutPanel.addNorth(toolbar, TOOLBAR_HEIGHT);
         layoutPanel.addNorth(tabBarPanel, TAB_BAR_HEIGHT);
+        subcircuitBar = new SubcircuitBar(() -> getActiveDocument().subcircuitView.back());
+        layoutPanel.addNorth(subcircuitBar, SUBCIRCUIT_BAR_HEIGHT);
+        layoutPanel.setWidgetHidden(subcircuitBar, true);
 
         menuBar.getElement().insertFirst(menuBar.getElement().getChild(1));
         menuBar.getElement().getFirstChildElement().setAttribute("onclick",
@@ -932,6 +940,15 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     }
 
     public void enableItems() {
+    }
+
+    /** [SP_EDI_02_14] @param path the subcircuit whose inside is shown, or null */
+    void showSubcircuitPath(String path) {
+        if (subcircuitBar != null && subcircuitBar.setPath(path)) {
+            layoutPanel.setWidgetHidden(subcircuitBar, path == null);
+            setCanvasSize(0, 0);
+            renderer.setCircuitArea();
+        }
     }
 
     void setToolbar() {

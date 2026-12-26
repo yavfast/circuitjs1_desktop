@@ -194,25 +194,31 @@ public final class ModelTiers {
     /** @return true when the circuit's model and the session's have equal values, also those of the models inside */
     private static boolean isSame(CatalogueModel model, CatalogueModel shared) {
         CircuitModels before = CircuitModels.bind(null);
-        String text;
+        List<String> lines;
         try {
-            text = definitionOf(shared);
+            lines = definitionOf(shared);
         } finally {
             CircuitModels.bind(before);
         }
-        return text.equals(definitionOf(model));
+        List<String> own = definitionOf(model);
+        boolean same = own.size() == lines.size();
+        for (int i = 0; same && i < own.size(); i++) {
+            same = CustomCompositeModel.isSameLine(own.get(i), lines.get(i));
+        }
+        return same;
     }
 
-    /** The model's line with those of the models inside, as the bound circuit sees them. */
-    private static String definitionOf(CatalogueModel model) {
-        StringBuilder s = new StringBuilder(model.modelLine());
+    /** The model's line and those of the models inside, as the bound circuit sees them. */
+    private static List<String> definitionOf(CatalogueModel model) {
+        List<String> lines = new ArrayList<>();
+        lines.add(model.modelLine());
         if (model instanceof CustomCompositeModel) {
             for (ModelDependencies.Ref r : StoredModels.innerModels((CustomCompositeModel) model, new HashMap<>())) {
                 CatalogueModel inner = (CatalogueModel) ModelSpecCodec.entry(r.kind, r.name);
-                s.append('\n').append(inner == null ? r.name : inner.modelLine());
+                lines.add(inner == null ? r.name : inner.modelLine());
             }
         }
-        return s.toString();
+        return lines;
     }
 
     /**
@@ -247,7 +253,9 @@ public final class ModelTiers {
             }
             // under a former name of the other model only this name goes over; its stored copy has the new one
             boolean storedCopyGoes = other.getCatalogueName().equals(name) && isKept(kind, other);
-            if (!isSame(model, other) && !ModelNaming.confirmReplace(name, storedCopyGoes)) {
+            if (isSame(model, other)) {
+                model.completeFrom(other);
+            } else if (!ModelNaming.confirmReplace(name, storedCopyGoes)) {
                 return false;
             }
             if (storedCopyGoes) {

@@ -31,6 +31,7 @@ import java.util.Set;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.ExprParser;
 import com.lushprojects.circuitjs1.client.ExprReference;
+import com.lushprojects.circuitjs1.client.element.CompositeLayout;
 
 /**
  * Turns a circuit saved as XML by Falstad 4.0+ into the lines of the text format
@@ -386,6 +387,9 @@ public final class XmlTextTranslator {
         StringBuilder elements = new StringBuilder();
         // the labels that expressions name, with their nodes
         Map<String, String> namedNodes = new LinkedHashMap<>();
+        CompositeLayout sheet = new CompositeLayout();
+        List<XmlNode> labels = new ArrayList<>();
+        boolean placed = true; // every part has its place on the sheet
         int pinCount = 0;
         for (XmlNode child : node.children()) {
             String tag = child.tag();
@@ -403,6 +407,11 @@ public final class XmlTextTranslator {
             }
             String nn = string(child, "nn", "").trim();
             if (isDrawing(tag) || (tag.equals("w") || tag.equals("rw")) && joinsNothing(nn)) {
+                if (tag.equals("ln")) {
+                    labels.add(child);
+                } else {
+                    addToSheet(sheet, child);
+                }
                 continue;
             }
             String[] posts = nn.split(" +");
@@ -424,6 +433,7 @@ public final class XmlTextTranslator {
             }
             Fields fields = simple.equals("w") ? new Fields() : fields(row, child);
             addInner(nodes, elements, row.className, String.join(" ", posts), fields.toString());
+            placed = placed && addPlace(sheet, child);
             findNamedNodes(node, child, namedNodes);
             if (elements.length() > MAX_SUBCIRCUIT_LENGTH) {
                 throw new Unsupported("it is too large");
@@ -431,13 +441,55 @@ public final class XmlTextTranslator {
         }
         for (Map.Entry<String, String> label : namedNodes.entrySet()) {
             addInner(nodes, elements, "LabeledNodeElm", label.getValue(), "4 " + escape(label.getKey()));
+            XmlNode source = null;
+            for (XmlNode child : labels) {
+                if (source == null && label.getKey().equals(string(child, "te", "label"))) {
+                    source = child;
+                }
+            }
+            labels.remove(source);
+            placed = placed && source != null && addPlace(sheet, source);
+        }
+        for (XmlNode child : labels) {
+            addToSheet(sheet, child);
         }
         if (pinCount == 0 || nodes.length() == 0) {
             throw new Unsupported("it has no pins or no elements");
         }
         line(". " + escape(name) + " " + intValue(node, "f", "0") + " " + intValue(node, "sx", "2") + " " + intValue(node, "sy", "2")
-                + " " + pinCount + pins + " " + escape(nodes.toString()) + " " + escape(elements.toString()), place(node));
+                + " " + pinCount + pins + " " + escape(nodes.toString()) + " " + escape(elements.toString())
+                + (placed ? " " + escape(sheet.toString()) : ""), place(node));
         return elements.toString();
+    }
+
+    /** [SP_ELB_02_08] The place of a part. @return false when the file does not tell it */
+    private static boolean addPlace(CompositeLayout sheet, XmlNode part) {
+        if (part.attribute("x") == null) {
+            return false;
+        }
+        try {
+            sheet.addPart("part " + String.join(" ", endPoints(part, position(part))));
+            return true;
+        } catch (Unsupported e) {
+            return false;
+        }
+    }
+
+    /** [SP_ELB_02_08] What only the sheet of a subcircuit shows; one that cannot be read is not missed in the calculation. */
+    private void addToSheet(CompositeLayout sheet, XmlNode drawing) {
+        if (drawing.attribute("x") == null) {
+            return;
+        }
+        List<String> before = new ArrayList<>(ignored);
+        try {
+            for (String line : elementLines(drawing)) {
+                sheet.addOther(line);
+            }
+        } catch (Unsupported e) {
+            // the subcircuit works without it
+        }
+        ignored.clear();
+        ignored.addAll(before);
     }
 
     private static void addInner(StringBuilder nodes, StringBuilder elements, String className, String posts, String text) {
@@ -610,12 +662,17 @@ public final class XmlTextTranslator {
             throw new Unsupported(XmlElementTable.unknownName(tag) + " is not available");
         }
         Fields fields = fields(row, node);
-        if (tag.equals("T") && c[1].equals(c[3])) {
+        endPoints(node, c);
+        lines.add(row.dumpType + " " + c[0] + " " + c[1] + " " + c[2] + " " + c[3] + " " + fields);
+        return lines;
+    }
+
+    private static String[] endPoints(XmlNode node, String[] c) {
+        if (node.tag().equals("T") && c[1].equals(c[3])) {
             // the height was in the attribute alone
             c[3] = String.valueOf(Integer.parseInt(c[1]) + Math.abs(Integer.parseInt(intValue(node, "wi", "32"))));
         }
-        lines.add(row.dumpType + " " + c[0] + " " + c[1] + " " + c[2] + " " + c[3] + " " + fields);
-        return lines;
+        return c;
     }
 
     private void routedWire(XmlNode node, String[] c, List<String> lines) {

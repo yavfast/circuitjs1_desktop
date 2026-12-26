@@ -58,10 +58,8 @@ public class TransformerElm extends CircuitElm {
         curcount = new double[2];
     }
 
-    // ... constructor 2 ...
-    public TransformerElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
-            StringTokenizer st) {
-        super(circuitDocument, xa, ya, xb, yb, f);
+    /** The size comes from the end points alone. */
+    private void takeSize(int xa, int ya, int xb, int yb) {
         if (hasFlag(FLAG_VERTICAL))
             width = -max(32, abs(xb - xa));
         else
@@ -76,6 +74,20 @@ public class TransformerElm extends CircuitElm {
             if (getY2() == getY())
                 setEndpoints(getX(), getY(), getX2(), getY() + abs(width));
         }
+    }
+
+    @Override
+    void takePlace(int x, int y, int x2, int y2) {
+        setEndpoints(x, y, x2, y2);
+        takeSize(x, y, x2, y2);
+        setPoints();
+    }
+
+    // ... constructor 2 ...
+    public TransformerElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
+            StringTokenizer st) {
+        super(circuitDocument, xa, ya, xb, yb, f);
+        takeSize(xa, ya, xb, yb);
 
         inductance = parseDouble(st.nextToken());
         ratio = parseDouble(st.nextToken());

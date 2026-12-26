@@ -241,12 +241,12 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 ### 02_05. The look a circuit shares  {#SP_ETR_02_05}
 
 All transistors of a circuit are drawn alike, and so are its MOSFETs: `CircuitDocument.symbolFlags`
-(`SymbolFlags`) holds the circle of the transistors and the digital symbol and hidden bulk of the MOSFETs
-and JFETs, as flag bits. An element takes them in `setPoints()`, and in `draw()` when they changed.
+(`SymbolFlags`) holds the circle of the transistors and the digital symbol and hidden bulk of the MOSFETs,
+as flag bits. An element takes them in `setPoints()`, and in `draw()` when they changed.
 
 - **Set by** the element dialog, in the circuit of the element, whose elements take it at once, also when
   another tab is shown (a save writes the flags of each element); by a load, from the saved flags of the last
-  such element (`takeSymbolFlags`; text line, JSON `_flags`). A JFET says nothing of the MOSFETs.
+  such element (`takeSymbolFlags`; text line, JSON `_flags`). A JFET has neither look: it says nothing of the MOSFETs and keeps its own flags.
 - **Not by** the parts of a subcircuit or of a built-in composite, nor by a paste into a circuit that has such
   elements: the pasted ones take its look. Into a circuit without any, they bring theirs.
 - A new tab and new content start with the default look. An Undo restores the flags with the text; an agent's rejected call
@@ -263,3 +263,4 @@ and JFETs, as flag bits. An element takes them in `setPoints()`, and in `draw()`
 | 2026-04-19 | Initial version |
 | 2026-12-24 | §01_04: triode slopes named. §03: gmin escalation follows the transistor's own convergence; §05_01 row |
 | 2026-12-24 | §02_03: JFETs, Darlingtons and triodes can be mirrored |
+| 2026-12-26 | §02_05: a JFET keeps its own flags (task_20261226_092659_subcircuit-view) |

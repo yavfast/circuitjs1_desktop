@@ -58,6 +58,15 @@ public class BaseCirSimDelegate {
         return cirSim.actionManager;
     }
 
+    SubcircuitView subcircuitView() {
+        return getActiveDocument().subcircuitView;
+    }
+
+    /** @return true while the circuit cannot be edited: "Disable Editing" is on, or the inside of a subcircuit is shown */
+    boolean isEditingOff() {
+        return menuManager().noEditCheckItem.getState() || subcircuitView().isOpen();
+    }
+
     CircuitInfo circuitInfo() {
         return getActiveDocument().circuitInfo;
     }

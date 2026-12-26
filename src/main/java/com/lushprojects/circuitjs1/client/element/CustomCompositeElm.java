@@ -1,6 +1,7 @@
 package com.lushprojects.circuitjs1.client.element;
 
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.CircuitElmCreator;
 import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.CirSim;
 
@@ -13,6 +14,7 @@ import com.lushprojects.circuitjs1.client.ExtListEntry;
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
+import com.lushprojects.circuitjs1.client.SymbolFlags;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.io.ModelDependencies;
 import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
@@ -585,6 +587,79 @@ public class CustomCompositeElm extends CompositeElm {
         return postCount;
     }
 
+    // ------------------------------------------------------------------ [SP_ELB_02_08] the sheet
+
+    /** @return true when the definition says where the parts are: they can be shown at work */
+    public boolean canLookInside() {
+        return model != null && model.layout != null && compElmList.size() > 0;
+    }
+
+    /**
+     * Puts the parts where the sheet has them.
+     *
+     * @return the parts, with the wires, grounds, labels, texts and shapes of the sheet between them;
+     *         null when the definition has no sheet
+     */
+    public java.util.List<CircuitElm> placeParts() {
+        if (!canLookInside())
+            return null;
+        java.util.List<CircuitElm> sheet = new java.util.ArrayList<>();
+        SymbolFlags look = symbolFlags().copy();
+        LastUsedValues chosen = LastUsedValues.resetToInitial();
+        try {
+            int next = 0;
+            for (String line : CompositeLayout.lines(model.layout)) {
+                String[] f = CompositeLayout.fields(line);
+                CircuitElm ce;
+                if (!CompositeLayout.isPart(f)) {
+                    ce = createOther(line, f);
+                } else {
+                    ce = compElmList.get(next++);
+                    ce.takeSymbolFlags(ce.flags);
+                    ce.takePlace(parseInt(f[0]), parseInt(f[1]), parseInt(f[2]), parseInt(f[3]));
+                }
+                sheet.add(ce);
+            }
+        } finally {
+            chosen.restore();
+            symbolFlags().set(look);
+        }
+        return sheet;
+    }
+
+    private CircuitElm createOther(String line, String[] f) {
+        StringTokenizer st = new StringTokenizer(line, " ");
+        for (int i = 0; i < 6; i++)
+            st.nextToken(); // the type, the ends and the flags
+        int type = f[0].length() == 1 ? f[0].charAt(0) : parseInt(f[0]);
+        CircuitElm ce = CircuitElmCreator.createCe(circuitDocument, type, parseInt(f[1]), parseInt(f[2]), parseInt(f[3]),
+                parseInt(f[4]), parseInt(f[5]), st);
+        ce.setPoints();
+        return ce;
+    }
+
+    /** @return true when there is a circuit to load: the kept one, or the sheet with the parts of the definition */
+    private boolean hasCircuit() {
+        return model.canLoadModelCircuit() || model.layout != null;
+    }
+
+    private String getCircuit() {
+        if (model.canLoadModelCircuit())
+            return model.modelCircuit;
+        StringBuilder text = new StringBuilder(ModelTransfer.visibleInnerLines(model));
+        StringTokenizer settings = new StringTokenizer(model.elmDump, " ");
+        int next = 0;
+        for (String line : CompositeLayout.lines(model.layout)) {
+            if (CompositeLayout.isPart(CompositeLayout.fields(line))) {
+                CircuitElm part = compElmList.get(next++);
+                line = part.getDumpCode() + " " + line + " "
+                        + partSettings(part.getDumpType(), CustomLogicModel.unescape(settings.nextToken()));
+            }
+            text.append(line).append('\n');
+        }
+        return text.toString();
+    }
+
     Vector<CustomCompositeModel> models;
 
     public EditInfo getEditInfo(int n) {
@@ -614,7 +689,12 @@ public class CustomCompositeElm extends CompositeElm {
             ei.button = new Button(Locale.LS("Edit Pin Layout"));
             return ei;
         }
-        if (n == 2 && model.canLoadModelCircuit()) {
+        if (n == 2 && canLookInside()) {
+            EditInfo ei = new EditInfo("", 0, -1, -1);
+            ei.button = new Button(Locale.LS("Look Inside"));
+            return ei;
+        }
+        if (n == (canLookInside() ? 3 : 2) && hasCircuit()) {
             EditInfo ei = new EditInfo("", 0, -1, -1);
             ei.button = new Button(Locale.LS("Load Model Circuit"));
             return ei;
@@ -644,8 +724,13 @@ public class CustomCompositeElm extends CompositeElm {
             circuitDocument.getDialogManager().showEditCompositeModelDialog(model);
             return;
         }
-        if (n == 2) {
-            cirSim().getActiveDocument().circuitLoader.readCircuit(model.modelCircuit);
+        if (n == 2 && canLookInside()) {
+            circuitDocument.getDialogManager().closeDialog();
+            circuitDocument.subcircuitView.open(this);
+            return;
+        }
+        if (n == 2 || n == 3) {
+            cirSim().getActiveDocument().circuitLoader.readCircuit(getCircuit());
             circuitDocument.getDialogManager().closeDialog();
         }
     }
@@ -677,6 +762,11 @@ public class CustomCompositeElm extends CompositeElm {
     @Override
     String getSpiceName() {
         return modelName;
+    }
+
+    /** @return the name a person knows the subcircuit by */
+    public String getTitle() {
+        return modelName.startsWith("~") ? modelName.substring(1) : modelName;
     }
 
     @Override

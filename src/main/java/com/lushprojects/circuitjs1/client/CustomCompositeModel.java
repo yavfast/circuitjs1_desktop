@@ -1,10 +1,12 @@
 package com.lushprojects.circuitjs1.client;
 
 import com.lushprojects.circuitjs1.client.element.ChipElm;
+import com.lushprojects.circuitjs1.client.element.CompositeLayout;
 import com.lushprojects.circuitjs1.client.element.CompositeModelScan;
 import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 import com.lushprojects.circuitjs1.client.io.ModelTransfer;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Vector;
 
@@ -19,6 +21,8 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
     public Vector<ExtListEntry> extList;
     public String elmDump;
     public String modelCircuit;
+    /** [SP_ELB_02_08] The sheet ({@link CompositeLayout}): where the parts are and what joins them, or null. */
+    public String layout;
     /** Number of the export that wrote this model last ([SP_SHM_01_05] "Exported already"). */
     private int exportedIn;
     boolean internal; // don't show in list
@@ -140,6 +144,8 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
         int circuit = rest.startsWith("$") ? 0 : rest.contains("\n$") ? rest.indexOf("\n$") + 1 : rest.length();
         if (lineLen != -1)
             model.modelCircuit = rest.substring(circuit);
+        if (model.layout == null && model.canLoadModelCircuit())
+            model.layout = CompositeLayout.fromCircuit(model.modelCircuit, model.nodeList, model.elmDump);
         innerLines.add(circuit > 0 ? rest.substring(0, circuit) : rest);
         return model;
     }
@@ -234,6 +240,43 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
         }
         nodeList = CustomLogicModel.unescape(st.nextToken());
         elmDump = CustomLogicModel.unescape(st.nextToken());
+        // the last field came later: older files have none, and older versions do not read it
+        layout = st.hasMoreTokens() ? CustomLogicModel.unescape(st.nextToken()) : null;
+        if (layout != null && !CompositeLayout.fits(layout, nodeList))
+            layout = null;
+    }
+
+    /** A definition from an older file has no sheet; that alone does not make it another one. */
+    @Override
+    public boolean isSameAs(CatalogueModel other) {
+        return isSameLine(modelLine(), other.modelLine());
+    }
+
+    /** {@link #isSameAs} for two model lines of any kind. */
+    public static boolean isSameLine(String a, String b) {
+        // the sheet is the last field, and no field has a space
+        return a.equals(b) || a.startsWith(". ") && (b.startsWith(a + " ") || a.startsWith(b + " "));
+    }
+
+    /**
+     * [SP_AGA_03_11] The same subcircuit, wherever its parts are drawn: two model lines of any
+     * kind that differ in the sheet at most.
+     */
+    public static boolean isSameButSheet(String a, String b) {
+        return a.equals(b) || a.startsWith(". ") && b.startsWith(". ") && withoutSheet(a).equals(withoutSheet(b));
+    }
+
+    private static String withoutSheet(String line) {
+        String[] f = line.split(" ");
+        // ". name flags sizeX sizeY n", four fields for each of n pins, the node list, the settings
+        int fields = 8 + 4 * Integer.parseInt(f[5]);
+        return f.length <= fields ? line : String.join(" ", Arrays.asList(f).subList(0, fields));
+    }
+
+    @Override
+    public void completeFrom(CatalogueModel equal) {
+        if (layout == null)
+            layout = ((CustomCompositeModel) equal).layout;
     }
 
     /** @return true when the browser storage holds this model (not another one of its name) */
@@ -461,6 +504,8 @@ public class CustomCompositeModel implements Comparable<CustomCompositeModel>, C
             str += CustomLogicModel.escape(ent.name) + " " + ent.node + " " + ent.pos + " " + ent.side;
         }
         str += " " + CustomLogicModel.escape(nodeList) + " " + CustomLogicModel.escape(elmDump);
+        if (layout != null)
+            str += " " + CustomLogicModel.escape(layout);
         return str;
     }
 

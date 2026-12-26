@@ -745,6 +745,12 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         geom().updatePointsFromEndpoints();
     }
 
+    /** [SP_ELB_02_08] A part of a subcircuit takes the place that its line has on the sheet. */
+    void takePlace(int x, int y, int x2, int y2) {
+        setEndpoints(x, y, x2, y2);
+        setPoints();
+    }
+
     // calculate lead points for an element of length len. Handy for simple
     // two-terminal elements.
     // Posts are where the user connects wires; leads are ends of wire stubs drawn

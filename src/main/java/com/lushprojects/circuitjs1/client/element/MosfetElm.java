@@ -64,7 +64,14 @@ public class MosfetElm extends CircuitElm {
 
     @Override
     public void takeSymbolFlags(int savedFlags) {
-        symbolFlags().mosfet = savedFlags & FLAGS_GLOBAL;
+        if (sharesSymbolFlags()) {
+            symbolFlags().mosfet = savedFlags & FLAGS_GLOBAL;
+        }
+    }
+
+    /** @return true when {@link #FLAGS_GLOBAL} are those of all MOSFETs of the circuit */
+    boolean sharesSymbolFlags() {
+        return true;
     }
 
     // "digital" is a setting of the whole circuit (symbolFlags), copied onto every MOSFET in
@@ -431,9 +438,10 @@ public class MosfetElm extends CircuitElm {
         double dn = getDn();
         int dsign = getDsign();
 
-        // these two flags apply to all MOSFETs of the circuit
-        flags &= ~FLAGS_GLOBAL;
-        flags |= symbolFlags().mosfet;
+        if (sharesSymbolFlags()) {
+            flags &= ~FLAGS_GLOBAL;
+            flags |= symbolFlags().mosfet;
+        }
 
         // find the coordinates of the various points we need to draw
         // the MOSFET.

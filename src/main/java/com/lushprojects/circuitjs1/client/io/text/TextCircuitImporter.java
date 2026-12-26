@@ -369,7 +369,7 @@ public class TextCircuitImporter implements CircuitImporter {
             return false;
         }
         String line = ModelSpecCodec.normalizedLine(kind, name, st);
-        if (!ModelSpecCodec.isInternal(entry) && line.equals(ModelSpecCodec.lineOf(entry))) {
+        if (!ModelSpecCodec.isInternal(entry) && CustomCompositeModel.isSameButSheet(line, ModelSpecCodec.lineOf(entry))) {
             return true;
         }
         reportItem(ImportReport.NAME_TAKEN, ImportReport.Severity.ERROR, where(lineNumber) + ": the " + kind

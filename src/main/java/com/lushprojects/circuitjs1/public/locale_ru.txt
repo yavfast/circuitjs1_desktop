@@ -1509,3 +1509,6 @@
 "Left out, SPICE has no equivalent:"="Пропущено, в SPICE нет соответствия:"
 "Simplified:"="Упрощено:"
 "Save File"="Сохранить файл"
+"Back"="Назад"
+"Look Inside"="Заглянуть внутрь"
+"The inside of a subcircuit is shown. Go back to edit the circuit."="Показано содержимое подсхемы. Чтобы редактировать схему, вернитесь к ней."

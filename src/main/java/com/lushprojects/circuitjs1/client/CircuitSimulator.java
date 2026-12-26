@@ -6,6 +6,7 @@ import com.google.gwt.user.client.Window;
 import com.lushprojects.circuitjs1.client.element.BatteryElm;
 import com.lushprojects.circuitjs1.client.element.ChipElm;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
+import com.lushprojects.circuitjs1.client.element.CompositeLayout;
 import com.lushprojects.circuitjs1.client.element.GraphicElm;
 import com.lushprojects.circuitjs1.client.element.GroundElm;
 import com.lushprojects.circuitjs1.client.element.LabeledNodeElm;
@@ -1909,6 +1910,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
         StringBuilder nodeDumpBuilder = new StringBuilder();
         StringBuilder dumpBuilder = new StringBuilder();
         java.util.HashSet<String> keptLabels = new java.util.HashSet<>();
+        CompositeLayout layout = new CompositeLayout();
         for (CircuitElm ce : elmList) {
             if (sel && !ce.isSelected()) {
                 continue;
@@ -1916,13 +1918,15 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             // [SP_ELB_02_06] of the labels only those that an expression names are part of the model
             if (ce instanceof LabeledNodeElm && (keptLabels.contains(((LabeledNodeElm) ce).text)
                     || !isNamed((LabeledNodeElm) ce, sel) || !keptLabels.add(((LabeledNodeElm) ce).text))) {
+                layout.addOther(ce.dump());
                 continue;
             }
             // don't need these elements dumped
-            if (ce instanceof WireElm || ce instanceof ScopeElm) {
+            if (ce instanceof ScopeElm) {
                 continue;
             }
-            if (ce instanceof GraphicElm || ce instanceof GroundElm) {
+            if (ce instanceof WireElm || ce instanceof GraphicElm || ce instanceof GroundElm) {
+                layout.addOther(ce.dump());
                 continue;
             }
             int j;
@@ -1937,6 +1941,7 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             }
 
             String tstring = ce.dump();
+            layout.addPart(tstring);
             // remove unused type + x1 y1 x2 y2 coords for internal components
             tstring = tstring.replaceFirst("[A-Za-z0-9]+ -?\\d+ -?\\d+ -?\\d+ -?\\d+ ", "");
             if (!dumpBuilder.toString().isEmpty()) {
@@ -1966,7 +1971,9 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             }
         }
 
-        return new CompositeBuild(CustomCompositeModel.createDetached(nodeDump, dump, extList), null);
+        CustomCompositeModel built = CustomCompositeModel.createDetached(nodeDump, dump, extList);
+        built.layout = layout.toString();
+        return new CompositeBuild(built, null);
     }
 
     /** Whether an expression of the circuit, or of its selected elements, reads the voltage of a label. */

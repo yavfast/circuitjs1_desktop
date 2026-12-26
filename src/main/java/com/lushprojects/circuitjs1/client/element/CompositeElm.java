@@ -149,11 +149,11 @@ public abstract class CompositeElm extends CircuitElm {
 
     /** The line of a part without its type and coordinates; a transformer sets an end point of its own. */
     private static String withoutPlace(String line) {
-        return line.replaceFirst("^[A-Za-z0-9]+ -?\\d+ -?\\d+ -?\\d+ -?\\d+ ", "");
+        return CompositeLayout.withoutPlace(line);
     }
 
     /** Lines saved before the place of a transformer was left out begin with it: "T 0 0 0 32", "406 0 0 0 -32". */
-    private static String partSettings(int type, String entry) {
+    static String partSettings(int type, String entry) {
         return type == 'T' && entry.startsWith("T 0 0 ") || type == 406 && entry.startsWith("406 0 0 ")
                 ? withoutPlace(entry) : entry;
     }

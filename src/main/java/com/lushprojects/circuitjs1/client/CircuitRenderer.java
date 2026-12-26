@@ -175,7 +175,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
     /** The smallest scale of a zoom: a large circuit may shrink to half of the window. */
     private double getMinScale() {
         // the boxes of the last frame do: measuring would draw the circuit once more at every step of the wheel
-        Rectangle area = getPictureArea(false);
+        Rectangle area = getPictureArea(subcircuitView().getShownElements(), false);
         return area == null ? MIN_SCALE : Math.min(MIN_SCALE, getFitScale(area, circuitArea.height) / 2);
     }
 
@@ -321,6 +321,9 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             graphics.setColor(Color.gray);
         }
         try {
+            if (subcircuitView().isOpen()) {
+                ce.takeSymbolFlags(ce.flags);
+            }
             ce.draw(graphics);
             return true;
         } catch (Exception e) {
@@ -350,6 +353,8 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         perfmon.reset();
         perfmon.startContext("render()");
 
+        subcircuitView().refresh();
+        ((CirSim) cirSim).showSubcircuitPath(subcircuitView().getPath());
         checkCanvasSize();
 
         CircuitSimulator simulator = simulator();
@@ -455,10 +460,14 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         canvasContext.setTransform(transform[0] * scale, 0, 0, transform[3] * scale, transform[4] * scale,
                 transform[5] * scale);
 
-        drawElements(graphics, simulator);
-        drawHandles(graphics);
-        drawBadConnections(graphics, simulator);
-        drawSelectionAndCursor(graphics);
+        if (subcircuitView().isOpen()) {
+            drawSheet(graphics);
+        } else {
+            drawElements(graphics, simulator);
+            drawHandles(graphics);
+            drawBadConnections(graphics, simulator);
+            drawSelectionAndCursor(graphics);
+        }
 
         canvasContext.setTransform(scale, 0, 0, scale, 0, 0);
 
@@ -484,36 +493,57 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         }
     }
 
+    /** [SP_EDI_02_14] The inside of a subcircuit, in the look its definition has. */
+    private void drawSheet(Graphics graphics) {
+        SubcircuitView view = subcircuitView();
+        List<CircuitElm> sheet = view.getShownElements();
+        SymbolFlags look = getActiveDocument().symbolFlags.copy();
+        try {
+            drawElementList(graphics, sheet, simulator().getFaultElm());
+        } finally {
+            getActiveDocument().symbolFlags.set(look);
+        }
+        drawPart(graphics, "posts", () -> drawJoints(graphics, view.getJoints(), sheet));
+        Point net = circuitEditor().getShownNet();
+        if (net != null) {
+            drawPart(graphics, "net", () -> NetHighlight.draw(graphics, sheet, net));
+        }
+    }
+
+    /** Dots at {@code joints} in the colour of their voltage. */
+    private void drawJoints(Graphics graphics, List<Point> joints, List<CircuitElm> elms) {
+        // Voltage of each drawn post: the last element (in list order) with a post there, its
+        // first such post. One map over all posts instead of a scan of every element per
+        // drawn post (quadratic per frame).
+        HashMap<Point, int[]> postOwner = new HashMap<>();
+        for (int i = 0; i < elms.size(); i++) {
+            CircuitElm ce = elms.get(i);
+            int posts = ce.getPostCount();
+            for (int j = 0; j < posts; j++) {
+                Point p = ce.getPost(j);
+                int[] owner = postOwner.get(p);
+                if (owner == null) {
+                    postOwner.put(p, new int[] { i, j });
+                } else if (owner[0] != i) {
+                    owner[0] = i;
+                    owner[1] = j;
+                }
+            }
+        }
+        for (Point pt : joints) {
+            // Find voltage at this point from any element connected to it
+            int[] owner = postOwner.get(pt);
+            double voltage = owner == null ? 0 : elms.get(owner[0]).getPostVoltage(owner[1]);
+            graphics.setColor(ColorSettings.get().getVoltageColor(voltage));
+            graphics.fillOval(pt.x - 3, pt.y - 3, 7, 7);
+        }
+    }
+
     private void drawPosts(Graphics graphics, CircuitSimulator simulator) {
         CircuitEditor circuitEditor = circuitEditor();
         if (circuitEditor.mouseMode != MouseMode.DRAG_ROW && circuitEditor.mouseMode != MouseMode.DRAG_COLUMN
                 && !simulator.postDrawList.isEmpty()) {
-            // Voltage of each drawn post: the last element (in list order) with a post there, its
-            // first such post. One map over all posts instead of a scan of every element per
-            // drawn post (quadratic per frame).
-            List<CircuitElm> elms = simulator.elmList;
-            HashMap<Point, int[]> postOwner = new HashMap<>();
-            for (int i = 0; i < elms.size(); i++) {
-                CircuitElm ce = elms.get(i);
-                int posts = ce.getPostCount();
-                for (int j = 0; j < posts; j++) {
-                    Point p = ce.getPost(j);
-                    int[] owner = postOwner.get(p);
-                    if (owner == null) {
-                        postOwner.put(p, new int[] { i, j });
-                    } else if (owner[0] != i) {
-                        owner[0] = i;
-                        owner[1] = j;
-                    }
-                }
-            }
-            for (Point pt : simulator.postDrawList) {
-                // Find voltage at this point from any element connected to it
-                int[] owner = postOwner.get(pt);
-                double voltage = owner == null ? 0 : elms.get(owner[0]).getPostVoltage(owner[1]);
-                graphics.setColor(ColorSettings.get().getVoltageColor(voltage));
-                graphics.fillOval(pt.x - 3, pt.y - 3, 7, 7);
-            }
+            drawJoints(graphics, simulator.postDrawList, simulator.elmList);
         }
 
         if (circuitEditor.tempMouseMode == MouseMode.DRAG_ROW ||
@@ -654,7 +684,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
                 return; // the mouse is on the top edge of the scopes, not on a trace
             for (int i = 0; i < currentScopeCount; i++)
                 scopeManager.scopes[i].selectScope(circuitEditor.mouseCursorX, circuitEditor.mouseCursorY);
-            if (simulator.scopeElmArr != null)
+            if (simulator.scopeElmArr != null && !subcircuitView().isOpen())
                 for (int i = 0; i < simulator.scopeElmArr.length; i++)
                     simulator.scopeElmArr[i].selectScope(circuitEditor.mouseCursorX, circuitEditor.mouseCursorY);
         });
@@ -821,7 +851,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         if (simulator().elmList == null) // avoid exception if called during initialization
             return;
 
-        Rectangle area = getPictureArea(true);
+        Rectangle area = getPictureArea(subcircuitView().getShownElements(), true);
         setCircuitArea();
 
         double scale = 1.0;
@@ -861,18 +891,19 @@ public class CircuitRenderer extends BaseCirSimDelegate {
      * a margin, and more on each side where something drawn, a chip, a pin or a label, would come closer to the edge than
      * {@link #OFFSCREEN_MARGIN}.
      *
+     * @param elements the circuit, or what the view shows of a subcircuit
      * @param measure draw the elements into the scratch canvas first: before the first frame the boxes hold the ends
      *                only, and value labels are never in them
      * @return null without elements
      */
-    private Rectangle getPictureArea(boolean measure) {
-        Rectangle drawn = measure ? new OffscreenImage(false, 1, false, 0).measureAtOnce() : offscreenBounds();
-        Rectangle ends = getCircuitBounds(); // after the drawing: a text finds its end there
+    private Rectangle getPictureArea(List<CircuitElm> elements, boolean measure) {
+        Rectangle drawn = measure ? new OffscreenImage(false, 1, false, 0).measureAtOnce(elements) : offscreenBounds(elements);
+        Rectangle ends = getCircuitBounds(elements); // after the drawing: a text finds its end there
         if (ends == null || drawn == null) {
             return null;
         }
         int x1 = drawn.x, y1 = drawn.y, x2 = drawn.x + drawn.width, y2 = drawn.y + drawn.height;
-        for (CircuitElm ce : simulator().elmList) {
+        for (CircuitElm ce : elements) {
             // the pins of a chip are outside its box
             for (int i = 0; i < ce.getPostCount(); i++) {
                 Point post = ce.getPost(i);
@@ -890,14 +921,13 @@ public class CircuitRenderer extends BaseCirSimDelegate {
     }
 
     /** The bounds of the ends of all elements; what is drawn beyond them is in {@link #getPictureArea}. */
-    private Rectangle getCircuitBounds() {
+    private Rectangle getCircuitBounds(List<CircuitElm> elements) {
         int minx = 30000, maxx = -30000, miny = 30000, maxy = -30000;
-        CircuitSimulator simulator = simulator();
-        if (simulator.elmList.isEmpty()) {
+        if (elements.isEmpty()) {
             return null;
         }
 
-        for (CircuitElm ce : simulator.elmList) {
+        for (CircuitElm ce : elements) {
             // Centered text causes problems when trying to center the circuit, so we
             // special-case it here
             if (!ce.isCenteredText()) {
@@ -967,7 +997,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
 
     public Canvas getCircuitAsCanvas(int type) {
         Canvas exportCanvas = Canvas.createIfSupported();
-        Rectangle area = getPictureArea(true);
+        Rectangle area = getPictureArea(simulator().elmList, true);
         if (area == null)
             return exportCanvas; // Return empty canvas if no bounds
 
@@ -989,7 +1019,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
     }
 
     public String getCircuitAsSVG() {
-        Rectangle area = getPictureArea(true);
+        Rectangle area = getPictureArea(simulator().elmList, true);
         if (area == null)
             return ""; // Return empty string if no bounds
 
@@ -1093,6 +1123,8 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         private Graphics measureGraphics;
         /** Next element of the measure pass; equal to the list size once it is complete. */
         private int measured;
+        /** True while the inside of a subcircuit is measured: each part is drawn in the look it was saved with. */
+        private boolean ownLook;
         /** Next element to draw into the image. */
         private int next;
         /** Rows of the background filled so far. */
@@ -1134,23 +1166,30 @@ public class CircuitRenderer extends BaseCirSimDelegate {
          * The whole measure pass in one go. An element that fails to draw counts with its ends and its box; the
          * drawing that follows tells about it.
          */
-        private Rectangle measureAtOnce() {
-            while (measured < elms.size()) {
-                int before = measured;
-                try {
-                    drawElements(Double.POSITIVE_INFINITY, true);
-                } catch (Throwable e) {
-                    if (measured == before) {
-                        break;
+        private Rectangle measureAtOnce(List<CircuitElm> elements) {
+            elms = new ArrayList<>(inDrawingOrder(elements));
+            ownLook = elements != simulator().elmList;
+            SymbolFlags look = getActiveDocument().symbolFlags.copy();
+            try {
+                while (measured < elms.size()) {
+                    int before = measured;
+                    try {
+                        drawElements(Double.POSITIVE_INFINITY, true);
+                    } catch (Throwable e) {
+                        if (measured == before) {
+                            break;
+                        }
                     }
                 }
+            } finally {
+                getActiveDocument().symbolFlags.set(look);
             }
-            return getMeasuredArea();
+            return getMeasuredArea(elements);
         }
 
         /** The bounds of everything the measure pass drew, null without elements. */
-        private Rectangle getMeasuredArea() {
-            Rectangle area = offscreenBounds();
+        private Rectangle getMeasuredArea(List<CircuitElm> elements) {
+            Rectangle area = offscreenBounds(elements);
             // labels drawn outside the elements' bounding boxes (value labels): the measure pass
             // drew at OFFSCREEN_MARGIN with scale 1, so device = circuit + margin
             double[] text = measureGraphics.getTextExtent();
@@ -1170,7 +1209,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
          * @return true when a canvas was allocated (not reused, not too large)
          */
         private boolean layout() {
-            area = getMeasuredArea();
+            area = getMeasuredArea(simulator().elmList);
             scopes.clear();
             panel = null;
             ScopeManager sm = scopeManager();
@@ -1371,6 +1410,9 @@ public class CircuitRenderer extends BaseCirSimDelegate {
                         g.translate(1000, 1000);
                         throw new IllegalStateException("forced offscreen draw failure (harness diagnostic)");
                     }
+                    if (ownLook) {
+                        ce.takeSymbolFlags(ce.flags);
+                    }
                     ce.draw(g);
                     if (forced) {
                         g.popForcedColor();
@@ -1429,13 +1471,12 @@ public class CircuitRenderer extends BaseCirSimDelegate {
     }
 
     /** @return the union of every element's endpoints and bounding box, or null without elements */
-    Rectangle offscreenBounds() {
-        CircuitSimulator simulator = simulator();
-        if (simulator.elmList.isEmpty()) {
+    Rectangle offscreenBounds(List<CircuitElm> elements) {
+        if (elements.isEmpty()) {
             return null;
         }
         int x1 = Integer.MAX_VALUE, y1 = Integer.MAX_VALUE, x2 = Integer.MIN_VALUE, y2 = Integer.MIN_VALUE;
-        for (CircuitElm ce : simulator.elmList) {
+        for (CircuitElm ce : elements) {
             x1 = Math.min(x1, Math.min(ce.getX(), ce.getX2()));
             y1 = Math.min(y1, Math.min(ce.getY(), ce.getY2()));
             x2 = Math.max(x2, Math.max(ce.getX(), ce.getX2()));

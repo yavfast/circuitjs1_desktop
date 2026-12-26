@@ -277,7 +277,7 @@ final class ModelOps {
         }
         String existingLine = earlier != null ? earlier.line : entry != null ? ModelSpecCodec.lineOf(entry) : null;
         if (earlier != null || entry != null) {
-            if (d.line != null && d.line.equals(existingLine)) {
+            if (d.line != null && existingLine != null && CustomCompositeModel.isSameButSheet(d.line, existingLine)) {
                 return new Planned(d, true);
             }
             issues.add(Issue.of(IssueCode.NAME_TAKEN, "The " + d.kind + " model '" + EchoText.clip(d.name) + "' "

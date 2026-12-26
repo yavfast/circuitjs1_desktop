@@ -101,7 +101,7 @@ public class UndoManager extends BaseCirSimDelegate {
             contentLifetime = document.contentLifetime;
             // The document's own view: the renderer holds it while the document is bound,
             // its saved UI state otherwise.
-            double[] t = cirSim.getActiveDocument() == document ? renderer().transform : document.transform;
+            double[] t = document.subcircuitView.getCircuitCamera();
             viewTransform = new double[] { t[0], t[4], t[5] };
             time = document.simulator.t;
             endpoints = new int[elementIds.length][];

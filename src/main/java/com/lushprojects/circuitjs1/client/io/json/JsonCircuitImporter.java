@@ -313,7 +313,7 @@ public class JsonCircuitImporter implements CircuitImporter {
             // [SP_AGA_03_11] "Create-only names" (agent importCircuit content)
             Object entry = ModelSpecCodec.entry(d.kind, d.name);
             if (entry != null) {
-                if (ModelSpecCodec.isInternal(entry) || !d.line.equals(ModelSpecCodec.lineOf(entry))) {
+                if (ModelSpecCodec.isInternal(entry) || !CustomCompositeModel.isSameButSheet(d.line, ModelSpecCodec.lineOf(entry))) {
                     report.addForKey(ImportReport.NAME_TAKEN, ImportReport.Severity.ERROR, where + ": the " + d.kind
                             + " model '" + EchoText.clip(d.name) + "' exists in the session with a different definition", null);
                     return false;

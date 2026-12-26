@@ -185,6 +185,7 @@ public final class ModelCatalogue<T extends CatalogueModel> {
         // an element's fallback only stands in for this definition
         if (visible != null && !(load != null && load.isFallback(kind, name))) {
             if (stands(visible, name, loaded, linkable)) {
+                visible.completeFrom(loaded);
                 return visible;
             }
             if (load != null && load.mode == CircuitModels.Mode.PASTE) {
@@ -205,7 +206,7 @@ public final class ModelCatalogue<T extends CatalogueModel> {
 
     /** @return true when {@code entry} can stand for the definition {@code loaded} */
     private boolean stands(T entry, String name, T loaded, boolean linkable) {
-        return entry.modelLine().equals(loaded.modelLine()) && (linkable || circuitEntry(name) == entry);
+        return entry.isSameAs(loaded) && (linkable || circuitEntry(name) == entry);
     }
 
     private T loadRenamed(CircuitModels.Load load, String name, T loaded, boolean linkable) {
@@ -216,6 +217,7 @@ public final class ModelCatalogue<T extends CatalogueModel> {
             if (there == null || stands(there, candidate, loaded, linkable)) {
                 load.rename(kind, name, candidate);
                 if (there != null) {
+                    there.completeFrom(loaded);
                     return there;
                 }
                 add(load, candidate, loaded);
