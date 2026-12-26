@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [transistor-charge](task_20261226_023808_transistor-charge.md) | review | done | main | 2026-12-26 |
 | [text-and-shapes](task_20261226_021614_text-and-shapes.md) | review | done | main | 2026-12-26 |
 | [command-palette](task_20261226_015816_command-palette.md) | review | done | main | 2026-12-26 |
 | [digital-chips](task_20261226_014556_digital-chips.md) | review | done | main | 2026-12-26 |

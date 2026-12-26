@@ -94,7 +94,10 @@ Triode `doStep`:
 ISE/ISC, NE/NC, VAF/VAR, IKF/IKR from `TransistorModel`. Uses
 `limitStep` with `maxDelta = 2·vt` (20·vt in panic). `gmin` starts at
 1e-12, grows exponentially past `gminStartIters` (default 100, 20 in
-panic). NaN/Inf guards on every intermediate.
+panic). NaN/Inf guards on every intermediate. With junction capacitances
+or transit times in the model (CJE, CJC, TF, TR; 0 by default) the
+junctions also store a charge (`StoredCharge`), so the transistor needs
+time to switch ([SP_ETR_02_06](./elements-transistors.sp.md#SP_ETR_02_06)).
 
 **MOSFET SPICE Level-1:** Four-region (cutoff / triode / saturate; last
 two only for on-state). Source/drain auto-swap by polarity. Optional
@@ -153,4 +156,5 @@ propagation).
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §3.1: stored charge of a bipolar transistor (task_20261226_023808_transistor-charge) |
 | 2026-04-19 | Initial version |

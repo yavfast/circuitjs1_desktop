@@ -303,6 +303,10 @@ Parameter values (`diode`, `transistor`):
 | transistor | `early_voltage_reverse` | VAR | quantity | V | > 0 or `"inf"` (∞) |
 | transistor | `knee_current_forward` | IKF | quantity | A | > 0 or `"inf"` (∞) |
 | transistor | `knee_current_reverse` | IKR | quantity | A | > 0 or `"inf"` (∞) |
+| transistor | `junction_capacitance_be`, `junction_capacitance_bc` | CJE, CJC | quantity | F | ≥ 0 (0) |
+| transistor | `junction_potential_be`, `junction_potential_bc` | VJE, VJC | quantity | V | > 0 (0.75) |
+| transistor | `junction_grading_be`, `junction_grading_bc` | MJE, MJC | number | — | ≥ 0 and < 1 (0.33) |
+| transistor | `transit_time_forward`, `transit_time_reverse` | TF, TR | quantity | s | ≥ 0 (0) |
 
 Transistor keys not given take the values of `from`; an Early voltage or knee current not given and not taken from `from` is infinite. Forward beta is the element's `beta` property, not a model parameter.
 
@@ -1577,6 +1581,7 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §02_04: the stored charge of a transistor model; a record has these keys only when one differs from the default in brackets (task_20261226_023808_transistor-charge) |
 | 2026-10-01 | Initial version |
 | 2026-10-02 | PL_AGA Phase 10 propagate: behaviour-change notes in §03_02, §03_04, §03_06 and §03_08 restated as implemented (pre-Agent-API behaviour named with its §06_01 item); the §06_01 items are documented in JS_API.md, EXPORT_CJS.md and the C_DOC, C_UND, C_IOF and C_APC concepts/specs |
 | 2026-10-03 | Axis-bound elements: new code `not_axis_aligned` (§03_01, code list) |

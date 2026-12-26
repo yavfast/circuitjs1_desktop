@@ -61,6 +61,14 @@ Gummel-Poon parameters:
 | `invEarlyVoltF` | `double` | 1/VAF |
 | `invEarlyVoltR` | `double` | 1/VAR |
 | `betaR` | `double` | BR |
+| `junctionCapBE`, `junctionCapBC` | `double`, ≥ 0 | CJE, CJC (0) |
+| `junctionPotBE`, `junctionPotBC` | `double`, > 0 | VJE, VJC (0.75) |
+| `junctionGradBE`, `junctionGradBC` | `double`, 0 to below 1 | MJE, MJC (0.33) |
+| `transitTimeF`, `transitTimeR` | `double`, ≥ 0 | TF, TR (0) |
+
+The last eight are the stored charge ([SP_ETR_02_06](./elements-transistors.sp.md#SP_ETR_02_06)). They stand at the end of the
+model line, in the order CJE VJE MJE CJC VJC MJC TF TR, and in the JSON record (`junction_capacitance_be` … `transit_time_reverse`)
+only when one of them differs from the default in brackets.
 
 Note: forward beta is **not** on the model — it lives on each `TransistorElm` instance.
 
@@ -225,7 +233,7 @@ Errors: a missing or malformed field throws; the importer skips the line and rep
 ### 03_01. Input validation  {#SP_SHM_03_01}
 
 - **DiodeModel**: `breakdownVoltage` → `Math.abs(...)`. No other range checks (negative IS/N allowed; NaN risk).
-- **TransistorModel**: no validation. UI passes `1 / ei.value` for VAF/VAR/IKF/IKR without zero-guard.
+- **TransistorModel**: the values of the stored charge outside their range are refused by the dialog (the old one stays) and by the agent, and in a file replaced by the default. The others have no validation. UI passes `1 / ei.value` for VAF/VAR/IKF/IKR without zero-guard.
 - **CustomLogicModel**: `parseRules` validates grammar line-by-line; errors via `Window.alert`; parsing aborts on first invalid line; not run on `undump`.
 - **CustomCompositeModel**: no validation on `nodeList`/`elmDump`. Malformed model surfaces only when `CustomCompositeElm` tries to instantiate.
 
@@ -321,6 +329,7 @@ The change adds no file format: files, clipboard text and JSON keep their form, 
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §01_02, §03: the stored charge of a transistor model (task_20261226_023808_transistor-charge) |
 | 2026-12-24 | §01_05, §02_06–§02_08: session and circuit tiers, loading rule, moving subcircuits with their inner models, naming and replacing; §04_02 stored inner models; §06 |
 | 2026-12-25 | §01_01: built-in diode `BAT85`, a built-in of Falstad's program that its circuits name |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |

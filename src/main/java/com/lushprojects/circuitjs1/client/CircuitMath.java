@@ -22,6 +22,9 @@ public class CircuitMath {
 
     public static boolean isConverged(double v1, double v2) {
         double delta = Math.abs(v2 - v1);
+        // the rounding of a solution is no change: a voltage near zero never settles within 1 %
+        if (delta < 1e-9)
+            return true;
         double mean = Math.abs((v1 + v2) / 2.0);
         if (mean > 0.0) {
             double e = delta / mean;

@@ -66,6 +66,8 @@ public class TransistorElm extends CircuitElm {
     int unconvergedIters;
     /** [SP_ETR_02_04] Vbc and Vbe of a loaded circuit until its first step is finished, else null. */
     private double[] loadedVoltages;
+    /** [SP_ETR_02_06] charges of the two junctions, in the direction in which the junction conducts */
+    private final StoredCharge chargeBE = new StoredCharge(), chargeBC = new StoredCharge();
 
     TransistorElm(CircuitDocument circuitDocument, int xx, int yy, boolean pnpflag) {
         super(circuitDocument, xx, yy);
@@ -124,6 +126,13 @@ public class TransistorElm extends CircuitElm {
         modelName = model.name;   // in case we couldn't find that model
         vcrit = vt * Math.log(vt / (Math.sqrt(2) * model.satCur));
         noDiagonal = true;
+        // the model may be another one now: the charge follows from the voltages
+        forgetCharge();
+    }
+
+    private void forgetCharge() {
+        chargeBE.forget();
+        chargeBC.forget();
     }
 
     public boolean nonLinear() {
@@ -136,6 +145,7 @@ public class TransistorElm extends CircuitElm {
         setNodeVoltageDirect(2, 0);
         lastvbc = lastvbe = curcount_c = curcount_e = curcount_b = 0;
         loadedVoltages = null;
+        forgetCharge();
         badIters = 0;
         unconvergedIters = 0;
     }
@@ -369,7 +379,12 @@ public class TransistorElm extends CircuitElm {
         if (loadedVoltages != null && simulator().subIterations < MIN_ITERATIONS_AFTER_LOAD) {
             simulator().converged = false;
         }
-        if (!CircuitMath.isConverged(vbc, lastvbc) || !CircuitMath.isConverged(vbe, lastvbe)) {
+        boolean storesCharge = storesCharge();
+        // a charge grows exponentially with the voltage, and its errors add up over the steps
+        boolean settled = storesCharge && unconvergedIters < 30
+                ? Math.abs(vbc - lastvbc) < CHARGE_TOLERANCE && Math.abs(vbe - lastvbe) < CHARGE_TOLERANCE
+                : CircuitMath.isConverged(vbc, lastvbc) && CircuitMath.isConverged(vbe, lastvbe);
+        if (!settled) {
             simulator().converged = false;
             unconvergedIters++;
         }
@@ -566,6 +581,90 @@ public class TransistorElm extends CircuitElm {
         simulator().stampRightSide(getNode(1), ceqbc);
         simulator().stampRightSide(getNode(2), ceqbe);
 
+        if (storesCharge)
+            stampCharge(vbe, vbc, cbe, gbe, cbc, gbc, qb, dqbdve, dqbdvc);
+    }
+
+    private static final double CHARGE_TOLERANCE = 0.001;
+
+    /** [SP_ETR_02_06] No charge moves while the operating point is looked for. */
+    private boolean storesCharge() {
+        return model.storesCharge() && !isDcAnalysis();
+    }
+
+    /** [SP_ETR_02_06] The charges at the voltages of this iteration, as SPICE has them (bjtload.c). */
+    private void stampCharge(double vbe, double vbc, double cbe, double gbe, double cbc, double gbc,
+            double qb, double dqbdve, double dqbdvc) {
+        if (!chargeBE.isStarted()) {
+            boolean loaded = loadedVoltages != null;
+            startCharge(pnp * (loaded ? loadedVoltages[1] : getNodeVoltage(0) - getNodeVoltage(2)),
+                    pnp * (loaded ? loadedVoltages[0] : getNodeVoltage(0) - getNodeVoltage(1)));
+        }
+        TransistorModel m = model;
+        double qbe = StoredCharge.depletionCharge(vbe, m.junctionCapBE, m.junctionPotBE, m.junctionGradBE);
+        double capbe = StoredCharge.depletionCapacitance(vbe, m.junctionCapBE, m.junctionPotBE, m.junctionGradBE);
+        double capcross = 0;
+        if (m.transitTimeF > 0 && vbe > 0) {
+            // without gmin, which is large when the step does not converge
+            double cf = (cbe - gmin * vbe) / qb;
+            qbe += m.transitTimeF * cf;
+            capbe += m.transitTimeF * (gbe - gmin - cf * dqbdve) / qb;
+            capcross = -m.transitTimeF * cf * dqbdvc / qb;
+        }
+        double qbc = StoredCharge.depletionCharge(vbc, m.junctionCapBC, m.junctionPotBC, m.junctionGradBC)
+                + m.transitTimeR * (cbc - gmin * vbc);
+        double capbc = StoredCharge.depletionCapacitance(vbc, m.junctionCapBC, m.junctionPotBC, m.junctionGradBC)
+                + m.transitTimeR * (gbc - gmin);
+        chargeBE.linearize(qbe, capbe, capcross, vbe, vbc, simulator().timeStep);
+        chargeBC.linearize(qbc, capbc, 0, vbc, 0, simulator().timeStep);
+
+        double gbeq = chargeBE.conductance;
+        double gcross = chargeBE.crossConductance;
+        double gbcq = chargeBC.conductance;
+        simulator().stampMatrix(getNode(0), getNode(0), gbeq + gcross + gbcq);
+        simulator().stampMatrix(getNode(0), getNode(1), -gcross - gbcq);
+        simulator().stampMatrix(getNode(0), getNode(2), -gbeq);
+        simulator().stampMatrix(getNode(1), getNode(0), -gbcq);
+        simulator().stampMatrix(getNode(1), getNode(1), gbcq);
+        simulator().stampMatrix(getNode(2), getNode(0), -gbeq - gcross);
+        simulator().stampMatrix(getNode(2), getNode(1), gcross);
+        simulator().stampMatrix(getNode(2), getNode(2), gbeq);
+        simulator().stampRightSide(getNode(0), -pnp * (chargeBE.source + chargeBC.source));
+        simulator().stampRightSide(getNode(1), pnp * chargeBC.source);
+        simulator().stampRightSide(getNode(2), pnp * chargeBE.source);
+    }
+
+    /** The charge the transistor has at these voltages: those before the first step, a load or a change of the model. */
+    private void startCharge(double vbe, double vbc) {
+        double highest = vcrit + 10 * vt;
+        vbe = Math.min(vbe, highest);
+        vbc = Math.min(vbc, highest);
+        TransistorModel m = model;
+        double forward = m.satCur * (Math.exp(vbe / (vt * m.emissionCoeffF)) - 1);
+        double reverse = m.satCur * (Math.exp(vbc / (vt * m.emissionCoeffR)) - 1);
+        double q1 = 1 / (1 - m.invEarlyVoltF * vbc - m.invEarlyVoltR * vbe);
+        double qb = q1 * (1 + Math.sqrt(Math.max(0, 1 + 4 * (m.invRollOffF * forward + m.invRollOffR * reverse)))) / 2;
+        double transit = m.transitTimeF > 0 && vbe > 0 && Math.abs(qb) > 1e-30 ? m.transitTimeF * forward / qb : 0;
+        chargeBE.start(StoredCharge.depletionCharge(vbe, m.junctionCapBE, m.junctionPotBE, m.junctionGradBE) + transit);
+        chargeBC.start(StoredCharge.depletionCharge(vbc, m.junctionCapBC, m.junctionPotBC, m.junctionGradBC)
+                + m.transitTimeR * reverse);
+    }
+
+    /** Keeps the charges of the finished step and adds the currents into them to those of the posts. */
+    private void finishCharge() {
+        if (!storesCharge()) {
+            forgetCharge();
+            return;
+        }
+        if (!chargeBE.isStarted())
+            return;
+        double vbe = pnp * (getNodeVoltage(0) - getNodeVoltage(2));
+        double vbc = pnp * (getNodeVoltage(0) - getNodeVoltage(1));
+        double ibe = pnp * chargeBE.finishStep(vbe, vbc);
+        double ibc = pnp * chargeBC.finishStep(vbc, 0);
+        ib += ibe + ibc;
+        ic -= ibc;
+        ie -= ibe;
     }
 
     @Override
@@ -746,6 +845,7 @@ public class TransistorElm extends CircuitElm {
 
     public void stepFinished() {
         loadedVoltages = null;
+        finishCharge();
         // Huge currents can happen in idealized circuits; don't hard-stop.
         // Clamp and let the simulator's recovery mode add damping.
         if (Math.abs(ic) > 1e12 || Math.abs(ib) > 1e12 || Math.abs(ie) > 1e12) {

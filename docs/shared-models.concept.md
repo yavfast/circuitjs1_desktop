@@ -97,7 +97,7 @@ Each model owns:
 ### 3.2. Edge Cases  {#C_SHM_03_02}
 
 - `DiodeModel.breakdownVoltage` coerced to absolute value; negative IS/N allowed by API (will NaN later).
-- `TransistorModel` does no input validation; 1/VAF, 1/VAR, 1/IKF, 1/IKR can divide by zero.
+- `TransistorModel` checks only the values of the stored charge; 1/VAF, 1/VAR, 1/IKF, 1/IKR can divide by zero.
 - `CustomLogicModel` copy-constructor **aliases** `rulesLeft/rulesRight` Vectors (not deep-copied) — safe only because `parseRules` always reassigns on next edit.
 - A file's subcircuit wins over a stored one of the same name inside that file's circuit; the stored one is unchanged. (Before 2026-12-24 the stored one won and the file's own definition was lost on the next save.)
 - Model rename leaves the old key in the tier that holds the model — it stays reachable under both names (intentional back-compat).
@@ -170,5 +170,6 @@ Shared helpers exposed project-wide:
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §3.2: checked values of the stored charge (task_20261226_023808_transistor-charge) |
 | 2026-12-24 | §3.3 two tiers (session, circuit), DEC_01: loading changes only its own circuit |
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |

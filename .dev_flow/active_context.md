@@ -6,6 +6,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Started | Contributors | Next |
 |------|-------|---------|--------------|------|
+| [task_20261226_023808_transistor-charge](tasks/task_20261226_023808_transistor-charge.md) — Transistors that need time to switch | implement | 2026-12-26 | main | done, committed |
 | [task_20261226_021614_text-and-shapes](tasks/task_20261226_021614_text-and-shapes.md) — Text, shapes and the values beside the elements | implement | 2026-12-26 | main | done, committed |
 | [task_20261226_015816_command-palette](tasks/task_20261226_015816_command-palette.md) — Search over elements, commands and examples | implement | 2026-12-26 | main | done, committed |
 | [task_20261226_014556_digital-chips](tasks/task_20261226_014556_digital-chips.md) — More digital chips | implement | 2026-12-26 | main | done, committed |

@@ -881,7 +881,9 @@ public final class ModelSpecCodec {
     private static final String[] TRANSISTOR_KEYS = { "saturation_current", "beta_reverse", "emission_coefficient_forward",
             "emission_coefficient_reverse", "leakage_be_current", "leakage_bc_current", "leakage_be_emission",
             "leakage_bc_emission", "early_voltage_forward", "early_voltage_reverse", "knee_current_forward",
-            "knee_current_reverse" };
+            "knee_current_reverse", "junction_capacitance_be", "junction_potential_be", "junction_grading_be",
+            "junction_capacitance_bc", "junction_potential_bc", "junction_grading_bc", "transit_time_forward",
+            "transit_time_reverse" };
 
     private static Definition decodeTransistor(JSONObject o, String name, String where, Context ctx,
             List<Problem> problems) {
@@ -943,6 +945,38 @@ public final class ModelSpecCodec {
                     v = value(params, key, pw, "A", true, ">", true, ctx, problems);
                     if (v != null) tm.invRollOffR = inverse(v);
                     break;
+                case 12:
+                    v = value(params, key, pw, "F", true, ">=", false, ctx, problems);
+                    if (v != null) tm.junctionCapBE = v;
+                    break;
+                case 13:
+                    v = value(params, key, pw, "V", true, ">", false, ctx, problems);
+                    if (v != null) tm.junctionPotBE = v;
+                    break;
+                case 14:
+                    v = grading(params, key, pw, ctx, problems);
+                    if (v != null) tm.junctionGradBE = v;
+                    break;
+                case 15:
+                    v = value(params, key, pw, "F", true, ">=", false, ctx, problems);
+                    if (v != null) tm.junctionCapBC = v;
+                    break;
+                case 16:
+                    v = value(params, key, pw, "V", true, ">", false, ctx, problems);
+                    if (v != null) tm.junctionPotBC = v;
+                    break;
+                case 17:
+                    v = grading(params, key, pw, ctx, problems);
+                    if (v != null) tm.junctionGradBC = v;
+                    break;
+                case 18:
+                    v = value(params, key, pw, "s", true, ">=", false, ctx, problems);
+                    if (v != null) tm.transitTimeF = v;
+                    break;
+                case 19:
+                    v = value(params, key, pw, "s", true, ">=", false, ctx, problems);
+                    if (v != null) tm.transitTimeR = v;
+                    break;
                 default:
                     problems.add(new Problem(UNKNOWN_PROPERTY, pw + "." + clip(key), "Parameter '" + pw + "." + clip(key)
                             + "' is not a transistor model parameter.", "Transistor parameters: " + String.join(", ", TRANSISTOR_KEYS) + "."));
@@ -952,6 +986,16 @@ public final class ModelSpecCodec {
             return null;
         }
         return new Definition(TRANSISTOR, name, tm.modelLine(), tm);
+    }
+
+    /** A grading coefficient: from 0 to below 1. */
+    private static Double grading(JSONObject params, String key, String pw, Context ctx, List<Problem> problems) {
+        Double v = value(params, key, pw, null, false, ">=", false, ctx, problems);
+        if (v != null && !TransistorModel.isGrading(v)) {
+            problems.add(invalid(pw + "." + key, "must be < 1 (got " + v + ")", "Use a value in the parameter's range."));
+            return null;
+        }
+        return v;
     }
 
     /** "inf" (stored as the inverse 0) is read as positive infinity. */
@@ -1210,6 +1254,16 @@ public final class ModelSpecCodec {
             p.put("early_voltage_reverse", infinite(tm.invEarlyVoltR, "V"));
             p.put("knee_current_forward", infinite(tm.invRollOffF, "A"));
             p.put("knee_current_reverse", infinite(tm.invRollOffR, "A"));
+            if (tm.hasChargeValues()) {
+                p.put("junction_capacitance_be", quantity(tm.junctionCapBE, "F"));
+                p.put("junction_potential_be", quantity(tm.junctionPotBE, "V"));
+                p.put("junction_grading_be", number(tm.junctionGradBE));
+                p.put("junction_capacitance_bc", quantity(tm.junctionCapBC, "F"));
+                p.put("junction_potential_bc", quantity(tm.junctionPotBC, "V"));
+                p.put("junction_grading_bc", number(tm.junctionGradBC));
+                p.put("transit_time_forward", quantity(tm.transitTimeF, "s"));
+                p.put("transit_time_reverse", quantity(tm.transitTimeR, "s"));
+            }
             return p;
         }
         return null;

@@ -1172,10 +1172,11 @@ h <type> <item1> <item2>
 
 ### Transistor Model
 ```
-32 [model data...]
+32 [name] [flags] [IS] [1/IKF] [ISE] [NE] [1/IKR] [ISC] [NC] [NF] [NR] [1/VAF] [1/VAR] [BR] [CJE VJE MJE CJC VJC MJC TF TR]
 ```
 - `32`: Defines a model for a transistor using `TransistorModel.undumpModel()`.
-- `model data...`: The parameters for the transistor model.
+- The names are those of SPICE; the knee currents and the Early voltages are written as their inverse, 0 for none.
+- The last eight values (junction capacitances in F, potentials in V, grading coefficients, transit times in s) are written only when one of them differs from the default `0 0.75 0.33 0 0.75 0.33 0 0`.
 
 ### Adjustable Element
 ```

@@ -17,6 +17,15 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
     public double satCur, invRollOffF, BEleakCur, leakBEemissionCoeff, invRollOffR, BCleakCur, leakBCemissionCoeff;
     public double emissionCoeffF, emissionCoeffR, invEarlyVoltF, invEarlyVoltR, betaR;
 
+    static final double DEFAULT_POTENTIAL = 0.75, DEFAULT_GRADING = 0.33;
+    /**
+     * [SP_SHM_01_02] Stored charge: depletion capacitances at 0 V (CJE, CJC), their potentials and
+     * grading coefficients, transit times (TF, TR). At 0 the transistor switches at once.
+     */
+    public double junctionCapBE, junctionCapBC, transitTimeF, transitTimeR;
+    public double junctionPotBE = DEFAULT_POTENTIAL, junctionPotBC = DEFAULT_POTENTIAL;
+    public double junctionGradBE = DEFAULT_GRADING, junctionGradBC = DEFAULT_GRADING;
+
     /** Number of the export that wrote this model last ([SP_SHM_01_05] "Exported already"). */
     private int exportedIn;
     public boolean readOnly;
@@ -178,7 +187,41 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
         invEarlyVoltF = copy.invEarlyVoltF;
         invEarlyVoltR = copy.invEarlyVoltR;
         betaR = copy.betaR;
+        junctionCapBE = copy.junctionCapBE;
+        junctionPotBE = copy.junctionPotBE;
+        junctionGradBE = copy.junctionGradBE;
+        junctionCapBC = copy.junctionCapBC;
+        junctionPotBC = copy.junctionPotBC;
+        junctionGradBC = copy.junctionGradBC;
+        transitTimeF = copy.transitTimeF;
+        transitTimeR = copy.transitTimeR;
         updateModel();
+    }
+
+    /** @return true when a transistor of this model needs time to switch */
+    public boolean storesCharge() {
+        return junctionCapBE > 0 || junctionCapBC > 0 || transitTimeF > 0 || transitTimeR > 0;
+    }
+
+    /** @return true when a value of the stored charge is not the default one */
+    public boolean hasChargeValues() {
+        return storesCharge() || junctionPotBE != DEFAULT_POTENTIAL || junctionGradBE != DEFAULT_GRADING
+                || junctionPotBC != DEFAULT_POTENTIAL || junctionGradBC != DEFAULT_GRADING;
+    }
+
+    /** @return true for a capacitance or a transit time that can be computed with */
+    public static boolean isChargeAmount(double v) {
+        return v >= 0 && !Double.isInfinite(v);
+    }
+
+    /** @return true for a junction potential that can be computed with */
+    public static boolean isPotential(double v) {
+        return v > 0 && !Double.isInfinite(v);
+    }
+
+    /** @return true for a grading coefficient that can be computed with */
+    public static boolean isGrading(double v) {
+        return v >= 0 && v < 1;
     }
 
     static void loadInternalModel(String s) {
@@ -211,8 +254,32 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
         invEarlyVoltF = Double.parseDouble(st.nextToken());
         invEarlyVoltR = Double.parseDouble(st.nextToken());
         betaR = Double.parseDouble(st.nextToken());
+        undumpCharge(st);
 
         updateModel();
+    }
+
+    /** The stored charge stands at the end of a line, and only when it has a value of its own. */
+    private void undumpCharge(StringTokenizer st) {
+        double[] v = { 0, DEFAULT_POTENTIAL, DEFAULT_GRADING, 0, DEFAULT_POTENTIAL, DEFAULT_GRADING, 0, 0 };
+        for (int i = 0; i < v.length && st.hasMoreTokens(); i++) {
+            double read;
+            try {
+                read = Double.parseDouble(st.nextToken());
+            } catch (NumberFormatException e) {
+                break;
+            }
+            if (i == 1 || i == 4 ? isPotential(read) : i == 2 || i == 5 ? isGrading(read) : isChargeAmount(read))
+                v[i] = read;
+        }
+        junctionCapBE = v[0];
+        junctionPotBE = v[1];
+        junctionGradBE = v[2];
+        junctionCapBC = v[3];
+        junctionPotBC = v[4];
+        junctionGradBC = v[5];
+        transitTimeF = v[6];
+        transitTimeR = v[7];
     }
 
     public EditInfo getEditInfo(int n) {
@@ -239,6 +306,14 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
         if (n == 11) return new EditInfo("B-C Leakage Saturation Current (ISC)", BCleakCur);
         if (n == 12)
             return new EditInfo("B-C Leakage Emission Coefficient (NC)", leakBCemissionCoeff);
+        if (n == 13) return new EditInfo("B-E Capacitance at 0 V (CJE)", junctionCapBE);
+        if (n == 14) return new EditInfo("B-E Junction Potential (VJE)", junctionPotBE);
+        if (n == 15) return new EditInfo("B-E Grading Coefficient (MJE)", junctionGradBE).setDimensionless();
+        if (n == 16) return new EditInfo("B-C Capacitance at 0 V (CJC)", junctionCapBC);
+        if (n == 17) return new EditInfo("B-C Junction Potential (VJC)", junctionPotBC);
+        if (n == 18) return new EditInfo("B-C Grading Coefficient (MJC)", junctionGradBC).setDimensionless();
+        if (n == 19) return new EditInfo("Forward Transit Time (TF)", transitTimeF);
+        if (n == 20) return new EditInfo("Reverse Transit Time (TR)", transitTimeR);
         return null;
     }
 
@@ -259,6 +334,14 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
         if (n == 10) leakBEemissionCoeff = ei.value;
         if (n == 11) BCleakCur = ei.value;
         if (n == 12) leakBCemissionCoeff = ei.value;
+        if (n == 13 && isChargeAmount(ei.value)) junctionCapBE = ei.value;
+        if (n == 14 && isPotential(ei.value)) junctionPotBE = ei.value;
+        if (n == 15 && isGrading(ei.value)) junctionGradBE = ei.value;
+        if (n == 16 && isChargeAmount(ei.value)) junctionCapBC = ei.value;
+        if (n == 17 && isPotential(ei.value)) junctionPotBC = ei.value;
+        if (n == 18 && isGrading(ei.value)) junctionGradBC = ei.value;
+        if (n == 19 && isChargeAmount(ei.value)) transitTimeF = ei.value;
+        if (n == 20 && isChargeAmount(ei.value)) transitTimeR = ei.value;
         updateModel();
         if (circuitDocument != null) {
             circuitDocument.simulator.updateModels();
@@ -359,6 +442,8 @@ public class TransistorModel implements Editable, Comparable<TransistorModel>, S
     public String modelLine() {
         return "32 " + CustomLogicModel.escape(name) + " " + flags + " " +
                 satCur + " " + invRollOffF + " " + BEleakCur + " " + leakBEemissionCoeff + " " + invRollOffR + " " +
-                BCleakCur + " " + leakBCemissionCoeff + " " + emissionCoeffF + " " + emissionCoeffR + " " + invEarlyVoltF + " " + invEarlyVoltR + " " + betaR;
+                BCleakCur + " " + leakBCemissionCoeff + " " + emissionCoeffF + " " + emissionCoeffR + " " + invEarlyVoltF + " " + invEarlyVoltR + " " + betaR
+                + (hasChargeValues() ? " " + junctionCapBE + " " + junctionPotBE + " " + junctionGradBE + " " + junctionCapBC + " "
+                        + junctionPotBC + " " + junctionGradBC + " " + transitTimeF + " " + transitTimeR : "");
     }
 }

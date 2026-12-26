@@ -136,6 +136,30 @@ multivibrator), so they save where they were and start from there.
 - **Before the first step** a dump writes the loaded values again.
 - `reset()` drops them.
 
+### 02_06. Stored charge of a bipolar transistor  {#SP_ETR_02_06}
+
+A model with a junction capacitance or a transit time ([SP_SHM_01_02](./shared-models.sp.md#SP_SHM_01_02)) needs time to switch;
+without them (the default) the transistor has no charge, and its matrix is the one of [§01_02](#SP_ETR_01_02) alone.
+
+- **Charge**, as in SPICE (`bjtload.c`): base-emitter = depletion charge of CJE, VJE, MJE + TF · forward current / qb (for
+  Vbe > 0; qb also depends on Vbc, so there is a cross slope); base-collector = depletion charge of CJC, VJC, MJC + TR · reverse
+  current. Above half of the potential the depletion capacitance goes on as a straight line (FC = 0.5).
+- **Integration** (`StoredCharge`): the current into a junction is the change of its charge over the step, linearized in every
+  iteration as a conductance beside a source. Backward Euler in the first step after a start, then the trapezoidal rule with a
+  share of 0.55 for the new current: with 0.5 a transistor with a transit time and no capacitance rings from step to step
+  without end.
+- **Start.** The charge follows from the junction voltages: those of the saved circuit after a load ([§02_04](#SP_ETR_02_04)), the
+  present ones after a change of the model or the DC operating point, zero after a reset. The current starts from zero. The file
+  does not hold the charge.
+- During the search for the DC operating point ([SP_SIM_02_07](./simulator-core.sp.md#SP_SIM_02_07)) no charge moves.
+- The currents of the posts include those into the charge; their sum is zero.
+- A step with a charge has settled when both junction voltages change by less than 1 mV (for its first 30 iterations; then the
+  common rule of 1 %).
+- `CircuitMath.isConverged` takes a change below 1 nV as settled for every transistor: the rounding of a voltage near zero,
+  a collector as high as the base, never gets below 1 % and cost hundreds of iterations a step.
+- Not there: the resistances RB, RC, RE, the part of CJC beyond RB (XCJC), the capacitance of the substrate (CJS), the change of
+  TF with the current and the voltage (XTF, VTF, ITF, PTF).
+
 ## 03. Validation Rules  {#SP_ETR_03}
 
 - **`TransistorElm.limitStep`** — SPICE-style Newton voltage limit on
@@ -180,6 +204,8 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 | DarlingtonElm | gain = β₁ · β₂ | current amplification |
 | two cross-coupled MOSFETs, JFETs or BJTs of either polarity | text or JSON save and load, undo | the side that conducted conducts again |
 | two PNP current source | shares a supply with an oscillating transformer stage | its current stays steady, no spikes |
+| NTransistorElm, PTransistorElm | square wave through 100 kΩ, TF = 0.1 µs, β = 100 | collector voltages of ngspice within 0.03 V; PNP mirrored |
+| a transistor whose model has no charge | any circuit | the run and the model line are those of a program without charges |
 | TriodeElm | plate load line | ids = ival^1.5/kg1; grid conducts via 6kΩ when Vgk>0 |
 
 ### 05_02. Invariant Checks  {#SP_ETR_05_02}
@@ -206,6 +232,7 @@ and JFETs, as flag bits. An element takes them in `setPoints()`, and in `draw()`
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §02_06: junction capacitances and transit times; a junction voltage near zero settles (task_20261226_023808_transistor-charge) |
 | 2026-12-25 | §02_05: the look of transistors and MOSFETs belongs to the circuit, not to the session |
 | 2026-12-24 | §02_04: MOSFETs and JFETs save their voltages in the text format; all transistors start from the saved ones |
 | 2026-04-19 | Initial version |

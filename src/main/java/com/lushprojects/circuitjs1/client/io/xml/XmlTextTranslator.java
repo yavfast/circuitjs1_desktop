@@ -317,11 +317,14 @@ public final class XmlTextTranslator {
                         int eq = field.indexOf('=');
                         sb.append(' ').append(number(node, field.substring(0, eq), field.substring(eq + 1)));
                     }
-                    line(sb.toString(), place(node));
                     if (!isNeutral(node.attribute("cje"), "0") || !isNeutral(node.attribute("cjc"), "0")
                             || !isNeutral(node.attribute("tf"), "0") || !isNeutral(node.attribute("tr"), "0")) {
-                        problem(false, "transistor model: the junction capacitance is ignored", place(node));
+                        for (String field : "cje=0 vje=0.75 mje=0.33 cjc=0 vjc=0.75 mjc=0.33 tf=0 tr=0".split(" ")) {
+                            int eq = field.indexOf('=');
+                            sb.append(' ').append(number(node, field.substring(0, eq), field.substring(eq + 1)));
+                        }
                     }
+                    line(sb.toString(), place(node));
                 } else if (tag.equals("clm")) {
                     line("! " + escape(string(node, "nm", "")) + " " + intValue(node, "f", "0") + " " + escape(string(node, "in", ""))
                             + " " + escape(string(node, "o", "")) + " " + escape(string(node, "if", "")) + " " + escape(node.text()),
