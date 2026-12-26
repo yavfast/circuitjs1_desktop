@@ -10,6 +10,7 @@ import com.lushprojects.circuitjs1.client.BaseCirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitEditor;
 import com.lushprojects.circuitjs1.client.Point;
+import com.lushprojects.circuitjs1.client.SymbolBody;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.LastUsedValues;
@@ -407,7 +408,7 @@ public final class Catalogue {
                 info.pinNotes.put(info.pins[i], note);
             }
         }
-        info.geometry = geometryOf(posts, x1, y1, elm.getX2(), elm.getY2());
+        info.geometry = SymbolBody.geometryOf(posts, x1, y1, elm.getX2(), elm.getY2());
         info.postsDistinct = distinctPoints(posts) == postCount;
         info.definesQuantities = Readings.definesQuantities(elm);
         if ("derived".equals(info.geometry)) {
@@ -438,20 +439,6 @@ public final class Catalogue {
         }
     }
 
-    /**
-     * {@code single}: one post at start; {@code two_point}: two posts at start and end;
-     * {@code derived}: anything else (posts computed from the two points, or no posts).
-     */
-    static String geometryOf(Point[] posts, int x1, int y1, int x2, int y2) {
-        if (posts.length == 1 && at(posts[0], x1, y1)) {
-            return "single";
-        }
-        if (posts.length == 2 && at(posts[0], x1, y1) && at(posts[1], x2, y2)) {
-            return "two_point";
-        }
-        return "derived";
-    }
-
     /** @return the number of distinct points among {@code posts} (null posts not counted) */
     static int distinctPoints(Point[] posts) {
         int n = 0;
@@ -468,10 +455,6 @@ public final class Catalogue {
             }
         }
         return n;
-    }
-
-    private static boolean at(Point p, int x, int y) {
-        return p != null && p.x == x && p.y == y;
     }
 
     /** [SP_AGA_03_03] key source: exported keys of the fresh instance ∪ declared conditional keys. */

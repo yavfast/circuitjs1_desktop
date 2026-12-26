@@ -177,7 +177,7 @@ test('schema violations are -32602 naming the field', async () => {
   await rejects(tools.call('circuit_edit', {}), -32602, /edits is required/);
   await rejects(tools.call('circuit_layout', { includeBoxes: 'yes' }), -32602, /includeBoxes must be boolean/);
   await rejects(tools.call('circuit_layout', { boxes: true }), -32602, /boxes/);
-  await rejects(tools.call('circuit_edit', { edits: [{ op: 'ad' }] }), -32602, /edits\[0\]\.op must be one of add, move/);
+  await rejects(tools.call('circuit_edit', { edits: [{ op: 'ad' }] }), -32602, /edits\[0\]\.op must be one of add, wire, move/);
   await rejects(tools.call('circuit_edit', { edits: [{ op: 'add', element: { type: 'Resistor' } }] }), -32602, /edits\[0\]\.element\.start is required/);
   await rejects(tools.call('circuit_edit', { edits: [{ op: 'set', id: 'R1', properties: { r: null } }] }), -32602, /edits\[0\]\.properties\.r must be number or string or boolean/);
   await rejects(tools.call('circuit_get', { detail: 'all' }), -32602, /detail must be one of concise, full/);
@@ -201,6 +201,7 @@ test('schema violations are -32602 naming the field', async () => {
   await rejects(tools.call('circuit_types', { models: 'all', model: 'x' }), -32602, /circuit_types: model needs `models` of one kind/);
   await rejects(tools.call('circuit_types', { models: 'diode', filter: 'x' }), -32602, /circuit_types: filter does not apply when `models` is given/);
   await rejects(tools.call('circuit_types', { models: 'mosfet' }), -32602, /models must be one of diode, transistor, logic, subcircuit, all/);
+  await rejects(tools.call('circuit_edit', { edits: [{ op: 'wire', from: 'R1.b' }] }), -32602, /edits\[0\]\.to is required/);
   await rejects(tools.call('circuit_edit', { edits: [{ op: 'defineModel' }] }), -32602, /edits\[0\]\.model is required/);
   await rejects(tools.call('circuit_edit', { edits: [{ op: 'defineModel', model: { name: 'x' } }] }), -32602, /edits\[0\]\.model\.kind is required/);
   await rejects(tools.call('circuit_edit', { edits: [{ op: 'defineModel', model: { kind: 'bjt', name: 'x' } }] }), -32602, /edits\[0\]\.model\.kind must be one of diode/);
@@ -500,7 +501,7 @@ test('a sweep and sample times go to the contract unchanged', async () => {
 
 test('agent-format text names the current SP_AGA rules', () => {
   for (const s of ['grid cells', '0.5', '1/16', 'stop_trigger', 'First sample', 'Determinism', '40 megapixels', '16384',
-    'file_not_allowed', '10 MB', 'result_too_large', 'markOpen', 'value_adjusted', 'post_on_wire_body', 'ground_path_no_resistance', 'current_source_no_path', 'symbol_overlap', 'toolsVersion 1.4', 'not_solved', 'sampleAt', 'sweep_done', 'dcOnReset', 'text_overlap', 'text_not_covered', 'includeBoxes',
+    'file_not_allowed', '10 MB', 'result_too_large', 'markOpen', 'value_adjusted', 'post_on_wire_body', 'ground_path_no_resistance', 'current_source_no_path', 'symbol_overlap', 'toolsVersion 1.5', 'no_route', 'rewire', 'not_solved', 'sampleAt', 'sweep_done', 'dcOnReset', 'text_overlap', 'text_not_covered', 'includeBoxes',
     'defineModel', 'name_taken', 'unknown_model', 'modelText', 'Create-only', 'forward_voltage', '"inf"', '"models": "diode"']) {
     assert.ok(AGENT_FORMAT.includes(s), s);
   }
@@ -546,7 +547,7 @@ test('the bundle contains the tool table and the agent-format text', { skip: !fs
   const text = fs.readFileSync(path.join(ROOT, 'war/scripts/mcp-server.js'), 'utf8');
   assert.ok(text.includes('circuit_connectivity'));
   assert.ok(text.includes('circuit_layout'));
-  assert.ok(text.includes('CircuitJS1 agent format (toolsVersion 1.4)'));
+  assert.ok(text.includes('CircuitJS1 agent format (toolsVersion 1.5)'));
   assert.ok(!/require\(\s*["'](node:)?crypto["']\s*\)/.test(text));
 });
 

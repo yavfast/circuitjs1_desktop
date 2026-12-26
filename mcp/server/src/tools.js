@@ -192,13 +192,14 @@ const TOOLS = [
     title: 'Edit the circuit',
     description:
       'Apply an ordered batch of 1..200 edits atomically (one invalid edit rejects the whole batch). ' +
-      'Ops: add {element: ElementSpec}; move {id, start, end?} or {id, by: {dx, dy}}; delete {id}; set ' +
+      'Ops: add {element: ElementSpec}; wire {from, to} (each a PostRef or {x, y}; finds its way around ' +
+      'the elements); move {id, start, end?} or {id, by: {dx, dy}}, rewire: true keeps it wired; delete {id}; set ' +
       '{id, properties, flags?} (a patch: other keys keep their value); describe {id, description}; ' +
       'addScope / removeScope {element, quantity?}; markOpen {posts: PostRef[], open?}; defineModel {model: ' +
       'ModelSpec} (a new session model, create-only: an identical existing one is reported existing). Coordinates are ' +
       'grid cells (1 cell = 16 px) on a half-cell lattice; later edits see earlier ones (an added id can ' +
       'be set in the same batch). Returns {applied, created, elements} (records of changed elements with ' +
-      'post positions and nets) and the connectivity delta; values the element adjusts come back as ' +
+      'post positions and nets), removed (wires a rewire replaced) and the connectivity delta; values the element adjusts come back as ' +
       'value_adjusted warnings. Acts on the active document unless `doc` is given. Example: {"edits": ' +
       '[{"op": "add", "element": {"type": "Capacitor", "start": {"x": 4, "y": 0}, "end": {"x": 4, "y": 4}}}, ' +
       '{"op": "set", "id": "R1", "properties": {"resistance": "10k"}}]}.',
@@ -208,10 +209,11 @@ const TOOLS = [
     outputSchema: S.operationResult({
       applied: S.INT,
       created: { type: 'array', items: S.STRING },
+      removed: { type: 'array', items: S.STRING, description: 'Wires a move with rewire had no use for.' },
       elements: { type: 'array', items: S.ELEMENT_RECORD, description: 'Records of created, moved or set elements (at most 50).' },
       truncated: S.INT,
       models: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'One ModelRecord per defineModel (existing: true when identical).' }),
-    }, '{applied, created, elements, truncated, models?}'),
+    }, '{applied, created, removed?, elements, truncated, models?}'),
     annotations: hints(false, true, false, 'Edit the circuit'),
     map(args) {
       return { op: 'applyEdits', args: pick(args, ['edits']) };

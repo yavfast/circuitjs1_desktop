@@ -59,6 +59,7 @@ public class MenuManager extends BaseCirSimDelegate {
     public CheckboxMenuItem conventionCheckItem;
     public CheckboxMenuItem noEditCheckItem;
     public CheckboxMenuItem mouseWheelEditCheckItem;
+    public CheckboxMenuItem wiresFollowCheckItem;
     public CheckboxMenuItem toolbarCheckItem;
     public CheckboxMenuItem mouseModeCheckItem;
 
@@ -366,6 +367,14 @@ public class MenuManager extends BaseCirSimDelegate {
                     }
                 }));
         mouseWheelEditCheckItem.setState(circuitInfo().mouseWheelEdit);
+        // [SP_EDI_02_15] the wires of a dragged element are laid anew
+        m.addItem(wiresFollowCheckItem = new CheckboxMenuItem(cirSim, Locale.LS("Keep Wires Connected When Moving"),
+                new Command() {
+                    public void execute() {
+                        OptionsManager.setOptionInStorage("wiresFollow", wiresFollowCheckItem.getState());
+                    }
+                }));
+        wiresFollowCheckItem.setState(OptionsManager.getBoolOptionFromStorage("wiresFollow", false));
 
         m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Shortcuts..."), new MyCommand("options", "shortcuts")));
         m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Models..."), new MyCommand("options", "subcircuits")));
@@ -395,6 +404,7 @@ public class MenuManager extends BaseCirSimDelegate {
     // menu
     public void composeMainMenu(MenuBar mainMenuBar, int num) {
         mainMenuBar.addItem(getClassCheckItem("Add Wire", "WireElm"));
+        mainMenuBar.addItem(getClassCheckItem("Add Routed Wire", CircuitEditor.ROUTED_WIRE));
         mainMenuBar.addItem(getClassCheckItem("Add Resistor", "ResistorElm"));
 
         MenuBar passMenuBar = new ListedMenuBar(true);
@@ -645,6 +655,9 @@ public class MenuManager extends BaseCirSimDelegate {
                 shortcuts.put(sc, t);
             }
             elm.delete();
+        } else if (t.equals(CircuitEditor.ROUTED_WIRE)) {
+            shortcut = "W";
+            shortcuts.put((int) 'W', t);
         }
 
         if (shortcut == "")

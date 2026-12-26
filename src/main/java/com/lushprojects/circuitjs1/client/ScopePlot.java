@@ -68,6 +68,11 @@ public class ScopePlot {
         return true;
     }
 
+    /** @return true when the element is out of the circuit only until the end of a drag */
+    boolean isWaiting() {
+        return circuitDocument.circuitEditor.isTakenOut(getCircuitElm());
+    }
+
     /** @return the pin whose voltage is plotted, or -1 */
     private int getPin() {
         return value >= Scope.VAL_PIN ? value - Scope.VAL_PIN : -1;

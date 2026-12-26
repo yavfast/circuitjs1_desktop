@@ -1,6 +1,7 @@
 package com.lushprojects.circuitjs1.client;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -20,7 +21,7 @@ import com.lushprojects.circuitjs1.client.element.WireElm;
  * [SP_EDI_02_13] Joins what one mouse gesture laid onto each other: a wire is split where a pin came
  * onto it, a lead is shortened and goes on as a wire. What lay so before the gesture stays as it is.
  */
-final class WireJoiner {
+public final class WireJoiner {
 
     /** A pin of an element. */
     private static final class Pin {
@@ -89,17 +90,24 @@ final class WireJoiner {
         }
     }
 
+    /** These wires were laid around everything: they join nothing on their way. */
+    void ignore(Collection<WireElm> wires) {
+        for (WireElm wire : wires) {
+            before.remove(wire);
+        }
+    }
+
     /**
      * @param elms  the elements of the circuit, changed in place
-     * @param added the element the gesture has placed, or null
+     * @param added the elements the gesture has placed
      * @return true when something was joined; new wires have no ID yet
      */
-    boolean join(List<CircuitElm> elms, CircuitElm added) {
+    boolean join(List<CircuitElm> elms, Collection<CircuitElm> added) {
         this.elms = elms;
         for (CircuitElm elm : elms) {
             List<Point> old = before.get(elm);
             // an unknown element came from elsewhere meanwhile, an undo for one
-            if (elm == added || old != null && !old.equals(postsOf(elm))) {
+            if (added.contains(elm) || old != null && !old.equals(postsOf(elm))) {
                 changed.add(elm);
             }
         }
@@ -150,7 +158,7 @@ final class WireJoiner {
     }
 
     /** @return true when p lies on the line from a to b, but is no end of it */
-    static boolean isInside(Point a, Point b, Point p) {
+    public static boolean isInside(Point a, Point b, Point p) {
         long dx = b.x - a.x;
         long dy = b.y - a.y;
         long px = p.x - a.x;

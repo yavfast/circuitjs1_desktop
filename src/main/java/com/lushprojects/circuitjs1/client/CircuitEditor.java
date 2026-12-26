@@ -35,6 +35,7 @@ import com.lushprojects.circuitjs1.client.element.HasControlWidget;
 import com.lushprojects.circuitjs1.client.element.InductorElm;
 import com.lushprojects.circuitjs1.client.element.LogicInputElm;
 import com.lushprojects.circuitjs1.client.element.ResistorElm;
+import com.lushprojects.circuitjs1.client.element.RouteDraft;
 import com.lushprojects.circuitjs1.client.element.ScopeElm;
 import com.lushprojects.circuitjs1.client.element.SwitchElm;
 import com.lushprojects.circuitjs1.client.element.TextElm;
@@ -43,7 +44,9 @@ import com.lushprojects.circuitjs1.client.element.WireElm;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Vector;
 import java.util.function.Predicate;
 
@@ -83,6 +86,12 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
     private boolean draggingPosts;
     /** [SP_EDI_02_13] What the gesture lays onto each other; null when there is none. */
     private WireJoiner wireJoiner;
+    /** [SP_EDI_02_15] The mode of the tool that draws a wire around the elements. */
+    static final String ROUTED_WIRE = "RoutedWire";
+    /** Finds the way of the wire being drawn. */
+    private RoutePlanner routePlanner;
+    /** Lays the wires of the elements being dragged. */
+    private WireFollower wireFollower;
     /** Shift went down on an end of the element under the cursor: a click selects it, a drag moves the joint. */
     private boolean shiftOnEnd;
 
@@ -286,6 +295,9 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                 dragElm.dragFixedSize(snapGrid(gridX), snapGrid(gridY));
             } else {
                 dragElm.drag(gridX, gridY);
+            }
+            if (dragElm instanceof RouteDraft) {
+                ((RouteDraft) dragElm).setRoute(routePlanner.route(dragElm.getPost(0), dragElm.getPost(1)));
             }
             setMouseElm(null); // the element under the press has no part in the drawing
         }
@@ -507,10 +519,22 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
 
         if (allowed) {
+            Set<CircuitElm> moved = new LinkedHashSet<>();
             for (CircuitElm element : simulator.elmList) {
                 if (element.isSelected()) {
-                    element.move(deltaX, deltaY);
+                    moved.add(element);
                 }
+            }
+            if (!menuManager().wiresFollowCheckItem.getState()) {
+                wireFollower = null;
+            } else if (wireFollower == null || !wireFollower.isFor(simulator.elmList, moved)) {
+                wireFollower = new WireFollower(simulator.elmList, moved, renderer().getTextMeasurer());
+            }
+            for (CircuitElm element : moved) {
+                element.move(deltaX, deltaY);
+            }
+            if (wireFollower != null) {
+                wireFollower.update(simulator.elmList);
             }
             cirSim.needAnalyze();
         }
@@ -520,6 +544,11 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
 
         return allowed;
+    }
+
+    /** @return true for a wire that the drag has taken out of the circuit and may still put back */
+    boolean isTakenOut(CircuitElm elm) {
+        return wireFollower != null && wireFollower.isTakenOut(elm);
     }
 
     /** An end (0 or 1) of an element that a drag of a whole joint moves. */
@@ -894,6 +923,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         // a press that changes nothing adds no history step and seals no agent transaction
         undoManager().pushUndoForGesture();
         wireJoiner = new WireJoiner(simulator().elmList);
+        wireFollower = null;
         cirSim.enableUndoRedo();
         initDragGridX = gridX;
         initDragGridY = gridY;
@@ -909,7 +939,12 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         if (tempMouseMode == MouseMode.ADD_ELM) {
             int x0 = snapGrid(gridX);
             int y0 = snapGrid(gridY);
-            if (renderer().circuitArea.contains(event.getX(), event.getY())) {
+            boolean onCircuit = renderer().circuitArea.contains(event.getX(), event.getY());
+            if (onCircuit && mouseModeStr.equals(ROUTED_WIRE)) {
+                dragElm = new RouteDraft(getActiveDocument(), x0, y0);
+                routePlanner = new RoutePlanner(renderer().getTextMeasurer());
+                routePlanner.addFixed(simulator().elmList);
+            } else if (onCircuit) {
                 try {
                     dragElm = CircuitElmCreator.constructElement(getActiveDocument(), mouseModeStr, x0, y0);
                 } catch (Exception ex) {
@@ -1043,6 +1078,28 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
     }
 
+    /** Puts plain wires along the way found, or a straight one when there is none, into the circuit. */
+    private List<CircuitElm> placeRoute(RouteDraft draft) {
+        List<Point> route = draft.getRoute();
+        if (route == null) {
+            route = new ArrayList<>();
+            route.add(draft.getPost(0));
+            route.add(draft.getPost(1));
+        }
+        List<CircuitElm> wires = new ArrayList<>();
+        for (int i = 1; i < route.size(); i++) {
+            Point a = route.get(i - 1);
+            Point b = route.get(i);
+            WireElm wire = new WireElm(getActiveDocument(), a.x, a.y);
+            wire.setEndpoints(a.x, a.y, b.x, b.y);
+            wire.setPoints();
+            simulator().elmList.add(wire);
+            wire.getElementId(); // [SP_AGA_03_02] generated ID on entry
+            wires.add(wire);
+        }
+        return wires;
+    }
+
     private void setTemporaryMouseMode(MouseDownEvent event) {
         if (event.getNativeButton() == NativeEvent.BUTTON_LEFT) {
             tempMouseMode = mouseMode;
@@ -1141,7 +1198,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         selectedArea = null;
         dragging = false;
         boolean circuitChanged = false;
-        CircuitElm added = null;
+        List<CircuitElm> added = new ArrayList<>();
 
         if (heldSwitchElm != null) {
             // the switch is back in the state before the press: no history step
@@ -1157,6 +1214,11 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                 if (mouseMode == MouseMode.SELECT || mouseMode == MouseMode.DRAG_SELECTED) {
                     clearSelection();
                 }
+            } else if (dragElm instanceof RouteDraft) {
+                added.addAll(placeRoute((RouteDraft) dragElm));
+                dragElm.delete();
+                undoManager().noteGestureChange(false);
+                circuitChanged = true;
             } else {
                 simulator().elmList.add(dragElm);
                 dragElm.getElementId(); // [SP_AGA_03_02] a placed element gets its generated ID now
@@ -1168,10 +1230,25 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
                 }
                 undoManager().noteGestureChange(false);
                 circuitChanged = true;
-                added = dragElm;
+                added.add(dragElm);
             }
             dragElm = null;
         }
+
+        if (wireFollower != null) {
+            WireFollower follower = wireFollower;
+            wireFollower = null; // what is taken out now does not come back: scopes on it go, too
+            for (CircuitElm wire : follower.getRemoved()) {
+                forgetElement(wire);
+                wire.delete();
+            }
+            simulator().deleteUnusedScopeElms();
+            getActiveDocument().settleElementIds(); // [SP_AGA_03_02] the new wires get theirs at once
+            if (wireJoiner != null) {
+                wireJoiner.ignore(follower.getRouted());
+            }
+        }
+        routePlanner = null;
 
         if (wireJoiner != null && wireJoiner.join(simulator().elmList, added)) {
             simulator().deleteUnusedScopeElms();

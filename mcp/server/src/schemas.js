@@ -110,6 +110,9 @@ const MODEL_ENTRY = {
   required: ['kind', 'name'],
 };
 
+/** An end of a `wire` edit. */
+const WIRE_END = { anyOf: [{ type: 'string', description: 'PostRef, e.g. "R1.b" or "U1.#0".' }, CELL_POINT] };
+
 /** [SP_AGA_02_04] Edit variants, discriminated by `op`. */
 const EDIT_VARIANTS = [
   {
@@ -117,6 +120,13 @@ const EDIT_VARIANTS = [
     title: 'add',
     properties: { op: { const: 'add' }, element: ELEMENT_SPEC },
     required: ['op', 'element'],
+  },
+  {
+    type: 'object',
+    title: 'wire',
+    description: 'Lay wires between two places along a free way around the elements.',
+    properties: { op: { const: 'wire' }, from: WIRE_END, to: WIRE_END },
+    required: ['op', 'from', 'to'],
   },
   {
     type: 'object',
@@ -132,6 +142,7 @@ const EDIT_VARIANTS = [
         properties: { dx: { type: 'number' }, dy: { type: 'number' } },
         required: ['dx', 'dy'],
       },
+      rewire: { type: 'boolean', description: 'Lay the wires at its posts anew, so the element stays connected (default false).' },
     },
     required: ['op', 'id'],
   },
@@ -193,7 +204,7 @@ const EDIT_VARIANTS = [
 
 const EDIT = {
   type: 'object',
-  description: 'One edit, discriminated by op: add | move | delete | set | describe | addScope | removeScope | markOpen | defineModel.',
+  description: 'One edit, discriminated by op: add | wire | move | delete | set | describe | addScope | removeScope | markOpen | defineModel.',
   oneOf: EDIT_VARIANTS,
 };
 

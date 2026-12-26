@@ -3219,7 +3219,7 @@ public class Scope extends BaseCirSimDelegate {
         boolean ret = true;
         boolean removed = false;
         for (int i = 0; i != plots.size(); i++) {
-            if (!plots.get(i).findElm()) {
+            if (!plots.get(i).findElm() && !plots.get(i).isWaiting()) {
                 plots.remove(i--);
                 removed = true;
             } else {

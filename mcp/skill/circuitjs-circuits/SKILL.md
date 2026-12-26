@@ -9,9 +9,10 @@ description: Builds, edits, simulates, measures and debugs circuits in the Circu
 
 This skill is for building, checking, simulating and repairing analog and digital circuits in a running CircuitJS1 Desktop app, through the `circuit_*` tools of its MCP server. You place parts on a grid, clear the connectivity report, run the transient simulator with probes, and report measured values. It does not cover PCB layout or frequency-domain (AC, Bode, noise) analysis: the simulator has transient analysis only, so you measure a frequency response by running the circuit at each frequency.
 
-**Compatibility.** This skill works with **toolsVersion 1.4**. The server instructions contain `toolsVersion X.Y`; through the bridge, `bridge_instances` (or `circuitjs-mcp instances`) shows it per instance. Compare it with 1.4 before the first call:
-- same MAJOR (1) and MINOR ≥ 4: go ahead (a newer MINOR only adds tools, issue codes or properties);
-- 1.3: `circuit_run` has no `sweep` and no `sampleAt` (set each value with `circuit_edit` and run again), `circuit_sim` has no `dcOnReset` (use a settle run), and `circuit_read` does not warn with `not_solved`;
+**Compatibility.** This skill works with **toolsVersion 1.5**. The server instructions contain `toolsVersion X.Y`; through the bridge, `bridge_instances` (or `circuitjs-mcp instances`) shows it per instance. Compare it with 1.5 before the first call:
+- same MAJOR (1) and MINOR ≥ 5: go ahead (a newer MINOR only adds tools, issue codes or properties);
+- 1.4: `circuit_edit` has no `wire` edit and no `rewire`; add `Wire` elements with their corners;
+- 1.3: as for 1.4, `circuit_run` has no `sweep` and no `sampleAt` (set each value with `circuit_edit` and run again), `circuit_sim` has no `dcOnReset` (use a settle run), and `circuit_read` does not warn with `not_solved`;
 - 1.2: as for 1.3, and there is no `circuit_sim` action `solver` and no `solver` block; do not compare solve paths;
 - 1.1: as for 1.2, and there is no `circuit_layout`; at step 10 do the render look only;
 - 1.0: as for 1.1, and do not use model definitions (`defineModel`, `circuit_types` `models`: the app may lack them); ask the user to update the app for a task that needs a model;
@@ -56,7 +57,7 @@ Copy this list into your notes and tick it off:
 Notes on the steps:
 - **Step 2.** `circuit_types {"type": "<name>"}` gives pins in post order, the geometry kind, property keys, units and defaults. Do not guess keys: a wrong key is rejected and the hint lists the valid ones. Use standard part values (E24 resistors, E12 capacitors and inductors; [reference/elements.md](reference/elements.md)), also when you retune.
   Most-used names (there is no plain VoltageSource type and no `voltage` key): `VoltageSourceDC` and `Rail` (`max_voltage`), `VoltageSourceAC` (`max_voltage` is the amplitude, `frequency`), `Resistor` (`resistance`), `Capacitor` (`capacitance`), `Inductor` (`inductance`), `Diode`, `LED`, `Ground`, `Wire`, `LabeledNode` (`label`).
-- **Step 4.** One `circuit_import` call replaces the whole circuit of that document. Edits are atomic per batch: one bad edit rejects the batch, nothing changes.
+- **Step 4.** Join two pins with `{"op": "wire", "from": "R1.b", "to": "C1.a"}`: the wires go around the parts. To move a part that is already wired, add `rewire: true` to its `move`. One `circuit_import` call replaces the whole circuit of that document. Edits are atomic per batch: one bad edit rejects the batch, nothing changes.
 - **Step 6.** When the circuit has slow time constants, do not wait for it to settle: `circuit_sim {"action": "configure", "settings": {"dcOnReset": true}}`, and every run with `reset: true` starts at the DC operating point. A circuit driven by an AC source never settles (`settle_timeout`); read DC levels from `stats.mean` of a span run instead.
 - **Step 7.** Pass `reset: true` on every measuring run, so results are repeatable. To compare several values of one part use one call with `sweep`; for logic states use `sampleAt`. Pass times as seconds (`"span": 0.01`) or as a plain unit string (`"span": "10 ms"`), never with quotes inside the string.
 - **Step 9.** Also for a one-value change to an existing circuit: the user undoes your work by the checkpoint comment.
@@ -84,7 +85,7 @@ Hosts qualify tool names with the server name they were configured with; this sk
 | `circuitjs:circuit_types` | List the catalogue (`filter`), or describe one type (`type`): pins, geometry, sizes, property keys; or list the session models (`models`, `model`) |
 | `circuitjs:circuit_documents` | `list`, `create` (background unless `activate: true`), `activate`, `close` documents (tabs) |
 | `circuitjs:circuit_import` | Replace a document's circuit with an AgentCircuit `{elements, simulation?, scopes?, models?}` or a text/JSON circuit string |
-| `circuitjs:circuit_edit` | Batch of `add`, `move`, `delete`, `set`, `describe`, `addScope`, `removeScope`, `markOpen` and `defineModel` edits |
+| `circuitjs:circuit_edit` | Batch of `add`, `wire`, `move`, `delete`, `set`, `describe`, `addScope`, `removeScope`, `markOpen` and `defineModel` edits |
 | `circuitjs:circuit_get` | Read element records with posts, nets and properties, and the models they use; paged by `offset`/`limit` |
 | `circuitjs:circuit_connectivity` | Full connectivity report: nets and issues with hints (`netFilter`, `includeNets`) |
 | `circuitjs:circuit_read` | Instant readings of nets, posts or element quantities at the current time, without stepping |

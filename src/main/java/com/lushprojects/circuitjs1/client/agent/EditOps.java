@@ -6,12 +6,17 @@ import com.google.gwt.json.client.JSONObject;
 import com.google.gwt.json.client.JSONString;
 import com.google.gwt.json.client.JSONValue;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.Point;
+import com.lushprojects.circuitjs1.client.RoutePlanner;
 import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.ScopeManager;
+import com.lushprojects.circuitjs1.client.WireFollower;
+import com.lushprojects.circuitjs1.client.WireJoiner;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.HasBuiltInSlider;
 import com.lushprojects.circuitjs1.client.element.HasControlWidget;
 import com.lushprojects.circuitjs1.client.element.ScopeElm;
+import com.lushprojects.circuitjs1.client.element.WireElm;
 import com.lushprojects.circuitjs1.client.io.json.CircuitElementFactory;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
@@ -86,6 +91,13 @@ final class EditOps {
         boolean by;
         double dx, dy;
         double[] start, end;
+        boolean rewire;
+    }
+
+    /** [SP_AGA_02_04] wire: each end is a post or a point in cells. */
+    private static final class WireEdit extends Edit {
+        final String[] refs = new String[2];
+        final double[][] points = new double[2][];
     }
 
     private static final class DeleteEdit extends Edit {
@@ -198,7 +210,7 @@ final class EditOps {
 
     // ---------------------------------------------------------------- validation
 
-    private static final String OPS = "add, move, delete, set, describe, addScope, removeScope, markOpen, defineModel";
+    private static final String OPS = "add, wire, move, delete, set, describe, addScope, removeScope, markOpen, defineModel";
 
     private static Edit validate(JSONValue v, int i, Model m, Catalogue cat, ModelOps.Scope scope, List<Issue> issues) {
         String where = "edits[" + i + "]";
@@ -215,6 +227,9 @@ final class EditOps {
         switch (op) {
             case "add":
                 e = validateAdd(o, where, i, m, cat, scope, issues);
+                break;
+            case "wire":
+                e = validateWire(o, where, m, issues);
                 break;
             case "move":
                 e = validateMove(o, where, m, issues);
@@ -313,6 +328,13 @@ final class EditOps {
                     "Pass {op: \"move\", id, by: {dx, dy}} or {op: \"move\", id, start, end?}."));
             return null;
         }
+        JSONValue rv = o.get("rewire");
+        if (rv != null && rv.isNull() == null && rv.isBoolean() == null) {
+            issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument '" + where + ".rewire' must be true or false.",
+                    "Pass rewire: true to lay the wires of the element anew, or omit it."));
+            return null;
+        }
+        mv.rewire = rv != null && rv.isBoolean() != null && rv.isBoolean().booleanValue();
         if (mv.id == null) {
             return null;
         }
@@ -501,23 +523,51 @@ final class EditOps {
         for (int k = 0; k < posts.size(); k++) {
             JSONString s = posts.get(k).isString();
             String ref = s == null ? null : s.stringValue();
-            String elmId = OpenMarks.elementOf(ref);
-            Item it = elmId == null ? null : m.items.get(elmId);
-            if (it == null) {
-                issues.add(Issue.of(IssueCode.UNKNOWN_POST, "Argument '" + where + ".posts[" + k + "]' names no post of the document: "
-                        + (s == null ? EchoText.clip(String.valueOf(posts.get(k))) : "'" + EchoText.clip(ref) + "'") + ".", "Use <ElementId>.<PinName> or <ElementId>.#<index>; getCircuit lists the posts."));
-                continue;
+            if (checkPost(ref, s == null ? posts.get(k) : null, where + ".posts[" + k + "]", m, issues)) {
+                mk.refs.add(ref);
             }
-            String pin = OpenMarks.resolvePin(ref, it.pins);
-            if (pin == null) {
-                issues.add(Issue.of(IssueCode.UNKNOWN_POST, "Element " + elmId + " has no post '" + EchoText.clip(ref.substring(elmId.length() + 1))
-                        + "' (" + where + ".posts[" + k + "]).", "Its pins are: " + String.join(", ", it.pins) + ".")
-                        .elements(elmId));
-                continue;
-            }
-            mk.refs.add(ref);
         }
         return mk;
+    }
+
+    /**
+     * @param ref   the PostRef, or null when {@code given} is no text
+     * @param given what was passed instead of a text
+     * @return true when the post exists
+     */
+    private static boolean checkPost(String ref, JSONValue given, String where, Model m, List<Issue> issues) {
+        String elmId = OpenMarks.elementOf(ref);
+        Item it = elmId == null ? null : m.items.get(elmId);
+        if (it == null) {
+            issues.add(Issue.of(IssueCode.UNKNOWN_POST, "Argument '" + where + "' names no post of the document: "
+                    + (ref == null ? EchoText.clip(String.valueOf(given)) : "'" + EchoText.clip(ref) + "'") + ".", "Use <ElementId>.<PinName> or <ElementId>.#<index>; getCircuit lists the posts."));
+            return false;
+        }
+        if (OpenMarks.resolvePin(ref, it.pins) == null) {
+            issues.add(Issue.of(IssueCode.UNKNOWN_POST, "Element " + elmId + " has no post '" + EchoText.clip(ref.substring(elmId.length() + 1))
+                    + "' (" + where + ").", "Its pins are: " + String.join(", ", it.pins) + ".")
+                    .elements(elmId));
+            return false;
+        }
+        return true;
+    }
+
+    private static WireEdit validateWire(JSONObject o, String where, Model m, List<Issue> issues) {
+        WireEdit w = new WireEdit();
+        String[] keys = { "from", "to" };
+        for (int k = 0; k < 2; k++) {
+            JSONValue v = o.get(keys[k]);
+            if (v == null || v.isNull() != null) {
+                issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument '" + where + "." + keys[k] + "' is required.",
+                        "Pass a PostRef, e.g. \"R1.b\", or a CellPoint {x, y}."));
+            } else if (v.isString() != null) {
+                w.refs[k] = v.isString().stringValue();
+                checkPost(w.refs[k], null, where + "." + keys[k], m, issues);
+            } else {
+                w.points[k] = CellGeometry.readPoint(v, where + "." + keys[k], CellGeometry.EDIT_LATTICE, issues, null);
+            }
+        }
+        return w;
     }
 
     private static String requireElement(JSONObject o, String key, String where, Model m, List<Issue> issues) {
@@ -565,6 +615,9 @@ final class EditOps {
         Map<String, CircuitElm> byId = CircuitView.byId(doc);
         List<Issue> warnings = new ArrayList<>();
         List<String> created = new ArrayList<>();
+        List<String> replaced = new ArrayList<>();
+        // kept from one wire edit to the next; any other edit may put something else in the way
+        RoutePlanner planner = null;
         Set<String> touched = new LinkedHashSet<>();
         List<ModelOps.Planned> defined = new ArrayList<>();
         boolean sliders = false;
@@ -577,6 +630,18 @@ final class EditOps {
         }
         int applied = 0;
         for (Edit e : plan) {
+            if (e instanceof WireEdit) {
+                if (planner == null) {
+                    planner = new RoutePlanner(ctx.sim.renderer.getTextMeasurer());
+                    planner.addFixed(doc.simulator.elmList);
+                }
+                for (CircuitElm wire : layWire((WireEdit) e, doc, byId, planner, touched, warnings)) {
+                    addWire(wire, doc, byId, created, touched);
+                }
+                applied++;
+                continue;
+            }
+            planner = null;
             if (e instanceof AddEdit) {
                 AgentCircuitConverter.Spec spec = ((AddEdit) e).spec;
                 CircuitElm elm = CircuitElementFactory.createFromJson(spec.type.type,
@@ -607,7 +672,11 @@ final class EditOps {
                 }
             } else if (e instanceof MoveEdit) {
                 MoveEdit mv = (MoveEdit) e;
-                CircuitElm elm = byId.get(mv.id);
+                CircuitElm elm = existing(byId, mv.id, e.index);
+                Set<CircuitElm> moved = new HashSet<>();
+                moved.add(elm);
+                WireFollower follower = !mv.rewire ? null
+                        : new WireFollower(doc.simulator.elmList, moved, ctx.sim.renderer.getTextMeasurer());
                 if (mv.by) {
                     elm.move(CellGeometry.toPx(mv.dx), CellGeometry.toPx(mv.dy));
                 } else if (mv.end == null) {
@@ -623,9 +692,33 @@ final class EditOps {
                     }
                 }
                 touched.add(mv.id);
+                if (follower != null) {
+                    if (!follower.update(doc.simulator.elmList)) {
+                        throw new Mutation.Rejected(noRoute("the wires of " + mv.id, e.index).elements(mv.id));
+                    }
+                    for (WireElm wire : follower.getAdded()) {
+                        addWire(wire, doc, byId, created, touched);
+                    }
+                    for (WireElm wire : follower.getWires()) {
+                        touched.add(wire.getElementId());
+                    }
+                    for (WireElm wire : follower.getRemoved()) {
+                        String id = wire.getElementId();
+                        Issue views = delete(doc, wire, byId);
+                        if (views != null) {
+                            warnings.add(views);
+                        }
+                        byId.remove(id);
+                        touched.remove(id);
+                        if (!created.remove(id)) {
+                            replaced.add(id);
+                        }
+                    }
+                }
             } else if (e instanceof DeleteEdit) {
                 String id = ((DeleteEdit) e).id;
-                CircuitElm elm = byId.remove(id);
+                CircuitElm elm = existing(byId, id, e.index);
+                byId.remove(id);
                 Issue removed = delete(doc, elm, byId);
                 if (removed != null) {
                     warnings.add(removed);
@@ -634,7 +727,7 @@ final class EditOps {
                 touched.remove(id);
             } else if (e instanceof SetEdit) {
                 SetEdit s = (SetEdit) e;
-                CircuitElm elm = byId.get(s.id);
+                CircuitElm elm = existing(byId, s.id, e.index);
                 set(elm, s, cat, warnings);
                 if (s.patch.containsKey("model_name")) {
                     refuseBrokenSubcircuit(elm, s.id, e.index);
@@ -643,10 +736,10 @@ final class EditOps {
                 touched.add(s.id);
             } else if (e instanceof DescribeEdit) {
                 DescribeEdit d = (DescribeEdit) e;
-                byId.get(d.id).setDescription(d.text);
+                existing(byId, d.id, e.index).setDescription(d.text);
             } else if (e instanceof ScopeEdit) {
                 ScopeEdit s = (ScopeEdit) e;
-                CircuitElm elm = byId.get(s.id);
+                CircuitElm elm = existing(byId, s.id, e.index);
                 if (s.add) {
                     if (doc.scopeManager.addScopeView(elm, s.value) < 0) {
                         throw new Mutation.Rejected(Issue.of(IssueCode.SCOPE_LIMIT, "No free scope slot for " + s.id
@@ -697,6 +790,13 @@ final class EditOps {
             ids.set(i, new JSONString(created.get(i)));
         }
         data.put("created", ids);
+        if (!replaced.isEmpty()) {
+            JSONArray gone = new JSONArray();
+            for (int i = 0; i < replaced.size(); i++) {
+                gone.set(i, new JSONString(replaced.get(i)));
+            }
+            data.put("removed", gone);
+        }
         JSONArray records = new JSONArray();
         // Mutation.finish analysed the document; after a failed analysis no PostRecord gets a net.
         // The report is the one of the ConnectivityDelta (one analysis, nothing changes after it).
@@ -726,6 +826,154 @@ final class EditOps {
             result.addIssue(w);
         }
         return result;
+    }
+
+    /** @return the element with this ID; a {@code rewire} earlier in the batch may have taken a wire away */
+    private static CircuitElm existing(Map<String, CircuitElm> byId, String id, int index) {
+        CircuitElm elm = byId.get(id);
+        if (elm == null) {
+            throw new Mutation.Rejected(Issue.of(IssueCode.UNKNOWN_ELEMENT, "Element " + id
+                    + " does not exist after the earlier edits (edits[" + index + "]).",
+                    "A move with rewire replaces wires: edit them before the move, or in the next batch.").elements(id));
+        }
+        return elm;
+    }
+
+    private static Issue noRoute(String what, int index) {
+        return Issue.of(IssueCode.NO_ROUTE, "There is no free way for " + what + " (edits[" + index + "]).",
+                "Give the pins some room (move an element away), end at a pin or on one wire and not where two wires cross, "
+                        + "go a way of hundreds of cells in parts, or add Wire elements yourself.");
+    }
+
+    /** Gives a new wire its ID and enters it into the results. */
+    private static void addWire(CircuitElm wire, CircuitDocument doc, Map<String, CircuitElm> byId, List<String> created,
+            Set<String> touched) {
+        String id = doc.nextElementId(wire.getIdPrefix());
+        wire.setElementId(id);
+        byId.put(id, wire);
+        created.add(id);
+        touched.add(id);
+    }
+
+    /** [SP_AGA_02_04] {@code wire}: puts wires along a way around the elements into the document. */
+    private static List<CircuitElm> layWire(WireEdit w, CircuitDocument doc, Map<String, CircuitElm> byId,
+            RoutePlanner planner, Set<String> touched, List<Issue> infos) {
+        Point[] ends = new Point[2];
+        String[] names = new String[2];
+        for (int k = 0; k < 2; k++) {
+            if (w.refs[k] == null) {
+                ends[k] = new Point(CellGeometry.toPx(w.points[k][0]), CellGeometry.toPx(w.points[k][1]));
+                names[k] = CellGeometry.toCells(ends[k].x) + "," + CellGeometry.toCells(ends[k].y);
+                continue;
+            }
+            names[k] = w.refs[k];
+            CircuitElm elm = existing(byId, OpenMarks.elementOf(w.refs[k]), w.index);
+            String[] pins = PinNames.of(elm);
+            String pin = OpenMarks.resolvePin(w.refs[k], pins);
+            for (int i = 0; pin != null && i < pins.length && i < elm.getPostCount(); i++) {
+                if (pins[i].equals(pin)) {
+                    ends[k] = new Point(elm.getPost(i));
+                }
+            }
+            if (ends[k] == null) {
+                throw new Mutation.Rejected(Issue.of(IssueCode.UNKNOWN_POST, "Post '" + EchoText.clip(w.refs[k])
+                        + "' does not exist after the earlier edits (edits[" + w.index + "]).",
+                        "Name a post the element has after the change.").elements(elm.getElementId()));
+            }
+        }
+        if (ends[0].equals(ends[1])) {
+            throw new Mutation.Rejected(Issue.of(IssueCode.ZERO_LENGTH, "The ends of the wire, " + names[0] + " and " + names[1]
+                    + ", are at the same place (edits[" + w.index + "]).", "Posts at one place are joined already."));
+        }
+        Set<WireElm> from = wiresFrom(ends[0], doc.simulator.elmList);
+        Set<WireElm> to = wiresFrom(ends[1], doc.simulator.elmList);
+        for (WireElm wire : from) {
+            if (to.contains(wire)) {
+                infos.add(Issue.of(IssueCode.ALREADY_JOINED, names[0] + " and " + names[1] + " are joined by wires already (edits["
+                        + w.index + "]).", "No wire was laid; nothing to do."));
+                return new ArrayList<>();
+            }
+        }
+        List<Point> route = planner.route(ends[0], from, ends[1], to);
+        if (route == null) {
+            throw new Mutation.Rejected(noRoute("a wire from " + names[0] + " to " + names[1], w.index));
+        }
+        planner.addRoute(route);
+        List<CircuitElm> wires = new ArrayList<>();
+        for (int i = 1; i < route.size(); i++) {
+            Point a = route.get(i - 1);
+            Point b = route.get(i);
+            WireElm wire = new WireElm(doc, a.x, a.y);
+            wire.setEndpoints(a.x, a.y, b.x, b.y);
+            wire.setPoints();
+            doc.simulator.elmList.add(wire);
+            wires.add(wire);
+        }
+        split(from, route.get(0), doc, wires, touched);
+        split(to, route.get(route.size() - 1), doc, wires, touched);
+        return wires;
+    }
+
+    /** @return the wires that hang together at the place, also one that only passes it, when it is the only one */
+    private static Set<WireElm> wiresFrom(Point place, List<CircuitElm> elms) {
+        Map<Point, List<WireElm>> ends = new HashMap<>();
+        List<WireElm> passing = new ArrayList<>();
+        boolean isPost = false;
+        for (CircuitElm elm : elms) {
+            for (int i = 0; i < elm.getPostCount(); i++) {
+                isPost |= elm.getPost(i).equals(place);
+            }
+            if (!(elm instanceof WireElm)) {
+                continue;
+            }
+            for (int i = 0; i < 2; i++) {
+                Point end = new Point(elm.getPost(i));
+                if (!ends.containsKey(end)) {
+                    ends.put(end, new ArrayList<>());
+                }
+                ends.get(end).add((WireElm) elm);
+            }
+            if (WireJoiner.isInside(elm.getPost(0), elm.getPost(1), place)) {
+                passing.add((WireElm) elm);
+            }
+        }
+        Set<WireElm> result = new LinkedHashSet<>();
+        List<Point> open = new ArrayList<>();
+        open.add(new Point(place));
+        if (!isPost && passing.size() == 1) {
+            result.add(passing.get(0));
+            open.add(new Point(passing.get(0).getPost(0)));
+            open.add(new Point(passing.get(0).getPost(1)));
+        }
+        while (!open.isEmpty()) {
+            List<WireElm> there = ends.get(open.remove(open.size() - 1));
+            for (int i = 0; there != null && i < there.size(); i++) {
+                if (result.add(there.get(i))) {
+                    open.add(new Point(there.get(i).getPost(0)));
+                    open.add(new Point(there.get(i).getPost(1)));
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Joins a new wire that ends between the ends of one of these: the first piece keeps the element. */
+    private static void split(Set<WireElm> wires, Point place, CircuitDocument doc, List<CircuitElm> added, Set<String> touched) {
+        for (WireElm wire : wires) {
+            Point a = new Point(wire.getPost(0));
+            Point b = new Point(wire.getPost(1));
+            if (WireJoiner.isInside(a, b, place)) {
+                wire.setEndpoints(a.x, a.y, place.x, place.y);
+                wire.setPoints();
+                WireElm rest = new WireElm(doc, place.x, place.y);
+                rest.setEndpoints(place.x, place.y, b.x, b.y);
+                rest.setPoints();
+                doc.simulator.elmList.add(rest);
+                added.add(rest);
+                touched.add(wire.getElementId());
+                return;
+            }
+        }
     }
 
     /**

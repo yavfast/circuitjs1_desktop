@@ -478,7 +478,8 @@ Edit (discriminated by `op`):
 | op | Fields | Effect |
 |----|--------|--------|
 | add | `element: ElementSpec` | Create an element through the element factory; properties not given take the TypeInfo defaults ([§01_05](#SP_AGA_01_05)) |
-| move | `id` + one of: `start` (and optional `end`), or `by: {dx, dy}` | `start` + `end`: set both defining points. `start` alone: translate so `start` lands there. `by`: translate both points; `dx`/`dy` are multiples of 0.5 |
+| wire | `from`, `to`: each a PostRef or a CellPoint | Lay wires between the two places along a free way around the elements ([SP_EDI_02_15](./canvas-editor.sp.md#SP_EDI_02_15)); they are ordinary `Wire` elements with generated IDs, listed in `created`. An end with wires is joined at the nearest place of these: a wire met between its ends is split there, the first piece keeps the element. A CellPoint between the ends of one wire is on that wire. Joined by wires already: nothing is laid, info `already_joined` |
+| move | `id` + one of: `start` (and optional `end`), or `by: {dx, dy}`; `rewire: bool = false` | `start` + `end`: set both defining points. `start` alone: translate so `start` lands there. `by`: translate both points; `dx`/`dy` are multiples of 0.5. `rewire`: the wires at the element's posts are laid anew up to the next joint, so its posts stay connected |
 | delete | `id` | Remove the element, its scope views and its open marks |
 | set | `id`, `properties: map`, `flags: int?` | Patch properties (keys not given keep their value) |
 | describe | `id`, `description: string` | Set description text |
@@ -487,9 +488,9 @@ Edit (discriminated by `op`):
 | markOpen | `posts: PostRef[]`, `open: bool = true` | Add posts to (or remove them from) the open-mark set |
 | defineModel | `model: ModelSpec` ([§01_13](#SP_AGA_01_13)) | Register a new session model under the rules of [§03_11](#SP_AGA_03_11) (create-only; a definition identical to an existing entry changes nothing and succeeds); later edits of the batch may reference it. A batch of only `defineModel` edits still opens or continues the transaction and sets the modified flag |
 
-Output: `data: {applied: int, created: ElementId[], elements: ElementRecord[], truncated: int, models?: ModelRecord[]}` (`models`: one record per `defineModel` of the batch, in edit order, present when the batch has any; an identical redefinition is reported with `existing: true`). `elements` holds the records of created, moved or `set` elements in edit order, at most 50, so derived post positions and geometry changes are visible; `truncated` is the number of records left out (read them with `getCircuit`).
+Output: `data: {applied: int, created: ElementId[], removed?: ElementId[], elements: ElementRecord[], truncated: int, models?: ModelRecord[]}` (`models`: one record per `defineModel` of the batch, in edit order, present when the batch has any; an identical redefinition is reported with `existing: true`). `removed`: the wires a `rewire` had no use for, present when there are any; a later edit of the batch that names one is refused with `unknown_element`. `elements` holds the records of created, moved, relaid or `set` elements in edit order, at most 50, so derived post positions and geometry changes are visible; `truncated` is the number of records left out (read them with `getCircuit`).
 
-Errors: validation codes of [§03](#SP_AGA_03); `unknown_element`; `unknown_post`; `busy`; `scope_limit` (no free scope slot); for `defineModel` ([§03_11](#SP_AGA_03_11)): `name_taken`, `unknown_model` (`from`), `invalid_value`, and for a subcircuit `source` `unknown_document` and `busy` (the source document).
+Errors: validation codes of [§03](#SP_AGA_03); `unknown_element`; `unknown_post`; `busy`; `scope_limit` (no free scope slot); `no_route` (no free way for a `wire` or a `rewire`); `zero_length` (a `wire` with both ends at one place); for `defineModel` ([§03_11](#SP_AGA_03_11)): `name_taken`, `unknown_model` (`from`), `invalid_value`, and for a subcircuit `source` `unknown_document` and `busy` (the source document).
 
 Processing logic:
 
@@ -952,7 +953,7 @@ The text layout issues `text_overlap` and `text_not_covered` are not connectivit
 - The culprit element is in `elements` when the simulator names one.
 
 **Operation codes**
-- All are `error` unless marked otherwise: `not_ready`, `unknown_document`, `unknown_type`, `unknown_element`, `unknown_post`, `unknown_net`, `unknown_property`, `unknown_checkpoint`, `invalid_value`, `value_adjusted` (warning), `off_lattice`, `zero_length`, `not_axis_aligned`, `id_invalid`, `id_taken`, `ids_regenerated` (warning), `scope_removed` (info), `reserved_label` (warning), `busy`, `scope_limit`, `import_schema_invalid`, `import_element_skipped`, `import_wire_skipped` (warning), `import_setting_invalid` (warning), `import_geometry_adjusted` (warning), `nothing_to_undo`, `nothing_to_redo`, `unsaved_changes`, `render_failed`, `file_unavailable`, `file_not_allowed`, `file_not_found`, `file_error`, `no_path`, `internal_error`.
+- All are `error` unless marked otherwise: `not_ready`, `unknown_document`, `unknown_type`, `unknown_element`, `unknown_post`, `unknown_net`, `unknown_property`, `unknown_checkpoint`, `invalid_value`, `value_adjusted` (warning), `off_lattice`, `zero_length`, `no_route`, `already_joined` (info), `not_axis_aligned`, `id_invalid`, `id_taken`, `ids_regenerated` (warning), `scope_removed` (info), `reserved_label` (warning), `busy`, `scope_limit`, `import_schema_invalid`, `import_element_skipped`, `import_wire_skipped` (warning), `import_setting_invalid` (warning), `import_geometry_adjusted` (warning), `nothing_to_undo`, `nothing_to_redo`, `unsaved_changes`, `render_failed`, `file_unavailable`, `file_not_allowed`, `file_not_found`, `file_error`, `no_path`, `internal_error`.
 - Model codes ([§03_11](#SP_AGA_03_11)), all `error`: `unknown_model` (`from` or a `listModels` name that names no listed entry), `name_taken` (a definition whose name exists with a different definition, or names an internal entry).
 - Run end causes are reported as warnings with the codes `budget_exhausted`, `settle_timeout`, `stop_trigger` and `cancelled`.
 
@@ -1670,3 +1671,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-26 | §03_11: the sheet of a subcircuit does not count when two definitions are compared (task_20261226_092659_subcircuit-view) |
 | 2026-12-26 | §02_03, §02_05: `part` and `pin` of a scope name something inside a subcircuit (task_20261226_110000_subcircuit-scopes) |
 | 2026-12-26 | §01_05 `pinNotes`, `choices`, `note`; §01_09 default names of two quantities of one element; §02_01 filter and closest names by words; §02_07 `not_solved`; §02_09 `dcOnReset`; §02_10 `sampleAt` and `sweep` (task_20261226_130000_agent-friction) |
+| 2026-12-26 | §02_04 `wire`, `move` with `rewire`, `removed`, codes `no_route`, `already_joined` (task_20261226_180000_routed-wires) |

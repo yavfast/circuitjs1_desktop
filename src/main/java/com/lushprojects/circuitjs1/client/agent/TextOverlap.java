@@ -1,6 +1,7 @@
 package com.lushprojects.circuitjs1.client.agent;
 
 import com.lushprojects.circuitjs1.client.Point;
+import com.lushprojects.circuitjs1.client.SymbolBody;
 import com.lushprojects.circuitjs1.client.TextMeasurer;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.MeasuringTextLayout;
@@ -246,13 +247,13 @@ final class TextOverlap {
     }
 
     /** @return the symbol region of a body as an obstacle, or null (no region) */
-    private static Obstacle symbol(SymbolOverlap.Body b) {
+    private static Obstacle symbol(SymbolBody b) {
         switch (b.kind) {
-            case SymbolOverlap.TWO_POINT: {
+            case SymbolBody.TWO_POINT: {
                 if ((b.ux == 0 && b.uy == 0) || !(b.tMax > b.tMin)) {
                     return null;
                 }
-                double hw = SymbolOverlap.TWO_POINT_HALF_WIDTH;
+                double hw = SymbolBody.TWO_POINT_HALF_WIDTH;
                 Obstacle o = new Obstacle(b.elm, BAND, new double[] { b.ax, b.ay, b.ux, b.uy, b.tMin, b.tMax, hw }, null);
                 o.bx0 = o.by0 = Double.MAX_VALUE;
                 o.bx1 = o.by1 = -Double.MAX_VALUE;
@@ -267,8 +268,8 @@ final class TextOverlap {
                 }
                 return o;
             }
-            case SymbolOverlap.SINGLE: {
-                double r = SymbolOverlap.SYMBOL_RADIUS;
+            case SymbolBody.SINGLE: {
+                double r = SymbolBody.SYMBOL_RADIUS;
                 Obstacle o = new Obstacle(b.elm, DISC, new double[] { b.cx, b.cy, r }, null);
                 o.bx0 = b.cx - r;
                 o.by0 = b.cy - r;
@@ -305,8 +306,8 @@ final class TextOverlap {
             l.add(m);
         }
         List<Obstacle> all = new ArrayList<>();
-        for (SymbolOverlap.Body b : model.bodies) {
-            boolean texted = b.kind == SymbolOverlap.SINGLE && withText.contains(b.elm);
+        for (SymbolBody b : model.bodies) {
+            boolean texted = b.kind == SymbolBody.SINGLE && withText.contains(b.elm);
             if (!texted) {
                 Obstacle s = symbol(b);
                 if (s != null) {

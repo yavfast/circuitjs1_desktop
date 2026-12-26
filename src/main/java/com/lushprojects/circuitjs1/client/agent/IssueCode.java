@@ -47,6 +47,10 @@ public enum IssueCode {
     VALUE_ADJUSTED("value_adjusted", Issue.Severity.WARNING),
     OFF_LATTICE("off_lattice", Issue.Severity.ERROR),
     ZERO_LENGTH("zero_length", Issue.Severity.ERROR),
+    /** [SP_AGA_02_04] a wire edit between places that wires join already. */
+    ALREADY_JOINED("already_joined", Issue.Severity.INFO),
+    /** [SP_EDI_02_15] a wire edit or a rewire found no free way. */
+    NO_ROUTE("no_route", Issue.Severity.ERROR),
     NOT_AXIS_ALIGNED("not_axis_aligned", Issue.Severity.ERROR),
     ID_INVALID("id_invalid", Issue.Severity.ERROR),
     ID_TAKEN("id_taken", Issue.Severity.ERROR),

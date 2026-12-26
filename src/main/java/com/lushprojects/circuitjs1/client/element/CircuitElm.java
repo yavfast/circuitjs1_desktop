@@ -858,6 +858,11 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         geom().translate(dx, dy);
     }
 
+    /** @return the outline of the case, when the element is drawn as a box with pins; else null */
+    public Rectangle getCase() {
+        return null;
+    }
+
     // called when an element is done being dragged out; returns true if it's zero
     // size and should be deleted
     public boolean creationFailed() {

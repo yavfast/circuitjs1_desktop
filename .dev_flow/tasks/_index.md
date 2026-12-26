@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [routed-wires](task_20261226_180000_routed-wires.md) | review | done | main | 2026-12-26 |
 | [agent-friction](task_20261226_130000_agent-friction.md) | review | done | main | 2026-12-26 |
 | [subcircuit-scopes](task_20261226_110000_subcircuit-scopes.md) | review | done | main | 2026-12-26 |
 | [subcircuit-view](task_20261226_092659_subcircuit-view.md) | review | done | main | 2026-12-26 |

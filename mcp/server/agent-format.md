@@ -1,4 +1,4 @@
-# CircuitJS1 agent format (toolsVersion 1.4)
+# CircuitJS1 agent format (toolsVersion 1.5)
 
 How an agent describes, edits, checks and measures circuits through the `circuit_*` tools of the CircuitJS1 MCP server. Every tool returns an OperationResult (below). The Agent API underneath is the same in every document; the tools add no circuit logic.
 
@@ -81,7 +81,8 @@ Example spec: `{"id": "R1", "type": "Resistor", "start": {"x": 0, "y": 0}, "end"
 | op | Fields | Effect |
 |---|---|---|
 | `add` | `element: ElementSpec` | create an element |
-| `move` | `id` + `start` (and optional `end`), or `id` + `by: {dx, dy}` | `start` + `end`: set both points; `start` alone: translate so `start` lands there; `by`: translate by half-cell multiples |
+| `wire` | `from`, `to`: each a PostRef (`"R1.b"`) or `{x, y}` | lay wires between the two places along a free way around the elements, joined with the wires that are at an end already; the corners are found for you |
+| `move` | `id` + `start` (and optional `end`), or `id` + `by: {dx, dy}`; `rewire?` | `start` + `end`: set both points; `start` alone: translate so `start` lands there; `by`: translate by half-cell multiples; `rewire: true`: the wires at its posts are laid anew and it stays connected |
 | `delete` | `id` | remove the element, its scope views and its open marks |
 | `set` | `id`, `properties`, `flags?` | patch: keys not given keep their value |
 | `describe` | `id`, `description` | set the description text |
@@ -90,7 +91,7 @@ Example spec: `{"id": "R1", "type": "Resistor", "start": {"x": 0, "y": 0}, "end"
 | `markOpen` | `posts: PostRef[]`, `open?` (default true) | declare posts intentionally unconnected (exempts them from `dangling_post` and `isolated_group`) |
 | `defineModel` | `model: ModelSpec` | register a new session model; later edits of the batch may use its name |
 
-The result gives `{applied, created, elements, truncated, models?}`: the records of created, moved and `set` elements (at most 50), so derived post positions are visible at once, and one model record per `defineModel` (`existing: true` when an identical model already existed).
+The result gives `{applied, created, removed?, elements, truncated, models?}`: the records of created, moved and `set` elements (at most 50), so derived post positions are visible at once, and one model record per `defineModel` (`existing: true` when an identical model already existed).
 
 ### Models
 
@@ -233,9 +234,9 @@ Tool results stay within 60 000 characters of text:
 
 ## 13. Issue codes
 
-Operation errors: `not_ready`, `unknown_document`, `unknown_type`, `unknown_element`, `unknown_post`, `unknown_net`, `unknown_property`, `unknown_checkpoint`, `unknown_model` (a `from` or `circuit_types` `model` that names no listed model), `name_taken` (a model name that exists with a different definition, or an internal one), `invalid_value`, `off_lattice`, `zero_length`, `not_axis_aligned`, `id_invalid`, `id_taken`, `busy`, `scope_limit`, `import_schema_invalid`, `import_element_skipped`, `nothing_to_undo`, `nothing_to_redo`, `unsaved_changes`, `render_failed`, `file_unavailable`, `file_not_allowed`, `file_not_found`, `file_error`, `no_path`, `internal_error`, `result_too_large` (server).
+Operation errors: `not_ready`, `unknown_document`, `unknown_type`, `unknown_element`, `unknown_post`, `unknown_net`, `unknown_property`, `unknown_checkpoint`, `unknown_model` (a `from` or `circuit_types` `model` that names no listed model), `name_taken` (a model name that exists with a different definition, or an internal one), `invalid_value`, `off_lattice`, `zero_length`, `no_route` (no free way for a `wire` or a `rewire`), `not_axis_aligned`, `id_invalid`, `id_taken`, `busy`, `scope_limit`, `import_schema_invalid`, `import_element_skipped`, `nothing_to_undo`, `nothing_to_redo`, `unsaved_changes`, `render_failed`, `file_unavailable`, `file_not_allowed`, `file_not_found`, `file_error`, `no_path`, `internal_error`, `result_too_large` (server).
 
-Warnings and info: `not_solved` (a reading before any timestep), `value_adjusted`, `ids_regenerated`, `import_wire_skipped`, `import_setting_invalid`, `import_geometry_adjusted`, `scope_limit` (import), `reserved_label`, `scope_removed` (info); run ends `budget_exhausted`, `settle_timeout`, `stop_trigger`, `cancelled`; text layout (`circuit_layout` only) `text_overlap` (warning) and `text_not_covered` (info).
+Warnings and info: `not_solved` (a reading before any timestep), `value_adjusted`, `ids_regenerated`, `import_wire_skipped`, `import_setting_invalid`, `import_geometry_adjusted`, `scope_limit` (import), `reserved_label`, `scope_removed` (info), `already_joined` (info: a `wire` between places that wires join); run ends `budget_exhausted`, `settle_timeout`, `stop_trigger`, `cancelled`; text layout (`circuit_layout` only) `text_overlap` (warning) and `text_not_covered` (info).
 
 Solver codes (in run issues, `circuit_diagnostics` events and stops): `singular_matrix`, `source_or_wire_loop`, `ground_path_no_resistance`, `matrix_error`, `analysis_failed` and `convergence_failed` are errors (results not physically meaningful); `wire_loop` is a warning (one wire is shown without current); `solver_stop` (other stops, error) and `solver_warning` (other warnings). The simulator recovers from non-convergence and keeps going, so these arrive while a run continues; the culprit element is in `elements`.
 

@@ -129,6 +129,11 @@ public class CustomCompositeElm extends CompositeElm {
         return chip == null || chip.textLayoutCovered();
     }
 
+    @Override
+    public Rectangle getCase() {
+        return chip == null ? null : chip.getCase();
+    }
+
     public void draw(Graphics g) {
         int i;
         for (i = 0; i != postCount; i++) {

@@ -300,6 +300,21 @@ Purpose: to see what goes on in one instance of a subcircuit. Its parts are show
 
 Decision (2026-12-26): a view of the running parts in the same tab, as the original program has it. A tab of its own would need a copy of the state of every element class, or a document whose elements belong to another one. Left out: editing the source circuit from here (it is loaded by "Load Model Circuit").
 
+### 02_15. Wires around the elements  {#SP_EDI_02_15}
+
+Purpose: a wire finds its way by itself, and a moved element stays connected. A way is a chain of plain wires, so files, the simulator, the agent and older versions know nothing new.
+
+- **The way** (`WireRouter`, `RoutePlanner`) is upright, on the lattice of half cells. It is the cheapest by length, turns (one is worth eight half cells), crossings and places better left free (beside a symbol, over a text or a scope). It never goes over a symbol, the case of a chip or a foreign pin, nor along another wire or lead, and does not turn on one: so it makes no contact on its way. Whole cells are tried first; half cells when the ends need them or nothing else gets through. The symbols are those of the layout check ([SP_AGA_03_05](./agent-api.sp.md#SP_AGA_03_05), `SymbolBody`); a chip is closed over its whole case (`getCase()`), another part with several pins over the box around them, but for its two ends.
+- **No way** (a pin closed in, an end where two wires cross without a joint, an end off the lattice of half cells, or a region of more than 2^20 places: the box around the two ends, 15 cells wider to each side, four places in a cell): the editor lays one straight wire, at any angle; the agent's edit is refused with `no_route`.
+- **The tool** "Add Routed Wire" (menu Draw, key `W`) shows the way during the drag (`RouteDraft`, never part of a circuit). The release puts the wires in, one history step; the ends join what they lie on ([§02_13](#SP_EDI_02_13)).
+- **A moved element** (option "Keep Wires Connected When Moving", off at first, kept in the browser storage): during a drag of an element or a selection `WireFollower` lays the wires at its pins anew with every step.
+  - The line of wires from a pin over joints of just two wires, up to the next joint, pin or free end, is laid anew; its wires are used again, the first keeps its ID and options.
+  - A pin that lay on a joint of several, or on the pin of another part, leaves them there and gets a new wire to that place.
+  - Between two moved pins the wires move along in their form; where the release leaves them on a pin, they join it like moved wires ([§02_13](#SP_EDI_02_13)). Wires laid anew join nothing on their way.
+  - Back at the start of the gesture the wires lie as before, and a scope on a wire that was not needed in between is still there. The release removes what is not needed; a dragged end, a row, a column and chosen pins ([§02_11](#SP_EDI_02_11)) work as before.
+
+Decision (2026-12-26): the original program has an element of its own for such a wire, which keeps its points and is laid anew whenever an end moves. Here it would be unknown to older versions, to the split of wires, to the agent and to the export; so a way becomes plain wires at once, and following is an option of the editor for all wires.
+
 ## 03. Validation Rules  {#SP_EDI_03}
 
 - `mouseMode`/`tempMouseMode`/`mouseModeStr` must agree after any `setMouseMode(String)` call; drift possible via `setMouseMode(MouseMode)` which does not update `mouseModeStr` (see Backlog #5).
@@ -337,6 +352,7 @@ Decision (2026-12-26): a view of the running parts in the same tab, as the origi
 | drag from the toolbar | elements with one, two and more posts, Shift, a palette, let go outside, Escape, a lost release | live scenario `toolbar_drag` | §02_10 |
 | selection | Shift-click, pins of an area, stretching, eight examples, several copies | live scenario `selection_tools` | §02_05, §02_11, §02_12 |
 | joins | ends, parts and new wires laid onto wires, leads and pins; what lay so before; six examples moved | live scenario `wire_joins` | §02_13 |
+| ways | the tool, dragged parts, joints, five examples, a large circuit, the agent's edits | live scenario `routed_wires`, unit tests `WireRouterTest` | §02_15 |
 | gestures | releases outside, other buttons, rows, columns, scopes | live scenario `mouse_gestures` | §02_05 |
 
 ### 05_02. Invariant Checks  {#SP_EDI_05_02}
@@ -376,3 +392,4 @@ Decision (2026-12-26): a view of the running parts in the same tab, as the origi
 | 2026-12-26 | §02_13 added: a gesture joins pins and wires (task_20261226_003506_wire-auto-split). |
 | 2026-12-26 | §02_14 added: the inside of a subcircuit (task_20261226_092659_subcircuit-view). |
 | 2026-12-26 | §02_14: a context menu inside, scopes on what is shown (task_20261226_110000_subcircuit-scopes) |
+| 2026-12-26 | §02_15 added: wires around the elements (task_20261226_180000_routed-wires). |

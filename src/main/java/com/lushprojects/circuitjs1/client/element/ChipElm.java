@@ -26,6 +26,7 @@ import com.lushprojects.circuitjs1.client.CircuitSimulator;
 import com.lushprojects.circuitjs1.client.Font;
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Point;
+import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
@@ -223,6 +224,12 @@ public abstract class ChipElm extends CircuitElm {
     }
 
     int rectPointsX[], rectPointsY[];
+
+    @Override
+    public Rectangle getCase() {
+        return rectPointsX == null ? null : new Rectangle(rectPointsX[0], rectPointsY[0],
+                rectPointsX[2] - rectPointsX[0], rectPointsY[2] - rectPointsY[0]);
+    }
     public Pin pins[];
     public int sizeX, sizeY, flippedSizeX, flippedSizeY;
     boolean lastClock;

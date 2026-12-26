@@ -21,6 +21,13 @@
 - **Axis-bound parts.** Transistors, MOSFETs, JFETs, op-amps, gates, chips, switches with several throws, relays, the tapped transformer, the transmission line and the other parts the editor places only horizontally or vertically reject an `end` that is neither on the row nor on the column of `start` with `not_axis_aligned`. Use `start` + `defaultSize` (or omit `end`). `Transformer` and `CustomTransformer` take a diagonal `end`: it is the corner of their box.
 - **Ends a part sets itself.** Some parts keep their own end: a `CustomTransformer` takes its height from its `description`, a `Potentiometer`, `SCR` or `Triac` snaps its end onto its axis or its length step (`end` (6, 1) becomes (6, 0)). When the reply's `end` differs from the one you gave, a `value_adjusted` warning names the effective end; read the posts from the reply.
 
+## Wiring pins
+
+`{"op": "wire", "from": "R1.b", "to": "U1.D"}` in `circuit_edit` lays the wires for you: upright, around symbols, texts and foreign pins, across other wires without a contact. `from` and `to` take a PostRef or a point `{x, y}`; the parts may be added earlier in the same batch, so you need not know where their posts are. `created` lists the wires.
+- For a net of several pins give each pin a `wire` to the same post: the later ones join the wires that are there, at the nearest place, with a proper joint. A point between the ends of a wire is a place to join, too. Pins that wires join already give the info `already_joined`, and nothing is laid.
+- To move a part that is already wired, use `move` with `"rewire": true`: its wires are laid anew and it stays connected. Wires it has no use for any more are listed in `removed`.
+- `no_route`: a pin is closed in (give the parts more room), the end is a place where two wires cross without a joint (take a pin or a place on one wire), or the ends are hundreds of cells apart (go in parts).
+
 ## Defining points
 
 Every element has two defining points, `start` and `end`. What they mean depends on the type's `geometry`, which `circuit_types {"type": "<name>"}` returns together with `pins` (in post order), `defaultSize` and, for derived types, `derivedPostsAtDefault`.
