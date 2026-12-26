@@ -67,7 +67,8 @@ public class TransistorElm extends CircuitElm {
     /** [SP_ETR_02_04] Vbc and Vbe of a loaded circuit until its first step is finished, else null. */
     private double[] loadedVoltages;
     /** [SP_ETR_02_06] charges of the two junctions, in the direction in which the junction conducts */
-    private final StoredCharge chargeBE = new StoredCharge(), chargeBC = new StoredCharge();
+    private final StoredCharge chargeBE = new StoredCharge(StoredCharge.JUNCTION),
+            chargeBC = new StoredCharge(StoredCharge.JUNCTION);
 
     TransistorElm(CircuitDocument circuitDocument, int xx, int yy, boolean pnpflag) {
         super(circuitDocument, xx, yy);

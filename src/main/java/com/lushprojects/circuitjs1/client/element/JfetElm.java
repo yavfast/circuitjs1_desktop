@@ -102,10 +102,10 @@ public class JfetElm extends MosfetElm {
 
         // lead currents as getCurrentIntoNode: into the source lead -(Igs + ids) (drawn from
         // src[0] inwards), into the drain lead ids - Igd (drawn with -curcountd from drn[0] inwards)
-        curcountd = updateDotCount(gateCurrentGD - ids, curcountd);
-        curcountgs = updateDotCount(gateCurrentGS, curcountgs);
-        curcountgd = updateDotCount(gateCurrentGD, curcountgd);
-        curcounts = updateDotCount(-gateCurrentGS - ids, curcounts);
+        curcountd = updateDotCount(gateCurrentGD + getChargeCurrentIntoNode(2) - ids, curcountd);
+        curcountgs = updateDotCount(gateCurrentGS + getChargeCurrentIntoNode(1), curcountgs);
+        curcountgd = updateDotCount(gateCurrentGD + getChargeCurrentIntoNode(2), curcountgd);
+        curcounts = updateDotCount(-gateCurrentGS - getChargeCurrentIntoNode(1) - ids, curcounts);
         if (curcountd != 0 || curcounts != 0) {
             drawDots(g, src[0], src[1], curcounts);
             drawDots(g, src[1], src[2], addCurCount(curcounts, 8));
@@ -117,12 +117,13 @@ public class JfetElm extends MosfetElm {
     }
 
     public double getCurrentIntoNode(int n) {
+        double charge = getChargeCurrentIntoNode(n);
         double totalGateCurrent = gateCurrentGS + gateCurrentGD;
         if (n == 0)
-            return -totalGateCurrent;
+            return -totalGateCurrent + charge;
         if (n == 1)
-            return gateCurrentGS + ids; // Source: channel current + GS diode
-        return -ids + gateCurrentGD; // Drain: channel current + GD diode
+            return gateCurrentGS + ids + charge; // Source: channel current + GS diode
+        return -ids + gateCurrentGD + charge; // Drain: channel current + GD diode
     }
 
     public void setPoints() {
@@ -246,7 +247,8 @@ public class JfetElm extends MosfetElm {
     }
 
     public EditInfo getEditInfo(int n) {
-        if (n < 2)
+        // the options of a MOSFET stand between
+        if (n < 2 || n > 5)
             return super.getEditInfo(n);
         return null;
     }
@@ -282,13 +284,14 @@ public class JfetElm extends MosfetElm {
         java.util.Map<String, Object> props = new java.util.LinkedHashMap<>();
         props.put("threshold_voltage", getJsonUnitText(Math.abs(vt), "V"));
         props.put("beta", beta);
+        putDynamicProperties(props);
         return props;
     }
 
-    // [SP_AGA_03_03] JFET exports its own fixed key set (no MOSFET option keys): nothing conditional
+    // [SP_AGA_03_03] JFET exports its own key set, without the MOSFET option keys
     @Override
     public java.util.Map<String, Object> getJsonConditionalProperties() {
-        return new java.util.LinkedHashMap<>();
+        return putDynamicDefaults(new java.util.LinkedHashMap<>());
     }
 
     // [SP_AGA_DEC_08] as MosfetElm: post 1 is the source of an n-channel and the drain of a
@@ -318,6 +321,7 @@ public class JfetElm extends MosfetElm {
 
         // Parse beta
         beta = getJsonDouble(props, "beta", getDefaultBeta());
+        applyDynamicProperties(props);
     }
 
     @Override

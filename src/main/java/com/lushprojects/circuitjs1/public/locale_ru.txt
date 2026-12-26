@@ -1486,3 +1486,6 @@
 "At Both Ends"="С обоих концов"
 "Font Size of Values"="Размер шрифта номиналов"
 "Show Ω Unit"="Показывать знак Ω"
+"Channel-Length Modulation (1/V)"="Модуляция длины канала (1/В)"
+"Gate-Source Capacitance (F)"="Ёмкость затвор — исток (Ф)"
+"Gate-Drain Capacitance (F)"="Ёмкость затвор — сток (Ф)"

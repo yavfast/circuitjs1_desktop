@@ -6,11 +6,14 @@ package com.lushprojects.circuitjs1.client.element;
  * voltage); in every iteration it is linearized as a conductance beside a current source.
  */
 final class StoredCharge {
-    /** The share of the new current in a step: a little over the half, so that a ringing fades. */
-    private static final double NEW_PART = 0.55;
+    /** The share of the new current in a step of a junction: a little over the half, so that a ringing fades. */
+    static final double JUNCTION = 0.55;
+    /** Backward Euler: a jump of the voltage, usual at a gate, gives a current in its own step alone. */
+    static final double GATE = 1;
     /** The depletion capacitance goes on as a straight line above this part of the potential (FC of SPICE). */
     private static final double LINEAR_FROM = 0.5;
 
+    private final double newPart;
     /** Charge and current at the end of the last finished step. */
     private double charge, current;
     /** False until a charge is known; the first step after that knows no current yet. */
@@ -18,6 +21,10 @@ final class StoredCharge {
     /** Factors of the running step. */
     private double perCharge, oldCurrent;
     double conductance, crossConductance, source;
+
+    StoredCharge(double newPart) {
+        this.newPart = newPart;
+    }
 
     /** The next step starts from a charge that {@link #start} gives. */
     void forget() {
@@ -44,7 +51,7 @@ final class StoredCharge {
      * @param cCross its slope over the second voltage {@code vCross}
      */
     void linearize(double q, double c, double cCross, double v, double vCross, double timeStep) {
-        double part = hasCurrent ? NEW_PART : 1;
+        double part = hasCurrent ? newPart : 1;
         perCharge = 1 / (part * timeStep);
         oldCurrent = (1 - part) / part * current;
         conductance = perCharge * c;

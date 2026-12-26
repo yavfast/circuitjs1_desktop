@@ -140,9 +140,9 @@ d <x> <y> <x2> <y2> <flags> <modelName>
 
 ### JFET Transistor (JfetElm)
 ```
-j <x> <y> <x2> <y2> <flags> <pnp>
+j <x> <y> <x2> <y2> <flags> <vt> <beta> [<lambda> <cgs> <cgd>] [<vg> <v1> <v2>]
 ```
-- `pnp`: 1 for P-channel, -1 for N-channel.
+- Flag 1: P-channel; flag 128: source and drain change sides; the values are those of a [MOSFET](#mosfet-mosfetelm), `vt` is negative.
 
 ### Inductor (InductorElm)
 ```
@@ -594,10 +594,11 @@ T <x> <y> <x2> <y2> <flags> <inductance> <ratio> <current0> <current1> <coupling
 
 ### MOSFET (MosfetElm)
 ```
-f <x> <y> <x2> <y2> <flags> <vt> <beta> [<vg> <v1> <v2>]
+f <x> <y> <x2> <y2> <flags> <vt> <beta> [<lambda> <cgs> <cgd>] [<vg> <v1> <v2>]
 ```
 - `vt`: Threshold voltage
 - `beta`: Transconductance parameter
+- `lambda`, `cgs`, `cgd`: Channel-length modulation in 1/V, capacitances from the gate to the source and to the drain in F; there only with flag 256, which is set when one of them is not zero
 - `vg`, `v1`, `v2`: Saved voltages of the gate and of posts 1 and 2 (source and drain of an n-channel device); written when one of them is not zero. A JFET line (`j`) has them too
 
 ### Memristor (MemristorElm)

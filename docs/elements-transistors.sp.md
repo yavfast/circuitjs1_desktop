@@ -116,7 +116,7 @@ multivibrator), so they save where they were and start from there.
 
 - **Text.** A BJT line has `Vbc Vbe` (base minus collector, base minus
   emitter); a MOSFET or JFET line ends with `Vg V1 V2`, the voltages of posts
-  0, 1 and 2, after `vt beta`. The three are written together, and only when
+  0, 1 and 2, after `vt beta` (and the values of [§02_07](#SP_ETR_02_07)). The three are written together, and only when
   one of them is not zero; a line without them, or with a `#` description in
   their place, loads as before, and older versions ignore them.
 - **JSON.** The pin voltages of the state give the same values.
@@ -159,6 +159,29 @@ without them (the default) the transistor has no charge, and its matrix is the o
   a collector as high as the base, never gets below 1 % and cost hundreds of iterations a step.
 - Not there: the resistances RB, RC, RE, the part of CJC beyond RB (XCJC), the capacitance of the substrate (CJS), the change of
   TF with the current and the voltage (XTF, VTF, ITF, PTF).
+
+### 02_07. Channel-length modulation and gate capacitances  {#SP_ETR_02_07}
+
+Three values of every MOSFET and JFET, all 0 by default; with zeros the element is the one of [§01_03](#SP_ETR_01_03).
+
+| Value | Field, JSON key | Meaning |
+|-------|-----------------|---------|
+| λ, 1/V, ≥ 0 | `lambda`, `channel_length_modulation` | The channel current is multiplied by `1 + λ·Vds`, in the linear region too, so it stays continuous |
+| Cgs, F, ≥ 0 | `sourceCapacitance`, `gate_source_capacitance` | Constant capacitance from the gate to the source |
+| Cgd, F, ≥ 0 | `drainCapacitance`, `gate_drain_capacitance` | The same to the drain |
+
+- Source and drain are the pins of these names ([SP_AGA_DEC_08](./agent-api.sp.md#SP_AGA_DEC_08)), post 2 and 1 of a p-channel
+  device. (Falstad's program puts Cgs at post 1 of both polarities, so at the drain of its p-channel devices.)
+- **Integration**: `StoredCharge` with backward Euler. A gate often stands straight at a source, where a jump of the voltage gives
+  a current in its own step; the trapezoidal rule would ring after it.
+- **Start**: as [§02_06](#SP_ETR_02_06): the charge follows from the saved voltages, from the present ones after a change of a
+  capacitance or the DC operating point, zero after a reset or when the saved voltages are given up. While the operating point is
+  looked for, a capacitance is a resistor of 1e10 Ω, as a capacitor is.
+- The pin currents include those through the capacitances, so `getCurrent()` (the drain current) does; the scope's `ids` is that of
+  the channel, and the power is that of the channel (and of the body diodes of a MOSFET). `getConnection` joins the gate with the channel when a capacitance is there: such a gate may float.
+- **Files**: flag 256 of a text line says that `λ Cgs Cgd` stand after `beta`, before the saved voltages; it is set exactly when one of
+  them is not zero, also after an edit of the raw flags. An impossible value counts as 0. JSON writes each key only when its value is not zero.
+- **Dialog**: rows 6, 7 and 8, whatever options stand before (`getRowAfter`), because sliders are saved with the row.
 
 ## 03. Validation Rules  {#SP_ETR_03}
 
@@ -206,6 +229,7 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 | two PNP current source | shares a supply with an oscillating transformer stage | its current stays steady, no spikes |
 | NTransistorElm, PTransistorElm | square wave through 100 kΩ, TF = 0.1 µs, β = 100 | collector voltages of ngspice within 0.03 V; PNP mirrored |
 | a transistor whose model has no charge | any circuit | the run and the model line are those of a program without charges |
+| NMOS, PMOS, JFETs with Cgs and Cgd | a gate swinging behind 1 kΩ, a resistor at the drain | the run of the same circuit with capacitors at the pins |
 | TriodeElm | plate load line | ids = ival^1.5/kg1; grid conducts via 6kΩ when Vgk>0 |
 
 ### 05_02. Invariant Checks  {#SP_ETR_05_02}
@@ -232,6 +256,7 @@ and JFETs, as flag bits. An element takes them in `setPoints()`, and in `draw()`
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §02_07: channel-length modulation and gate capacitances of MOSFETs and JFETs (task_20261226_024926_mosfet-dynamics) |
 | 2026-12-26 | §02_06: junction capacitances and transit times; a junction voltage near zero settles (task_20261226_023808_transistor-charge) |
 | 2026-12-25 | §02_05: the look of transistors and MOSFETs belongs to the circuit, not to the session |
 | 2026-12-24 | §02_04: MOSFETs and JFETs save their voltages in the text format; all transistors start from the saved ones |

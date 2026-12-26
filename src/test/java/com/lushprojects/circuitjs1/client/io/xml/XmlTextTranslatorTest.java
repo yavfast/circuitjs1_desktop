@@ -159,8 +159,9 @@ class XmlTextTranslatorTest {
     @Test
     void modelsBecomeValues() {
         String mm = "<mm nm=\"m1\" f=\"0\" vt=\"2\" be=\"0.5\" sb=\"1\" dsy=\"0\" bd=\"1\" bt=\"1\" la=\"0.01\"/>";
-        becomes(mm + "<f x=\"0 0 64 0\" f=\"33\" mo=\"m1\"/>", "f 0 0 64 0 97 2 0.5",
-                "~ MOSFET model 'm1': the channel-length modulation is ignored");
+        becomes(mm + "<f x=\"0 0 64 0\" f=\"33\" mo=\"m1\"/>", "f 0 0 64 0 353 2 0.5 0.01 0 0");
+        becomes("<mm nm=\"m2\" f=\"1\" vt=\"-3\" be=\"0.001\" cgs=\"3e-12\"/><j x=\"0 0 64 0\" f=\"8\" mo=\"m2\" vG=\"-1\"/>",
+                "j 0 0 64 0 384 -3 0.001 0 3e-12 0 -1 0 0");
         becomes("<f x=\"0 0 64 0\" f=\"0\" mo=\"default-digital\"/>", "f 0 0 64 0 4 1.5 0.02");
         becomes("<f x=\"0 0 64 0\" f=\"16\" vt=\"3\" be=\"1\"/>", "f 0 0 64 0 16 3 1");
         becomes("<j x=\"0 0 64 0\" f=\"9\" mo=\"default-jfet\"/>", "j 0 0 64 0 129 -4 0.00125");

@@ -29,7 +29,7 @@ class StoredChargeTest {
     @Test
     void capacitorBehindAResistor() {
         double c = 1e-6, r = 1000, step = 1e-5, v = 0;
-        StoredCharge q = new StoredCharge();
+        StoredCharge q = new StoredCharge(StoredCharge.JUNCTION);
         q.start(0);
         for (int i = 0; i < 100; i++) {
             q.linearize(c * v, c, 0, v, 0, step);
@@ -43,7 +43,7 @@ class StoredChargeTest {
     @Test
     void ringingFades() {
         double c = 1e-9, step = 1e-8;
-        StoredCharge q = new StoredCharge();
+        StoredCharge q = new StoredCharge(StoredCharge.JUNCTION);
         q.start(0);
         double current = 0;
         for (int i = 0; i < 60; i++) {

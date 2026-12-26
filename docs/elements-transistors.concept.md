@@ -102,7 +102,9 @@ time to switch ([SP_ETR_02_06](./elements-transistors.sp.md#SP_ETR_02_06)).
 **MOSFET SPICE Level-1:** Four-region (cutoff / triode / saturate; last
 two only for on-state). Source/drain auto-swap by polarity. Optional
 body diodes: two `Diode` helpers, stepped with the channel. `maxDelta
-= 0.5 V` (5 V panic) on S / D.
+= 0.5 V` (5 V panic) on S / D. Channel-length modulation and constant
+gate capacitances are values of the element, 0 by default; a JFET has them
+too ([SP_ETR_02_07](./elements-transistors.sp.md#SP_ETR_02_07)).
 
 **JFET:** `extends MosfetElm`. Adds two `Diode` instances (gate-source,
 gate-drain) stamped in `stamp()` with polarity-aware orientation; steps
@@ -156,5 +158,6 @@ propagation).
 
 | Date | Change |
 |------|--------|
+| 2026-12-26 | §3.1: channel-length modulation and gate capacitances (task_20261226_024926_mosfet-dynamics) |
 | 2026-12-26 | §3.1: stored charge of a bipolar transistor (task_20261226_023808_transistor-charge) |
 | 2026-04-19 | Initial version |

@@ -44,12 +44,22 @@ public class MosfetElm extends CircuitElm {
     int FLAG_HIDE_BULK = 16;
     int FLAG_BODY_DIODE = 32;
     int FLAG_BODY_TERMINAL = 64;
+    /** The line has the channel-length modulation and the gate capacitances behind beta. */
+    private static final int FLAG_DYNAMIC = 256;
     int FLAGS_GLOBAL = (FLAG_HIDE_BULK | FLAG_DIGITAL);
     int bodyTerminal;
 
     double vt;
     // beta = 1/(RdsON*(Vgs-Vt))
     double beta;
+    /** [SP_ETR_02_07] Channel-length modulation, 1/V. */
+    double lambda;
+    /** [SP_ETR_02_07] Capacitances from the gate to the source and to the drain, F. */
+    double sourceCapacitance, drainCapacitance;
+    private final StoredCharge sourceCharge = new StoredCharge(StoredCharge.GATE),
+            drainCharge = new StoredCharge(StoredCharge.GATE);
+    /** Currents through these capacitances, out of the gate. */
+    private double sourceChargeCurrent, drainChargeCurrent;
 
     @Override
     public void takeSymbolFlags(int savedFlags) {
@@ -66,7 +76,7 @@ public class MosfetElm extends CircuitElm {
     }
     Diode diodeB1, diodeB2;
     double diodeCurrent1, diodeCurrent2, bodyCurrent;
-    double curcount_body1, curcount_body2;
+    double curcount_body1, curcount_body2, curcount_gate;
     static double lastBeta;
     /** [SP_ETR_02_04] Voltages of posts 0..2 of a loaded circuit until its first step is finished, else null. */
     private double[] loadedVoltages;
@@ -98,8 +108,14 @@ public class MosfetElm extends CircuitElm {
         try {
             vt = parseDouble(st.nextToken());
             beta = parseDouble(st.nextToken());
+            if ((f & FLAG_DYNAMIC) != 0) {
+                setLambda(parseDouble(st.nextToken()));
+                sourceCapacitance = capacitance(parseDouble(st.nextToken()), 0);
+                drainCapacitance = capacitance(parseDouble(st.nextToken()), 0);
+            }
         } catch (Exception e) {
         }
+        noteDynamicValues();
         takeSymbolFlags(flags);
         allocNodes(); // make sure nodeStates has the right number of elements when hasBodyTerminal()
                       // is true
@@ -108,6 +124,40 @@ public class MosfetElm extends CircuitElm {
             for (int i = 0; i != 3; i++)
                 setNodeVoltageDirect(i, loadedVoltages[i]);
         }
+    }
+
+    private void noteDynamicValues() {
+        flags = lambda > 0 || hasGateCapacitance() ? flags | FLAG_DYNAMIC : flags & ~FLAG_DYNAMIC;
+    }
+
+    /** Whether the line has the values follows from the values, not from a flag given from outside. */
+    @Override
+    public void applyJsonFlags(int jsonFlags) {
+        super.applyJsonFlags(jsonFlags);
+        noteDynamicValues();
+    }
+
+    private void setLambda(double value) {
+        if (value >= 0 && !Double.isInfinite(value))
+            lambda = value;
+    }
+
+    /** @return {@code value} when it is a capacitance, else {@code old} */
+    private static double capacitance(double value, double old) {
+        return value >= 0 && !Double.isInfinite(value) ? value : old;
+    }
+
+    private boolean hasGateCapacitance() {
+        return sourceCapacitance > 0 || drainCapacitance > 0;
+    }
+
+    /** The voltages stay over a change of the capacitances, the charges follow. */
+    private void setGateCapacitances(double toSource, double toDrain) {
+        sourceCapacitance = capacitance(toSource, sourceCapacitance);
+        drainCapacitance = capacitance(toDrain, drainCapacitance);
+        sourceCharge.forget();
+        drainCharge.forget();
+        noteDynamicValues();
     }
 
     /** @return the saved voltages at the end of a text line, null when it has none; a '#' description stays unread */
@@ -186,7 +236,10 @@ public class MosfetElm extends CircuitElm {
         setNodeVoltageDirect(1, 0);
         setNodeVoltageDirect(2, 0);
         curcount = 0;
-        curcount_body1 = curcount_body2 = 0;
+        curcount_body1 = curcount_body2 = curcount_gate = 0;
+        sourceCharge.forget();
+        drainCharge.forget();
+        sourceChargeCurrent = drainChargeCurrent = 0;
         diodeB1.reset();
         diodeB2.reset();
         if (doBodyDiode())
@@ -197,6 +250,8 @@ public class MosfetElm extends CircuitElm {
         double[] v = loadedVoltages != null ? loadedVoltages
                 : new double[] { getNodeVoltage(0), getNodeVoltage(1), getNodeVoltage(2) };
         String line = dumpValues(super.dump(), vt, beta);
+        if ((flags & FLAG_DYNAMIC) != 0)
+            line = dumpValues(line, lambda, sourceCapacitance, drainCapacitance);
         boolean finite = Double.isFinite(v[0]) && Double.isFinite(v[1]) && Double.isFinite(v[2]);
         return isZero(v) || !finite ? line : dumpValues(line, v[0], v[1], v[2]);
     }
@@ -297,6 +352,10 @@ public class MosfetElm extends CircuitElm {
         if ((flags & FLAG_SHOWVT) != 0) {
             g.setColor(foregroundColor());
             t.paint(0);
+        }
+        if (hasGateCapacitance()) {
+            curcount_gate = updateDotCount(sourceChargeCurrent + drainChargeCurrent, curcount_gate);
+            drawDots(g, geom().getPoint1(), gate[1], curcount_gate);
         }
         curcount = updateDotCount(-ids, curcount);
         drawDots(g, src[0], src[1], curcount);
@@ -437,6 +496,8 @@ public class MosfetElm extends CircuitElm {
         CircuitSimulator simulator = simulator();
         simulator.stampNonLinear(getNode(1));
         simulator.stampNonLinear(getNode(2));
+        if (hasGateCapacitance())
+            simulator.stampNonLinear(getNode(0));
 
         if (hasBodyTerminal())
             bodyTerminal = 3;
@@ -479,6 +540,8 @@ public class MosfetElm extends CircuitElm {
     public void stepFinished() {
         loadedVoltages = null;
         calculate(true);
+        sourceChargeCurrent = finishCharge(sourceCharge, sourceCapacitance, sourcePost());
+        drainChargeCurrent = finishCharge(drainCharge, drainCapacitance, drainPost());
 
         // fix current if body is connected to source or drain
         if (bodyTerminal == 1)
@@ -489,8 +552,43 @@ public class MosfetElm extends CircuitElm {
 
     public void doStep() {
         calculate(false);
+        stampCharge(sourceCharge, sourceCapacitance, sourcePost());
+        stampCharge(drainCharge, drainCapacitance, drainPost());
         if (loadedVoltages != null && simulator().subIterations < MIN_ITERATIONS_AFTER_LOAD)
             simulator().converged = false;
+    }
+
+    /** [SP_ETR_02_07] The capacitance between the gate and a post, open while the operating point is looked for. */
+    private void stampCharge(StoredCharge charge, double capacitance, int post) {
+        if (capacitance <= 0)
+            return;
+        CircuitSimulator simulator = simulator();
+        if (isDcAnalysis()) {
+            simulator.stampConductance(getNode(0), getNode(post), 1 / CapacitorElm.DC_RESISTANCE);
+            return;
+        }
+        double v = getNodeVoltage(0) - getNodeVoltage(post);
+        if (!charge.isStarted())
+            charge.start(capacitance * (loadedVoltages != null ? loadedVoltages[0] - loadedVoltages[post] : v));
+        charge.linearize(capacitance * v, capacitance, 0, v, 0, simulator.timeStep);
+        simulator.stampConductance(getNode(0), getNode(post), charge.conductance);
+        simulator.stampCurrentSource(getNode(0), getNode(post), charge.source);
+    }
+
+    /** @return the current from the gate to {@code post} in the finished step */
+    private double finishCharge(StoredCharge charge, double capacitance, int post) {
+        if (capacitance <= 0 || isDcAnalysis() || !charge.isStarted()) {
+            charge.forget();
+            return 0;
+        }
+        return charge.finishStep(getNodeVoltage(0) - getNodeVoltage(post), 0);
+    }
+
+    /** @return the current through the gate capacitances out of post {@code n} */
+    final double getChargeCurrentIntoNode(int n) {
+        if (n == 0)
+            return -sourceChargeCurrent - drainChargeCurrent;
+        return n == sourcePost() ? sourceChargeCurrent : n == drainPost() ? drainChargeCurrent : 0;
     }
 
     double lastv0;
@@ -517,6 +615,8 @@ public class MosfetElm extends CircuitElm {
             lastv0 = lastv1 = lastv2 = 0;
             for (int i = 0; i != 3; i++)
                 setNodeVoltageDirect(i, 0);
+            sourceCharge.forget();
+            drainCharge.forget();
             // the present solution still comes from the loaded voltages
             simulator().converged = false;
         }
@@ -576,16 +676,20 @@ public class MosfetElm extends CircuitElm {
             mode = 0;
         } else if (vds < vgs - vt) {
             // linear
-            ids = beta * ((vgs - vt) * vds - vds * vds * .5);
-            gm = beta * vds;
-            Gds = beta * (vgs - vds - vt);
+            double modulation = 1 + lambda * vds;
+            double shape = (vgs - vt) * vds - vds * vds * .5;
+            ids = beta * shape * modulation;
+            gm = beta * vds * modulation;
+            Gds = beta * (vgs - vds - vt) * modulation + beta * shape * lambda;
             mode = 1;
         } else {
-            // saturation; Gds = 0
-            gm = beta * (vgs - vt);
+            // saturation; Gds = 0 without the channel-length modulation
+            double modulation = 1 + lambda * vds;
+            gm = beta * (vgs - vt) * modulation;
+            double full = .5 * beta * (vgs - vt) * (vgs - vt);
             // use very small Gds to avoid nonconvergence
-            Gds = gmin;
-            ids = .5 * beta * (vgs - vt) * (vgs - vt) + (vds - (vgs - vt)) * Gds;
+            Gds = gmin + full * lambda;
+            ids = full * modulation + (vds - (vgs - vt)) * gmin;
             mode = 2;
         }
 
@@ -633,6 +737,8 @@ public class MosfetElm extends CircuitElm {
         if (showBulk())
             arr[8] = "Ib = " + getUnitText(bodyTerminal == 1 ? -diodeCurrent1
                     : bodyTerminal == 2 ? diodeCurrent2 : -pnp * (diodeCurrent1 + diodeCurrent2), "A");
+        if (hasGateCapacitance())
+            arr[showBulk() ? 9 : 8] = "Cgs = " + getUnitText(sourceCapacitance, "F") + ", Cgd = " + getUnitText(drainCapacitance, "F");
     }
 
     public void getInfo(String arr[]) {
@@ -669,7 +775,15 @@ public class MosfetElm extends CircuitElm {
     }
 
     public boolean getConnection(int n1, int n2) {
-        return !(n1 == 0 || n2 == 0);
+        return !(n1 == 0 || n2 == 0) || hasGateCapacitance();
+    }
+
+    /** These rows have numbers of their own: the options before them come and go. */
+    private static final int LAMBDA_ROW = 6, SOURCE_CAPACITANCE_ROW = 7, DRAIN_CAPACITANCE_ROW = 8;
+
+    @Override
+    public int getRowAfter(int n) {
+        return n < LAMBDA_ROW && getEditInfo(n + 1) == null ? LAMBDA_ROW : n + 1;
     }
 
     public EditInfo getEditInfo(int n) {
@@ -702,6 +816,12 @@ public class MosfetElm extends CircuitElm {
             ei.checkbox = new Checkbox("Body Terminal", (flags & FLAG_BODY_TERMINAL) != 0);
             return ei;
         }
+        if (n == LAMBDA_ROW)
+            return new EditInfo("Channel-Length Modulation (1/V)", lambda, 0, .1);
+        if (n == SOURCE_CAPACITANCE_ROW)
+            return new EditInfo("Gate-Source Capacitance (F)", sourceCapacitance, 0, 1e-9);
+        if (n == DRAIN_CAPACITANCE_ROW)
+            return new EditInfo("Gate-Drain Capacitance (F)", drainCapacitance, 0, 1e-9);
 
         return null;
     }
@@ -733,6 +853,14 @@ public class MosfetElm extends CircuitElm {
         if (n == 5) {
             flags = ei.changeFlag(flags, FLAG_BODY_TERMINAL);
         }
+        if (n == LAMBDA_ROW) {
+            setLambda(ei.value);
+            noteDynamicValues();
+        }
+        if (n == SOURCE_CAPACITANCE_ROW)
+            setGateCapacitances(ei.value, drainCapacitance);
+        if (n == DRAIN_CAPACITANCE_ROW)
+            setGateCapacitances(sourceCapacitance, ei.value);
 
         // lots of different cases where the body terminal might have gotten
         // removed/added so just do this all the time
@@ -742,12 +870,12 @@ public class MosfetElm extends CircuitElm {
 
     public double getCurrentIntoNode(int n) {
         if (n == 0)
-            return 0;
+            return getChargeCurrentIntoNode(0);
         if (n == 3)
             return -diodeCurrent1 - diodeCurrent2;
         if (n == 1)
-            return ids + diodeCurrent1;
-        return -ids + diodeCurrent2;
+            return ids + diodeCurrent1 + getChargeCurrentIntoNode(1);
+        return -ids + diodeCurrent2 + getChargeCurrentIntoNode(2);
     }
 
     /** The flag that swaps the sides of source and drain. */
@@ -793,7 +921,35 @@ public class MosfetElm extends CircuitElm {
         if (hasBodyTerminal()) {
             props.put("body_terminal", true);
         }
+        putDynamicProperties(props);
         return props;
+    }
+
+    /** [SP_ETR_02_07] The values that need the flag in the text line, each only when it is set. */
+    final void putDynamicProperties(java.util.Map<String, Object> props) {
+        if (lambda > 0)
+            props.put("channel_length_modulation", lambda);
+        if (sourceCapacitance > 0)
+            props.put("gate_source_capacitance", getJsonUnitText(sourceCapacitance, "F"));
+        if (drainCapacitance > 0)
+            props.put("gate_drain_capacitance", getJsonUnitText(drainCapacitance, "F"));
+    }
+
+    final java.util.Map<String, Object> putDynamicDefaults(java.util.Map<String, Object> props) {
+        props.put("channel_length_modulation", 0);
+        props.put("gate_source_capacitance", getJsonUnitText(0, "F"));
+        props.put("gate_drain_capacitance", getJsonUnitText(0, "F"));
+        return props;
+    }
+
+    final void applyDynamicProperties(java.util.Map<String, Object> props) {
+        lambda = 0;
+        setLambda(getJsonDouble(props, "channel_length_modulation", 0));
+        double toSource = capacitance(getJsonDouble(props, "gate_source_capacitance", 0), 0);
+        double toDrain = capacitance(getJsonDouble(props, "gate_drain_capacitance", 0), 0);
+        if (toSource != sourceCapacitance || toDrain != drainCapacitance)
+            setGateCapacitances(toSource, toDrain);
+        noteDynamicValues();
     }
 
     // [SP_AGA_03_03] keys getJsonProperties() writes only when they differ from these defaults
@@ -803,7 +959,7 @@ public class MosfetElm extends CircuitElm {
         props.put("digital", false);
         props.put("body_diode", false);
         props.put("body_terminal", false);
-        return props;
+        return putDynamicDefaults(props);
     }
 
     // [SP_AGA_DEC_08] post 1 is the source of an n-channel and the drain of a p-channel device
@@ -835,6 +991,7 @@ public class MosfetElm extends CircuitElm {
         applyJsonFlagProperty(properties, "digital", FLAG_DIGITAL);
         applyJsonFlagProperty(properties, "body_diode", FLAG_BODY_DIODE);
         applyJsonFlagProperty(properties, "body_terminal", FLAG_BODY_TERMINAL);
+        applyDynamicProperties(properties);
     }
 
     @Override

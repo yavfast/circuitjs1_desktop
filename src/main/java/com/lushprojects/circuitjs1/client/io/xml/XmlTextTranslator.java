@@ -1043,6 +1043,7 @@ public final class XmlTextTranslator {
         String name = node.attribute("mo") == null ? null : string(node, "mo", "");
         String vt = jfet ? "-4" : "1.5";
         String beta = jfet ? "0.00125" : "0.02";
+        String[] dynamic = {};
         if (name == null) {
             // written before 4.1: values and drawing options are in the element, as here
             out.add(number(node, "vt", vt));
@@ -1060,11 +1061,9 @@ public final class XmlTextTranslator {
                 digital = isSet(model, "dsy");
                 diode = isSet(model, "bd");
                 terminal = isSet(model, "bt");
-                if (!isNeutral(model.attribute("la"), "0")) {
-                    ignored.add("MOSFET model '" + clip(name) + "': the channel-length modulation is ignored");
-                }
-                if (!isNeutral(model.attribute("cgs"), "0") || !isNeutral(model.attribute("cgd"), "0")) {
-                    ignored.add("MOSFET model '" + clip(name) + "': the gate capacitance is ignored");
+                if (!isNeutral(model.attribute("la"), "0") || !isNeutral(model.attribute("cgs"), "0")
+                        || !isNeutral(model.attribute("cgd"), "0")) {
+                    dynamic = new String[] { number(model, "la", "0"), number(model, "cgs", "0"), number(model, "cgd", "0") };
                 }
             } else if (name.equals("default-nodiode")) {
                 diode = false;
@@ -1092,6 +1091,13 @@ public final class XmlTextTranslator {
         if (jfet && (out.flags & 8) != 0) {
             // another bit here: old files had this one without an effect
             out.flags = out.flags & ~8 | 128;
+        }
+        if (dynamic.length > 0) {
+            // these values stand behind beta
+            out.flags |= 256;
+            for (String value : dynamic) {
+                out.add(value);
+            }
         }
         if (node.attribute("vG") != null || node.attribute("vS") != null || node.attribute("vD") != null) {
             // the saved state: a latch keeps its side

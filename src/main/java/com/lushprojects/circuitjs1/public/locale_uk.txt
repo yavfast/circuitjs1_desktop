@@ -1610,3 +1610,6 @@
 "At Both Ends"="З обох кінців"
 "Font Size of Values"="Розмір шрифту номіналів"
 "Show Ω Unit"="Показувати знак Ω"
+"Channel-Length Modulation (1/V)"="Модуляція довжини каналу (1/В)"
+"Gate-Source Capacitance (F)"="Ємність затвор — витік (Ф)"
+"Gate-Drain Capacitance (F)"="Ємність затвор — стік (Ф)"
