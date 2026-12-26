@@ -338,7 +338,7 @@
 - **Source:** `100b0ecd` (`KicadExporter`, `KicadSymbols`, about 2800 lines) · TS
 - **Scope / suggested phase:** Architectural, size L — concept → spec → plan → implement
 - **Relevant docs:** [C_IOF](../../docs/io-framework.concept.md) · [C_IEU](../../docs/import-export-ui.concept.md)
-- **Return trigger:** after TD_20261224_093025_spice-export, or developer picks it.
+- **Return trigger:** the developer asks for it. Put off on 2026-12-26: «Експорт можна поки відкласти».
 
 ### TD_20261224_093025_extra-locales — Finnish and Korean
 
