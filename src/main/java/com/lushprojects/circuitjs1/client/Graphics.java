@@ -491,6 +491,15 @@ public class Graphics implements TextMeasurer {
         setLineDash(context, a, b);
     }
 
+    /** Lengths of dashes and gaps in turn. */
+    public void setLineDash(double[] pattern) {
+        setLineDash(context, pattern);
+    }
+
+    native static void setLineDash(Context2d context, double[] pattern) /*-{
+       context.setLineDash(pattern);
+   }-*/;
+
     native static void setLineDash(Context2d context, int a, int b) /*-{
        if (a == 0)
            context.setLineDash([]);

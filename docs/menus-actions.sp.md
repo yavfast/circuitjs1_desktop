@@ -23,7 +23,7 @@
 
 `MenuBar`s: `menuBar, mainMenuBar, fileMenuBar, editMenuBar, drawMenuBar, circuitsMenuBar, optionsMenuBar, elmMenuBar, selectScopeMenuBar`, plus `subcircuitMenuBar[]`.
 
-`CheckboxMenuItem`s (all public): `dotsCheckItem, voltsCheckItem, powerCheckItem, smallGridCheckItem, crossHairCheckItem, showValuesCheckItem, conductanceCheckItem, euroResistorCheckItem, euroGatesCheckItem, printableCheckItem, conventionCheckItem, noEditCheckItem, mouseWheelEditCheckItem, toolbarCheckItem, mouseModeCheckItem`.
+`CheckboxMenuItem`s (all public): `dotsCheckItem, voltsCheckItem, powerCheckItem, smallGridCheckItem, crossHairCheckItem, showValuesCheckItem, conductanceCheckItem, ohmCheckItem, euroResistorCheckItem, euroGatesCheckItem, printableCheckItem, conventionCheckItem, noEditCheckItem, mouseWheelEditCheckItem, toolbarCheckItem, mouseModeCheckItem`.
 
 Arrays / maps: `TreeMap<Integer, String> shortcuts` (class name by the code of the key, `KeyNames`), `HashMap<String,String> classToLabelMap`, `Vector<CheckboxMenuItem> mainMenuItems`, parallel `Vector<String> mainMenuItemNames`.
 

@@ -168,9 +168,9 @@ final class XmlElementTable {
         add("l", "InductorElm", "l", "l=1 i=0 ic=0");
         add("g", "GroundElm", "g", "sy=0");
         add("ln", "LabeledNodeElm", "207", "$te=label").set(4);
-        add("x", "TextElm", "x", "si=24 $te=").set(4);
-        add("b", "BoxElm", "b", "");
-        add("Line", "LineElm", "423", "");
+        add("x", "TextElm", "x", "si=24 $te= $co=-").set(4);
+        add("b", "BoxElm", "b", "$co=- th=1 ls=1 op=0 cr=0");
+        add("Line", "LineElm", "423", "$co=- th=1 ls=0 ar=0");
         add("O", "OutputElm", "O", "sc=0");
         add("p", "ProbeElm", "p", "me=0 sc=0 re=0 $lb=");
         add("Ammeter", "AmmeterElm", "370", "me=0 sc=0 $lb=");

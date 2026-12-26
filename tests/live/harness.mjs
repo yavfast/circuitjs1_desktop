@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | wire_joins | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | wire_joins | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -14476,6 +14476,113 @@ async function scenarioCommandSearch(s) {
   report('MEN.command_search', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
 }
 
+// ---------------------------------------------------------------- text_shapes
+// text_shapes: the look of texts, boxes and lines, their place behind the elements, the size of the values and the sign of the ohm (SP_EGR)
+async function scenarioTextShapes(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  await s.eval(`(${dialogInputHelpers.toString()})(); true`);
+  await s.eval(`(() => { const C = window.CircuitJS1, I = window.__I;
+    I.load('r 200 200 296 200 0 1000'); const editor = I.call(C.getElements()[0], 'circuitEditor');
+    // what one frame draws: each stroke and filling with its style
+    I.watch = async (work) => { const P = CanvasRenderingContext2D.prototype, log = [], old = {};
+      for (const n of ['stroke', 'strokeRect', 'fill', 'fillRect', 'fillText', 'arc', 'lineTo']) { old[n] = P[n]; P[n] = function (...a) { log.push({ n, a, stroke: this.strokeStyle, fill: this.fillStyle, width: this.lineWidth, dash: this.getLineDash(), alpha: this.globalAlpha, font: this.font }); return old[n].apply(this, a); }; }
+      try { await work(); } finally { Object.assign(P, old); } return log; };
+    I.frame = () => I.watch(() => I.call(I.call(editor, 'renderer'), 'render'));
+    // the texts of the circuit: those of the information box come last
+    I.words = async () => { const all = (await I.frame()).filter((x) => x.n === 'fillText'), end = all.findIndex((x) => /^t = /.test(x.a[0])); return end < 0 ? all : all.slice(0, end); };
+    I.fields = (i = 0) => I.line(i).split(' ').slice(5).join(' ');
+    I.color = () => I.dlg() && I.dlg().querySelector('input[type=color]');
+    I.selects = () => I.dlg() ? Array.from(I.dlg().querySelectorAll('select')) : [];
+    I.pick = (k, i) => { const c = I.selects()[k]; if (!c) return; c.selectedIndex = i; c.dispatchEvent(new Event('change', { bubbles: true })); };
+    return 1; })()`);
+  const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1, H = window.__H; try { ${body} } catch (x) { return 'EXC ' + (x.stack || x); } })()`);
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const texts = (key) => menuTexts(key);
+
+  // ---- lines of old files stay as they were
+  const old = ['b 100 100 200 200 0', '423 100 100 200 200 0', 'x 100 100 160 104 4 24 hi\\\\nyou'];
+  const kept = await E(`I.load(${JSON.stringify(old)}); return [0, 1, 2].map((i) => I.line(i).split(' ').filter((x, k) => i < 2 || (k !== 3 && k !== 4)).join(' '));`);
+  ck('oldLines', same(kept, [old[0], old[1], 'x 100 100 4 24 hi\\\\nyou']), kept);
+
+  // ---- a box in the dialog: thickness, style, filling, corners, own colour
+  const box = await E(`I.load('b 100 100 260 200 0'); I.open(); I.type({ 0: '3', 1: '40', 2: '8' }); I.pick(0, 2); I.toggle(0); const c = I.color(), start = c && c.value; if (c) c.value = '#ff8000'; I.press('OK'); return [I.fields(), start, !!I.dlg()];`);
+  ck('boxDialog', same(box, ['0 \\hff8000 3 2 40 8', '#808080', false]), box);
+  const again = await E(`const text = C.exportCircuit(), json = C.exportAsJson(); C.importCircuit(text, false); const a = I.fields(); C.importCircuit(typeof json === 'string' ? json : JSON.stringify(json), false); return [a, I.fields()];`);
+  ck('boxSaved', same(again, [box[0], box[0]]), again);
+  const drawn = await E(`return (await I.frame()).filter((x) => /ff8000/i.test(x.stroke + x.fill)).map((x) => [x.n, x.width, x.dash, x.alpha]);`);
+  ck('boxDrawn', drawn.some && drawn.some((x) => x[0] === 'fill' && Math.abs(x[3] - 0.4) < 1e-6) && drawn.some((x) => x[0] === 'stroke' && x[1] === 3 && x[2].length === 2 && Math.abs(x[2][0] - 0.02) < 1e-6 && x[2][1] === 8 && x[3] === 1) && drawn.filter((x) => x[0] === 'arc').length >= 8, drawn);
+  const plain = await E(`I.open(); I.toggle(0); I.press('OK'); return I.fields();`);
+  ck('usualColor', plain === '0 - 3 2 40 8', plain);
+  await s.call('focus'); await s.key('KeyZ', { ctrl: true }); await sleep(100);
+  const back = await E('return I.fields();');
+  ck('undo', back === box[0], back);
+  const wide = await E(`I.load('b 100 100 260 200 0'); I.open(); I.type({ 0: '99', 1: '-5' }); I.press('OK'); return [I.fields(), !!I.dlg(), I.problem()];`);
+  ck('limits', wide[0] === '0 - 10 1 0 0' && wide[1] && /99/.test(wide[2]), wide);
+  await E(`if (I.dlg()) I.press('Cancel'); return 1;`);
+  const broken = await E(`I.load(['b 100 100 260 200 0 red x 77 -3 zz', '423 100 100 200 200 0 \\\\h00FF00 2 9 7']); return [I.fields(0), I.fields(1)];`);
+  ck('brokenFields', same(broken, ['0 - 1 5 0 0', '0 \\h00ff00 2 5 3']) || same(broken, ['0', '0 \\h00ff00 2 5 3']), broken);
+
+  // ---- a line with arrowheads
+  const line = await E(`I.load('423 100 100 260 100 0'); I.open(); I.type({ 0: '2' }); I.pick(0, 4); I.pick(1, 3); I.press('OK'); const f = I.fields(), all = await I.frame(), t = C.exportCircuit(), j = C.exportAsJson();
+    C.importCircuit(typeof j === 'string' ? j : JSON.stringify(j), false); return [f, I.fields(), all.filter((x) => x.n === 'stroke' && x.width === 2 && x.dash.length === 4).length, all.filter((x) => x.n === 'fill').length];`);
+  ck('arrows', line[0] === '0 - 2 4 3' && line[1] === line[0] && line[2] === 1 && line[3] >= 2, line);
+
+  // ---- a filled box lies behind the elements, the largest at the back; one without a filling is drawn in its turn
+  const layers = ['r 200 200 296 200 0 1000', 'b 180 160 320 240 0 \\h0000ff 1 0 50 0', 'b 100 100 400 300 0 \\h00ff00 1 0 50 0', 'b 90 90 410 310 0 \\hff0000 1 0 0 0'];
+  const order = await E(`I.load(${JSON.stringify(layers)}); const seen = (log) => log.map((x) => (/ff00ff|0000ff/i.test(x.fill) && x.n === 'fillRect' ? 'small' : /00ff00/i.test(x.fill) && x.n === 'fillRect' ? 'large' : /ff0000/i.test(x.stroke) && x.n === 'strokeRect' ? 'empty' : x.n === 'fillText' && /1k/.test(x.a[0]) ? 'value' : '')).filter((x, i, a) => x && a.indexOf(x) === i);
+    const screen = seen(await I.frame()), picture = seen(await I.watch(() => H.agentAsync('render', { format: 'png' }, 30000)));
+    return [screen, picture, C.exportCircuit().split('\\n').slice(1, 5).map((l) => l[0]).join('')];`);
+  ck('behind', same(order, [['large', 'small', 'value', 'empty'], ['large', 'small', 'value', 'empty'], 'rbbb']), order);
+
+  // ---- a text in several lines, with a colour and with backslashes
+  const text = await E(`I.load('x 100 100 160 104 4 24 hi'); I.open(); const a = I.dlg().querySelector('textarea'); if (a) a.value = 'one\\ntwo\\\\\\nC:\\\\dir\\\\'; I.toggle(1); const c = I.color(); if (c) c.value = '#123456'; I.press('OK');
+    const f = I.fields(), log = (await I.words()).map((x) => [x.a[0], x.fill]); I.open(); const b = I.dlg().querySelector('textarea'), shown = b && b.value; I.press('Cancel');
+    const t = C.exportCircuit(); C.importCircuit(t, false); const g = I.fields(); return { f, log, shown, g };`);
+  ck('textLines', text.log && same(text.log.map((x) => x[0]), ['one', 'two\\', 'C:dir\\']) && text.log.every((x) => x[1] === '#123456'), text);
+  ck('textSaved', text.f && text.f.endsWith(' \\h123456') && text.g === text.f && text.shown === 'one\ntwo\\\\\nC:\\dir\\\\', text);
+  const json = await E(`const j = C.exportAsJson(), o = typeof j === 'string' ? JSON.parse(j) : j, find = (x) => { for (const k in x) { if (k === 'text' && typeof x[k] === 'string') { x[k] = 'a\\nb'; x.color = 'default'; } else if (typeof x[k] === 'object') find(x[k]); } }; find(o); C.importCircuit(JSON.stringify(o), false); return I.fields();`);
+  ck('textFromJson', json === '4 24 a\\\\nb', json);
+
+  // ---- the sign of the ohm and the size of the values
+  const values = () => E(`return (await I.words()).map((x) => [x.a[0].trim(), x.font.replace(/ .*/, '')]);`);
+  await E(`I.load(['r 200 200 296 200 0 1000', '207 296 200 360 200 4 out']); return 1;`);
+  const first = await values();
+  const item = await s.call('clickMenuPath', [texts('Options'), texts('Show \u03a9 Unit')]); await sleep(100);
+  const ohm = await values();
+  ck('ohmSign', same(first, [['1k', '12px'], ['out', '12px']]) && ohm[0] && ohm[0][0] === '1k\u03a9' && (await E(`return localStorage.getItem('showOhm');`)) === 'true', { first, ohm, item });
+  const pot = await E(`I.load(['174 200 200 296 232 1 1000 0.5 R', 'g 200 200 200 240 0', 'R 296 200 344 200 0 0 40 5 0 0 0.5']); C.stepSimulation(); return (await I.words()).map((x) => x.a[0]);`);
+  ck('ohmOfPot', pot.filter && pot.filter((x) => /500\\s?\u03a9/.test(x)).length === 2 || (pot.filter && pot.filter((x) => x.includes('\u03a9')).length === 2), pot);
+  await s.call('clickMenuPath', [texts('Options'), texts('Show \u03a9 Unit').map((t) => '\u2714' + t)]);
+  await E(`localStorage.removeItem('showOhm'); I.load(['r 200 200 296 200 0 1000', '207 296 200 360 200 4 out']); return 1;`);
+  const size = async (v) => { await s.call('clickMenuPath', [texts('Options'), texts('Other Options...')]); await sleep(150); return E(`const l = Array.from(I.dlg().querySelectorAll('td > div')).find((x) => ${JSON.stringify(texts('Font Size of Values'))}.includes(x.textContent)); let b = l && l.closest('tr').nextElementSibling; b = b && b.querySelector('input'); const was = b && b.value; if (b) b.value = '${v}'; I.press('OK'); const r = [was, !!I.dlg()]; if (I.dlg()) I.press('Cancel'); return r;`); };
+  const set = await size(20), big = await values();
+  ck('valueSize', same(set, ['12', false]) && same(big.map((x) => x[1]), ['20px', '20px']) && (await E(`return localStorage.getItem('valueFontSize');`)) === '20', { set, big });
+  const much = await size(500), most = await values(), home = await size(12);
+  ck('valueSizeLimit', much[1] === true && most[0] && most[0][1] === '48px' && home[0] === '48' && same(await values(), first.map((x) => [x[0], '12px'])), { much, most, home });
+  await E(`localStorage.removeItem('valueFontSize'); return 1;`);
+
+  // ---- a picture in SVG has the look too
+  const svg = await E(`I.load(${JSON.stringify(['b 100 100 260 200 0 \\h123456 3 1 40 8', '423 100 220 260 220 0 \\h654321 2 4 1'])}); const before = C.onsvgrendered; const t = await new Promise((r) => { C.onsvgrendered = (a, b) => r(String(typeof a === 'string' ? a : b)); C.getCircuitAsSVG(); setTimeout(() => r('none'), 5000); }); C.onsvgrendered = before;
+    return [/stroke-dasharray="32,12"/.test(t), /opacity="0?\\.4"/.test(t), (t.match(/#123456/g) || []).length, (t.match(/#654321/g) || []).length, t.slice(0, 200)];`);
+  ck('svg', svg[0] && svg[1] && svg[2] >= 2 && svg[3] >= 2, svg);
+
+  // ---- a filled box behind an element that stands before it in the list: one drawing is enough
+  const once = await E(`const P = CanvasRenderingContext2D.prototype, stroke = P.strokeRect, count = []; let n = 0; P.strokeRect = function () { n++; return stroke.apply(this, arguments); };
+    try { for (const o of ['0', '30']) { I.load(${JSON.stringify(['r 100 250 200 250 0 1000'])}.concat(['b 100 200 200 300 0 - 1 1 ' + o + ' 0'])); C.setSimRunning(false); n = 0; await H.agentAsync('render', { format: 'png' }, 30000); count.push(n); } } finally { P.strokeRect = stroke; } return count;`);
+  ck('pictureOnce', once[0] > 0 && once[0] === once[1], once);
+  const limits = await E(`I.load(${JSON.stringify(['b 100 100 260 200 0 - 99999999999 1 3000000000 8'])}); return I.line(0);`);
+  ck('nearestLimits', limits === 'b 100 100 260 200 0 - 10 1 100 8', limits);
+
+  ck('noExceptions', s.exceptions.length === exMark && await E(`return !/Uncaught exception/.test(document.body.innerText);`) === true, s.exceptions.slice(exMark, exMark + 3));
+  await E('delete window.__I; return 1;');
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'text_shapes.json'), JSON.stringify(out, null, 2));
+  report('EGR.text_shapes', failed.length === 0, { checks: Object.keys(out.checks).length, failed });
+}
+
 // ---------------------------------------------------------------- mirrored_parts
 // mirrored_parts: a mirrored element keeps each pin on its (mirrored) wire, in every direction; files of older
 // versions and of the original program keep their look; linked switches stay together (SP_EDI_02_06).
@@ -15533,7 +15640,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'wire_joins', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'text_shapes', 'wire_joins', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -15578,7 +15685,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, wire_joins: scenarioWireJoins, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, text_shapes: scenarioTextShapes, wire_joins: scenarioWireJoins, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

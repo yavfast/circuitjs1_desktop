@@ -267,9 +267,9 @@ public class PotElm extends CircuitElm implements HasBuiltInSlider, MouseWheelHa
                     || (lead1.y == lead2.y && lead1.x > lead2.x);
 
             // draw units
-            String s1 = getShortUnitText(rev ? resistance2 : resistance1, "");
-            String s2 = getShortUnitText(rev ? resistance1 : resistance2, "");
-            Font f = unitsFont();
+            String s1 = getShortUnitText(rev ? resistance2 : resistance1, shownOhm());
+            String s2 = getShortUnitText(rev ? resistance1 : resistance2, shownOhm());
+            Font f = valueFont();
             int ya = f.getSize() / 2;
             int w = (int) out.measureWidth(s1, f);
 

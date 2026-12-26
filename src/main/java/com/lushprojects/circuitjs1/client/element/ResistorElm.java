@@ -75,7 +75,7 @@ public class ResistorElm extends CircuitElm {
     @Override
     public void layoutTexts(TextLayout out, boolean highlighted) {
         if (displaySettings().showValues())
-            layoutValue(out, getShortUnitText(resistance, ""), (getDn() < 30 ? 2 : 6) + 2, 0, false);
+            layoutValue(out, getShortUnitText(resistance, shownOhm()), (getDn() < 30 ? 2 : 6) + 2, 0, false);
     }
 
     public void draw(Graphics g) {

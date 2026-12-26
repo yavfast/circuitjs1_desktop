@@ -3,7 +3,7 @@
 > **Code:** SP_EGR
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-26
 >
 > **Concept:** [C_EGR](./elements-graphic-overlay.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md)
@@ -24,9 +24,9 @@
 
 | Element | Extends | Posts | V-src | Int.nodes | Dump | Params |
 |---|---|---|---|---|---|---|
-| `BoxElm` | `GraphicElm` | 0 | 0 | 0 | `'b'` 98 | geometry (x, y, x2, y2) |
-| `TextElm` | `GraphicElm` | 0 | 0 | 0 | `'x'` 120 | `text` (String, \n-split), `size` (pt), `FLAG_BAR=2`, `FLAG_ESCAPE=4` |
-| `LineElm` | `GraphicElm` | 0 | 0 | 0 | 423 | geometry |
+| `BoxElm` | `ShapeElm` | 0 | 0 | 0 | `'b'` 98 | geometry (x, y, x2, y2); look (§01_04), fill opacity 0-100 %, corner radius |
+| `TextElm` | `GraphicElm` | 0 | 0 | 0 | `'x'` 120 | `text` (String, \n-split), `size` (pt), `FLAG_BAR=2`, `FLAG_ESCAPE=4`, own colour (§01_05) |
+| `LineElm` | `ShapeElm` | 0 | 0 | 0 | 423 | geometry; look (§01_04), arrowheads (none, end, start, both) |
 
 Invariants:
 - `getPostCount() == 0` inherited from GraphicElm.
@@ -39,7 +39,7 @@ Invariants:
 
 - Text is **static** — no runtime interpolation of node voltages,
   currents or time.
-- `\n` splits into lines; each line goes through `Locale.LS()`.
+- The kept text has the two characters `\n` for a line break and a backslash before a character that is meant as it is; the dialog shows real line breaks in a field of several lines. A line break of a JSON file is taken as one too. Each line goes through `Locale.LS()`.
 - `FLAG_BAR` draws a horizontal overline above each line (used for
   negated signal names).
 - `FLAG_ESCAPE` is a dump-format marker; `dump()` force-sets it.
@@ -48,9 +48,24 @@ Invariants:
 
 ### 01_03. BoxElm Rendering  {#SP_EGR_01_03}
 
-- Dashed outline via `g.setLineDash(16, 6)`; restored after.
+- The outline is dashed (16, 6) unless another style is chosen.
+- Round corners are made of arcs, so that a picture in SVG has them; a radius larger than half a side is drawn as half a side.
 - Hit-test only tests the four edges (`getMouseDistance`) —
   interior clicks fall through.
+
+### 01_04. The look of a shape  {#SP_EGR_01_04}
+
+`ShapeElm` is the base of the box and the line: colour, thickness 1-10, style (solid, dashed, dotted, long dash, dash-dot, dash-dot-dot; numbers 0-5 as in Falstad's program).
+
+- Dashes grow with every second pixel of the thickness; a dot is a dash of almost no length with a round end.
+- An arrowhead grows with the thickness and is never longer than half the line; a thick line ends inside its arrowhead.
+- A shape that looks as it always did keeps its old line in a file. Else the line goes on with `color thickness style`, then `opacity radius` (box) or `arrows` (line). A field that cannot be read is the default, a number out of range the nearest one allowed. Programs that do not know the fields skip them.
+- JSON: `color`, `thickness`, `line_style`, `fill_opacity`, `corner_radius`, `arrows`.
+- A new shape has the default look; the last one is not copied. Falstad's snapping of shapes off the grid is not taken over.
+
+### 01_05. Own colour  {#SP_EGR_01_05}
+
+A text, a box or a line has no colour of its own at first: it follows the colours of the program, so it is dark on a white background. The check box "Own Color" gives it one, `#rrggbb`; it stays the same on every background. In a file it is an escaped text (`\hff8000`), `-` for none; in JSON `color` is `"default"` for none. The rows of the colour stand last in the dialog, so that no other row changes its number.
 
 ## 02. Contracts  {#SP_EGR_02}
 
@@ -82,12 +97,24 @@ Processing logic (TextElm):
         max_w = max(max_w, width(s))
     geom().setX2(x + max_w); geom().setY2(y + lines·spacing)   # mutates geometry
 
+### 02_03. Values beside the elements  {#SP_EGR_02_03}
+
+Settings of the program, not of a circuit:
+
+- "Font Size of Values" in the other options (storage key `valueFontSize`, 6-48, at first 12): the values that `layoutValue` places, both parts of a potentiometer, the names of labelled nodes and rails. `DisplaySettings.getValueFont`; letters that belong to a symbol stay at 12.
+- "Show Ω Unit" in the menu Options (storage key `showOhm`, off at first): the resistance beside a resistor and a potentiometer ends with Ω.
+
+### 02_04. Order of drawing  {#SP_EGR_02_04}
+
+A filled box is drawn before all other elements, the largest first, on the screen and in every picture (`CircuitRenderer.inDrawingOrder`, `CircuitElm.getBackdropArea`). The list of the elements keeps its order, so a file and the numbers of the elements stay the same.
+
 ## 03. Validation Rules  {#SP_EGR_03}
 
 ### 03_01. Input Validation  {#SP_EGR_03_01}
 
 - BoxElm/LineElm reject sub-minimum drag silently (Issue #9).
 - TextElm: no numeric validation on `size` — any dialog value accepted.
+- Numbers of a shape are brought into their range; the dialog tells the value in force.
 - FLAG_ESCAPE force-set on dump so round-trip is stable.
 
 ## 04. State Transitions  {#SP_EGR_04}
@@ -110,6 +137,9 @@ Processing logic (TextElm):
 | TextElm | "hello\nworld" | — | two lines rendered |
 | TextElm | FLAG_BAR on "Q" | — | overline above "Q" |
 | LineElm | drag 8 px | — | creationFailed → dropped |
+| ShapeElm | a line of an old file | `b 100 100 200 200 0` | the same line after an export |
+| BoxElm | filled, last in the list, over a resistor | — | the resistor and its value are drawn over it |
+| TextElm | a colour, two lines, a backslash at the end of a line | — | the same after a file and in the dialog |
 
 ### 05_02. Invariant Checks  {#SP_EGR_05_02}
 
@@ -139,3 +169,4 @@ Processing logic (TextElm):
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-26 | §01_04 look of shapes, §01_05 own colour, §02_03 size of values and the sign of the ohm, §02_04 order of drawing (task_20261226_021614_text-and-shapes). |

@@ -112,6 +112,15 @@ class XmlTextTranslatorTest {
                 "185 0 0 64 0 16 2\n197 0 0 64 0 34\n197 0 0 64 0 64");
     }
 
+    @Test
+    void textAndShapes() {
+        becomes("<x x=\"0 0 16 0\" f=\"0\" si=\"20\" te=\"a\\nb\" co=\"#ff0000\"/><x x=\"0 0 16 0\" f=\"0\" te=\"c\"/>",
+                "x 0 0 16 0 4 20 a\\\\nb \\hff0000\nx 0 0 16 0 4 24 c -");
+        becomes("<b x=\"0 0 64 64\" f=\"0\"/><b x=\"0 0 64 64\" f=\"0\" co=\"#00ff00\" th=\"3\" ls=\"0\" op=\"40\" cr=\"8\"/>"
+                + "<Line x=\"0 0 64 64\" f=\"0\" th=\"2\" ls=\"4\" ar=\"3\"/>",
+                "b 0 0 64 64 0 - 1 1 0 0\nb 0 0 64 64 0 \\h00ff00 3 0 40 8\n423 0 0 64 64 0 - 2 4 3");
+    }
+
     /** The lines after the options and the messages of what is left out or ignored. */
     private static void becomes(String body, String lines, String... problems) {
         XmlTextTranslator.Result r = translate(body, false);

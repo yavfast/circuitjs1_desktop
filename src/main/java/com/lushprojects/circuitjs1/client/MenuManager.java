@@ -52,6 +52,7 @@ public class MenuManager extends BaseCirSimDelegate {
     public CheckboxMenuItem showValuesCheckItem;
     public CheckboxMenuItem conductanceCheckItem;
     public CheckboxMenuItem euroResistorCheckItem;
+    public CheckboxMenuItem ohmCheckItem;
     public CheckboxMenuItem euroGatesCheckItem;
     public CheckboxMenuItem printableCheckItem;
     public CheckboxMenuItem conventionCheckItem;
@@ -314,6 +315,13 @@ public class MenuManager extends BaseCirSimDelegate {
                     }
                 }));
         euroResistorCheckItem.setState(circuitInfo().euroSetting);
+        m.addItem(ohmCheckItem = new CheckboxMenuItem(cirSim, Locale.LS("Show \u03a9 Unit"),
+                new Command() {
+                    public void execute() {
+                        OptionsManager.setOptionInStorage("showOhm", ohmCheckItem.getState());
+                    }
+                }));
+        ohmCheckItem.setState(OptionsManager.getBoolOptionFromStorage("showOhm", false));
         m.addItem(euroGatesCheckItem = new CheckboxMenuItem(cirSim, Locale.LS("IEC Gates"),
                 new Command() {
                     public void execute() {

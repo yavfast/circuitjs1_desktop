@@ -131,12 +131,14 @@ public class EditOptions implements Editable {
             ei.noAnalyze = true;
             return ei;
         }
-        if (n == 14) {
+        if (n == 14)
+            return new EditInfo("Font Size of Values", DisplaySettings.getValueFont().getSize()).setDimensionless();
+        if (n == 15) {
             EditInfo ei = new EditInfo("", 0, -1, -1);
             ei.checkbox = new Checkbox("Auto-Adjust Timestep", sim.getActiveDocument().simulator.adjustTimeStep);
             return ei;
         }
-        if (n == 15 && sim.getActiveDocument().simulator.adjustTimeStep)
+        if (n == 16 && sim.getActiveDocument().simulator.adjustTimeStep)
             return new EditInfo("Minimum time step size (s)", sim.getActiveDocument().simulator.minTimeStep, 0, 0);
 
         return null;
@@ -242,11 +244,13 @@ public class EditOptions implements Editable {
         }
         if (n == 13)
             sim.getActiveDocument().simulator.operatingPointOnReset = ei.checkbox.getState();
-        if (n == 14) {
+        if (n == 14)
+            DisplaySettings.setValueFontSize((int) Math.round(Math.max(0, Math.min(ei.value, 1000))));
+        if (n == 15) {
             sim.getActiveDocument().simulator.adjustTimeStep = ei.checkbox.getState();
             ei.newDialog = true;
         }
-        if (n == 15 && ei.value > 0)
+        if (n == 16 && ei.value > 0)
             sim.getActiveDocument().simulator.minTimeStep = ei.value;
     }
 

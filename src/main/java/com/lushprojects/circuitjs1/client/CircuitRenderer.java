@@ -16,6 +16,7 @@ import com.lushprojects.circuitjs1.client.util.PerfMonitor;
 import com.google.gwt.core.client.GWT;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 
@@ -262,6 +263,28 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         }
     }
 
+    /** [SP_EGR_02_04] What lies behind the other elements comes first, the largest at the very back. */
+    private static List<CircuitElm> inDrawingOrder(List<CircuitElm> elements) {
+        List<CircuitElm> backdrops = new ArrayList<>();
+        for (CircuitElm ce : elements) {
+            if (ce.getBackdropArea() > 0) {
+                backdrops.add(ce);
+            }
+        }
+        if (backdrops.isEmpty()) {
+            return elements;
+        }
+        List<CircuitElm> rest = new ArrayList<>();
+        for (CircuitElm ce : elements) {
+            if (ce.getBackdropArea() == 0) {
+                rest.add(ce);
+            }
+        }
+        Collections.sort(backdrops, (a, b) -> Double.compare(b.getBackdropArea(), a.getBackdropArea()));
+        backdrops.addAll(rest);
+        return backdrops;
+    }
+
     /**
      * Draws elements in their order; {@code last} (may be null) after all of them, in red. An
      * element that throws is shown as a red line between its ends.
@@ -270,7 +293,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         int saveDepth = graphics.getSaveDepth();
         graphics.save();
         boolean lastFound = false;
-        for (CircuitElm ce : elements) {
+        for (CircuitElm ce : inDrawingOrder(elements)) {
             if (ce == last) {
                 lastFound = true;
             } else if (!drawElement(graphics, ce)) {
@@ -1099,7 +1122,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             }
             measureGraphics = new Graphics(measureContext);
             measureGraphics.trackTextExtent();
-            elms = new ArrayList<>(simulator().elmList);
+            elms = new ArrayList<>(inDrawingOrder(simulator().elmList));
             measured = 0;
             next = 0;
             filledRows = 0;
@@ -1229,7 +1252,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
             if (done) {
                 return true;
             }
-            if (restarts < OFFSCREEN_MAX_RESTARTS && !elms.equals(simulator().elmList)) {
+            if (restarts < OFFSCREEN_MAX_RESTARTS && !elms.equals(inDrawingOrder(simulator().elmList))) {
                 // the document changed between steps: measure its present elements again
                 restarts++;
                 startMeasure();

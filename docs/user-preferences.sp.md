@@ -27,6 +27,8 @@ Key catalog (partial):
 | `toolbar`/`showMouseMode`/`crossHair`/`euroResistors`/`euroGates`/`whiteBackground`/`conventionalCurrent`/`mouseWheelEdit` | bool | per flag | MenuManager |
 | `wheelSensitivity` | double | "1" | CircuitEditor |
 | `circuitRecovery` | string | — | removed 2026-10-01 (BL-C01); `CirSim` deletes a leftover value at startup |
+| `valueFontSize` | int | "12", 6 to 48 | DisplaySettings |
+| `showOhm` | bool | "false" | MenuManager |
 | `scopeDefaults` | string | — | Scope |
 | `shortcuts` | string | null | MenuManager |
 | `subcircuit:<name>` | string | — | CustomCompositeModel |
@@ -48,7 +50,7 @@ MCP server keys ([SP_MCP_01_01](./mcp-server.sp.md#SP_MCP_01_01), [C_MCP_DEC_02]
 | numberFormatsLoaded | boolean | false |
 | menuManager | MenuManager | ctor-bound |
 
-Ten instance getters each `menuManager != null && item != null && item.getState()`: `showDots`, `showVoltage`, `showPower`, `showValues`, `euroResistors`, `euroGates`, `printableMode`, `showConductance`, `smallGrid`, `showCrossHair`.
+Eleven instance getters each `menuManager != null && item != null && item.getState()`: `showDots`, `showVoltage`, `showPower`, `showValues`, `euroResistors`, `euroGates`, `printableMode`, `showConductance`, `smallGrid`, `showCrossHair`, `showOhm`.
 
 ### 01_03. ColorSettings  {#SP_USR_01_03}
 

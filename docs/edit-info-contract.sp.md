@@ -125,8 +125,11 @@ Row schedule (n → row):
 | 9 | Developer Mode | `circuitInfo.developerMode` | Checkbox |
 | 10 | Minimum Target Frame Rate | `simulator.minFrameRate` | TextBox |
 | 11 | Mouse Wheel Sensitivity | `circuitEditor.wheelSensitivity` | TextBox |
-| 12 | Auto-Adjust Timestep | `simulator.adjustTimeStep` | Checkbox (`newDialog=true`) |
-| 13 | Minimum time step size (s) | `simulator.minTimeStep` (conditional) | TextBox |
+| 12 | Solver | `simulator` | Choice |
+| 13 | Auto-Run DC Operating Point on Reset | `simulator.operatingPointOnReset` | Checkbox |
+| 14 | Font Size of Values | `DisplaySettings.getValueFont()` | TextBox |
+| 15 | Auto-Adjust Timestep | `simulator.adjustTimeStep` | Checkbox (`newDialog=true`) |
+| 16 | Minimum time step size (s) | `simulator.minTimeStep` (conditional) | TextBox |
 
 ### 01_06. EditDialogLoadFile  {#SP_EIC_01_06}
 

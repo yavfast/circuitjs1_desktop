@@ -149,10 +149,10 @@ public class LabeledNodeElm extends CircuitElm {
         return le.node;
     }
 
-    /** [SP_AGA_03_13] the label beyond the end of the stem, in the units font */
+    /** [SP_AGA_03_13] the label beyond the end of the stem, in the value font */
     @Override
     public void layoutTexts(TextLayout out, boolean highlighted) {
-        layoutLabel(out, text, geom().getPoint1(), geom().getLead1(), unitsFont(), 0);
+        layoutLabel(out, text, geom().getPoint1(), geom().getLead1(), valueFont(), 0);
     }
 
     public void draw(Graphics g) {

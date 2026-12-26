@@ -82,7 +82,7 @@ public class RailElm extends VoltageElm {
 
     /**
      * The end of the rail's lead: before the text of {@link #getRailText} (half its width in the
-     * units font), before the waveform circle, or the end point.
+     * value font), before the waveform circle, or the end point.
      */
     private void railLeadOf(TextMeasurer m, Point out) {
         ElmGeometry geom = geom();
@@ -90,7 +90,7 @@ public class RailElm extends VoltageElm {
         double w;
         if (rt != null) {
             // [SP_AGA_03_13] measured in the font the rail label is drawn in
-            w = m.measureWidth(rt, unitsFont()) / 2;
+            w = m.measureWidth(rt, valueFont()) / 2;
         } else {
             w = (waveformInstance != null && waveformInstance.hasCircle()) ? CIRCLE_SIZE : 0;
         }
@@ -109,7 +109,7 @@ public class RailElm extends VoltageElm {
     }
 
     /**
-     * [SP_AGA_03_13] the rail label beyond the lead in the units font, or else the frequency
+     * [SP_AGA_03_13] the rail label beyond the lead in the value font, or else the frequency
      * beside the waveform circle (when values are shown)
      */
     @Override
@@ -118,7 +118,7 @@ public class RailElm extends VoltageElm {
         if (label != null) {
             Point lead = new Point();
             railLeadOf(out.measurer(), lead);
-            layoutLabel(out, label, geom().getPoint1(), lead, unitsFont(), 0);
+            layoutLabel(out, label, geom().getPoint1(), lead, valueFont(), 0);
         } else {
             layoutWaveformValue(out, 0);
         }

@@ -828,10 +828,10 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         CheckboxMenuItem[] items = { mm.dotsCheckItem, mm.voltsCheckItem, mm.powerCheckItem, mm.smallGridCheckItem,
                 mm.crossHairCheckItem, mm.showValuesCheckItem, mm.conductanceCheckItem, mm.euroResistorCheckItem,
                 mm.euroGatesCheckItem, mm.printableCheckItem, mm.conventionCheckItem, mm.noEditCheckItem,
-                mm.mouseWheelEditCheckItem, mm.toolbarCheckItem, mm.mouseModeCheckItem };
+                mm.mouseWheelEditCheckItem, mm.toolbarCheckItem, mm.mouseModeCheckItem, mm.ohmCheckItem };
         String[] names = { "dots", "volts", "power", "smallGrid", "crossHair", "showValues", "conductance",
                 "euroResistor", "euroGates", "printable", "convention", "noEdit", "mouseWheelEdit", "toolbar",
-                "mouseMode" };
+                "mouseMode", "showOhm" };
         for (int i = 0; i < items.length; i++) {
             if (items[i] != null) {
                 checks.put(names[i], JSONBoolean.getInstance(items[i].getState()));

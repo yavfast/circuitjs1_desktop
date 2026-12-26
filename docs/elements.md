@@ -203,13 +203,13 @@ This document provides a comprehensive list of all available circuit elements in
 ### Annotation Elements
 - **Text**
   - **Class:** `TextElm`
-  - **Description:** Text label for circuit annotation
+  - **Description:** Text label for circuit annotation, in one or more lines, on request in a colour of its own
 - **Box**
   - **Class:** `BoxElm`
-  - **Description:** Rectangular box for grouping elements
+  - **Description:** Rectangular box for grouping elements; colour, thickness and style of the outline, round corners, a filling that lies behind the elements
 - **Line**
   - **Class:** `LineElm`
-  - **Description:** Line for circuit annotation
+  - **Description:** Line for circuit annotation; colour, thickness, style, arrowheads
 - **Labeled Node**
   - **Class:** `LabeledNodeElm`
   - **Description:** Named connection point

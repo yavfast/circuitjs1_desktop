@@ -44,6 +44,7 @@ import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.SymbolFlags;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.dialog.Editable;
+import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -236,6 +237,21 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
             return new Font("SansSerif", 0, 12);
         }
         return circuitDocument.getRenderer().getUnitsFont();
+    }
+
+    /** [SP_EGR_02_03] the font of the values beside the elements and of the names of nodes, in the size the user chose */
+    protected static Font valueFont() {
+        return DisplaySettings.getValueFont();
+    }
+
+    /** The unit a resistance is drawn with: none, unless the user wants to see it. */
+    String shownOhm() {
+        return displaySettings().showOhm() ? Locale.ohmString : "";
+    }
+
+    /** The area an element covers behind all others, 0 for one that is drawn in its turn. */
+    public double getBackdropArea() {
+        return 0;
     }
 
     private CircuitElm getMouseElmRef() {
@@ -1198,7 +1214,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
 
     /**
      * [SP_AGA_03_13] Places a component value (resistor ohms, etc.) beside the middle of the
-     * element, {@code hs} pixels off its axis, in the units font and the foreground colour:
+     * element, {@code hs} pixels off its axis, in the value font and the foreground colour:
      * above a horizontal part, right of a vertical part, left of a vertical voltage source or a
      * part drawn from lower left to upper right. Rails and sweeps anchor it at their end point.
      *
@@ -1213,7 +1229,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         int y1 = geom.getY1();
         int x2 = geom.getX2();
         int y2 = geom.getY2();
-        Font f = unitsFont();
+        Font f = valueFont();
         int w = (int) out.measureWidth(s, f);
         int ya = f.getSize() / 2;
         int xc, yc;

@@ -22,19 +22,24 @@ package com.lushprojects.circuitjs1.client.element;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 
 import com.lushprojects.circuitjs1.client.Checkbox;
+import com.lushprojects.circuitjs1.client.Color;
 import com.lushprojects.circuitjs1.client.CustomLogicModel;
 import com.lushprojects.circuitjs1.client.Font;
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 import com.lushprojects.circuitjs1.client.util.Locale;
+import com.google.gwt.user.client.ui.TextArea;
 
 import java.util.Vector;
 
 public class TextElm extends GraphicElm {
+    /** With {@code \\n} for a line break. */
     String text;
     Vector<String> lines;
     int size;
+    /** Own colour, or null. */
+    private String color;
     // final int FLAG_CENTER = 1;
     final int FLAG_BAR = 2;
     final int FLAG_ESCAPE = 4;
@@ -60,28 +65,63 @@ public class TextElm extends GraphicElm {
         } else {
             // new-style dump
             text = CustomLogicModel.unescape(text);
+            color = readColor(st);
         }
+        text = toKept(text);
         split();
     }
 
+    /** The lines of {@link #text}: {@code \\n} begins a new one, a backslash before another character is left out. */
     void split() {
-        int i;
         lines = new Vector<String>();
-        StringBuffer sb = new StringBuffer(text);
-        for (i = 0; i < sb.length(); i++) {
-            char c = sb.charAt(i);
-            if (c == '\\') {
-                sb.deleteCharAt(i);
-                c = sb.charAt(i);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\\' && i + 1 < text.length()) {
+                c = text.charAt(++i);
                 if (c == 'n') {
-                    lines.add(sb.substring(0, i));
-                    sb.delete(0, i + 1);
-                    i = -1;
+                    lines.add(sb.toString());
+                    sb.setLength(0);
                     continue;
                 }
             }
+            sb.append(c);
         }
         lines.add(sb.toString());
+    }
+
+    /** The text as it is kept: a line break as {@code \\n}, a backslash that nothing follows in its line doubled. */
+    private static String toKept(String s) {
+        s = s.replace("\r\n", "\n").replace("\r", "\n");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\n') {
+                sb.append("\\n");
+            } else if (c == '\\') {
+                boolean last = i + 1 == s.length() || s.charAt(i + 1) == '\n';
+                sb.append(c).append(last ? c : s.charAt(++i));
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    /** The text for the dialog, with line breaks. */
+    private static String toTyped(String s) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\' || i + 1 == s.length()) {
+                sb.append(c);
+            } else if (s.charAt(++i) == 'n') {
+                sb.append('\n');
+            } else {
+                sb.append(c).append(s.charAt(i));
+            }
+        }
+        return sb.toString();
     }
 
     @Override
@@ -92,7 +132,8 @@ public class TextElm extends GraphicElm {
 
     public String dump() {
         flags = getDumpFlags();
-        return dumpValues(super.dump(), size, CustomLogicModel.escape(text));
+        String s = dumpValues(super.dump(), size, CustomLogicModel.escape(text));
+        return color == null ? s : s + " " + dumpColor(color);
         // return super.dump() + " " + size + " " + text;
     }
 
@@ -132,7 +173,7 @@ public class TextElm extends GraphicElm {
         // g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
         // RenderingHints.VALUE_ANTIALIAS_ON);
         g.save();
-        g.setColor(needsHighlight() ? selectColor() : elementColor());
+        g.setColor(needsHighlight() ? selectColor() : color != null ? new Color(color) : elementColor());
         setBbox(getX(), getY(), getX(), getY());
         paintTexts(g).paint(0);
         geom().setX2(geom().getBoundingBox().x + geom().getBoundingBox().width);
@@ -143,7 +184,10 @@ public class TextElm extends GraphicElm {
     public EditInfo getEditInfo(int n) {
         if (n == 0) {
             EditInfo ei = new EditInfo("Text", 0, -1, -1);
-            ei.text = text;
+            ei.textArea = new TextArea();
+            ei.textArea.setVisibleLines(5);
+            ei.textArea.setCharacterWidth(40);
+            ei.textArea.setText(toTyped(text));
             return ei;
         }
         if (n == 1)
@@ -153,12 +197,12 @@ public class TextElm extends GraphicElm {
             ei.checkbox = new Checkbox("Draw Bar On Top", (flags & FLAG_BAR) != 0);
             return ei;
         }
-        return null;
+        return getColorRow(n - 3, color, elementColor());
     }
 
     public void setEditValue(int n, EditInfo ei) {
         if (n == 0) {
-            text = ei.textf.getText();
+            text = toKept(ei.textArea.getText());
             split();
         }
         if (n == 1)
@@ -169,6 +213,8 @@ public class TextElm extends GraphicElm {
             else
                 flags &= ~FLAG_BAR;
         }
+        if (n >= 3)
+            color = readColorRow(n - 3, ei, color, elementColor());
     }
 
     // boolean isCenteredText() { return (flags & FLAG_CENTER) != 0; }
@@ -186,7 +232,7 @@ public class TextElm extends GraphicElm {
         super.applyJsonProperties(properties);
 
         if (properties.containsKey("text")) {
-            text = String.valueOf(properties.get("text"));
+            text = toKept(String.valueOf(properties.get("text")));
             split();
         }
         if (properties.containsKey("size")) {
@@ -195,6 +241,7 @@ public class TextElm extends GraphicElm {
                 size = ((Number) sizeVal).intValue();
             }
         }
+        color = getJsonColor(properties, color);
         if (properties.containsKey("draw_bar")) {
             Object drawBar = properties.get("draw_bar");
             if (drawBar instanceof Boolean && (Boolean) drawBar) {
@@ -215,6 +262,7 @@ public class TextElm extends GraphicElm {
         java.util.Map<String, Object> props = super.getJsonProperties();
         props.put("text", text);
         props.put("size", size);
+        props.put("color", color == null ? DEFAULT_COLOR : color);
         props.put("draw_bar", (flags & FLAG_BAR) != 0);
         return props;
     }

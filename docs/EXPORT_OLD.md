@@ -53,9 +53,11 @@ A <x> <y> <x2> <y2> <flags>
 
 ### Box (Graphical) (BoxElm)
 ```
-b <x> <y> <x2> <y2> <flags>
+b <x> <y> <x2> <y2> <flags> [<color> <thickness> <style> <opacity> <radius>]
 ```
 - A graphical box for annotation. No electrical properties.
+- The optional fields are written only when one of them differs from the default `- 1 1 0 0`.
+- `color`: `#rrggbb`, escaped (`\hff8000`), or `-` for the colour of the program; `thickness` 1-10; `style`: 0 solid, 1 dashed, 2 dotted, 3 long dash, 4 dash-dot, 5 dash-dot-dot; `opacity` of the filling, 0-100 %; `radius` of the corners.
 
 ### Capacitor (CapacitorElm)
 ```
@@ -99,10 +101,11 @@ w <x> <y> <x2> <y2> <flags>
 
 ### Text Label (TextElm)
 ```
-x <x> <y> <x2> <y2> <flags> <size> <text>
+x <x> <y> <x2> <y2> <flags> <size> <text> [<color>]
 ```
 - `size`: Font size.
-- `text`: The text to display (escaped).
+- `text`: The text to display (escaped); the two characters `\n` in it begin a new line, so a file has `\\n`.
+- `color`: the colour of its own, escaped (`\hff8000`); missing or `-` for the colour of the program.
 
 ### Zener Diode (ZenerElm)
 ```
@@ -1058,8 +1061,9 @@ The current path lies between the two points (I+, I−), the voltage input besid
 
 ### Line (Graphical) (LineElm)
 ```
-423 <x> <y> <x2> <y2> <flags>
+423 <x> <y> <x2> <y2> <flags> [<color> <thickness> <style> <arrows>]
 ```
+- The optional fields are written only when one of them differs from the default `- 1 0 0`; the first three as those of a box, `arrows`: 0 none, 1 at the end, 2 at the start, 3 at both ends.
 - A graphical line for annotation. No electrical properties.
 
 ### Data Input (DataInputElm)

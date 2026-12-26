@@ -14,6 +14,12 @@ public class DisplaySettings {
     private static int shortDecimalDigits;
     private static boolean numberFormatsLoaded;
 
+    private static final int DEFAULT_VALUE_FONT_SIZE = 12;
+    private static final int MIN_VALUE_FONT_SIZE = 6;
+    private static final int MAX_VALUE_FONT_SIZE = 48;
+    /** Read from the storage at the first use. */
+    private static Font valueFont;
+
     public DisplaySettings(MenuManager menuManager) {
         this.menuManager = menuManager;
         // Preserve legacy behavior: make sure formatting prefs are available early.
@@ -30,6 +36,23 @@ public class DisplaySettings {
         decimalDigits = OptionsManager.getIntOptionFromStorage("decimalDigits", 3);
         shortDecimalDigits = OptionsManager.getIntOptionFromStorage("decimalDigitsShort", 1);
         numberFormatsLoaded = true;
+    }
+
+    /** [SP_EGR_02_03] the font of the values beside the elements */
+    public static Font getValueFont() {
+        if (valueFont == null) {
+            valueFont = createValueFont(OptionsManager.getIntOptionFromStorage("valueFontSize", DEFAULT_VALUE_FONT_SIZE));
+        }
+        return valueFont;
+    }
+
+    public static void setValueFontSize(int size) {
+        valueFont = createValueFont(size);
+        OptionsManager.setOptionInStorage("valueFontSize", Integer.toString(valueFont.getSize()));
+    }
+
+    private static Font createValueFont(int size) {
+        return new Font("SansSerif", 0, Math.max(MIN_VALUE_FONT_SIZE, Math.min(MAX_VALUE_FONT_SIZE, size)));
     }
 
     public static int getDecimalDigits() {
@@ -102,6 +125,11 @@ public class DisplaySettings {
     public boolean euroResistors() {
         return menuManager != null && menuManager.euroResistorCheckItem != null 
                 && menuManager.euroResistorCheckItem.getState();
+    }
+
+    /** Whether the resistance beside an element ends with the sign of the ohm. */
+    public boolean showOhm() {
+        return menuManager != null && menuManager.ohmCheckItem != null && menuManager.ohmCheckItem.getState();
     }
 
     /**

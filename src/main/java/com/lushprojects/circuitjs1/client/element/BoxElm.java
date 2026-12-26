@@ -20,13 +20,18 @@
 package com.lushprojects.circuitjs1.client.element;
 
 import com.lushprojects.circuitjs1.client.CircuitDocument;
-
 import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Rectangle;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
 
-public class BoxElm extends GraphicElm {
+public class BoxElm extends ShapeElm {
+
+    private static final int MAX_RADIUS = 1000;
+
+    /** Of the filling, in percent; 0 for a box that is not filled. */
+    private int fillOpacity;
+    private int cornerRadius;
 
     public BoxElm(CircuitDocument circuitDocument, int xx, int yy) {
         super(circuitDocument, xx, yy);
@@ -36,63 +41,110 @@ public class BoxElm extends GraphicElm {
 
     public BoxElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
                   StringTokenizer st) {
-        super(circuitDocument, xa, ya, xb, yb, f);
+        super(circuitDocument, xa, ya, xb, yb, f, st);
+        fillOpacity = readInt(st, 0, 0, 100);
+        cornerRadius = readInt(st, 0, 0, MAX_RADIUS);
         setEndpoints(xa, ya, xb, yb);
         setBbox(getX(), getY(), getX2(), getY2());
     }
 
-    public String dump() {
-        return super.dump();
+    @Override
+    int getDefaultStyle() {
+        return DASHED;
+    }
+
+    @Override
+    boolean hasOwnLook() {
+        return fillOpacity != 0 || cornerRadius != 0;
+    }
+
+    @Override
+    String dumpLook() {
+        return fillOpacity + " " + cornerRadius;
     }
 
     int getDumpType() {
         return 'b';
     }
 
-    public void drag(int xx, int yy) {
-        setEndpoints(getX(), getY(), xx, yy);
-    }
-
     public boolean creationFailed() {
         return Math.abs(getX2() - getX()) < 32 || Math.abs(getY2() - getY()) < 32;
     }
 
+    /** A filled box lies behind the elements, whatever its place in the list. */
+    @Override
+    public double getBackdropArea() {
+        return fillOpacity == 0 ? 0 : (double) Math.abs(getX2() - getX()) * Math.abs(getY2() - getY());
+    }
+
     public void draw(Graphics g) {
-        g.setColor(needsHighlight() ? selectColor() : neutralColor());
-        int x = getX();
-        int y = getY();
-        int x2 = getX2();
-        int y2 = getY2();
-        setBbox(x, y, x2, y2);
-        g.setLineDash(16, 6);
-        if (x < x2 && y < y2)
-            g.drawRect(x, y, x2 - x, y2 - y);
-        else if (x > x2 && y < y2)
-            g.drawRect(x2, y, x - x2, y2 - y);
-        else if (x < x2 && y > y2)
-            g.drawRect(x, y2, x2 - x, y - y2);
-        else
-            g.drawRect(x2, y2, x - x2, y - y2);
-        g.setLineDash(0, 0);
+        int x = Math.min(getX(), getX2());
+        int y = Math.min(getY(), getY2());
+        int w = Math.abs(getX2() - getX());
+        int h = Math.abs(getY2() - getY());
+        int r = Math.min(cornerRadius, Math.min(w, h) / 2);
+        setBbox(x, y, x + w, y + h);
+        if (fillOpacity > 0) {
+            g.save();
+            g.setColor(getShapeColor());
+            g.setAlpha(fillOpacity / 100.);
+            if (r == 0) {
+                g.fillRect(x, y, w, h);
+            } else {
+                layoutOutline(g, x, y, w, h, r);
+                g.fill();
+            }
+            g.restore();
+        }
+        beginStroke(g);
+        if (r == 0) {
+            g.drawRect(x, y, w, h);
+        } else {
+            layoutOutline(g, x, y, w, h, r);
+            g.stroke();
+        }
+        endStroke(g);
     }
 
-    public EditInfo getEditInfo(int n) {
-        return null;
-    }
-
-    public void setEditValue(int n, EditInfo ei) {
-    }
-
-    public void getInfo(String arr[]) {
+    /** The path of a rectangle with round corners; of arcs, so that a picture in SVG has them too. */
+    private static void layoutOutline(Graphics g, int x, int y, int w, int h, int r) {
+        double quarter = Math.PI / 2;
+        g.beginPath();
+        g.moveTo(x + r, y);
+        g.lineTo(x + w - r, y);
+        g.arc(x + w - r, y + r, r, -quarter, 0);
+        g.lineTo(x + w, y + h - r);
+        g.arc(x + w - r, y + h - r, r, 0, quarter);
+        g.lineTo(x + r, y + h);
+        g.arc(x + r, y + h - r, r, quarter, 2 * quarter);
+        g.lineTo(x, y + r);
+        g.arc(x + r, y + r, r, 2 * quarter, 3 * quarter);
+        g.closePath();
     }
 
     @Override
-    public int getShortcut() {
-        return 0;
+    int getLookRowCount() {
+        return 2;
     }
 
+    @Override
+    EditInfo getLookRow(int n) {
+        return n == 0 ? createIntRow("Fill Opacity (%)", fillOpacity, 0, 100)
+                : createIntRow("Corner Radius", cornerRadius, 0, MAX_RADIUS);
+    }
+
+    @Override
+    void setLookRow(int n, EditInfo ei) {
+        if (n == 0) {
+            fillOpacity = clamp(ei.value, 0, 100);
+        } else {
+            cornerRadius = clamp(ei.value, 0, MAX_RADIUS);
+        }
+    }
+
+    // only the edges count, so that what lies inside can be clicked, in a filled box too
     public int getMouseDistance(int gx, int gy) {
-        int thresh = 10;
+        int thresh = CLICK_DISTANCE;
         int x = getX();
         int y = getY();
         int x2 = getX2();
@@ -125,24 +177,17 @@ public class BoxElm extends GraphicElm {
     }
 
     @Override
+    public void applyJsonProperties(java.util.Map<String, Object> properties) {
+        super.applyJsonProperties(properties);
+        fillOpacity = getJsonNumber(properties, "fill_opacity", fillOpacity, 0, 100);
+        cornerRadius = getJsonNumber(properties, "corner_radius", cornerRadius, 0, MAX_RADIUS);
+    }
+
+    @Override
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();
-        props.put("x", getX());
-        props.put("y", getY());
-        props.put("x2", getX2());
-        props.put("y2", getY2());
+        props.put("fill_opacity", fillOpacity);
+        props.put("corner_radius", cornerRadius);
         return props;
     }
-
-    // [SP_AGA_01_05] exported but not applied: the box corners are the element's endpoints
-    @Override
-    public java.util.Set<String> getJsonReadOnlyProperties() {
-        java.util.Set<String> keys = super.getJsonReadOnlyProperties();
-        keys.add("x");
-        keys.add("y");
-        keys.add("x2");
-        keys.add("y2");
-        return keys;
-    }
 }
-

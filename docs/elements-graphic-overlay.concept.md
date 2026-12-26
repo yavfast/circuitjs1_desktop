@@ -3,7 +3,7 @@
 > **Code:** C_EGR
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-26
 > **Author:** OnboardDocGen
 >
 > **Depends on:** [C_ELB](./element-base.concept.md) (`GraphicElm` base), [C_UTL](./util-locale-log.concept.md), [C_GEO](./geometry.concept.md), [C_RND](./rendering-primitives.concept.md)
@@ -40,21 +40,24 @@ layers already accommodate via `GraphicElm`.
 - No `getNodeVoltage()` access path — their `draw()` relies solely on
   geometry and base color helpers.
 - Persistence uses the **standard** `super.dump()` = `type x1 y1 x2 y2
-  flags`; TextElm appends `size text` tokens.
+  flags`; TextElm appends `size text` and its own colour, a shape its look
+  when it differs from the default.
 - Creation is rejected below minimum size: BoxElm 32 px, LineElm 16 px.
 
 ## 2. Domain Model  {#C_EGR_02}
 
 ### 2.1. Key Entities  {#C_EGR_02_01}
 
-- **`BoxElm`** — dashed rectangle; hit-test on edges only (click-through
+- **`BoxElm`** — rectangle, dashed at first, on request filled and with round corners; hit-test on edges only (click-through
   interior); dump type `'b'` (98).
 - **`TextElm`** — multi-line text label; `\n` splits lines; `FLAG_BAR=2`
   draws overline; `FLAG_ESCAPE=4` selects new-style escape via
   `CustomLogicModel.unescape`; dump type `'x'` (120); shortcut `t`.
-- **`LineElm`** — arbitrary diagonal line; dump type `423`.
+- **`LineElm`** — arbitrary diagonal line, on request with arrowheads; dump
+  type `423`.
+- **`ShapeElm`** — base of the box and the line: colour, thickness, style.
 
-All three share `GraphicElm` — a pass-through `CircuitElm` subclass that
+All share `GraphicElm` — a pass-through `CircuitElm` subclass that
 forwards constructors and overrides `getPostCount() → 0`.
 
 ### 2.2. Data Flows  {#C_EGR_02_02}
@@ -66,7 +69,7 @@ Render-only flow:
 Persistence:
 
     dump: type x1 y1 x2 y2 flags [size text for TextElm]
-    JSON: { type, x, y, x2, y2, flags, text?, size?, draw_bar? }
+    JSON: { type, x, y, x2, y2, flags, text?, size?, draw_bar?, color?, thickness?, line_style?, fill_opacity?, corner_radius?, arrows? }
 
 ## 3. Mechanisms  {#C_EGR_03}
 
@@ -112,8 +115,8 @@ selection/move tracks rendered extent.
 - Standard element lifecycle: ctor, `draw`, `dump`, `applyJsonProperties`.
 - No electrical API (no stamp, no doStep, no getConnection that matters).
 - EditInfo:
-  - BoxElm, LineElm: none (geometry via drag/move).
-  - TextElm: `text` (multi-line), `size` (pt), `FLAG_BAR` checkbox.
+  - BoxElm, LineElm: thickness, style, filling and corners or arrowheads, own colour.
+  - TextElm: `text` (multi-line), `size` (pt), `FLAG_BAR` checkbox, own colour.
 - Shortcut: `t` (TextElm); BoxElm and LineElm have no shortcut.
 
 ## Changelog
@@ -121,3 +124,4 @@ selection/move tracks rendered extent.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initial version |
+| 2026-12-26 | Colours, look of shapes, filled boxes behind the elements (task_20261226_021614_text-and-shapes). |
