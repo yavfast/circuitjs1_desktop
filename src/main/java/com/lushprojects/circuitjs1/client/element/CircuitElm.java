@@ -1970,6 +1970,27 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     /**
+     * [SP_AGA_01_05] What a user of the property {@code key} must know beyond its label (that the
+     * simulation does not use it, for example), in English; null: nothing.
+     */
+    public String getJsonPropertyNote(String key) {
+        return null;
+    }
+
+    /** [SP_AGA_01_05] The only values the text property {@code key} takes, or null when it takes any. */
+    public String[] getJsonPropertyChoices(String key) {
+        return null;
+    }
+
+    /**
+     * [SP_AGA_01_05] What the symbol shows of pin {@code post} beside its name (clock, inverted,
+     * output), in English; null: nothing.
+     */
+    public String getPinNote(int post) {
+        return null;
+    }
+
+    /**
      * [SP_AGA_03_03] The model name this element was given that names no catalogue entry at the
      * time it was set up (it simulates with a fallback model: the default, or a copy registered
      * under that name), or null. A text import with a report rejects such an element.

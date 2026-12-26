@@ -579,7 +579,7 @@ final class Connectivity {
         for (Map.Entry<String, List<CircuitElm>> e : labels.entrySet()) {
             if (e.getValue().size() == 1) {
                 issues.add(Issue.of(IssueCode.SINGLE_LABEL, "Label '" + EchoText.clip(e.getKey()) + "' is used by only one labelled node.",
-                        "Add a second labelled node with the same text to connect the two places, or remove it.")
+                        "Nothing to do when the label only names the net (for a probe or as a subcircuit pin); to connect two places, add a second labelled node with the same text.")
                         .elements(e.getValue().get(0).getElementId()));
             }
             if (isReservedLabel(e.getKey())) {

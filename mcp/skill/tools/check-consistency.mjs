@@ -234,7 +234,9 @@ const bySection = {
   'SP_MCP_03_03': [...section(mcpSpec, '### 03_03.', '### 03_04.').matchAll(/issue `([a-z_]+)`/g)].map((m) => m[1]),
 };
 // [SP_AGA_01_13] model parameter keys (value table): words of the skill's model sections
-const MODEL_KEYS = new Set([...section(aga, '### 01_13.', '## 02.').matchAll(/^\| (?:diode|transistor) \| `([a-z_]+)` \|/gm)].map((m) => m[1]));
+// A row names one key or a list of them: | transistor | `a`, `b` | ...
+const MODEL_ROWS = [...section(aga, '### 01_13.', '## 02.').matchAll(/^\| (diode|transistor) \| ((?:`[a-z_]+`(?:, )?)+) \|/gm)].map((m) => [m[1], [...m[2].matchAll(/`([a-z_]+)`/g)].map((k) => k[1])]);
+const MODEL_KEYS = new Set(MODEL_ROWS.flatMap(([, keys]) => keys));
 check(MODEL_KEYS.size >= 10, `SP_AGA_01_13: only ${MODEL_KEYS.size} model parameter keys parsed; the spec format changed?`);
 const specCodes = new Map();
 for (const [sec, list] of Object.entries(bySection)) {
@@ -431,7 +433,7 @@ group('models');
   const FIELDS = { diode: ['from', 'parameters'], transistor: ['from', 'parameters'], logic: ['inputs', 'outputs', 'rules', 'info'], subcircuit: ['source', 'showLabel'] };
   const REQUIRED = { diode: ['parameters'], transistor: ['parameters'], logic: ['inputs', 'outputs', 'rules'], subcircuit: ['source'] };
   const PARAMS = { diode: new Set(), transistor: new Set() };
-  for (const m of section(aga, '### 01_13.', '## 02.').matchAll(/^\| (diode|transistor) \| `([a-z_]+)` \|/gm)) PARAMS[m[1]].add(m[2]);
+  for (const [kind, keys] of MODEL_ROWS) for (const k of keys) PARAMS[kind].add(k);
   check(PARAMS.diode.size >= 6 && PARAMS.transistor.size >= 12, `SP_AGA_01_13: parsed ${PARAMS.diode.size} diode and ${PARAMS.transistor.size} transistor keys; the spec format changed?`);
   const specs = []; // {f, line, m}
   const seen = new Set();

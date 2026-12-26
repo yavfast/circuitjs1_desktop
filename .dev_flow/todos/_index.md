@@ -118,7 +118,8 @@ Functions of pfalstad/circuitjs1 that are missing here. Details, sources and dep
 | [TD_20261226_095000_subcircuit-scopes](upstream-features.md#td_20261226_095000_subcircuit-scopes--scopes-and-the-logic-voltage-of-a-subcircuits-inside) | A scope on a part inside a subcircuit; one logic voltage for all gates and chips of an instance | Standard · M | spec → implement | a request, or the next planning | promoted — [task_20261226_110000_subcircuit-scopes](../tasks/task_20261226_110000_subcircuit-scopes.md) (done) |
 | [TD_20261226_095000_scenario-order](#td_20261226_095000_scenario-order--two-live-scenarios-depend-on-what-ran-before) | `mouse_gestures` and `spice_export` fail in one check each when they run after `net_highlight` and `wheel_zoom` | Trivial · S | fix | the developer asks for it: work on the exports is put off (2026-12-26) | candidate |
 | [TD_20261224_130735_gwt-update](#td_20261224_130735_gwt-update--update-gwt) | Update GWT from 2.12.2 to the current release (2.13.1 on 2026-12-24) | Standard · S | plan → implement → verify | after the state-after-load fix is committed; before the next packaged release | promoted — task_20261224_140547_build-settings (was candidate) |
-| [TD_20261226_130000_agent-friction](#td_20261226_130000_agent-friction--what-slows-an-agent-down-in-the-tools) | Fifteen obstacles an agent met in seven jobs with the MCP tools | Standard · L | spec → implement | the person asked for it on 2026-12-26 | candidate |
+| [TD_20261226_130000_agent-friction](#td_20261226_130000_agent-friction--what-slows-an-agent-down-in-the-tools) | Fifteen obstacles an agent met in seven jobs with the MCP tools | Standard · L | spec → implement | the person asked for it on 2026-12-26 | promoted — [task_20261226_130000_agent-friction](../tasks/task_20261226_130000_agent-friction.md) (done) |
+| [TD_20261226_170000_agent-friction-rest](#td_20261226_170000_agent-friction-rest--what-still-slows-an-agent-down) | Five obstacles of the agent tools left after the first round | Standard · M | spec → implement | the next work on the agent tools | candidate |
 
 Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for large circuits) sits in the [PL_SIM backlog](../../docs/simulator-engine.plan.md#backlog), because the simulator plan owns the solver.
 
@@ -146,6 +147,18 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Scope / suggested phase:** Standard, size L — spec → implement
 - **Return trigger:** the person asked for it on 2026-12-26 («Паралельно можеш вдосконалювати інструменти для ші-агентів»).
 - **To keep:** the net list, the connectivity delta after an edit, atomic batches with post positions, run statistics, argument errors that list the known arguments.
+
+### TD_20261226_170000_agent-friction-rest — What still slows an agent down
+
+- **Idea:** The findings of the helper that worked with the MCP tools (2026-12-26) that task_20261226_130000_agent-friction left:
+  1. A base or gate that hangs on capacitors alone raises no issue: `no_dc_path`.
+  2. Pins of a subcircuit are not accepted by their label (`X1.out`); an inner part cannot be probed (a scope can show it since task_20261226_110000_subcircuit-scopes).
+  3. The default box of a subcircuit is too narrow for the names of its pins.
+  4. Long answers: full records after an edit, cleared issues with hints, no way to leave out the series of a run.
+  5. An example goes through the agent twice: `circuit_file open` takes no example name.
+  - Smaller: samples are labelled one step late; no warning when a source is undersampled.
+- **Scope / suggested phase:** Standard, size M — spec → implement; each item alone
+- **Return trigger:** the next work on the agent tools.
 
 ### TD_20261005_145712_forced-run — Run for a set time
 

@@ -42,7 +42,7 @@ public final class DocumentScope {
      * state is updated as if it were active (R2). An exception from {@code op} propagates after
      * the bind is undone.
      *
-     * @param target an open document
+     * @param target an open document or a working copy
      */
     public static <T> T call(CirSim sim, CircuitDocument target, Supplier<T> op) {
         CircuitDocument bound = sim.getActiveDocument();
@@ -55,7 +55,7 @@ public final class DocumentScope {
                 CircuitModels.bind(models);
             }
         }
-        if (!sim.documentManager.getDocuments().contains(target)) {
+        if (!sim.documentManager.isOpen(target)) {
             throw new IllegalArgumentException("document is not open");
         }
         MenuManager mm = sim.menuManager;

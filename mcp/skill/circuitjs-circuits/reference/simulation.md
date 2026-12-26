@@ -48,7 +48,8 @@ CircuitJS1 runs a transient simulation only: it steps time with a fixed maximum 
 - **Probes.** At most 16 per run.
   - Forms: `{"net": "out"}`, `{"post": "R1.pin2"}` or `{"element": "C1", "quantity": "voltage" | "current" | "power"}`.
   - Element quantities exist only for types whose TypeInfo `quantities` lists them (two-post parts, transistors; not transformers, chips or op-amps); probe posts or nets of the others.
-  - Give a `name` when two probes would get the same default name (two quantities of one element).
+  - Default names: the target string; two quantities of one element become `R1.voltage`, `R1.current`.
+- **`sampleAt`.** `["0.5 ms", "1.5 ms"]` returns `samples: {t, values}`: every probe at the same moments (the first step at or after each time). Read logic states this way, with times in the middle of the clock phases. In a run without `reset` the times must not be before its start, which is the `tEnd` of the run before and a little later than its nominal end.
 - **`maxPoints`.** Series points per probe: 10..2000 (default 200), and at most 2000 summed over all probes of a run. The series keeps the minimum and maximum of every time bucket, so peaks survive decimation. Statistics always use every sample.
 - **Comparing two series point by point.** Every probe samples every step, but a decimated series keeps each probe's own min and max times per bucket, so two probes' `series.t` differ in values and in length once the recorded window has more samples than `maxPoints`. For phase or "B while A is low" questions record a window short enough that its steps (window / time step) are at most `maxPoints` of each probe: then the series are raw and every probe has the same `t`. Otherwise compare per-probe `stats`, or interpolate each series on its own times.
 - **Signs.** An element's `voltage`, `current` and `power` are the values the element reports, as its type defines them. `voltage` is post 0 minus post 1 for most two-post elements, but `plus` minus `minus` for a voltage source and `out` minus `in` for a current source, so a source reads its own positive value. Check the sign of `current` and `power` on a known case before relying on it (e.g. a source with `start` on ground and a resistor load). A BJT's `current` is its collector current, a MOSFET's or JFET's its drain current, each positive into that pin (negative for a conducting PNP or P-channel part); a FET's `voltage` is `drain` minus `source`. An on-screen scope view (`addScope`) of a P-channel FET plots the opposite signs (source-to-drain current, source minus drain): read numbers from probes, not from the picture.
@@ -56,6 +57,7 @@ CircuitJS1 runs a transient simulation only: it steps time with a fixed maximum 
 ## Operating point
 
 - **Settle run.** `circuit_run {"mode": "settle", "reset": true, "probes": [...]}` runs until every net voltage varies by less than `settle.tolerance` (default 0.1 mV) over `settle.window` (default 50 steps). It gives up after `settle.maxSpan` (default 1 s).
+- **Slow circuits.** A settle run spends its budget on slow time constants (coupling capacitors, supply filters). `circuit_sim {"action": "configure", "settings": {"dcOnReset": true}}` (in an import: `"simulation": {"dc_on_reset": true}`) lets every run with `reset: true` start at the DC operating point; a span of a few steps then reads it. Set it back to `false` to measure the switch-on.
 - **Results.** `reason: "settled"` means the DC operating point is reached: read `stats.final`. Example: the non-inverting stage of the patterns settles in 57 steps at 5.4994 V.
 - **AC-driven circuits never settle** (`settle_timeout`). Either set the AC source's `max_voltage` to 0 for the operating-point run, or run a span and read `stats.mean` (the DC level of a periodic signal).
 - **Sanity check** after building: settle once and check that the supply nets read their expected voltages and that bias points are plausible, before measuring anything else.
@@ -83,7 +85,8 @@ A step input for rise-time tests: a `VoltageSourceSquare` with `max_voltage` = `
 
 ## Sweeps and Monte Carlo
 
-- **One point = two calls.** Apply the value with `circuit_edit {"edits": [{"op": "set", "id": "R2", "properties": {"resistance": "12k"}}]}`, then `circuit_run` with `reset: true`. There is no batch sweep call.
+- **One property, several values: `sweep`.** `circuit_run {"span": "20 ms", "recordFrom": "10 ms", "probes": [{"net": "out"}], "sweep": {"element": "R2", "property": "resistance", "values": ["10k", "12k", "15k"]}}` answers `runs: [{value, reason, probes, issues?}]` with the statistics per value. It works on a hidden copy: the document keeps its value and time. At most 20 values; `budgetMs` is for all of them together.
+- **Several properties at once: two calls per point.** Apply the values with `circuit_edit {"edits": [{"op": "set", "id": "R2", "properties": {"resistance": "12k"}}]}`, then `circuit_run` with `reset: true`.
 - **Cost.** A small RC circuit takes about 30 ms per point. A buck converter takes about 250 ms. A 100-element transistor circuit takes several seconds.
 - **Monte Carlo.** Elements have no tolerances. Draw the random values yourself, with your own seed, and apply them with `set` edits; noise sources are not reproducible.
 - **Background work.** Run sweeps in a background document (pass `doc`) so the user's tab is not disturbed. Runs in one app take turns; they do not run in parallel.

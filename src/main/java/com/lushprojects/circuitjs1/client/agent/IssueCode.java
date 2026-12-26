@@ -11,6 +11,8 @@ public enum IssueCode {
     SOURCE_OR_WIRE_LOOP("source_or_wire_loop", Issue.Severity.ERROR),
     GROUND_PATH_NO_RESISTANCE("ground_path_no_resistance", Issue.Severity.ERROR),
     WIRE_LOOP("wire_loop", Issue.Severity.WARNING),
+    /** A reading of node voltages that no timestep has solved yet ([SP_AGA_02_07]). */
+    NOT_SOLVED("not_solved", Issue.Severity.WARNING),
     CONVERGENCE_FAILED("convergence_failed", Issue.Severity.ERROR),
     ANALYSIS_FAILED("analysis_failed", Issue.Severity.ERROR),
     MATRIX_ERROR("matrix_error", Issue.Severity.ERROR),

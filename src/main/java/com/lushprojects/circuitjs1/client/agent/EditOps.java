@@ -430,20 +430,25 @@ final class EditOps {
         if (it.extra != null || it.live == null) {
             return it.extra;
         }
-        it.extra = new HashMap<>();
-        CircuitElm elm = it.live;
+        it.extra = extraKeys(it.live, it.type);
+        return it.extra;
+    }
+
+    /** @return the keys {@code elm} exports beyond its catalogue entry {@code type} */
+    static Map<String, Catalogue.PropertyInfo> extraKeys(CircuitElm elm, Catalogue.TypeInfo type) {
+        Map<String, Catalogue.PropertyInfo> extra = new HashMap<>();
         java.util.Set<String> readOnly = elm.getJsonReadOnlyProperties();
         for (Map.Entry<String, Object> e : PropertyValues.current(elm).entrySet()) {
-            if (it.type != null && it.type.property(e.getKey()) != null) {
+            if (type != null && type.property(e.getKey()) != null) {
                 continue;
             }
             Catalogue.PropertyInfo p = Catalogue.describeValue(e.getKey(), e.getValue());
             if (p != null) {
                 p.readOnly = readOnly.contains(p.key);
-                it.extra.put(p.key, p);
+                extra.put(p.key, p);
             }
         }
-        return it.extra;
+        return extra;
     }
 
     private static Edit validateScope(JSONObject o, String where, boolean add, Model m, List<Issue> issues) {
@@ -856,7 +861,7 @@ final class EditOps {
         return p == null ? null : p.unit;
     }
 
-    private static Issue adjusted(String id, String key, Object effective, String instead) {
+    static Issue adjusted(String id, String key, Object effective, String instead) {
         return Issue.of(IssueCode.VALUE_ADJUSTED, id + "." + key + " is " + (effective == null ? "no longer exported"
                 : EchoText.clip(PropertyValues.display(effective))) + " instead of " + instead + ".",
                 "The element clamps or derives this value; use the effective value or change related properties.")

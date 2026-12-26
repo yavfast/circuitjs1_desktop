@@ -187,7 +187,7 @@ public final class SimulationRun implements CircuitDocument.BusyOwner, CircuitSi
         if (finished) {
             return;
         }
-        if (!sim.documentManager.getDocuments().contains(doc)) {
+        if (!sim.documentManager.isOpen(doc)) {
             // closed without a cancel request reaching the run: never step a closed document
             end = End.CANCELLED;
             finish(null);

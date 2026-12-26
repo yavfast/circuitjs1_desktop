@@ -83,6 +83,9 @@ public final class Catalogue {
         boolean declaredLabel;
         /** Session model catalogue the text value names ({@link ModelNames}), or null. */
         String modelCatalogue;
+        /** The only values the text value takes, or null ({@code CircuitElm.getJsonPropertyChoices}). */
+        String[] choices;
+        String note;
 
         JSONObject toJson() {
             JSONObject o = new JSONObject();
@@ -105,6 +108,11 @@ public final class Catalogue {
             if (modelCatalogue != null) {
                 // [SP_AGA_03_03] "Model names": the names accepted now (the catalogue can grow)
                 o.put("choices", stringArray(ModelNames.list(modelCatalogue)));
+            } else if (choices != null) {
+                o.put("choices", stringArray(choices));
+            }
+            if (note != null) {
+                o.put("note", new JSONString(note));
             }
             return o;
         }
@@ -119,6 +127,8 @@ public final class Catalogue {
         /** single | two_point | derived */
         String geometry;
         String[] pins;
+        /** [SP_AGA_01_05] pinNotes: PinName → what the symbol shows beside the name. */
+        final Map<String, String> pinNotes = new LinkedHashMap<>();
         double dx, dy;
         /** For {@code derived}: pin → {x, y} offset from start in cells, in post order. */
         final Map<String, double[]> derivedPosts = new LinkedHashMap<>();
@@ -184,6 +194,13 @@ public final class Catalogue {
             o.put("idPrefix", new JSONString(idPrefix));
             o.put("geometry", new JSONString(geometry));
             o.put("pins", stringArray(pins));
+            if (!pinNotes.isEmpty()) {
+                JSONObject notes = new JSONObject();
+                for (Map.Entry<String, String> e : pinNotes.entrySet()) {
+                    notes.put(e.getKey(), new JSONString(e.getValue()));
+                }
+                o.put("pinNotes", notes);
+            }
             JSONObject size = new JSONObject();
             size.put("dx", new JSONNumber(dx));
             size.put("dy", new JSONNumber(dy));
@@ -311,12 +328,15 @@ public final class Catalogue {
         return name == null ? null : byName.get(name);
     }
 
-    /** @return the types whose name, an alias or summary contains {@code filter} (any case), sorted by type */
+    /**
+     * @return the types whose name, an alias or summary contains {@code filter}, or every word of
+     *         it ({@link #matches}), sorted by type
+     */
     List<TypeInfo> list(String filter) {
         List<TypeInfo> out = new ArrayList<>();
-        String f = filter == null ? "" : filter.toLowerCase();
+        String f = filter == null ? "" : filter;
         for (TypeInfo info : types.values()) {
-            if (f.isEmpty() || matches(info, f)) {
+            if (f.trim().isEmpty() || matches(info, f)) {
                 out.add(info);
             }
         }
@@ -329,17 +349,25 @@ public final class Catalogue {
     }
 
     /**
-     * @return up to {@code max} type names and aliases closest to {@code name} by edit distance
-     *         (case-insensitive), nearest first, ties in name order
+     * @return up to {@code max} type names and aliases closest to {@code name}: first those that
+     *         contain it, then the types it {@link #matches} otherwise (by an alias, the summary,
+     *         word by word), then the rest; in each group by edit distance, ties in name order.
+     *         Case, spaces and punctuation do not count.
      */
     List<String> closestNames(String name, int max) {
         List<String> names = new ArrayList<>(byName.keySet());
         Collections.sort(names);
         final Map<String, Integer> dist = new HashMap<>();
         // the query is client text: bound it so the edit distances stay cheap (MCP is LAN-exposed)
-        String q = name == null ? "" : (name.length() > MAX_COMPARED_NAME ? name.substring(0, MAX_COMPARED_NAME) : name).toLowerCase();
+        String text = name == null ? "" : name.length() > MAX_COMPARED_NAME ? name.substring(0, MAX_COMPARED_NAME) : name;
+        String q = compact(text);
         for (String n : names) {
-            dist.put(n, editDistance(q, n.toLowerCase()));
+            int d = editDistance(q, compact(n));
+            TypeInfo info = byName.get(n);
+            // a name with the text in it, then a type the text describes, then names spelt alike
+            boolean named = q.length() >= 2 && compact(n).contains(q);
+            boolean described = n.equals(info.type) && q.length() >= 2 && matches(info, text);
+            dist.put(n, named ? d : d + (described ? 2 : 4) * MAX_COMPARED_NAME);
         }
         List<String> sorted = new ArrayList<>(names);
         Collections.sort(sorted, (a, b) -> {
@@ -372,6 +400,12 @@ public final class Catalogue {
         Point[] posts = new Point[postCount];
         for (int i = 0; i < postCount; i++) {
             posts[i] = elm.getPost(i);
+        }
+        for (int i = 0; i < postCount; i++) {
+            String note = elm.getPinNote(i);
+            if (note != null) {
+                info.pinNotes.put(info.pins[i], note);
+            }
         }
         info.geometry = geometryOf(posts, x1, y1, elm.getX2(), elm.getY2());
         info.postsDistinct = distinctPoints(posts) == postCount;
@@ -462,6 +496,8 @@ public final class Catalogue {
                 p.declaredLabel = true;
             }
             p.modelCatalogue = elm.getJsonModelCatalogue(p.key);
+            p.choices = elm.getJsonPropertyChoices(p.key);
+            p.note = elm.getJsonPropertyNote(p.key);
             info.properties.add(p);
         }
         matchEditEntries(info.properties, editEntries(elm));
@@ -650,16 +686,53 @@ public final class Catalogue {
 
     // ---------------------------------------------------------------- helpers
 
-    private static boolean matches(TypeInfo info, String lowerFilter) {
-        if (info.type.toLowerCase().contains(lowerFilter) || info.summary.toLowerCase().contains(lowerFilter)) {
+    /**
+     * @return true when the type name, an alias or the summary contains {@code text}, or when each
+     *         word of {@code text} is in one of them ("npn transistor"); case, spaces and
+     *         punctuation do not count ("op amp" is {@code OpAmp})
+     */
+    private static boolean matches(TypeInfo info, String text) {
+        if (contains(info, compact(text))) {
+            return true;
+        }
+        boolean any = false;
+        for (String word : text.split("[\\s_./,;:()\\-]+")) {
+            if (!word.isEmpty()) {
+                if (!contains(info, compact(word))) {
+                    return false;
+                }
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    private static boolean contains(TypeInfo info, String compactText) {
+        if (compactText.isEmpty()) {
+            return false;
+        }
+        if (compact(info.type).contains(compactText) || compact(info.summary).contains(compactText)) {
             return true;
         }
         for (String alias : info.aliases) {
-            if (alias.toLowerCase().contains(lowerFilter)) {
+            if (compact(alias).contains(compactText)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** @return the letters and digits of {@code s} in lower case; the whole text when it has none */
+    static String compact(String s) {
+        String t = s.trim().toLowerCase();
+        StringBuilder sb = new StringBuilder(t.length());
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (Character.isLetterOrDigit(c)) {
+                sb.append(c);
+            }
+        }
+        return sb.length() == 0 ? t : sb.toString();
     }
 
     static int editDistance(String a, String b) {

@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
+
 /**
  * [SP_SHM_01_05] The circuit tier of the model catalogues: the models of all kinds that one
  * document holds as its own, because its content defined them differently from the session.
@@ -109,6 +111,26 @@ public final class CircuitModels {
                 saved.put(kind, m);
                 for (CatalogueModel model : m.values()) {
                     values.put(model, new String[] { model.getCatalogueName(), model.modelLine() });
+                }
+            }
+        }
+
+        /**
+         * Gives {@code target} these models. The circuit they were taken from gets the very model
+         * objects back; another one gets copies, and the first one is not touched.
+         */
+        void restoreTo(CircuitModels target) {
+            if (target == circuit) {
+                restore();
+                return;
+            }
+            target.kinds.clear();
+            for (Map.Entry<String, Map<String, CatalogueModel>> kind : saved.entrySet()) {
+                for (Map.Entry<String, CatalogueModel> e : kind.getValue().entrySet()) {
+                    String line = values.get(e.getValue())[1];
+                    // an internal subcircuit has no line and is never changed in place
+                    target.put(kind.getKey(), e.getKey(),
+                            line.isEmpty() ? e.getValue() : ModelSpecCodec.readLine(kind.getKey(), line));
                 }
             }
         }

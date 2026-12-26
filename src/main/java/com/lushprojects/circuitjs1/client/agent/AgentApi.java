@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client.agent;
 
+import com.google.gwt.core.client.GWT;
 import com.google.gwt.json.client.JSONValue;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
@@ -191,8 +192,18 @@ public final class AgentApi {
             return;
         }
         CircuitModels.bind(modelsOf(contract, p.call));
+        final boolean[] delivered = { false };
         try {
-            contract.asyncHandler.handle(p.call, result -> deliver(callback, result));
+            contract.asyncHandler.handle(p.call, result -> {
+                delivered[0] = true;
+                deliver(callback, result);
+            });
+        } catch (Throwable t) {
+            GWT.reportUncaughtException(t);
+            if (!delivered[0]) {
+                deliver(callback, OperationResult.failure(Issue.of(IssueCode.INTERNAL_ERROR,
+                        "Internal error in '" + op + "': " + t.getMessage(), "Report the error.")));
+            }
         } finally {
             CircuitModels.bind(sim.getActiveDocument().getModels());
         }

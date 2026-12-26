@@ -997,6 +997,22 @@ public abstract class ChipElm extends CircuitElm {
     }
 
     @Override
+    public String getPinNote(int post) {
+        if (pins == null || post < 0 || post >= pins.length || pins[post] == null) {
+            return null;
+        }
+        Pin p = pins[post];
+        boolean inverted = p.lineOver || p.bubble;
+        if (p.clock) {
+            return inverted ? "clock input, inverted" : "clock input";
+        }
+        if (p.output) {
+            return inverted ? "output, inverted" : "output";
+        }
+        return inverted ? "active low" : null;
+    }
+
+    @Override
     public java.util.Map<String, Object> getJsonState() {
         java.util.Map<String, Object> state = super.getJsonState();
         if (state == null) {

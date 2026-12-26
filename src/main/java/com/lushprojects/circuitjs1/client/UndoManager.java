@@ -287,7 +287,7 @@ public class UndoManager extends BaseCirSimDelegate {
     /**
      * Puts the document back into the state of {@code item} exactly as an undo does: circuit
      * text, element IDs, open marks, view transform and element endpoints. The stacks are not
-     * touched.
+     * touched. The state may be one of another document ({@link DocumentManager#openWorkingCopy}).
      */
     public void restoreState(UndoItem item) {
         loadUndoItem(item, item.viewTransform, false);
@@ -718,7 +718,7 @@ public class UndoManager extends BaseCirSimDelegate {
         }
         document.beginElementIdRestore(ui.elementIds);
         try {
-            ui.models.restore();
+            ui.models.restoreTo(document.getModels());
             // before the load: what it creates (scopes, a sound recording) takes its start from it
             document.simulator.t = ui.time;
             document.circuitLoader.readCircuit(ui.dump, CircuitConst.RC_NO_CENTER);

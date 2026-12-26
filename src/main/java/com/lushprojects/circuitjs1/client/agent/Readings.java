@@ -14,6 +14,7 @@ import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -119,9 +120,11 @@ final class Readings {
      * Resolves one ProbeSpec. Problems are added to {@code issues}; the result is null then.
      *
      * @param where argument path for messages, e.g. {@code targets[2]}
+     * @param severalQuantities the elements whose default name must tell the quantity
+     *                          ({@link #severalQuantities})
      */
     static ProbeTarget resolve(JSONValue v, String where, Connectivity.Nets nets, Map<String, CircuitElm> byId,
-            List<Issue> issues) {
+            Set<String> severalQuantities, List<Issue> issues) {
         JSONObject o = v == null ? null : v.isObject();
         if (o == null) {
             issues.add(invalid(where, "must be a ProbeSpec object", "Pass {net}, {post} or {element, quantity?}."));
@@ -184,7 +187,33 @@ final class Readings {
                     + " defines no " + q + " (" + where + ").", "Probe one of its posts or nets instead.").elements(element));
             return null;
         }
-        return new ProbeTarget(name != null ? name : element, ProbeTarget.Kind.ELEMENT, -1, elm, -1, q);
+        String byDefault = severalQuantities.contains(element) ? element + "." + q : element;
+        return new ProbeTarget(name != null ? name : byDefault, ProbeTarget.Kind.ELEMENT, -1, elm, -1, q);
+    }
+
+    /**
+     * [SP_AGA_01_09] The elements that several unnamed ProbeSpecs of one call read in different
+     * quantities: there the element ID alone is no name.
+     */
+    private static Set<String> severalQuantities(JSONArray specs) {
+        Map<String, String> first = new HashMap<>();
+        Set<String> several = new HashSet<>();
+        for (int i = 0; i < specs.size(); i++) {
+            JSONObject o = specs.get(i).isObject();
+            JSONValue e = o == null ? null : o.get("element");
+            if (e == null || e.isString() == null || o.get("name") != null && o.get("name").isString() != null) {
+                continue;
+            }
+            JSONValue q = o.get("quantity");
+            String quantity = q == null || q.isString() == null ? "voltage" : q.isString().stringValue();
+            String known = first.get(e.isString().stringValue());
+            if (known == null) {
+                first.put(e.isString().stringValue(), quantity);
+            } else if (!known.equals(quantity)) {
+                several.add(e.isString().stringValue());
+            }
+        }
+        return several;
     }
 
     /**
@@ -203,9 +232,10 @@ final class Readings {
         }
         List<ProbeTarget> out = new ArrayList<>();
         Set<String> names = new HashSet<>();
+        Set<String> several = severalQuantities(specs);
         int before = issues.size();
         for (int i = 0; i < specs.size(); i++) {
-            ProbeTarget t = resolve(specs.get(i), where + "[" + i + "]", nets, byId, issues);
+            ProbeTarget t = resolve(specs.get(i), where + "[" + i + "]", nets, byId, several, issues);
             if (t != null && !names.add(t.name)) {
                 issues.add(invalid(where + "[" + i + "].name", "repeats the name '" + EchoText.clip(t.name) + "'",
                         "Give each target a unique name."));
@@ -235,6 +265,13 @@ final class Readings {
                 return OperationResult.failure(issues);
             }
             List<Issue> warnings = new ArrayList<>();
+            if (!doc.simulator.isSolved()) {
+                // [SP_AGA_02_07] after an edit, an import or a reset the node voltages are those of
+                // another circuit, or zero, until a timestep has run
+                warnings.add(Issue.of(IssueCode.NOT_SOLVED,
+                        "The circuit changed or was reset and no timestep has run since: these values are not its solution.",
+                        "Advance the time first (run with a span of one time step is enough), then read."));
+            }
             JSONArray values = new JSONArray();
             for (ProbeTarget t : resolved) {
                 double v = t.value(doc);

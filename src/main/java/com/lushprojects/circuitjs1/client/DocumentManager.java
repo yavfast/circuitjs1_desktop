@@ -3,7 +3,9 @@ package com.lushprojects.circuitjs1.client;
 import java.util.Stack;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import com.google.gwt.storage.client.Storage;
 import com.google.gwt.json.client.JSONArray;
 import com.google.gwt.json.client.JSONObject;
@@ -11,6 +13,7 @@ import com.google.gwt.json.client.JSONParser;
 import com.google.gwt.json.client.JSONString;
 import com.google.gwt.json.client.JSONValue;
 import com.google.gwt.user.client.Timer;
+import com.lushprojects.circuitjs1.client.solver.SolverMode;
 
 public class DocumentManager {
 
@@ -65,6 +68,7 @@ public class DocumentManager {
         // [SP_AGA_04_02] closing a document (tab close, agent closeDocument with discardChanges)
         // ends its agent run as cancelled first
         document.cancelAgentRun();
+        cancelWorkingCopies(document);
         document.circuitEditor.releaseSwitchKeys();
 
         // Save to history. A background document is dumped inside a scoped silent bind, so
@@ -107,9 +111,74 @@ public class DocumentManager {
             return;
         }
         document.cancelAgentRun();
+        cancelWorkingCopies(document);
         document.dispose();
         documents.remove(document);
         notifyDocumentRemoved(document);
+    }
+
+    /** Hidden copies in use and what they are copies of; {@link DocumentScope} binds them like a background document. */
+    private final Map<CircuitDocument, CircuitDocument> workingCopies = new HashMap<>();
+
+    /** [SP_AGA_02_10] What a working copy starts from: a document at one moment. */
+    public static final class CopySource {
+        private final CircuitDocument document;
+        private final UndoManager.UndoItem state;
+        private final SolverMode solverOverride;
+
+        private CopySource(CircuitDocument document, UndoManager.UndoItem state) {
+            this.document = document;
+            this.state = state;
+            solverOverride = document.getSolverOverride();
+        }
+    }
+
+    /** @return {@code document} as it is now, for any number of working copies */
+    public CopySource copySource(CircuitDocument document) {
+        return DocumentScope.call((CirSim) cirSim, document,
+                () -> new CopySource(document, document.undoManager.captureState()));
+    }
+
+    /**
+     * [SP_AGA_02_10] A hidden copy of a document: circuit, element IDs, own models, options and
+     * solver mode. It has no tab, no handle and is never saved; what is done to it does not reach
+     * the document. Closing the document cancels a run of the copy. The caller ends the copy with
+     * {@link #closeWorkingCopy}.
+     */
+    public CircuitDocument openWorkingCopy(CopySource source) {
+        CircuitDocument copy = CircuitDocument.createScratch(cirSim);
+        copy.setSolverOverride(source.solverOverride);
+        workingCopies.put(copy, source.document);
+        int divisions = Scope.lastManDivisions;
+        try {
+            DocumentScope.run((CirSim) cirSim, copy, () -> copy.undoManager.restoreState(source.state));
+        } catch (RuntimeException e) {
+            closeWorkingCopy(copy);
+            throw e;
+        } finally {
+            Scope.lastManDivisions = divisions; // the scopes of the copy are no choice of the user
+        }
+        return copy;
+    }
+
+    public void closeWorkingCopy(CircuitDocument copy) {
+        if (workingCopies.remove(copy) != null) {
+            copy.dispose();
+        }
+    }
+
+    /** {@code document} goes: the runs of its working copies end. */
+    private void cancelWorkingCopies(CircuitDocument document) {
+        for (Map.Entry<CircuitDocument, CircuitDocument> e : new HashMap<>(workingCopies).entrySet()) {
+            if (e.getValue() == document) {
+                e.getKey().cancelAgentRun();
+            }
+        }
+    }
+
+    /** @return true for an open document and for a working copy in use */
+    public boolean isOpen(CircuitDocument document) {
+        return documents.contains(document) || workingCopies.containsKey(document);
     }
 
     public void restoreLastClosedTab() {

@@ -19,6 +19,9 @@ import path from 'node:path';
 import net from 'node:net';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+const shaping = createRequire(import.meta.url)('../../mcp/server/src/shaping.js');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = process.env.PROJECT_DIR || path.resolve(HERE, '..', '..');
@@ -489,7 +492,7 @@ async function scenEndpoint(R) {
     const r = recs[0] && recs[0].rec;
     R.record.ck('oneRecord0600', recs.length === 1 && recs[0].mode === '600' && r.pid === pid && r.instanceId.startsWith(pid + '-') && r.port === st.port && r.host === '127.0.0.1'
       && r.urls[0] === st.urls[0] && r.appVersion === appVersion() && typeof r.title === 'string' && /^\d{4}-\d\d-\d\dT.*Z$/.test(r.startedAt)
-      && same(r.protocolRevisions, ['2025-11-25', '2025-06-18']) && r.toolsVersion === '1.3' && recs[0].name === r.instanceId + '.json', recs);
+      && same(r.protocolRevisions, ['2025-11-25', '2025-06-18']) && r.toolsVersion === '1.4' && recs[0].name === r.instanceId + '.json', recs);
     // [SP_MCP_01_01] default listening address 127.0.0.1: loopback URL only, and the port does not
     // answer on the machine's LAN addresses (C_MCP_DEC_02 as amended 2026-10-02)
     const L = R.loopbackOnly;
@@ -960,7 +963,7 @@ async function scenTools(R) {
     for (const a of all) {
       const eff = a.rec[a.rec.length - 1];
       if (!eff) { bad.logic.push(a.name + ': no agent call'); continue; }
-      let expected = eff.res;
+      let expected = shaping.toolNames(eff.res); // [SP_MCP_01_04] hints name the tools
       const sc = a.r.structuredContent;
       const serverReject = sc.issues && sc.issues[0] && sc.issues[0].code === 'result_too_large';
       if (a.name === 'circuit_render' && expected.ok && expected.data.format === 'png') expected = { ...expected, data: { ...expected.data, content: '<image>' } };

@@ -15,6 +15,44 @@
 // [SP_MCP_03_04] about 20 000 tokens of numeric JSON, below the host's 25 000-token cap
 const TEXT_LIMIT = 60000;
 
+// [SP_MCP_01_04] Agent API contracts that hints name -> what an MCP client calls. The edit ops
+// (addScope, removeScope, defineModel, markOpen) have the same names here.
+const TOOL_OF = {
+  listTypes: 'circuit_types',
+  describeType: 'circuit_types (type)',
+  listModels: 'circuit_types (models)',
+  listDocuments: 'circuit_documents (list)',
+  createDocument: 'circuit_documents (create)',
+  activateDocument: 'circuit_documents (activate)',
+  closeDocument: 'circuit_documents (close)',
+  importCircuit: 'circuit_import',
+  applyEdits: 'circuit_edit',
+  getCircuit: 'circuit_get',
+  getConnectivity: 'circuit_connectivity',
+  getDiagnostics: 'circuit_diagnostics',
+  checkLayout: 'circuit_layout',
+  getHistory: 'circuit_history',
+  restoreCheckpoint: 'circuit_history (restore)',
+  openFile: 'circuit_file (open)',
+  saveFile: 'circuit_file (save)',
+  exportCircuit: 'circuit_file (export)',
+  simControl: 'circuit_sim',
+};
+const CONTRACT_NAME = new RegExp(`\\b(${Object.keys(TOOL_OF).join('|')})\\b`, 'g');
+
+/** A copy of the result whose issue hints name the tools of this server; the rest is the same. */
+function toolNames(result) {
+  const visit = (v) => {
+    if (Array.isArray(v)) return v.map(visit);
+    if (!v || typeof v !== 'object') return v;
+    const issue = typeof v.code === 'string' && typeof v.severity === 'string' && typeof v.hint === 'string';
+    const out = {};
+    for (const k of Object.keys(v)) out[k] = issue && k === 'hint' ? v.hint.replace(CONTRACT_NAME, (n) => TOOL_OF[n]) : visit(v[k]);
+    return out;
+  };
+  return visit(result);
+}
+
 const IMAGE_PLACEHOLDER = '<image>';
 
 /** Bounds a text echoed in a message (exception texts can carry client input). */
@@ -150,6 +188,7 @@ function extractPng(result) {
 
 module.exports = {
   TEXT_LIMIT,
+  toolNames,
   IMAGE_PLACEHOLDER,
   serverIssue,
   internalErrorResult,

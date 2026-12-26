@@ -63,7 +63,7 @@ const PROBE_SPEC = {
   type: 'object',
   description: 'One of net, post or element. Example: {"net": "out"} or {"element": "R1", "quantity": "current"}.',
   properties: {
-    name: { type: 'string', description: 'Result key; default the target string.' },
+    name: { type: 'string', description: 'Result key; default the target string (<element>.<quantity> when the call reads several quantities of the element).' },
     net: { type: 'string', description: 'Net name: gnd, a label text, label:<text> or $<k>.' },
     post: { type: 'string', description: 'PostRef <ElementId>.<PinName>, e.g. R1.pin2.' },
     element: Object.assign({}, ELEMENT_ID, { description: 'Element whose quantity is read.' }),
@@ -202,7 +202,7 @@ const AGENT_CIRCUIT = {
   type: 'object',
   properties: {
     elements: { type: 'array', items: ELEMENT_SPEC, maxItems: 5000 },
-    simulation: { type: 'object', description: 'JSON v2 simulation settings, e.g. {"time_step": "5 us"}.' },
+    simulation: { type: 'object', description: 'JSON v2 simulation settings, e.g. {"time_step": "5 us"}; "dc_on_reset": true starts at the DC operating point after a reset.' },
     scopes: {
       type: 'array',
       maxItems: 20,

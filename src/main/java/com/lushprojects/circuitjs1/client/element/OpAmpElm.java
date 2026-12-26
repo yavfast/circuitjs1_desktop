@@ -401,6 +401,13 @@ public class OpAmpElm extends CircuitElm {
         return props;
     }
 
+    @Override
+    public String getJsonPropertyNote(String key) {
+        return "gbw".equals(key)
+                ? "Kept in the file; the simulation does not use it. OpAmpReal limits the bandwidth and the slew rate."
+                : super.getJsonPropertyNote(key);
+    }
+
     // [SP_AGA_DEC_06] post 0 is the inverting input whatever FLAG_SWAP (which only mirrors the drawing)
     @Override
     public String[] getJsonPinNames() {

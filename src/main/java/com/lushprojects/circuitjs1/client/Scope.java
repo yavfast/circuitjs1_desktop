@@ -121,7 +121,8 @@ public class Scope extends BaseCirSimDelegate {
     public int manDivisions; // Number of vertical divisions when in manual mode
     private static final int DEFAULT_DIVISIONS = 8;
     private static final int MAX_DIVISIONS = 1000; // in the stored defaults
-    private static int lastManDivisions = DEFAULT_DIVISIONS;
+    /** The divisions the user chose last, for new scopes. */
+    static int lastManDivisions = DEFAULT_DIVISIONS;
     private static final int DEFAULTS_TRACES = 15; // where the traces begin in the stored defaults
     private boolean drawGridLines;
     private boolean somethingSelected;

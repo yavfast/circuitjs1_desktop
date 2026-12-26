@@ -2,6 +2,7 @@ package com.lushprojects.circuitjs1.client.agent;
 
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.json.client.JSONArray;
+import com.google.gwt.json.client.JSONNull;
 import com.google.gwt.json.client.JSONNumber;
 import com.google.gwt.json.client.JSONObject;
 import com.google.gwt.json.client.JSONString;
@@ -38,6 +39,11 @@ import java.util.Set;
  *     zero-delay task of its own (a cancel arrives inside a user action). An exception inside a
  *     slice adds an {@code internal_error} issue.</li>
  * </ol>
+ * <p>
+ * The arguments are a {@link Request}; {@link #prepare} makes a run of it for a document. A request
+ * with {@code sweep} is a run for each value on a hidden copy of the document
+ * ({@link SweepController}).
+ * <p>
  * Issues: the solver events present when the run started plus those raised during it, each code
  * once ([SP_AGA_03_06]); the stop issue for {@code solver_stop}; a warning with the reason's code
  * for {@code budget_exhausted}, {@code settle_timeout} and {@code cancelled}; for
@@ -58,7 +64,36 @@ final class RunController implements SimulationRun.Client {
     /** Default settle window in maximum time steps. */
     static final int DEFAULT_WINDOW_STEPS = 50;
 
+    static final int MAX_SAMPLE_TIMES = 100;
+
+    /** [SP_SIM_02_07] What finds an operating point without waiting for it. */
+    private static final String DC_HINT = " For the DC operating point set dcOnReset (simControl configure) and run with reset:"
+            + " the circuit then starts there.";
+
     private static final String[] MODES = { "span", "settle" };
+
+    /** The validated arguments of {@code run} that do not depend on a circuit. */
+    static final class Request {
+        boolean settleMode;
+        double span;
+        double tolerance = DEFAULT_TOLERANCE;
+        /** NaN: {@link #DEFAULT_WINDOW_STEPS} maximum time steps. */
+        double window = Double.NaN;
+        double maxSpan = DEFAULT_MAX_SPAN;
+        int budgetMs;
+        JSONArray probes;
+        double recordFrom = Double.NaN;
+        int maxPoints;
+        boolean reset;
+        /** [SP_AGA_02_10] sampleAt: increasing simulated times (s), or null. */
+        double[] sampleAt;
+        /** The {@code sweep} argument as given, or null. */
+        JSONObject sweep;
+
+        int probeCount() {
+            return probes == null ? 0 : probes.size();
+        }
+    }
 
     /** Why a run ended ([SP_AGA_02_10] {@code reason}). */
     enum Reason {
@@ -96,6 +131,9 @@ final class RunController implements SimulationRun.Client {
     private final double recordFrom;
     private final boolean reset;
     private final List<ProbeRecorder> recorders;
+    private final double[] sampleAt;
+    /** A run of a sweep: its probes are given without their series. */
+    private final boolean summaryOnly;
     /** Simulator nodes of the document's nets (the settle condition reads every net voltage). */
     private final int[] netNodes;
 
@@ -103,24 +141,27 @@ final class RunController implements SimulationRun.Client {
 
     private Reason reason;
     private SettleDetector settle;
+    /** The probe values at each time of {@link #sampleAt} reached so far, in probe order. */
+    private final List<double[]> samples = new ArrayList<>();
     private double recordStart;
     /** Solver events present at the start and raised during the run, in order. */
     private final List<CircuitSimulator.SolverEvent> events = new ArrayList<>();
     private Issue internalError;
 
-    private RunController(AgentApi.Call call, AgentApi.Completion done, boolean settleMode, double span,
-            double tolerance, double window, double maxSpan, int budgetMs, double recordFrom, boolean reset,
+    private RunController(CirSim sim, CircuitDocument doc, Request q, int budgetMs, AgentApi.Completion done,
             List<ProbeRecorder> recorders, int[] netNodes) {
-        this.sim = call.sim;
-        this.doc = call.doc;
+        this.sim = sim;
+        this.doc = doc;
         this.done = done;
-        this.settleMode = settleMode;
-        this.tolerance = tolerance;
-        this.window = window;
-        this.maxSpan = maxSpan;
+        this.settleMode = q.settleMode;
+        this.tolerance = q.tolerance;
+        this.window = Double.isNaN(q.window) ? DEFAULT_WINDOW_STEPS * doc.simulator.maxTimeStep : q.window;
+        this.maxSpan = q.maxSpan;
         this.budgetMs = budgetMs;
-        this.recordFrom = recordFrom;
-        this.reset = reset;
+        this.recordFrom = q.recordFrom;
+        this.reset = q.reset;
+        this.sampleAt = q.sampleAt;
+        this.summaryOnly = q.sweep != null;
         this.recorders = recorders;
         this.netNodes = netNodes;
         boolean wires = false;
@@ -129,64 +170,16 @@ final class RunController implements SimulationRun.Client {
             wires |= r.target.kind == Readings.ProbeTarget.Kind.ELEMENT && !"voltage".equals(r.target.quantity);
         }
         // the document is repainted after every slice when it is the visible tab
-        this.run = new SimulationRun(sim, doc, this, settleMode ? maxSpan : span, budgetMs, 0, wires);
+        this.run = new SimulationRun(sim, doc, this, settleMode ? maxSpan : q.span, budgetMs, 0, wires);
     }
 
     // ---------------------------------------------------------------- validation and start
 
     /** The {@code run} contract: validates, then starts the sliced run or completes at once. */
     static void start(final AgentApi.Call call, final AgentApi.Completion done) {
-        AgentArgs a = call.args;
-        String mode = a.optEnum("mode", MODES, "span");
-        boolean settleMode = "settle".equals(mode);
-        double span = 0;
-        if (!settleMode) {
-            if (!a.has("span")) {
-                a.invalid("span", "is required in span mode", "Pass span as seconds or a unit string, e.g. \"20 ms\".");
-            } else {
-                span = positive(a, "span", a.raw("span"), "s");
-            }
-        }
-        double tolerance = DEFAULT_TOLERANCE;
-        double windowArg = Double.NaN;
-        double maxSpan = DEFAULT_MAX_SPAN;
-        JSONValue settleArg = a.raw("settle");
-        if (settleArg != null) {
-            JSONObject so = settleArg.isObject();
-            if (so == null) {
-                a.invalid("settle", "must be an object {tolerance?, window?, maxSpan?}", "Pass settle: {tolerance: 1e-4, maxSpan: 1}.");
-            } else {
-                if (present(so, "tolerance")) {
-                    tolerance = positive(a, "settle.tolerance", so.get("tolerance"), "V");
-                }
-                if (present(so, "window")) {
-                    windowArg = positive(a, "settle.window", so.get("window"), "s");
-                }
-                if (present(so, "maxSpan")) {
-                    maxSpan = positive(a, "settle.maxSpan", so.get("maxSpan"), "s");
-                }
-            }
-        }
-        int budgetMs = a.optInt("budgetMs", MIN_BUDGET_MS, MAX_BUDGET_MS, DEFAULT_BUDGET_MS);
-        final JSONArray probes = a.optArray("probes", 0, MAX_PROBES);
-        double recordFrom = Double.NaN;
-        if (a.has("recordFrom")) {
-            Double rf = PropertyValues.parseNumber(a.raw("recordFrom"), "s");
-            if (rf == null) {
-                a.invalid("recordFrom", "must be a time in seconds", "Pass an absolute simulated time, e.g. 0.002 or \"2 ms\".");
-            } else {
-                recordFrom = rf;
-            }
-        }
-        final int maxPoints = a.optInt("maxPoints", MIN_MAX_POINTS, MAX_TOTAL_POINTS, DEFAULT_MAX_POINTS);
-        boolean reset = a.optBool("reset", false);
-        int probeCount = probes == null ? 0 : probes.size();
-        if (!a.failed() && probeCount * maxPoints > MAX_TOTAL_POINTS) {
-            a.invalid("maxPoints", "gives " + probeCount + " x " + maxPoints + " = " + (probeCount * maxPoints)
-                    + " points, above " + MAX_TOTAL_POINTS, "Keep maxPoints x probes at most " + MAX_TOTAL_POINTS + ".");
-        }
-        if (a.failed()) {
-            done.complete(a.failure());
+        Request q = parse(call.args);
+        if (q == null) {
+            done.complete(call.args.failure());
             return;
         }
         final CircuitDocument doc = call.doc;
@@ -196,27 +189,138 @@ final class RunController implements SimulationRun.Client {
                     "Import or add a circuit first.")));
             return;
         }
+        List<Issue> issues = new ArrayList<>();
+        RunController controller = prepare(call.sim, doc, q, q.budgetMs, issues, done);
+        if (controller == null) {
+            done.complete(OperationResult.failure(issues));
+            return;
+        }
+        if (q.sweep != null) {
+            // the probes are valid for this circuit; the runs are made on a copy of it
+            SweepController.start(call, q, done);
+            return;
+        }
+        controller.begin();
+    }
 
-        // probe targets and the nets, from the document's own analysis
-        final List<Issue> issues = new ArrayList<>();
+    /** @return the arguments, or null when one is invalid (recorded in {@code a}) */
+    private static Request parse(AgentArgs a) {
+        Request q = new Request();
+        q.settleMode = "settle".equals(a.optEnum("mode", MODES, "span"));
+        if (!q.settleMode) {
+            if (!a.has("span")) {
+                a.invalid("span", "is required in span mode", "Pass span as seconds or a unit string, e.g. \"20 ms\".");
+            } else {
+                q.span = positive(a, "span", a.raw("span"), "s");
+            }
+        }
+        JSONValue settleArg = a.raw("settle");
+        if (settleArg != null) {
+            JSONObject so = settleArg.isObject();
+            if (so == null) {
+                a.invalid("settle", "must be an object {tolerance?, window?, maxSpan?}", "Pass settle: {tolerance: 1e-4, maxSpan: 1}.");
+            } else {
+                if (present(so, "tolerance")) {
+                    q.tolerance = positive(a, "settle.tolerance", so.get("tolerance"), "V");
+                }
+                if (present(so, "window")) {
+                    q.window = positive(a, "settle.window", so.get("window"), "s");
+                }
+                if (present(so, "maxSpan")) {
+                    q.maxSpan = positive(a, "settle.maxSpan", so.get("maxSpan"), "s");
+                }
+            }
+        }
+        q.budgetMs = a.optInt("budgetMs", MIN_BUDGET_MS, MAX_BUDGET_MS, DEFAULT_BUDGET_MS);
+        q.probes = a.optArray("probes", 0, MAX_PROBES);
+        if (a.has("recordFrom")) {
+            Double rf = PropertyValues.parseNumber(a.raw("recordFrom"), "s");
+            if (rf == null) {
+                a.invalid("recordFrom", "must be a time in seconds", "Pass an absolute simulated time, e.g. 0.002 or \"2 ms\".");
+            } else {
+                q.recordFrom = rf;
+            }
+        }
+        q.maxPoints = a.optInt("maxPoints", MIN_MAX_POINTS, MAX_TOTAL_POINTS, DEFAULT_MAX_POINTS);
+        q.reset = a.optBool("reset", false);
+        if (a.has("sweep")) {
+            q.sweep = a.raw("sweep").isObject();
+            if (q.sweep == null) {
+                a.invalid("sweep", "must be an object {element, property, values}",
+                        "Pass e.g. {element: \"R1\", property: \"resistance\", values: [\"1k\", \"10k\"]}.");
+            } else {
+                if (a.has("reset") && !q.reset) {
+                    a.invalid("reset", "cannot be false with sweep", "Omit reset: every value starts from the initial conditions.");
+                }
+                if (a.has("maxPoints")) {
+                    a.invalid("maxPoints", "is not used with sweep", "Omit maxPoints: a sweep gives stats and sampleAt values, no series.");
+                }
+                q.reset = true;
+            }
+        }
+        q.sampleAt = sampleTimes(a, q);
+        int probeCount = q.probeCount();
+        if (!a.failed() && probeCount * q.maxPoints > MAX_TOTAL_POINTS && q.sweep == null) {
+            a.invalid("maxPoints", "gives " + probeCount + " x " + q.maxPoints + " = " + (probeCount * q.maxPoints)
+                    + " points, above " + MAX_TOTAL_POINTS, "Keep maxPoints x probes at most " + MAX_TOTAL_POINTS + ".");
+        }
+        return a.failed() ? null : q;
+    }
+
+    private static double[] sampleTimes(AgentArgs a, Request q) {
+        JSONArray list = a.optArray("sampleAt", 1, MAX_SAMPLE_TIMES);
+        if (list == null) {
+            return null;
+        }
+        if (q.probeCount() == 0) {
+            a.invalid("sampleAt", "needs probes", "Pass the probes whose values you want at these times.");
+            return null;
+        }
+        double[] times = new double[list.size()];
+        for (int i = 0; i < times.length; i++) {
+            Double t = PropertyValues.parseNumber(list.get(i), "s");
+            if (t == null || t < 0 || i > 0 && t <= times[i - 1]) {
+                a.invalid("sampleAt[" + i + "]", t == null ? "must be a time in seconds" : "must be a time later than the one before it",
+                        "Pass increasing absolute simulated times, e.g. [0.001, \"2 ms\"].");
+                return null;
+            }
+            times[i] = t;
+        }
+        return times;
+    }
+
+    /**
+     * Resolves the probes of {@code q} in {@code doc} and makes the run, which {@link #begin}
+     * starts.
+     *
+     * @param budgetMs wall time this run may take
+     * @return null when a probe has no target (problems in {@code issues})
+     */
+    static RunController prepare(CirSim sim, CircuitDocument doc, Request q, int budgetMs, List<Issue> issues,
+            AgentApi.Completion done) {
         final List<ProbeRecorder> recorders = new ArrayList<>();
         final List<Integer> nodes = new ArrayList<>();
-        DocumentScope.run(call.sim, doc, () -> {
+        DocumentScope.run(sim, doc, () -> {
             // the probes need only the nets; a reset run resets and stamps in its first slice,
             // so stamping here too would LU-factor a linear circuit twice (O(m³) each)
-            if (reset) {
+            if (q.reset) {
                 doc.ensureNodesAnalysed();
             } else {
                 // [SP_SLV_02_09] a pending solver-mode change re-stamps here, before the run owns
-                // the document (a reset run adopts it just before it starts, below)
+                // the document (a reset run adopts it just before it starts, in begin)
                 doc.ensureAnalysed();
             }
+            if (!q.reset && q.sampleAt != null && q.sampleAt[0] < doc.simulator.t - doc.simulator.maxTimeStep * 1e-6) {
+                issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument 'sampleAt': the time " + q.sampleAt[0]
+                        + " s is before the start of the run at " + doc.simulator.t + " s.",
+                        "Pass later times, or reset: true to run from 0."));
+            }
             Connectivity.Nets nets = Connectivity.nets(doc);
-            if (probes != null && probes.size() > 0) {
-                List<Readings.ProbeTarget> targets = Readings.resolveAll(probes, "probes", nets, CircuitView.byId(doc), issues);
+            if (q.probeCount() > 0) {
+                List<Readings.ProbeTarget> targets = Readings.resolveAll(q.probes, "probes", nets, CircuitView.byId(doc), issues);
                 if (targets != null) {
                     for (Readings.ProbeTarget t : targets) {
-                        recorders.add(new ProbeRecorder(t, maxPoints));
+                        recorders.add(new ProbeRecorder(t, q.maxPoints));
                     }
                 }
             }
@@ -229,28 +333,29 @@ final class RunController implements SimulationRun.Client {
             }
         });
         if (!issues.isEmpty()) {
-            done.complete(OperationResult.failure(issues));
-            return;
+            return null;
         }
         int[] netNodes = new int[nodes.size()];
         for (int i = 0; i < netNodes.length; i++) {
             netNodes[i] = nodes.get(i);
         }
-        double window = Double.isNaN(windowArg) ? DEFAULT_WINDOW_STEPS * doc.simulator.maxTimeStep : windowArg;
-        RunController controller = new RunController(call, done, settleMode, span, tolerance, window, maxSpan, budgetMs,
-                recordFrom, reset, recorders, netNodes);
-        controller.collectEvents();
+        return new RunController(sim, doc, q, budgetMs, done, recorders, netNodes);
+    }
+
+    /** Starts the run, or completes at once when the document is stopped and is not reset. */
+    void begin() {
+        collectEvents();
         if (!reset && SolverEvents.stopIssue(doc) != null) {
             // [SP_AGA_02_10] a stopped document is not stepped without reset
-            controller.reason = Reason.SOLVER_STOP;
-            done.complete(controller.safeResult());
+            reason = Reason.SOLVER_STOP;
+            done.complete(safeResult());
             return;
         }
         if (reset) {
             // [SP_SLV_02_09] a pending solver-mode change applies to the reset stamp
             doc.consumeSolverRestamp(false);
         }
-        controller.run.start();
+        run.start();
     }
 
     private static boolean present(JSONObject o, String key) {
@@ -311,12 +416,51 @@ final class RunController implements SimulationRun.Client {
                 r.record(t, r.target.value(doc));
             }
         }
+        sampleTable(t);
         if (settle != null) {
             settle.begin(t);
             for (int i = 0; i < netNodes.length; i++) {
                 settle.add(i, Readings.netVoltage(doc, netNodes[i]));
             }
         }
+    }
+
+    /** [SP_AGA_02_10] sampleAt: each time gets the values of the first sample at or after it. */
+    private void sampleTable(double t) {
+        if (sampleAt == null) {
+            return;
+        }
+        // simulated time is a sum of steps: a step that lands on the time may read a hair less
+        double slack = doc.simulator.maxTimeStep * 1e-6;
+        while (samples.size() < sampleAt.length && t + slack >= sampleAt[samples.size()]) {
+            double[] row = new double[recorders.size()];
+            for (int i = 0; i < row.length; i++) {
+                row[i] = recorders.get(i).target.value(doc);
+            }
+            samples.add(row);
+        }
+    }
+
+    /** @return {@code {t: number[], values: {probe name: number[]}}}; the times the run reached */
+    private JSONObject samplesJson() {
+        JSONArray times = new JSONArray();
+        for (int i = 0; i < samples.size(); i++) {
+            times.set(i, ProbeRecorder.num(sampleAt[i], ProbeRecorder.TIME_DIGITS));
+        }
+        JSONObject values = new JSONObject();
+        for (int p = 0; p < recorders.size(); p++) {
+            JSONArray column = new JSONArray();
+            for (int i = 0; i < samples.size(); i++) {
+                double v = samples.get(i)[p];
+                column.set(i, Double.isNaN(v) || Double.isInfinite(v) ? JSONNull.getInstance()
+                        : ProbeRecorder.num(v, ProbeRecorder.VALUE_DIGITS));
+            }
+            values.put(recorders.get(p).target.name, column);
+        }
+        JSONObject o = new JSONObject();
+        o.put("t", times);
+        o.put("values", values);
+        return o;
     }
 
     // ---------------------------------------------------------------- completion
@@ -393,9 +537,12 @@ final class RunController implements SimulationRun.Client {
         data.put("wallMs", new JSONNumber(Math.round(run.getWallMs())));
         JSONArray probes = new JSONArray();
         for (ProbeRecorder r : recorders) {
-            probes.set(probes.size(), r.toJson());
+            probes.set(probes.size(), summaryOnly ? r.toSummaryJson() : r.toJson());
         }
         data.put("probes", probes);
+        if (sampleAt != null) {
+            data.put("samples", samplesJson());
+        }
         OperationResult result = OperationResult.success(data);
         Set<IssueCode> seen = new LinkedHashSet<>();
         if (reason == Reason.SOLVER_STOP) {
@@ -415,11 +562,11 @@ final class RunController implements SimulationRun.Client {
         switch (reason) {
             case BUDGET_EXHAUSTED:
                 result.addIssue(Issue.of(IssueCode.BUDGET_EXHAUSTED, "The run used its wall-clock budget of " + budgetMs
-                        + " ms before its end.", "Raise budgetMs (at most " + MAX_BUDGET_MS + ") or shorten the span."));
+                        + " ms before its end.", "Raise budgetMs (at most " + MAX_BUDGET_MS + ") or shorten the span." + (settleMode ? DC_HINT : "")));
                 break;
             case SETTLE_TIMEOUT:
                 result.addIssue(Issue.of(IssueCode.SETTLE_TIMEOUT, "The circuit did not settle within maxSpan ("
-                        + maxSpan + " s).", "Check for oscillation, or raise settle.tolerance or settle.maxSpan."));
+                        + maxSpan + " s).", "Check for oscillation, or raise settle.tolerance or settle.maxSpan." + DC_HINT));
                 break;
             case STOP_TRIGGER:
                 String id = run.getStopTrigger().getElementId();

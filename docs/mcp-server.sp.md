@@ -74,7 +74,9 @@ One JSON file `<instanceId>.json` in the instance directory `<user home>/.circui
 | content[1] | Image (`image/png`) for `circuit_render` with `format=png`; omitted otherwise |
 | isError | `true` exactly when `ok = false` |
 
-For `circuit_render` with `format=png` the base64 PNG appears only in the image part; `structuredContent.data.content` is replaced by `"<image>"` (the only deviation of `structuredContent` from the Agent API result).
+For `circuit_render` with `format=png` the base64 PNG appears only in the image part; `structuredContent.data.content` is replaced by `"<image>"`.
+
+In the `hint` of every issue the names of Agent API contracts are replaced by the tools of this server (`getConnectivity` → `circuit_connectivity`, `describeType` → `circuit_types (type)`; table in `shaping.js`): an MCP client cannot call the contracts. These are the only two deviations of `structuredContent` from the Agent API result.
 
 ## 02. Contracts  {#SP_MCP_02}
 
@@ -109,7 +111,7 @@ Every tool takes the `doc` argument of SP_AGA contracts, optional except where t
 | circuit_render | render | `format?`, `scale?`, `includeScopes?` | true | false | true |
 | circuit_layout | checkLayout | `includeBoxes?` (SP_AGA §02_16: `text_overlap`, `text_not_covered`; call it before reporting a drawing) | true | false | true |
 | circuit_sim | simControl | `action`, `settings?`, `mode?` (`solver`: auto / dense / sparse / session, [SP_SLV_02_13](./linear-solver.sp.md#SP_SLV_02_13)) | false | true (`reset`) | false |
-| circuit_run | run | `mode?`, `span?`, `settle?`, `budgetMs?`, `probes?`, `recordFrom?`, `maxPoints?`, `reset?` | false | true (`reset`) | false |
+| circuit_run | run | `mode?`, `span?`, `settle?`, `budgetMs?`, `probes?`, `recordFrom?`, `maxPoints?`, `reset?`, `sampleAt?`, `sweep?` | false | true (`reset`) | false |
 | circuit_diagnostics | getDiagnostics | `log?` | true | false | true |
 | circuit_checkpoint | checkpoint | `comment` | false | false | false |
 | circuit_history | getHistory / undo / redo / restoreCheckpoint | `action: list\|undo\|redo\|restore`, `steps?`, `checkpointId?`, `limit?` | false | true (`undo`, `restore`) | false |
@@ -285,7 +287,7 @@ The package manifest's Chromium arguments gain `--disable-background-timer-throt
 
 | Invariant | Verification method |
 |-----------|-------------------|
-| Tools add no circuit logic | Every tool's `structuredContent` equals the OperationResult of the effective Agent API call (the requested arguments, or the reduced ones of [§03_04](#SP_MCP_03_04)), except the PNG content of `circuit_render` ([§01_04](#SP_MCP_01_04)) |
+| Tools add no circuit logic | Every tool's `structuredContent` equals the OperationResult of the effective Agent API call (the requested arguments, or the reduced ones of [§03_04](#SP_MCP_03_04)), except the PNG content of `circuit_render` and the tool names in hints ([§01_04](#SP_MCP_01_04)) |
 | `isError` ⇔ `ok = false` | Checked over every §05_01 case |
 | Text part ≤ 60 000 chars | Large-circuit `circuit_get` and `circuit_connectivity` on the largest bundled example; `circuit_run` with 16 probes at Σ `maxPoints` = 2000 |
 | One record per live instance | Two windows → two records with distinct ports; close one → one record |
@@ -316,7 +318,7 @@ The package manifest's Chromium arguments gain `--disable-background-timer-throt
 | Data/state changes | Four preference keys; instance files under `~/.circuitjs1/instances/` (safe to delete) |
 | Artifacts | The server script bundled into the package, the menu item and the info dialog |
 | Dependent modules | [SP_MCB](./mcp-bridge.sp.md) and [SP_AGS](./agent-skill.sp.md) need the endpoint; the Agent API does not depend on the server |
-| External contracts | Tool names, arguments and result shapes are the agent-facing contract, versioned by `toolsVersion` (initially `1.0`; `1.1` since the agent model definitions of [PL_AGA](./agent-api.plan.md) Phases 11–14 — `defineModel`, `circuit_types` `models`/`model`, AgentCircuit and `circuit_get` `models`; `1.2` since PL_AGA Phase 16a — the tool `circuit_layout`; `1.3` since PL_SLV Phase 5 — `circuit_sim` action `solver` with `mode`, the `solver` block of `circuit_sim` and `circuit_diagnostics`): a breaking change bumps MAJOR, an addition bumps MINOR. Removing or renaming a released tool (for example `circuit_layout`) is breaking and bumps MAJOR. The skill states the `toolsVersion` it supports |
+| External contracts | Tool names, arguments and result shapes are the agent-facing contract, versioned by `toolsVersion` (initially `1.0`; `1.1` since the agent model definitions of [PL_AGA](./agent-api.plan.md) Phases 11–14 — `defineModel`, `circuit_types` `models`/`model`, AgentCircuit and `circuit_get` `models`; `1.2` since PL_AGA Phase 16a — the tool `circuit_layout`; `1.3` since PL_SLV Phase 5 — `circuit_sim` action `solver` with `mode`, the `solver` block of `circuit_sim` and `circuit_diagnostics`; `1.4` since 2026-12-26 — `circuit_run` `sweep` and `sampleAt`, `circuit_sim` `dcOnReset`, `pinNotes` and `note` of a type, the warning `not_solved`): a breaking change bumps MAJOR, an addition bumps MINOR. Removing or renaming a released tool (for example `circuit_layout`) is breaking and bumps MAJOR. The skill states the `toolsVersion` it supports |
 
 Minimum safe state: `mcpServerEnabled = false` disables the endpoint without code changes. To set it, open Options → "MCP Server...", untick "Enabled", Save and restart the app: nothing listens and no instance record is written. Verified by `tests/mcp/e2e.mjs` scenario `settings`, row `disable` (checks `statusDisabled`, `noRecord`, `noPortBound`, `menuOff`).
 
@@ -395,3 +397,4 @@ Minimum safe state: `mcpServerEnabled = false` disables the endpoint without cod
 | 2026-10-04 | Tool `circuit_layout` → SP_AGA `checkLayout` (developer decision SP_AGA_DEC_10, PL_AGA Phase 16a): §02_02 row, §02_01 server instructions name it in the verify loop, §03_04 reduction `includeBoxes: false` (2000 boxes ≈ 150–180k chars), §05_01 15 tools and two rows, DEC_01 amended (15th tool), §06_01 `toolsVersion` 1.2 and removing a released tool is MAJOR |
 | 2026-10-05 | `toolsVersion` 1.3 (PL_SLV Phase 5, SP_SLV_02_13): `circuit_sim` action `solver` with `mode`, output `solver`; `circuit_diagnostics` output `solver`; skill, agent-format header and test version checks follow |
 | 2026-12-26 | §02_02: `circuit_file` exports SPICE; output `leftOut`, `simplified` (task_20261226_033709_spice-export) |
+| 2026-12-26 | `toolsVersion` 1.4: `circuit_run` `sweep`, `sampleAt`; `circuit_sim` `dcOnReset`; §01_04 hints name the tools of this server (task_20261226_130000_agent-friction) |

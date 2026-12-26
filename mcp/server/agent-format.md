@@ -1,4 +1,4 @@
-# CircuitJS1 agent format (toolsVersion 1.3)
+# CircuitJS1 agent format (toolsVersion 1.4)
 
 How an agent describes, edits, checks and measures circuits through the `circuit_*` tools of the CircuitJS1 MCP server. Every tool returns an OperationResult (below). The Agent API underneath is the same in every document; the tools add no circuit logic.
 
@@ -149,8 +149,10 @@ Errors left by a successful edit do not reject it: fix them with further edits b
 | `recordFrom` | run start | absolute simulated time from which probes record |
 | `maxPoints` | 200 | series points per probe, 10..2000; Σ over probes ≤ 2000 |
 | `reset` | false | reset to initial conditions first |
+| `sampleAt` | none | 1..100 increasing absolute times: the values of all probes at the same moments |
+| `sweep` | none | `{element, property, values}`: one run for each of 1..20 values |
 
-ProbeSpec: exactly one of `{net}`, `{post}` or `{element, quantity}` (`voltage` default, `current`, `power`: the quantity the element reports, as its type defines it — `voltage` is post 0 minus post 1 for most two-post elements, but `plus` minus `minus` for a voltage source and `out` minus `in` for a current source; a BJT's `current` is its collector current, a MOSFET's or JFET's its drain current, each positive into that pin (negative for a conducting PNP or P-channel part), and a FET's `voltage` is `drain` minus `source`; check the sign of `current` and `power` with a known case before relying on it), plus an optional `name`.
+ProbeSpec: exactly one of `{net}`, `{post}` or `{element, quantity}` (`voltage` default, `current`, `power`: the quantity the element reports, as its type defines it — `voltage` is post 0 minus post 1 for most two-post elements, but `plus` minus `minus` for a voltage source and `out` minus `in` for a current source; a BJT's `voltage` is `base` minus `collector` and its `current` the collector current, a MOSFET's or JFET's its drain current, each positive into that pin (negative for a conducting PNP or P-channel part), and a FET's `voltage` is `drain` minus `source`; check the sign of `current` and `power` with a known case before relying on it), plus an optional `name` (default: the target string; `<element>.<quantity>` when one call reads several quantities of the element without names).
 
 Result `data`: `{reason, tStart, tEnd, steps, wallMs, probes: [{name, unit, stats, series: {t, v}}]}`.
 - `reason`: `span_reached`, `settled`, `settle_timeout`, `solver_stop`, `stop_trigger`, `budget_exhausted`, `cancelled`. Every reason is `ok: true`. `budget_exhausted`, `settle_timeout`, `stop_trigger` and `cancelled` add a warning with that code; `solver_stop` adds the stop issue (an error), and a document stopped by the solver needs `reset: true` before it runs again.
@@ -160,17 +162,20 @@ Result `data`: `{reason, tStart, tEnd, steps, wallMs, probes: [{name, unit, stat
 - **Determinism.** With `reset: true`, the same circuit and arguments give the same result, except for circuits with noise sources (unseeded). Draw Monte Carlo values yourself and apply them with `set` edits.
 - `stats`: `{samples, tStart, tEnd, min, max, mean, rms, peakToPeak, final, frequency?, dutyCycle?, riseTime?}`; `mean` and `rms` are time-weighted. `frequency` counts rising crossings of `mean` (5 % hysteresis) and is absent with fewer than 2 crossings; `dutyCycle` is absent with it; `riseTime` (10 %→90 % of min→max on the first rising transition) is absent when there is none. A probe with no sample has `stats: {samples: 0}`.
 - `series` keeps the minimum and maximum of each time bucket, so it never exceeds `maxPoints` and keeps the extremes. Values carry 6 significant digits, times 9. While the recorded window has at most `maxPoints` samples (steps) per probe the series is raw and all probes share the same `t`; beyond that each probe keeps its own min/max times, so series of different probes differ in times and length: record a short window to compare waveforms point by point.
+- **Values at given times.** `sampleAt: [0.001, "2 ms"]` adds `samples: {t: [...], values: {<probe name>: [...]}}`: every probe at the first step at or after each time. Times after the end of the run are missing. Use it for logic states (sample in the middle of a clock phase) and to compare probes point by point.
+- **Sweep.** `sweep: {element: "R1", property: "resistance", values: ["1k", "10k"]}` runs once for each value, always from the initial conditions, on a hidden copy of the circuit: the document keeps its value, simulated time, history and modified state, and is not `busy`. The answer is `{reason, sweep, steps, wallMs, runs: [{value, reason, tEnd, steps, probes: [{name, unit, stats}], samples?, issues?}]}` with `value` as the element took it, no series, and in `issues` of a run the codes (the full issue of each code once in `issues` of the answer). `reason`: `sweep_done`, `budget_exhausted` (`budgetMs` is for the whole sweep; `runs` has what was done) or `cancelled` (the document was closed). `reset: false` and `maxPoints` are refused; `sampleAt` × probes × values ≤ 2000.
+- **DC operating point.** `circuit_sim configure` with `dcOnReset: true`, then `circuit_run` with `reset: true`: the run starts with capacitors charged and inductors carrying their DC current. It replaces a long `settle` run of a circuit with slow time constants. The setting is saved with the circuit (`dc_on_reset` of `simulation`); set it back to `false` to measure the switch-on.
 - Solver problems during a run (`convergence_failed`, `singular_matrix`, …) are issues of a successful result: read them before trusting a waveform. A non-finite sample is dropped with a `solver_warning`.
 - Runs on one document are exclusive (`busy`); a user edit of that document cancels the run (`cancelled`, with the partial data).
 - The time step is the document's (`circuit_sim configure` sets it, in seconds or unit strings); with `autoTimeStep` it halves only on Newton failure (there is no error control), so accuracy rests on the step you choose.
 
 ### `circuit_read`
 
-Instant values at the current simulated time, without stepping: `targets` of 1..100 ProbeSpecs → `{t, values: [{name, value, unit}]}`. A missing net, post or element is an error, never a 0 V reading; `value` is `null` only for a non-finite solver value.
+Instant values at the current simulated time, without stepping: `targets` of 1..100 ProbeSpecs → `{t, values: [{name, value, unit}]}`. A missing net, post or element is an error, never a 0 V reading; `value` is `null` only for a non-finite solver value. The warning `not_solved` says that no timestep ran since the last edit, import or reset: the values are not a solution of the present circuit, so run first.
 
 ### `circuit_sim`
 
-`run` / `stop` set free-running (only the visible tab advances); `reset` sets time 0 and initial state; `configure` sets `{maxTimeStep, minTimeStep, autoTimeStep}`. Free-running is for the user to watch; measure with `circuit_run`.
+`run` / `stop` set free-running (only the visible tab advances); `reset` sets time 0 and initial state; `configure` sets `{maxTimeStep, minTimeStep, autoTimeStep, dcOnReset}` (`dcOnReset`: a reset ends at the DC operating point). Free-running is for the user to watch; measure with `circuit_run`.
 
 `solver` with `mode` chooses this document's solve path: `auto` (dense up to 64 reduced unknowns, sparse above), `dense`, `sparse`, or `session` (clear it: the user's setting applies). It is not saved and does not stamp; the next run uses it. Results add `solver` (as in `circuit_diagnostics`). Compare paths on large circuits; leave it at `session` otherwise.
 
@@ -230,7 +235,7 @@ Tool results stay within 60 000 characters of text:
 
 Operation errors: `not_ready`, `unknown_document`, `unknown_type`, `unknown_element`, `unknown_post`, `unknown_net`, `unknown_property`, `unknown_checkpoint`, `unknown_model` (a `from` or `circuit_types` `model` that names no listed model), `name_taken` (a model name that exists with a different definition, or an internal one), `invalid_value`, `off_lattice`, `zero_length`, `not_axis_aligned`, `id_invalid`, `id_taken`, `busy`, `scope_limit`, `import_schema_invalid`, `import_element_skipped`, `nothing_to_undo`, `nothing_to_redo`, `unsaved_changes`, `render_failed`, `file_unavailable`, `file_not_allowed`, `file_not_found`, `file_error`, `no_path`, `internal_error`, `result_too_large` (server).
 
-Warnings and info: `value_adjusted`, `ids_regenerated`, `import_wire_skipped`, `import_setting_invalid`, `import_geometry_adjusted`, `scope_limit` (import), `reserved_label`, `scope_removed` (info); run ends `budget_exhausted`, `settle_timeout`, `stop_trigger`, `cancelled`; text layout (`circuit_layout` only) `text_overlap` (warning) and `text_not_covered` (info).
+Warnings and info: `not_solved` (a reading before any timestep), `value_adjusted`, `ids_regenerated`, `import_wire_skipped`, `import_setting_invalid`, `import_geometry_adjusted`, `scope_limit` (import), `reserved_label`, `scope_removed` (info); run ends `budget_exhausted`, `settle_timeout`, `stop_trigger`, `cancelled`; text layout (`circuit_layout` only) `text_overlap` (warning) and `text_not_covered` (info).
 
 Solver codes (in run issues, `circuit_diagnostics` events and stops): `singular_matrix`, `source_or_wire_loop`, `ground_path_no_resistance`, `matrix_error`, `analysis_failed` and `convergence_failed` are errors (results not physically meaningful); `wire_loop` is a warning (one wire is shown without current); `solver_stop` (other stops, error) and `solver_warning` (other warnings). The simulator recovers from non-convergence and keeps going, so these arrive while a run continues; the culprit element is in `elements`.
 

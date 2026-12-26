@@ -95,6 +95,7 @@ The `concise` detail level omits `properties` that equal the type defaults and o
 | idPrefix | string | Prefix of generated IDs ([§03_02](#SP_AGA_03_02)) |
 | geometry | `"single"` \| `"two_point"` \| `"derived"` | `single`: one post at `start`, `end` orients it; `two_point`: posts at `start` and `end`; `derived`: posts computed from the two points. Elements without posts (text, box, line, scope views placed on the canvas) are `derived` with empty `pins` |
 | pins | PinName[] | Pin names in post order at the default configuration (configurable elements may change them; see ElementRecord.posts) |
+| pinNotes | map<PinName, string>? | What the symbol of a chip shows of a pin beside its name: `clock input`, `clock input, inverted`, `output`, `output, inverted`, `active low`. Only the pins that have such a mark; absent when none has |
 | defaultSize | {dx: number, dy: number} | `end − start` of a freshly placed element, in cells. "Freshly placed" means created by an editor drag of 4 cells to the right from (0, 0), or of (4, 4) when the element is not created by the horizontal drag; elements that size themselves (text, transformers) report their own resulting size |
 | derivedPostsAtDefault | map<PinName, CellPoint> | For `derived`: each pin's offset from `start` when placed with `defaultSize` |
 | quantities | string[] | `voltage`, `current`, `power` when `{element, quantity}` probes and readings are accepted for the type, else empty |
@@ -102,7 +103,9 @@ The `concise` detail level omits `properties` that equal the type defaults and o
 | defaultFlags | int | Flags of a freshly placed element (after the default placement drag, which can set orientation bits) |
 
 PropertyInfo:
-- **Shape.** `{key: string, kind: "quantity" | "number" | "bool" | "text", default: number | string | bool, unit: string?, label: string?, sliderMin: number?, sliderMax: number?, readOnly: bool?}`.
+- **Shape.** `{key: string, kind: "quantity" | "number" | "bool" | "text", default: number | string | bool, unit: string?, label: string?, sliderMin: number?, sliderMax: number?, readOnly: bool?, choices: string[]?, note: string?}`.
+- **`choices`.** The only values a text key takes: the model names of [§03_03](#SP_AGA_03_03), or the fixed list the element declares (`OpAmpReal.model`). Another value is `invalid_value`, the hint lists them.
+- **`note`.** What a user of the key must know beyond its label, in English: `OpAmp.gbw` is kept in the file but not simulated.
 - **`kind`.** It is `"quantity"` when the default is a unit string. `unit` is then its unit suffix (`Ohm`, `F`, `H`, `V`, `A`, `Hz`, `s`, …).
 - **`label`, `sliderMin`, `sliderMax`.** These come from the matching editable-parameter entry ([§02_01](#SP_AGA_02_01)). Matching is one-to-one: a key whose default equals the value of exactly one entry gets that entry, and an entry matched by more than one key is given to none of them; `bool` keys are not matched. `label` is the entry's English name (untranslated, markup removed). `sliderMin`/`sliderMax` are the slider seeds of that entry — a hint of a typical range, never a validity limit; they are omitted when the entry has sliders disabled or carries a degenerate pair (min = max, including (−1, −1) and (0, 0)).
 - **`choices`.** `string[]?` — for a key that names a session model (diode, zener, transistor `model`; custom logic and subcircuit `model_name`), the names accepted now in every document: the session's listed entries of the matching kind ([§01_13](#SP_AGA_01_13); internal entries never; a document's own models are in `listModels`), sorted as `listModels` sorts them ([§03_03](#SP_AGA_03_03) Model names, [§03_11](#SP_AGA_03_11)).
@@ -173,7 +176,7 @@ Invariants:
 ProbeSpec, used by `run` and by instant readings (`read`):
 | Field | Type | Required | Default | Constraints | Description |
 |-------|------|----------|---------|-------------|-------------|
-| name | string | no | the target string | unique within the call | Result key |
+| name | string | no | the target string; `<element>.<quantity>` for an element that unnamed probes of the call read in different quantities | unique within the call | Result key |
 | net | NetName | one of net/post/element | — | existing net | Net voltage relative to ground |
 | post | PostRef | one of net/post/element | — | existing post | Post voltage relative to ground |
 | element | ElementId | one of net/post/element | — | existing element | Element quantity |
@@ -368,14 +371,14 @@ Contract classes:
 
 Purpose: read the element catalogue (session scope).
 
-Input: `listTypes(filter: string?)` — case-insensitive substring of type name, alias or summary. `describeType(type: string)` — a type name or alias.
+Input: `listTypes(filter: string?)` — text contained in the type name, an alias or the summary, or words each of which is contained in one of them; case, spaces and punctuation do not count (`op amp`, `npn transistor`). `describeType(type: string)` — a type name or alias.
 
 Output: `listTypes` → `data.types: TypeIndexEntry[]` sorted by `type`; `describeType` → `data: TypeInfo`.
 
 Errors:
 | Code | Condition | Guidance |
 |------|-----------|----------|
-| unknown_type | Name not a type or alias | `hint` lists up to 5 closest names by edit distance |
+| unknown_type | Name not a type or alias | `hint` lists up to 5 closest names: first those that contain the text, then the types the filter rule finds, then the rest; in each group by edit distance |
 
 Processing logic:
 
@@ -562,6 +565,8 @@ Input: `doc?`, `targets: ProbeSpec[]` (1..100).
 
 Output: `data: {t: number, values: {name, value: number | null, unit}[]}`. `value` is `null` only for a non-finite reading (the solver produced NaN or infinity), which also adds a `solver_warning`; it is never `null` for a target that does not exist.
 
+Warning: `not_solved` when no timestep has finished since the last analysis or reset (after an edit, an import, a reset): the node voltages belong to the circuit before the change, or are 0.
+
 Errors: `unknown_net` (the net name is not present; no 0 V reading is returned); `unknown_post`; `unknown_element`; `invalid_value` (quantity not defined by the element).
 
 ### 02_08. render  {#SP_AGA_02_08}
@@ -583,14 +588,14 @@ Errors: `render_failed` (the vector exporter could not load; `hint`: retry with 
 
 Purpose: free-running control and time-step settings.
 
-Input: `doc?`, `action: "run" | "stop" | "reset" | "configure" | "solver"`, `settings: {maxTimeStep: number|string?, minTimeStep: number|string?, autoTimeStep: bool?}?` (for `configure`), `mode: "auto" | "dense" | "sparse" | "session"` (for `solver`).
+Input: `doc?`, `action: "run" | "stop" | "reset" | "configure" | "solver"`, `settings: {maxTimeStep: number|string?, minTimeStep: number|string?, autoTimeStep: bool?, dcOnReset: bool?}?` (for `configure`), `mode: "auto" | "dense" | "sparse" | "session"` (for `solver`).
 
-Output: `data: {running: bool, simTime: number, timeStep: {current, max, min, auto}}`; `solver` adds `solver: SolverInfo` ([§01_11](#SP_AGA_01_11)), the state after the change.
+Output: `data: {running: bool, simTime: number, timeStep: {current, max, min, auto}, dcOnReset: bool}`; `solver` adds `solver: SolverInfo` ([§01_11](#SP_AGA_01_11)), the state after the change.
 
 Action rules:
 - **`run`.** Free-running advances only the active document, which is the existing tab rule. `run` on a background document sets its running flag, which takes effect when it becomes active.
 - **`reset`.** Sets simulated time to 0, clears element state and the scope views' histories, and clears the stop state. With the circuit's option for it, the elements then are at the DC operating point ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)); so is a run with `reset`.
-- **`configure`.** Changes the persistent settings, the values analysis keeps. It never writes the transient current step; the analysis that follows restarts the current step at the new maximum, as after a user change.
+- **`configure`.** Changes the persistent settings, the values analysis keeps. It never writes the transient current step; the analysis that follows restarts the current step at the new maximum, as after a user change. `dcOnReset` is the circuit's option to find the DC operating point after every reset ([SP_SIM_02_07](./simulator-engine.sp.md#SP_SIM_02_07)), saved with the circuit.
 - **`solver`.** Sets the document's solver-mode override ([SP_SLV_02_11](./linear-solver.sp.md#SP_SLV_02_11)); `session` clears it. Not mutating (no transaction, history or modified flag) and never saved. The call does not stamp: a change of the effective mode re-stamps the system (stamp only) at its next frame, run or stamping reading.
 
 Errors: `invalid_value` (non-positive or unparseable step; `min > max`; `configure` naming no setting; `mode` absent or not one of the four values with `solver`; `mode` with another action; `settings` with `solver`); `busy` (during a run).
@@ -613,6 +618,8 @@ Input:
 | recordFrom | number | no (run start) | Absolute simulated time (s) from which probes record |
 | maxPoints | int | no (200) | 10..2000 per probe; Σ over probes ≤ 2000 |
 | reset | bool | no (false) | Reset before running |
+| sampleAt | (number \| string)[] | no | 1..100 increasing absolute simulated times ≥ 0; needs `probes` |
+| sweep | {element: ElementId, property: string, values: (number \| string \| bool)[]} | no | 1..20 values, each valid for `set` of that key ([§03_03](#SP_AGA_03_03)); not with `reset: false` or `maxPoints`; times of `sampleAt` × probes × values ≤ 2000 |
 
 Output `data`:
 | Field | Type | Description |
@@ -622,6 +629,7 @@ Output `data`:
 | steps | int | Timesteps taken |
 | wallMs | int | Wall time used |
 | probes | ProbeResult[] | One per ProbeSpec |
+| samples | {t: number[], values: map<name, (number \| null)[]>} | With `sampleAt`: the times the run reached and every probe's value at them |
 
 Result rules:
 - `ok = true` for every `reason`; argument errors give `ok = false`.
@@ -634,6 +642,17 @@ Result rules:
 - An exception inside a slice ends the run with `reason = solver_stop` and stops the document as a free-running exception does (the stop issue plus an `internal_error` issue); the document needs a reset before it runs again.
 - A non-finite probe sample (NaN or infinity from the solver) is not recorded; the run adds one `solver_warning` issue naming the probe.
 - `steps` counts every timestep that advanced simulated time, forced non-converged steps included; probes sample each of them.
+
+**Values at given times.** A row of `samples` holds the values of all probes at the first sample at or after its time (a step that misses the time by rounding counts as on it). A time before the start of a run without `reset` is `invalid_value`. `recordFrom` does not apply to it.
+
+**Sweep.** With `sweep` there is one run for each value, always from the initial conditions:
+- Each run is made on a hidden copy of its own, of the document as it is at the call: circuit, element IDs, own models, options, solver mode. The document itself stays as it is: value, simulated time, undo history, modified flag; it is not busy, and an edit made meanwhile does not reach the sweep. So nothing passes from one value to the next, also not what a reset leaves (the contents of an SRAM). A copy has no tab, no handle and is never saved (`DocumentManager.openWorkingCopy`).
+- A circuit with an element that has pins and no text line (`CustomCompositeChip`) cannot be copied: `invalid_value`.
+- Every value is applied as `set` applies it, to the element as it was at the call.
+- Element, key, values and probes are checked before the first run (`unknown_element`, `unknown_property`, `invalid_value`, probe target errors). A probe that a value takes away (fewer pins) is reported with that value's run.
+- `budgetMs` bounds the whole sweep.
+- The load of a copy is one uninterrupted slice for each value; a circuit of 1500 elements takes 70 to 100 ms, so the visible tab may drop some frames.
+- Output `data`: `{reason: "sweep_done" | "budget_exhausted" | "cancelled", sweep: {element, property}, steps, wallMs, runs}`. `cancelled`: the document was closed; the running value ends at once. `runs[]`: `{value, reason, tEnd, steps, probes: {name, unit, stats}[], samples?, issues?: code[]}`, `value` as the element took it, `issues` the codes of that run. The issues of the call have the first issue of each code (`value_adjusted` when the element took another value).
 
 Errors: `busy` (another run on the document); `invalid_value` (also naming `doc` when the document has no elements); probe target errors as in [§02_07](#SP_AGA_02_07), checked before starting.
 
@@ -929,6 +948,7 @@ The text layout issues `text_overlap` and `text_not_covered` are not connectivit
 - `source_or_wire_loop`, `ground_path_no_resistance`, `singular_matrix`, `matrix_error`, `analysis_failed` and `convergence_failed` are `error` also when they arrive as warnings, because the results are not physically meaningful.
 - `wire_loop` as a warning is `warning`: one wire of the loop is shown without current, node voltages and all other currents stay valid.
 - `solver_warning` is `warning`.
+- `not_solved` is `warning`; only an instant reading gives it ([§02_07](#SP_AGA_02_07)).
 - The culprit element is in `elements` when the simulator names one.
 
 **Operation codes**
@@ -1198,6 +1218,12 @@ A **content lifetime** begins when a document is created or its content is repla
 | describeType | flip-flop pin names | D flip-flop type | pins unique; the second `Q`-text pin is `Q_2` |
 | describeType | alias | `"Zener"` | TypeInfo of `ZenerDiode`, `aliases` contains `Zener` |
 | describeType | unknown | `"Resistr"` | `unknown_type`, hint contains `Resistor` |
+| describeType | part of a name | `"NPN"` | `unknown_type`, hint names `TransistorNPN` |
+| describeType | clock and inverted pins | `"DFlipFlop"` | `pinNotes`: `pin4` is `clock input`, `Q_2` is `output, inverted` |
+| read | after an edit, before a run | — | Values with the warning `not_solved`; none after a run |
+| run | `sampleAt` | RC charge, 3 times | One table for all probes, values as calculated |
+| run | `sweep` | divider, 3 values | Statistics as the same runs made by hand; the document is as before; an edit made meanwhile stays |
+| simControl | `configure {dcOnReset: true}`, run with `reset` | RC divider | The first sample is the DC value |
 | listDocuments / createDocument | create in background | `createDocument()` | New handle; active tab unchanged; listed with `active=false` |
 | closeDocument | unsaved | modified document, no flag | `unsaved_changes` |
 | closeDocument | last document | only one open, `discardChanges` | ok; `replacement` handle returned |
@@ -1643,3 +1669,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-26 | §02_14: `exportCircuit` with `format: "spice"` (task_20261226_033709_spice-export) |
 | 2026-12-26 | §03_11: the sheet of a subcircuit does not count when two definitions are compared (task_20261226_092659_subcircuit-view) |
 | 2026-12-26 | §02_03, §02_05: `part` and `pin` of a scope name something inside a subcircuit (task_20261226_110000_subcircuit-scopes) |
+| 2026-12-26 | §01_05 `pinNotes`, `choices`, `note`; §01_09 default names of two quantities of one element; §02_01 filter and closest names by words; §02_07 `not_solved`; §02_09 `dcOnReset`; §02_10 `sampleAt` and `sweep` (task_20261226_130000_agent-friction) |

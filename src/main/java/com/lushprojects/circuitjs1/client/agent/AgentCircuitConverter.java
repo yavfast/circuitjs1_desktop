@@ -194,6 +194,12 @@ final class AgentCircuitConverter {
                         .elements(subject));
                 continue;
             }
+            if (info.choices != null && !java.util.Arrays.asList(info.choices).contains(value)) {
+                issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument '" + where + "." + EchoText.clip(key)
+                        + "' is not one of the allowed values: '" + EchoText.clip(String.valueOf(value)) + "'.",
+                        "Use one of: " + String.join(", ", info.choices) + ".").elements(subject));
+                continue;
+            }
             out.put(key, value);
         }
     }

@@ -3,7 +3,8 @@
 // (SP_MCP_DEC_01). Each tool validates its arguments (SP_MCP_03_02), maps them to one Agent API
 // contract with the SP_AGA argument names unchanged, and shapes the OperationResult
 // (SP_MCP_01_04, SP_MCP_03_04). Tools add no circuit logic: the structuredContent of a result is
-// the OperationResult of the effective Agent API call (SP_MCP_05_02), apart from the PNG content
+// the OperationResult of the effective Agent API call (SP_MCP_05_02), apart from the tool names in
+// the hints (shaping.toolNames), the PNG content
 // of circuit_render and the server's own result_too_large / internal_error rejections.
 
 const S = require('./schemas.js');
@@ -84,9 +85,9 @@ const TOOLS = [
     description:
       'List the element types of the catalogue, or describe one type, or list the session models. Without ' +
       '`type`: the index {type, aliases, pins, geometry, summary} of every type, narrowed by `filter` ' +
-      '(substring of name, alias or summary). With `type` (a name or alias): its TypeInfo - pins in post ' +
-      'order, geometry (single | two_point | derived), defaultSize and derivedPostsAtDefault in grid cells ' +
-      '(1 cell = 16 px), property keys with kind, default and unit (model keys: choices), defaultFlags, ' +
+      '(words of a name, alias or summary). With `type` (a name or alias): its TypeInfo - pins in post ' +
+      'order with pinNotes (clock, inverted, output), geometry (single | two_point | derived), defaultSize and derivedPostsAtDefault in grid cells ' +
+      '(1 cell = 16 px), property keys with kind, default and unit (choices; note: what to know before using it), defaultFlags, ' +
       'quantities. With `models` (diode | transistor | logic | subcircuit | all): the model records ' +
       '{kind, name, builtIn, parameters, usedBy, doc? (a model only that document knows)}; `model` picks one name of one kind. Use it before ' +
       'circuit_import or circuit_edit to learn pin names, property keys and model names. The catalogue is ' +
@@ -94,14 +95,14 @@ const TOOLS = [
       '{"type": "Resistor"} or {"models": "diode", "model": "1N4148"}.',
     inputSchema: inputSchema({
       type: { type: 'string', description: 'Type name or alias to describe; absent: list the index.' },
-      filter: { type: 'string', description: 'Index filter (substring), only without `type` and `models`.' },
+      filter: { type: 'string', description: 'Index filter (words; case, spaces and hyphens do not count), only without `type` and `models`.' },
       models: { type: 'string', enum: ['diode', 'transistor', 'logic', 'subcircuit', 'all'], description: 'List the session models of a kind (all: every kind).' },
       model: { type: 'string', description: 'With `models` of one kind: that one model.' },
     }),
     outputSchema: S.operationResult({
       types: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'Index entries {type, aliases, pins, geometry, summary}.' }),
       type: S.STRING, aliases: { type: 'array', items: S.STRING }, dumpCode: S.STRING, idPrefix: S.STRING,
-      geometry: S.STRING, pins: { type: 'array', items: S.STRING }, defaultSize: S.OBJECT,
+      geometry: S.STRING, pins: { type: 'array', items: S.STRING }, pinNotes: S.OBJECT, defaultSize: S.OBJECT,
       derivedPostsAtDefault: S.OBJECT, properties: S.ARRAY_OF_OBJECTS, defaultFlags: S.INT,
       quantities: { type: 'array', items: S.STRING },
       models: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'ModelRecords {kind, name, builtIn, doc?, parameters?, usedBy}.' }),
@@ -307,7 +308,7 @@ const TOOLS = [
       'Instant readings at the current simulated time (no stepping). targets: 1..100 probes, each one of ' +
       '{net: name}, {post: "R1.pin2"} or {element: id, quantity: voltage | current | power}, with an ' +
       'optional name. Returns {t, values: [{name, value, unit}]}; an unknown net, post or element is an ' +
-      'error, never 0 V. Use circuit_run to advance time and record waveforms. Acts on the active ' +
+      'error, never 0 V; not_solved warns that nothing ran since the last change or reset. Use circuit_run to advance time and record waveforms. Acts on the active ' +
       'document unless `doc` is given. Example: {"targets": [{"net": "out"}, {"element": "R1", ' +
       '"quantity": "current"}]}.',
     inputSchema: inputSchema({
@@ -388,9 +389,11 @@ const TOOLS = [
       'Free-running control and time-step settings. action run / stop: the free-running flag (only the ' +
       'visible tab advances; a background document\'s flag takes effect when it is shown); reset: ' +
       'simulated time 0, initial element state, scope histories and the stop state cleared; configure: ' +
-      'settings {maxTimeStep, minTimeStep, autoTimeStep}, steps in seconds or unit strings ("1 us"). ' +
+      'settings {maxTimeStep, minTimeStep, autoTimeStep, dcOnReset}, steps in seconds or unit strings ("1 us"); ' +
+      'dcOnReset: true makes every reset (also reset: true of circuit_run) start at the DC operating point, the ' +
+      'capacitors charged: use it instead of waiting for a slow circuit to settle. ' +
       'solver: choose the solve path of this document (auto by size, dense, sparse; session = the user\'s ' +
-      'setting); not saved. Returns {running, simTime, timeStep} (solver adds the solver block). For ' +
+      'setting); not saved. Returns {running, simTime, timeStep, dcOnReset} (solver adds the solver block). For ' +
       'measurements use circuit_run, which steps the circuit itself. Acts on the active document unless ' +
       '`doc` is given. Example: {"action": "configure", "settings": {"maxTimeStep": "1 us"}}.',
     inputSchema: inputSchema({
@@ -403,11 +406,12 @@ const TOOLS = [
           maxTimeStep: { type: ['number', 'string'] },
           minTimeStep: { type: ['number', 'string'] },
           autoTimeStep: { type: 'boolean' },
+          dcOnReset: { type: 'boolean', description: 'Start at the DC operating point after a reset; saved with the circuit.' },
         },
         additionalProperties: false,
       },
     }, ['action']),
-    outputSchema: S.operationResult({ running: S.BOOL, simTime: S.NUMBER, timeStep: S.TIME_STEP, solver: S.SOLVER }, '{running, simTime, timeStep, solver?}'),
+    outputSchema: S.operationResult({ running: S.BOOL, simTime: S.NUMBER, timeStep: S.TIME_STEP, dcOnReset: S.BOOL, solver: S.SOLVER }, '{running, simTime, timeStep, dcOnReset, solver?}'),
     annotations: hints(false, true, false, 'Simulation control'),
     map(args, name) {
       const r = route(name, args, {
@@ -431,8 +435,11 @@ const TOOLS = [
       '{post} or {element, quantity}; each returns stats (min, max, mean, rms, final, frequency, ' +
       'dutyCycle, riseTime) and a series of at most maxPoints points (default 200, sum <= 2000). budgetMs ' +
       'bounds wall time (default 10000, max 120000). reset: true starts from initial conditions - pass it ' +
-      'for repeatable runs; without it the run continues from the current state. reason: span_reached, ' +
-      'settled, settle_timeout, solver_stop, stop_trigger, budget_exhausted or cancelled; solver problems ' +
+      'for repeatable runs; without it the run continues from the current state. sampleAt [times]: ' +
+      'a table of all probes at the same moments. sweep {element, property, values}: a run from the start for ' +
+      'each value, on a hidden copy (the document stays as it is); returns runs [{value, probes: stats}]. ' +
+      'reason: span_reached, ' +
+      'settled, settle_timeout, solver_stop, stop_trigger, budget_exhausted or cancelled (sweep_done for a sweep); solver problems ' +
       'are issues. Acts on the active document unless `doc` is given. Example: {"span": "5 ms", "reset": ' +
       'true, "probes": [{"net": "out"}]}.',
     inputSchema: inputSchema({
@@ -452,16 +459,31 @@ const TOOLS = [
       recordFrom: { type: ['number', 'string'], description: 'Absolute simulated time from which probes record.' },
       maxPoints: { type: 'integer', minimum: 10, maximum: 2000, description: 'Series points per probe.' },
       reset: { type: 'boolean' },
+      sampleAt: { type: 'array', items: { type: ['number', 'string'] }, minItems: 1, maxItems: 100, description: 'Increasing absolute simulated times (seconds or unit strings).' },
+      sweep: {
+        type: 'object',
+        description: 'Example: {"element": "R1", "property": "resistance", "values": ["1k", "10k"]}.',
+        properties: {
+          element: S.ELEMENT_ID,
+          property: { type: 'string', description: 'Property key of the element (circuit_types).' },
+          values: { type: 'array', items: { type: ['number', 'string', 'boolean'] }, minItems: 1, maxItems: 20 },
+        },
+        required: ['element', 'property', 'values'],
+        additionalProperties: false,
+      },
     }),
     outputSchema: S.operationResult({
-      reason: { type: 'string', enum: ['span_reached', 'settled', 'settle_timeout', 'solver_stop', 'stop_trigger', 'budget_exhausted', 'cancelled'] },
+      reason: { type: 'string', enum: ['span_reached', 'settled', 'settle_timeout', 'solver_stop', 'stop_trigger', 'budget_exhausted', 'cancelled', 'sweep_done'] },
       tStart: S.NUMBER, tEnd: S.NUMBER, steps: S.INT, wallMs: S.INT,
       probes: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: '{name, unit, stats, series: {t, v}}' }),
-    }, '{reason, tStart, tEnd, steps, wallMs, probes}'),
+      samples: Object.assign({}, S.OBJECT, { description: 'With sampleAt: {t: [], values: {<probe name>: []}}, the times reached.' }),
+      sweep: S.OBJECT,
+      runs: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'With sweep: {value, reason, tEnd, steps, probes, samples?, issues?}, one per value.' }),
+    }, '{reason, tStart, tEnd, steps, wallMs, probes, samples?}, or with sweep {reason, sweep, steps, wallMs, runs}'),
     annotations: hints(false, true, false, 'Run and measure'),
     map(args) {
       // span/settle per mode are checked by the Agent API (invalid_value with a hint)
-      return { op: 'run', args: pick(args, ['mode', 'span', 'settle', 'budgetMs', 'probes', 'recordFrom', 'maxPoints', 'reset']) };
+      return { op: 'run', args: pick(args, ['mode', 'span', 'settle', 'budgetMs', 'probes', 'recordFrom', 'maxPoints', 'reset', 'sampleAt', 'sweep']) };
     },
   },
   {
@@ -626,7 +648,7 @@ function createTools(agent) {
   }
 
   async function shape(tool, call, result) {
-    const ctx = { agent: (op, a) => agent.call(op, a), noteSpace: NOTE_SPACE };
+    const ctx = { agent: async (op, a) => shaping.toolNames(await agent.call(op, a)), noteSpace: NOTE_SPACE };
     // circuit_render: PNG to the image part; an oversized SVG is result_too_large
     if (tool.name === 'circuit_render') {
       const { result: r, image } = shaping.extractPng(result);
@@ -655,7 +677,7 @@ function createTools(agent) {
   async function call(name, args) {
     try {
       const p = plan(name, args); // McpError for unknown tools and schema violations
-      const result = await agent.call(p.op, p.args);
+      const result = shaping.toolNames(await agent.call(p.op, p.args));
       return await shape(BY_NAME.get(name), p, result);
     } catch (e) {
       if (e instanceof McpError) throw e;

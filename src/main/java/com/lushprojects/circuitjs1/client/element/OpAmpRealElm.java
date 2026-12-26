@@ -375,11 +375,18 @@ public class OpAmpRealElm extends CompositeElm {
         return "OpAmpReal";
     }
 
+    /** Property values of {@code model} by model type. */
+    private static final String[] MODEL_NAMES = { "LM741", "LM324", "LM324v2" };
+
+    @Override
+    public String[] getJsonPropertyChoices(String key) {
+        return "model".equals(key) ? MODEL_NAMES : super.getJsonPropertyChoices(key);
+    }
+
     @Override
     public java.util.Map<String, Object> getJsonProperties() {
         java.util.Map<String, Object> props = super.getJsonProperties();
-        String[] models = { "LM741", "LM324", "LM324v2" };
-        props.put("model", models[modelType]);
+        props.put("model", MODEL_NAMES[modelType]);
         props.put("slew_rate", slewRate + " V/us");
         props.put("current_limit", getJsonUnitText(currentLimit, "A"));
         props.put("swap_inputs", (flags & FLAG_SWAP) != 0);

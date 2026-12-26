@@ -134,22 +134,17 @@ final class SimControlOps {
         Double max = null;
         Double min = null;
         Boolean auto = null;
+        Boolean dc = null;
         if (so == null) {
             a.invalid("settings", sv == null ? "is required for configure" : "must be an object",
-                    "Pass settings: {maxTimeStep?, minTimeStep?, autoTimeStep?}.");
+                    "Pass settings: {maxTimeStep?, minTimeStep?, autoTimeStep?, dcOnReset?}.");
         } else {
             max = step(a, so, "maxTimeStep");
             min = step(a, so, "minTimeStep");
-            JSONValue av = so.get("autoTimeStep");
-            if (av != null && av.isNull() == null) {
-                if (av.isBoolean() == null) {
-                    a.invalid("settings.autoTimeStep", "must be true or false", "Pass autoTimeStep as a JSON boolean.");
-                } else {
-                    auto = av.isBoolean().booleanValue();
-                }
-            }
-            if (!a.failed() && max == null && min == null && auto == null) {
-                a.invalid("settings", "names no setting", "Pass at least one of maxTimeStep, minTimeStep, autoTimeStep.");
+            auto = flag(a, so, "autoTimeStep");
+            dc = flag(a, so, "dcOnReset");
+            if (!a.failed() && max == null && min == null && auto == null && dc == null) {
+                a.invalid("settings", "names no setting", "Pass at least one of maxTimeStep, minTimeStep, autoTimeStep, dcOnReset.");
             }
         }
         if (!a.failed()) {
@@ -166,6 +161,7 @@ final class SimControlOps {
         final Double fMax = max;
         final Double fMin = min;
         final Boolean fAuto = auto;
+        final Boolean fDc = dc;
         final CirSim sim = call.sim;
         OperationResult result = Mutation.run(sim, doc, ctx -> {
             CircuitSimulator s = doc.simulator;
@@ -178,6 +174,9 @@ final class SimControlOps {
             if (fAuto != null) {
                 s.adjustTimeStep = fAuto;
             }
+            if (fDc != null) {
+                s.operatingPointOnReset = fDc;
+            }
             ctx.checkForcedFailure("in simControl configure");
             // the analysis keeps the settings and starts the current step at the new maximum
             Mutation.finish(ctx);
@@ -188,6 +187,19 @@ final class SimControlOps {
             sim.controlsDialog.syncTimeStepBar();
         }
         return result;
+    }
+
+    /** @return the boolean {@code settings.<key>}, or null when absent/invalid */
+    private static Boolean flag(AgentArgs a, JSONObject so, String key) {
+        JSONValue v = so.get(key);
+        if (v == null || v.isNull() != null) {
+            return null;
+        }
+        if (v.isBoolean() == null) {
+            a.invalid("settings." + key, "must be true or false", "Pass " + key + " as a JSON boolean.");
+            return null;
+        }
+        return v.isBoolean().booleanValue();
     }
 
     /** @return a positive time step from {@code settings.<key>}, or null when absent/invalid */
@@ -205,12 +217,13 @@ final class SimControlOps {
         return d;
     }
 
-    /** {@code {running, simTime, timeStep}} of the document. */
+    /** {@code {running, simTime, timeStep, dcOnReset}} of the document. */
     static JSONObject state(CircuitDocument doc) {
         JSONObject data = new JSONObject();
         data.put("running", JSONBoolean.getInstance(doc.isRunning()));
         data.put("simTime", new JSONNumber(doc.simulator.t));
         data.put("timeStep", timeStep(doc.simulator));
+        data.put("dcOnReset", JSONBoolean.getInstance(doc.simulator.operatingPointOnReset));
         return data;
     }
 

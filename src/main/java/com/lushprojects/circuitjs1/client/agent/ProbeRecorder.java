@@ -103,6 +103,15 @@ final class ProbeRecorder {
         return o;
     }
 
+    /** @return {@code {name, unit, stats}}: the ProbeResult without its series */
+    JSONObject toSummaryJson() {
+        JSONObject o = new JSONObject();
+        o.put("name", new JSONString(target.name));
+        o.put("unit", new JSONString(target.unit()));
+        o.put("stats", stats());
+        return o;
+    }
+
     private JSONObject stats() {
         JSONObject s = new JSONObject();
         s.put("samples", new JSONNumber(samples));
@@ -247,7 +256,7 @@ final class ProbeRecorder {
         return a;
     }
 
-    private static JSONNumber num(double v, int digits) {
+    static JSONNumber num(double v, int digits) {
         return new JSONNumber(round(v, digits));
     }
 
