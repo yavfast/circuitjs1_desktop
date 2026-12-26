@@ -23,6 +23,7 @@ const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(PROJECT, 'target
 // Artifacts go outside the repository by default (overwritten on every run)
 const OUT_DIR = path.resolve(process.env.OUT_DIR || path.join(os.tmpdir(), 'circuitjs-live-harness'));
 const CHROMIUM = process.env.CHROMIUM || 'chromium';
+const NW = process.env.NW === '1';
 // tolerance of the R1 slice-bound checks for GC pauses and timer jitter (ms)
 const SLICE_JITTER_MS = 2;
 const VERBOSE = !!process.env.VERBOSE;
@@ -79,7 +80,10 @@ function killChildren() {
 }
 // The browser profile of a run (about 30 MB) is not an artifact: it goes when the run ends, however it ends
 let runProfile = null;
+let nwTemp = null; // sockets and shared memory of NW.js: a short path, a socket allows about 100 characters
 function removeProfile() {
+  if (nwTemp) fs.rmSync(nwTemp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  nwTemp = null;
   if (!runProfile) return;
   try { fs.rmSync(runProfile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   catch (e) { console.error(`browser profile left in ${runProfile}: ${e.message}`); }
@@ -88,12 +92,35 @@ function removeProfile() {
 process.on('exit', () => { killChildren(); removeProfile(); });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { killChildren(); process.exit(130); });
 
-function startChild(cmd, args, name) {
-  const c = spawn(cmd, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+function startChild(cmd, args, name, env = process.env) {
+  const c = spawn(cmd, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env });
   children.push(c);
   const lf = fs.createWriteStream(path.join(OUT_DIR, `${name}.log`));
   c.stdout.pipe(lf); c.stderr.pipe(lf);
   return c;
+}
+
+// NW=1: the desktop program itself (NW.js) on a virtual display of its own, with a scratch HOME
+// inside the profile of the run and without the session bus, so that neither the user's files nor the
+// user's desktop are touched
+async function startNw(cdpPort, profile) {
+  const xvfb = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1400x900x24', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'], detached: true });
+  children.push(xvfb);
+  const display = await new Promise((resolve, reject) => {
+    let text = '';
+    const timer = setTimeout(() => reject(new Error('Xvfb did not start')), 15000);
+    xvfb.on('error', reject);
+    xvfb.on('exit', (code) => reject(new Error(`Xvfb exited (${code})`)));
+    xvfb.stdio[3].on('data', (d) => { text += d; const m = /(\d+)\s/.exec(text); if (m) { clearTimeout(timer); resolve(':' + m[1]); } });
+  });
+  const home = path.join(profile, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  nwTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'nw-'));
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share'), DISPLAY: display,
+    DBUS_SESSION_BUS_ADDRESS: 'disabled:', XDG_RUNTIME_DIR: nwTemp, TMPDIR: nwTemp };
+  delete env.WAYLAND_DISPLAY;
+  const nw = await (await import('nw')).findpath();
+  startChild(nw, [`--remote-debugging-port=${cdpPort}`, `--user-data-dir=${path.join(profile, 'nw')}`, SITE_DIR], 'nw', env);
 }
 
 // ---------------------------------------------------------------- CDP client
@@ -16192,20 +16219,25 @@ async function main() {
   runProfile = profile;
   // --disable-extensions: a fresh profile would auto-install system-provided external extensions
   // (e.g. KDE Plasma Integration, whose native host then reports a lost connection after each run)
-  startChild(CHROMIUM, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${profile}`,
+  if (NW) await startNw(cdpPort, profile);
+  else startChild(CHROMIUM, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-extensions', '--window-size=1400,900', 'about:blank'], 'chromium');
 
   const base = `http://127.0.0.1:${httpPort}`;
   await waitFor(async () => (await fetch(base + '/circuitjs.html')).ok, 15000, 'http server');
   await waitFor(async () => (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).ok, 20000, 'chromium CDP');
-  const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
-  const page = targets.find((t) => t.type === 'page');
+  const page = await waitFor(async () => {
+    const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
+    return targets.find((t) => t.type === 'page' && (!NW || /circuitjs\.html/.test(t.url)));
+  }, 30000, 'page');
   const cdp = new CDP(page.webSocketDebuggerUrl); await cdp.open();
   const s = new Session(cdp, base);
   s.cdpPort = cdpPort; // side pages (mcp_dialog locale checks)
   await cdp.send('Runtime.enable'); await cdp.send('Log.enable'); await cdp.send('Page.enable');
   await cdp.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: base }).catch(() => {});
-  await cdp.send('Page.navigate', { url: base + '/circuitjs.html' });
+  if (!NW) await cdp.send('Page.navigate', { url: base + '/circuitjs.html' });
+  // the size of the browser runs, which the positions of some scenarios depend on
+  else await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
   await waitFor(() => s.eval(`typeof CircuitJS1 !== 'undefined' && typeof CircuitJS1.getElementCount === 'function'`), LOAD_TIMEOUT_MS, 'window.CircuitJS1');
   await s.eval(`(${pageHelpers.toString()})()`);
   await waitFor(() => s.call('ready'), 20000, 'app ready');

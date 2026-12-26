@@ -20,6 +20,7 @@ node tests/live/harness.mjs undo paste             # a subset
 CIRCUITS=all node tests/live/harness.mjs roundtrip # every bundled example (~395, a few minutes)
 CIRCUITS=all node tests/live/harness.mjs agent_connect_all # connectivity of every bundled example
 JSON_STATE=1 node tests/live/harness.mjs roundtrip # JSON export including simulation state
+NW=1 node tests/live/harness.mjs undo paste        # in NW.js instead of Chromium
 EVAL='CircuitJS1.getSimInfo()' node tests/live/harness.mjs eval   # ad-hoc probe
 ```
 
@@ -33,6 +34,7 @@ Each scenario prints one line, `PASS <name> {json}` or `FAIL <name> {json}`. Exi
 | `JSON_STATE` | unset | Use `exportAsJsonWithState` for the JSON legs |
 | `UNDO_CIRCUIT`, `PASTE_CIRCUIT` | `lrc.txt` | Circuits for the undo and paste scenarios |
 | `CHROMIUM`, `HTTP_PORT`, `CDP_PORT` | `chromium`, free ports | Browser binary and fixed ports |
+| `NW` | unset | `NW=1`: the scenarios run in the desktop program itself, the NW.js SDK of the `nw` package, on a virtual display (`Xvfb` on `PATH`) and with a scratch `HOME` inside the profile. The page has the same 1400 x 900 as in the browser |
 | `VERBOSE`, `LOAD_TIMEOUT_MS` | unset, 60000 | Logging and app-load timeout |
 
 ## Scenarios
