@@ -434,13 +434,14 @@ const TOOLS = [
     title: 'Run and measure',
     description:
       'Advance simulated time under agent control (also in background documents) and record probes. ' +
-      'mode span (default) needs span (seconds or "20 ms"); mode settle ends when every net voltage varies ' +
-      'less than settle.tolerance over settle.window, at most settle.maxSpan. probes: up to 16 of {net}, ' +
+      'mode span (default) needs span (seconds or "20 ms"); mode settle ends when every net voltage is ' +
+      'steady (settle). probes: up to 16 of {net}, ' +
       '{post} or {element, part?, quantity}; each returns stats (min, max, mean, rms, final, frequency, ' +
       'dutyCycle, riseTime) and a series of at most maxPoints points (default 200, sum <= 2000; 0: stats alone). budgetMs ' +
       'bounds wall time (default 10000, max 120000). reset: true starts from initial conditions - pass it ' +
       'for repeatable runs; without it the run continues from the current state. sampleAt [times]: ' +
-      'a table of all probes at the same moments. sweep {element, property, values}: a run from the start for ' +
+      'a table of all probes at the same moments. cycles {probe, level}: record ' +
+      'whole cycles only (mean power, efficiency). sweep {element, property, values}: a run from the start for ' +
       'each value, on a hidden copy (the document stays as it is); returns runs [{value, probes: stats}]. ' +
       'reason: span_reached, ' +
       'settled, settle_timeout, solver_stop, stop_trigger, budget_exhausted or cancelled (sweep_done for a sweep); solver problems ' +
@@ -464,6 +465,16 @@ const TOOLS = [
       maxPoints: { type: 'integer', minimum: 0, maximum: 2000, description: 'Series points per probe, 10 to 2000; 0: no series.' },
       reset: { type: 'boolean' },
       sampleAt: { type: 'array', items: { type: ['number', 'string'] }, minItems: 1, maxItems: 100, description: 'Increasing absolute simulated times (seconds or unit strings).' },
+      cycles: {
+        type: 'object',
+        description: 'Example: {"probe": "out", "level": 0}.',
+        properties: {
+          probe: { type: 'string', description: 'Name of a probe of this run.' },
+          level: { type: ['number', 'string'], description: 'A cycle starts where the probe rises through it; default 0.' },
+        },
+        required: ['probe'],
+        additionalProperties: false,
+      },
       sweep: {
         type: 'object',
         description: 'Example: {"element": "R1", "property": "resistance", "values": ["1k", "10k"]}.',
@@ -480,14 +491,15 @@ const TOOLS = [
       reason: { type: 'string', enum: ['span_reached', 'settled', 'settle_timeout', 'solver_stop', 'stop_trigger', 'budget_exhausted', 'cancelled', 'sweep_done'] },
       tStart: S.NUMBER, tEnd: S.NUMBER, steps: S.INT, wallMs: S.INT,
       probes: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: '{name, unit, stats, series?: {t, v}}' }),
+      cycles: Object.assign({}, S.OBJECT, { description: 'With cycles: {count, tStart, tEnd, period}, the whole cycles recorded.' }),
       samples: Object.assign({}, S.OBJECT, { description: 'With sampleAt: {t: [], values: {<probe name>: []}}, the times reached.' }),
       sweep: S.OBJECT,
-      runs: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'With sweep: {value, reason, tEnd, steps, probes, samples?, issues?}, one per value.' }),
+      runs: Object.assign({}, S.ARRAY_OF_OBJECTS, { description: 'With sweep: {value, reason, tEnd, steps, probes, cycles?, samples?, issues?}, one per value.' }),
     }, '{reason, tStart, tEnd, steps, wallMs, probes, samples?}, or with sweep {reason, sweep, steps, wallMs, runs}'),
     annotations: hints(false, true, false, 'Run and measure'),
     map(args) {
       // span/settle per mode are checked by the Agent API (invalid_value with a hint)
-      return { op: 'run', args: pick(args, ['mode', 'span', 'settle', 'budgetMs', 'probes', 'recordFrom', 'maxPoints', 'reset', 'sampleAt', 'sweep']) };
+      return { op: 'run', args: pick(args, ['mode', 'span', 'settle', 'budgetMs', 'probes', 'recordFrom', 'maxPoints', 'reset', 'sampleAt', 'cycles', 'sweep']) };
     },
   },
   {

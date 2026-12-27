@@ -225,7 +225,7 @@ final class SweepController {
         o.put("value", Catalogue.jsonValue(value));
         boolean budget = false;
         if (data != null) {
-            for (String key : new String[] { "reason", "tEnd", "steps", "probes", "samples" }) {
+            for (String key : new String[] { "reason", "tEnd", "steps", "cycles", "probes", "samples" }) {
                 if (data.get(key) != null) {
                     o.put(key, data.get(key));
                 }

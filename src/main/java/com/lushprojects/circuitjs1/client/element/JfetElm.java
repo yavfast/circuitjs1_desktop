@@ -39,14 +39,19 @@ public class JfetElm extends MosfetElm {
     // Gate-Drain diode (p-n junction)
     Diode diodeGD;
     double gateCurrentGS, gateCurrentGD;
+    /** The line has the saturation current of the gate junctions behind the values of the MOSFET. */
+    private static final int FLAG_GATE_JUNCTION = 512;
+    /** Above this it is no junction any more. */
+    private static final double MAX_GATE_SATURATION_CURRENT = 1e-3;
+    /** [SP_ETR_02_03] Saturation current of the gate junctions, A; 0: they are default diodes. No initializer: set by the constructor of the base class. */
+    private double gateSaturationCurrent;
 
     JfetElm(CircuitDocument circuitDocument, int xx, int yy, boolean pnpflag) {
         super(circuitDocument, xx, yy, pnpflag);
         noDiagonal = true;
         diodeGS = new Diode(simulator());
-        diodeGS.setupForDefaultModel();
         diodeGD = new Diode(simulator());
-        diodeGD.setupForDefaultModel();
+        setupGateJunctions();
     }
 
     public JfetElm(CircuitDocument circuitDocument, int xa, int ya, int xb, int yb, int f,
@@ -54,9 +59,57 @@ public class JfetElm extends MosfetElm {
         super(circuitDocument, xa, ya, xb, yb, f, st);
         noDiagonal = true;
         diodeGS = new Diode(simulator());
-        diodeGS.setupForDefaultModel();
         diodeGD = new Diode(simulator());
-        diodeGD.setupForDefaultModel();
+        setupGateJunctions();
+    }
+
+    private DiodeModel getGateModel() {
+        if (gateSaturationCurrent <= 0)
+            return DiodeModel.getDefaultModel();
+        // an ideal junction
+        return DiodeModel.createDetached("gate", 0, gateSaturationCurrent, 0, 1, 0, 0);
+    }
+
+    private void setupGateJunctions() {
+        DiodeModel model = getGateModel();
+        diodeGS.setup(model);
+        diodeGD.setup(model);
+    }
+
+    /** A value no junction can have changes nothing. */
+    private void setGateSaturationCurrent(double value) {
+        if (!isGateSaturationCurrent(value))
+            return;
+        gateSaturationCurrent = value;
+        noteGateJunction();
+        setupGateJunctions();
+    }
+
+    private static boolean isGateSaturationCurrent(double value) {
+        return value >= 0 && value <= MAX_GATE_SATURATION_CURRENT;
+    }
+
+    private void noteGateJunction() {
+        flags = gateSaturationCurrent > 0 ? flags | FLAG_GATE_JUNCTION : flags & ~FLAG_GATE_JUNCTION;
+    }
+
+    @Override
+    public void applyJsonFlags(int savedFlags) {
+        super.applyJsonFlags(savedFlags);
+        noteGateJunction();
+    }
+
+    @Override
+    void readGateJunction(int f, StringTokenizer st) {
+        if ((f & FLAG_GATE_JUNCTION) == 0)
+            return;
+        double value = parseDouble(st.nextToken());
+        gateSaturationCurrent = isGateSaturationCurrent(value) ? value : 0;
+    }
+
+    @Override
+    String dumpGateJunction(String line) {
+        return (flags & FLAG_GATE_JUNCTION) != 0 ? dumpValues(line, gateSaturationCurrent) : line;
     }
 
     /** A JFET has neither a digital symbol nor a bulk: its flags say nothing of the MOSFETs, nor theirs of it. */
@@ -249,10 +302,23 @@ public class JfetElm extends MosfetElm {
     }
 
     public EditInfo getEditInfo(int n) {
+        if (n == GATE_JUNCTION_ROW)
+            return new EditInfo("Gate Saturation Current (A) (0 = default diode)", gateSaturationCurrent, 0, 0, "A");
         // the options of a MOSFET stand between
         if (n < 2 || n > 5)
             return super.getEditInfo(n);
         return null;
+    }
+
+    /** The row after those of a MOSFET. */
+    private static final int GATE_JUNCTION_ROW = 9;
+
+    @Override
+    public void setEditValue(int n, EditInfo ei) {
+        if (n == GATE_JUNCTION_ROW)
+            setGateSaturationCurrent(ei.value);
+        else
+            super.setEditValue(n, ei);
     }
 
     public boolean getConnection(int n1, int n2) {
@@ -287,13 +353,19 @@ public class JfetElm extends MosfetElm {
         props.put("threshold_voltage", getJsonUnitText(Math.abs(vt), "V"));
         props.put("beta", beta);
         putDynamicProperties(props);
+        if (gateSaturationCurrent > 0)
+            props.put(GATE_JUNCTION_KEY, getJsonUnitText(gateSaturationCurrent, "A"));
         return props;
     }
+
+    private static final String GATE_JUNCTION_KEY = "gate_saturation_current";
 
     // [SP_AGA_03_03] JFET exports its own key set, without the MOSFET option keys
     @Override
     public java.util.Map<String, Object> getJsonConditionalProperties() {
-        return putDynamicDefaults(new java.util.LinkedHashMap<>());
+        java.util.Map<String, Object> props = putDynamicDefaults(new java.util.LinkedHashMap<>());
+        props.put(GATE_JUNCTION_KEY, getJsonUnitText(0, "A"));
+        return props;
     }
 
     // [SP_AGA_DEC_08] as MosfetElm: post 1 is the source of an n-channel and the drain of a
@@ -324,6 +396,7 @@ public class JfetElm extends MosfetElm {
         // Parse beta
         beta = getJsonDouble(props, "beta", getDefaultBeta());
         applyDynamicProperties(props);
+        setGateSaturationCurrent(getJsonDouble(props, GATE_JUNCTION_KEY, 0));
     }
 
     @Override
@@ -349,10 +422,9 @@ public class JfetElm extends MosfetElm {
                 sheet.file.model("J", pnp == 1 ? "njf" : "pjf", pnp == 1 ? "NJF" : "PJF",
                         "IS=1e-20 VTO=" + SpiceSheet.value(vt) + " BETA=" + SpiceSheet.value(beta / 2)
                                 + (lambda > 0 ? " LAMBDA=" + SpiceSheet.value(lambda) : "")));
-        // the gate junctions of the simulator have the default diode model
         for (int post = 1; post != 3; post++) {
             sheet.diode(sheet.net(pnp == 1 ? 0 : post), sheet.net(pnp == 1 ? post : 0),
-                    DiodeElm.getSpiceModel(DiodeModel.getDefaultModel(), null));
+                    DiodeElm.getSpiceModel(getGateModel(), null));
         }
         writeSpiceGate(sheet);
         return true;

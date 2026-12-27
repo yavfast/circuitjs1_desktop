@@ -3,7 +3,7 @@
 > **Code:** SP_EMG
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-27
 >
 > **Concept:** [C_EMG](./elements-magnetics-transmission.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_UTL](./util-locale-log.sp.md), [SP_GEO](./geometry.sp.md), [SP_RND](./rendering-primitives.sp.md), [SP_MDS](./math-dsp.sp.md) (`CircuitMath.invertMatrix`), [SP_EPS](./elements-passives.sp.md) (`Inductor.FLAG_BACK_EULER`)
@@ -83,6 +83,10 @@ Grammar (informal):
   to the previous valid description.
 - `primaryCoils` = index of first secondary coil (after `:`).
 - Self-inductance of coil `i`: `turns_i² · baseInductance`.
+- **Resistance of the windings.** `winding_resistance` holds for every winding. `winding_resistances`, a list in the order of the description (`"3m, 0.12, 0.35"` for `1:12+32`; SI prefixes and `Ohm` allowed), gives each winding its own and then goes before `winding_resistance`: the primary of a step-up transformer has milliohms where its secondary has ohms. An empty list means one resistance for all.
+  - A list with another number of values than windings, or with a value that is no number ≥ 0, is refused and the resistances stay. A description with another number of windings drops the list.
+  - In the editor a new value in the row of the common resistance (also from a slider) drops the list.
+  - Text line: the values stand after the voltages of the windings, which are then always written; a line without them is a transformer with one resistance for all. JSON: `winding_resistances`, only when there is a list.
 
 ## 02. Contracts  {#SP_EMG_02}
 
@@ -262,6 +266,7 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 | Save / reload TransformerElm | dump + reload | all 5 parameters and the saturation current preserved |
 | Saturable coil and transformer | live scenario `core_saturation`; three curves of Falstad's program in `falstad_curves` | volt-seconds give the current of the curve at every step; an inrush dies out |
 | CustomTransformerElm JSON round-trip | save + reload | `description`, tap overrides, per-coil currents all restored |
+| CustomTransformerElm, `winding_resistances` | step on `1:1+2` with a load at each winding; text and JSON reload; a list of a wrong length | each winding has its own resistance, also after a reload; the wrong list changes nothing |
 | TransLineElm over-long delay | `delay/maxTimeStep > 1e5` | `delay` truncated, spurious `converged=false` on first step (Issue #4) |
 | Back-Euler flag toggle | `FLAG_BACK_EULER` set | `ts = Δt`, no trapezoidal correction in `startIteration` |
 
@@ -283,3 +288,4 @@ Where `lenSteps = (int)(delay / maxTimeStep)`, clamped to
 | 2026-12-24 | §03_01: the winding distance of a transformer and the height of a custom transformer survive JSON; they were always the default ones |
 | 2026-12-24 | §03_01: custom transformers of the original program keep their pins; Flip X no longer turns them over |
 | 2026-12-26 | §02_05: saturable cores, resistance of a coil (task_20261226_012019_core-saturation) |
+| 2026-12-27 | §01_03: a resistance for each winding of a custom transformer (task_20261227_085000_led-converter) |

@@ -83,6 +83,9 @@ public enum IssueCode {
     /** [SP_AGA_02_10] A source is too fast for the time step of the run. */
     UNDERSAMPLED("undersampled", Issue.Severity.WARNING),
 
+    /** [SP_AGA_02_10] The recording of a run with {@code cycles} has no whole cycle. */
+    NO_CYCLE("no_cycle", Issue.Severity.WARNING),
+
     // Run end causes
     BUDGET_EXHAUSTED("budget_exhausted", Issue.Severity.WARNING),
     SETTLE_TIMEOUT("settle_timeout", Issue.Severity.WARNING),

@@ -1516,3 +1516,7 @@
 "The inside of a subcircuit is shown. Go back to edit the circuit."="Показано содержимое подсхемы. Чтобы редактировать схему, вернитесь к ней."
 "pin"="вывод"
 "High Logic Voltage (0 = different ones)"="Напр. высокого уровня [В] (0 = разные)"
+"Winding Resistance (Ohms)"="Сопротивление обмотки [Ом]"
+"Resistance of Each Winding (Ohms, empty = the same)"="Сопротивление каждой обмотки [Ом] (пусто = одинаковое)"
+"Give a resistance (a number not below 0) for each winding, separated by commas"="Задайте сопротивление (число, не меньше 0) для каждой обмотки через запятую"
+"Gate Saturation Current (A) (0 = default diode)"="Ток насыщения затвора (А) (0 = обычный диод)"

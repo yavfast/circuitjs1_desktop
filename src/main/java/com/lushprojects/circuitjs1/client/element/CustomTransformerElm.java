@@ -31,6 +31,8 @@ import com.lushprojects.circuitjs1.client.Graphics;
 import com.lushprojects.circuitjs1.client.Point;
 import com.lushprojects.circuitjs1.client.StringTokenizer;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
+import com.lushprojects.circuitjs1.client.util.Locale;
+import com.lushprojects.circuitjs1.client.util.UnitValues;
 
 public class CustomTransformerElm extends CircuitElm {
     public static final int FLAG_FLIP = 1;
@@ -92,6 +94,10 @@ public class CustomTransformerElm extends CircuitElm {
     String description;
     double inductance, couplingCoef;
     double windingResistance;
+    /** [SP_EMG_01_03] A resistance for each winding, in the order of the description; null: windingResistance for all. */
+    private double[] windingResistances;
+    /** The list as it was given, "" for none. */
+    private String windingResistancesText = "";
     boolean needDots;
 
     Point dots[];
@@ -259,12 +265,53 @@ public class CustomTransformerElm extends CircuitElm {
         if (hasMoreValues(st))
             nodeGap = max(0, parseInt(st.nextToken()));
         coilMemory.read(st, coilCount);
+        double[] resistances = readSavedState(st, coilCount);
+        if (resistances != null) {
+            StringBuilder list = new StringBuilder();
+            for (int i = 0; i != coilCount; i++)
+                list.append(i == 0 ? "" : ", ").append(dumpValue(resistances[i]));
+            setWindingResistances(list.toString());
+        }
 
         // Apply saved thickness (if any) by deriving the shared per-coil width.
         if (savedThickness > 0) {
             takeThickness(savedThickness);
             setPoints();
         }
+    }
+
+    private double getWindingResistance(int coil) {
+        return windingResistances != null ? windingResistances[coil] : windingResistance;
+    }
+
+    /**
+     * @param list a value for each winding, separated by commas; blank: windingResistance for all
+     * @return false when the list does not fit the windings; nothing is changed then
+     */
+    private boolean setWindingResistances(String list) {
+        String text = list == null ? "" : list.trim();
+        if (text.isEmpty()) {
+            dropWindingResistances();
+            return true;
+        }
+        String[] parts = text.split(",", -1);
+        if (parts.length != coilCount)
+            return false;
+        double[] values = new double[parts.length];
+        for (int i = 0; i != parts.length; i++) {
+            Double value = UnitValues.parseTyped(parts[i], "Ohm");
+            if (value == null || value < 0)
+                return false;
+            values[i] = value;
+        }
+        windingResistances = values;
+        windingResistancesText = text;
+        return true;
+    }
+
+    private void dropWindingResistances() {
+        windingResistances = null;
+        windingResistancesText = "";
     }
 
     private void takeThickness(int thickness) {
@@ -467,8 +514,12 @@ public class CustomTransformerElm extends CircuitElm {
         s += dumpValue(windingResistance) + " ";
         double[] last = lastVoltages();
         boolean saveLast = isTrapezoidal() && CoilMemory.areKnown(last);
-        if (nodeGap != NODE_GAP || saveLast)
+        if (nodeGap != NODE_GAP || saveLast || windingResistances != null)
             s += dumpValue(nodeGap) + " ";
+        if (windingResistances != null) {
+            // the voltages hold their places before the values that older files do not have
+            return s.trim() + CoilMemory.dump(saveLast ? last : new double[coilCount]) + CoilMemory.dump(windingResistances);
+        }
         return saveLast ? s.trim() + CoilMemory.dump(last) : s;
     }
 
@@ -600,6 +651,8 @@ public class CustomTransformerElm extends CircuitElm {
         windings = newWindings;
         nodeCount = nodeData.length;
         coilCount = windings.length;
+        if (windingResistances != null && windingResistances.length != coilCount)
+            dropWindingResistances();
 
         if (oldCoilCurrents != null && oldCoilCurrents.length == windings.length) {
             for (int i = 0; i < windings.length; i++)
@@ -1015,13 +1068,14 @@ public class CustomTransformerElm extends CircuitElm {
         CircuitSimulator simulator = simulator();
         double ts = isTrapezoidal() ? simulator.timeStep / 2 : simulator.timeStep;
 
-        // Series winding resistance for each coil (shared value).
+        // Series winding resistance for each coil.
         // winding i: node(start) -- R -- int(i) -- L -- node(end)
         for (i = 0; i != coilCount; i++) {
             int startNode = windings[i].startNode;
             int internalIndex = nodeCount + i;
-            if (windingResistance > 0) {
-                simulator.stampResistor(getNode(startNode), getNode(internalIndex), windingResistance);
+            double resistance = getWindingResistance(i);
+            if (resistance > 0) {
+                simulator.stampResistor(getNode(startNode), getNode(internalIndex), resistance);
             } else {
                 simulator.stampConductance(getNode(startNode), getNode(internalIndex), 1e8);
             }
@@ -1141,6 +1195,12 @@ public class CustomTransformerElm extends CircuitElm {
         }
         if (n == 4)
             return new EditInfo("Winding Resistance (Ohms)", windingResistance, 0, 0);
+        if (n == 5) {
+            EditInfo ei = new EditInfo("Resistance of Each Winding (Ohms, empty = the same)", 0, -1, -1);
+            ei.text = windingResistancesText;
+            ei.disallowSliders();
+            return ei;
+        }
         return null;
     }
 
@@ -1186,7 +1246,20 @@ public class CustomTransformerElm extends CircuitElm {
             setPoints();
         }
         if (n == 4 && ei.value >= 0) {
+            if (ei.value != windingResistance)
+                dropWindingResistances();
             windingResistance = ei.value;
+        }
+        if (n == 5) {
+            String s = ei.textf.getText();
+            // a list the user has not touched must not undo a change of the rows before
+            if (s != null && !s.equals(ei.text) && !setWindingResistances(s)) {
+                Window.alert(Locale.LS("Give a resistance (a number not below 0) for each winding, separated by commas"));
+                return;
+            }
+            // what is in force now: the rows before may have dropped the list
+            ei.text = windingResistancesText;
+            ei.textf.setText(ei.text);
         }
     }
 
@@ -1229,6 +1302,8 @@ public class CustomTransformerElm extends CircuitElm {
                 props.put("tap_offsets", tapOffsets);
         }
 
+        if (windingResistances != null)
+            props.put("winding_resistances", windingResistancesText);
         if (nodeGap != NODE_GAP)
             props.put("node_gap", nodeGap);
         props.put("trapezoidal", isTrapezoidal());
@@ -1239,7 +1314,16 @@ public class CustomTransformerElm extends CircuitElm {
     public java.util.Map<String, Object> getJsonConditionalProperties() {
         java.util.Map<String, Object> props = super.getJsonConditionalProperties();
         props.put("node_gap", NODE_GAP);
+        props.put("winding_resistances", "");
         return props;
+    }
+
+    @Override
+    public String getJsonPropertyLabel(String key) {
+        if ("winding_resistances".equals(key)) {
+            return "Resistance of each winding (Ohms) in the order of the description, separated by commas; empty: winding_resistance for all";
+        }
+        return super.getJsonPropertyLabel(key);
     }
 
     /** The height of the stacks is read from the pins; the description, applied later, divides it. */
@@ -1290,6 +1374,7 @@ public class CustomTransformerElm extends CircuitElm {
             parseDescription(oldDescription);
             description = oldDescription;
         }
+        setWindingResistances(getJsonString(props, "winding_resistances", ""));
         nodeGap = max(0, getJsonInt(props, "node_gap", nodeGap));
         // as the saved height in the text constructor
         if (jsonThickness > 0)
@@ -1340,7 +1425,7 @@ public class CustomTransformerElm extends CircuitElm {
         for (int i = 0; i != coilCount; i++) {
             Winding w = windings[i];
             coils[i] = sheet.name("L");
-            String start = sheet.behindResistor(sheet.net(w.startNode), windingResistance);
+            String start = sheet.behindResistor(sheet.net(w.startNode), getWindingResistance(i));
             String end = sheet.net(w.startNode + 1);
             boolean reversed = w.polarity < 0;
             sheet.line(coils[i], reversed ? end : start, reversed ? start : end, SpiceSheet.value(w.inductance));

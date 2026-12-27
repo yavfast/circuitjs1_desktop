@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | transistor_charge | mosfet_dynamics | model_manager | spice_export | look_inside | scope_inside | wire_joins | routed_wires | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_friction | agent_inside | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | transistor_charge | mosfet_dynamics | model_manager | spice_export | look_inside | scope_inside | wire_joins | routed_wires | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_friction | agent_cycles | jfet_gate | agent_inside | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -7912,7 +7912,7 @@ async function scenarioMcpBrowser(s) {
   ck('server_disabled', page.server && page.server.state === 'disabled' && page.server.reason === 'no desktop runtime'
     && !page.server.port && !(page.server.urls && page.server.urls.length));
   ck('app_status_disabled', page.app.state === 'disabled' && page.app.reason === 'no desktop runtime' && page.app.port === 0 && page.app.urls.length === 0);
-  ck('toolsVersion', page.server && page.server.toolsVersion === '1.4');
+  ck('toolsVersion', page.server && page.server.toolsVersion === '1.7');
   const bad = (t) => /mcp-server|CircuitJS1Mcp/.test(t);
   const errs = s.console.filter((c) => (c.type === 'error' || c.type === 'log:error') && bad(c.text)).map((c) => c.text.slice(0, 300));
   const exc = s.exceptions.filter(bad).map((e) => e.slice(0, 300));
@@ -15882,6 +15882,137 @@ async function scenarioAgentInside(s) {
   report('agent_inside', Object.values(out.checks).every(Boolean) && s.exceptions.length === exMark, { checks: out.checks, notes: out.notes, exceptions: s.exceptions.slice(exMark, exMark + 3) });
 }
 
+// ---------------------------------------------------------------- jfet_gate
+// [SP_ETR_02_03] The leakage of a JFET gate: -3 V through 1 GOhm at the gates of an n- and (+3 V) a p-channel JFET.
+async function scenarioJfetGate(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  const out = { checks: {}, notes: {} };
+  const ck = (k, v, note) => { out.checks[k] = !!v; if (!v && note !== undefined) out.notes[k] = note; };
+  const A = (op, args) => s.call('agentCall', op, args);
+  const R = (op, args) => s.call('agentAsync', op, args);
+  const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b));
+  const at = (x, y) => ({ x, y });
+  const el = (id, type, a, b, properties) => ({ id, type, start: at(...a), end: at(...b), properties });
+  try {
+  const circuit = (more) => ({ elements: [
+    el('V1', 'VoltageSourceDC', [0, 10], [0, 4], { max_voltage: -3 }), el('G1', 'Ground', [0, 10], [0, 12]), el('R1', 'Resistor', [0, 4], [6, 4], { resistance: '1G' }),
+    el('J1', 'NJFET', [6, 4], [10, 4], { threshold_voltage: '1 V', ...more }), el('G2', 'Ground', [10, 5], [10, 7]), el('G3', 'Ground', [10, 3], [10, 1]), el('L1', 'LabeledNode', [6, 4], [6, 7], { label: 'n' }),
+    el('V2', 'VoltageSourceDC', [20, 10], [20, 4], { max_voltage: 3 }), el('G4', 'Ground', [20, 10], [20, 12]), el('R2', 'Resistor', [20, 4], [26, 4], { resistance: '1G' }),
+    el('J2', 'PJFET', [26, 4], [30, 4], { threshold_voltage: '1 V', ...more }), el('G5', 'Ground', [30, 5], [30, 7]), el('G6', 'Ground', [30, 3], [30, 1]), el('L2', 'LabeledNode', [26, 4], [26, 7], { label: 'p' })] });
+  const gates = async (doc) => (await R('run', { doc, span: '5 ms', reset: true, maxPoints: 0, probes: [{ net: 'n' }, { net: 'p' }] })).data.probes.map((q) => q.stats.final);
+  const doc = (await A('createDocument', { title: 'gate', activate: true })).data.doc;
+  const i0 = await A('importCircuit', { doc, circuit: circuit({}) }), g0 = await gates(doc);
+  ck('default', i0.ok && Math.abs(g0[0]) < 0.5 && Math.abs(g0[1]) < 0.5, [i0.issues, g0]);
+  await A('importCircuit', { doc, circuit: circuit({ gate_saturation_current: '1 pA' }) });
+  const g1 = await gates(doc);
+  ck('leak', near(g1[0], -3) && near(g1[1], 3), g1);
+  for (const format of ['text', 'json']) {
+    const file = (await A('exportCircuit', { doc, format })).data, text = file.content ?? file.text;
+    const d = (await A('createDocument', { title: format })).data.doc, im = await A('importCircuit', { doc: d, circuit: text });
+    const els = (await A('getCircuit', { doc: d })).data.elements.filter((e) => /JFET/.test(e.type)), g2 = await gates(d);
+    ck('reload_' + format, im.ok && near(g2[0], -3) && near(g2[1], 3) && els.every((e) => e.properties.gate_saturation_current === '1 pA'), [g2, els.map((e) => e.properties), String(text).split('\n').filter((l) => /^j /.test(l))]);
+  }
+  // flags given from outside say nothing of the value: the line still has it; a value no junction can have changes nothing
+  await A('applyEdits', { doc, edits: [{ op: 'set', id: 'J1', properties: {}, flags: 128 }, { op: 'set', id: 'J2', properties: { gate_saturation_current: '2 mA' } }] });
+  const lines = String(((f) => f.content ?? f.text)((await A('exportCircuit', { doc, format: 'text' })).data)).split('\n').filter((l) => /^j /.test(l));
+  ck('flags', lines.length === 2 && lines.every((l) => (+l.split(' ')[5] & 512) && / 1e-12( |$)/.test(l)), lines);
+  const set = await A('applyEdits', { doc, edits: [{ op: 'set', id: 'J1', properties: { gate_saturation_current: 0 } }] }), g3 = await gates(doc);
+  ck('back', set.ok && Math.abs(g3[0]) < 0.5 && near(g3[1], 3), g3);
+  } catch (e) { ck('ran', false, e.stack.split('\n').slice(0, 3).join(' | ')); }
+  report('jfet_gate', Object.values(out.checks).every(Boolean) && s.exceptions.length === exMark, { checks: out.checks, notes: out.notes, exceptions: s.exceptions.slice(exMark, exMark + 3) });
+}
+
+// ---------------------------------------------------------------- agent_cycles
+// [SP_AGA_02_10] [SP_EMG_01_03] Means over whole cycles of a probe; a resistance for each winding of a custom transformer.
+async function scenarioAgentCycles(s) {
+  await resetApp(s);
+  const exMark = s.exceptions.length;
+  const out = { checks: {}, notes: {} };
+  const ck = (k, v, note) => { out.checks[k] = !!v; if (!v && note !== undefined) out.notes[k] = note; };
+  const A = (op, args) => s.call('agentCall', op, args);
+  const R = (op, args) => s.call('agentAsync', op, args);
+  const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const codes = (r) => (r.issues || []).map((i) => i.code);
+  const at = (x, y) => ({ x, y });
+  const el = (id, type, a, b, properties) => ({ id, type, start: at(...a), ...(b ? { end: at(...b) } : {}), properties });
+  const lab = (x, y, label, dx = 2) => ({ type: 'LabeledNode', start: at(x, y), end: at(x + dx, y), properties: { label } });
+  try {
+
+  // ---- a sine of 1 kHz around 3 V over 4.3 periods: the mean of the window is not 3 V, that of whole cycles is
+  const doc = (await A('createDocument', { title: 'sine', activate: true })).data.doc;
+  const sine = { elements: [el('V1', 'VoltageSourceAC', [0, 6], [0, 0], { max_voltage: 2, dc_offset: 3, frequency: 1000 }), el('R1', 'Resistor', [0, 0], [6, 0], { resistance: '1k' }),
+    el('W1', 'Wire', [6, 0], [6, 6]), el('W2', 'Wire', [0, 6], [6, 6]), el('G1', 'Ground', [0, 6], [0, 8]), lab(0, 0, 'in', -2)] };
+  ck('import', (await A('importCircuit', { doc, circuit: sine })).ok);
+  const probes = [{ net: 'in' }, { element: 'R1', quantity: 'current', name: 'i' }, { element: 'R1', quantity: 'power', name: 'p' }];
+  const run = (more) => R('run', { doc, span: '4.3 ms', reset: true, probes, ...more });
+  const stats = (r) => Object.fromEntries(r.data.probes.map((p) => [p.name, p.stats]));
+  const plain = await run({}), cyc = await run({ cycles: { probe: 'in', level: '3 V' } });
+  const a = stats(plain), b = stats(cyc), c = cyc.data.cycles || {};
+  ck('plain', !near(a.in.mean, 3, 0.02) && !plain.data.cycles, [a.in.mean, plain.data.cycles]);
+  ck('count', c.count === 3 && near(c.period, 1e-3, 1e-3) && near(c.tEnd - c.tStart, 3e-3, 1e-3), c);
+  ck('mean', near(b.in.mean, 3, 1e-3) && near(b.i.mean, 3e-3, 1e-3) && near(b.p.mean, 11e-3, 1e-3) && near(b.in.rms, Math.sqrt(11), 1e-3), b);
+  ck('window', ['in', 'i', 'p'].every((k) => b[k].tStart === c.tStart && b[k].tEnd === c.tEnd && b[k].samples === b.in.samples), [b, c]);
+  ck('series', cyc.data.probes.every((p) => p.series.t[0] >= c.tStart && p.series.t[p.series.t.length - 1] <= c.tEnd), c);
+  const later = await run({ cycles: { probe: 'in', level: 3 }, recordFrom: '1.5 ms', maxPoints: 0 });
+  ck('recordFrom', later.data.cycles.count === 2 && later.data.cycles.tStart > 1.5e-3 && near(stats(later).in.mean, 3, 1e-3), later.data.cycles);
+  const none = await run({ cycles: { probe: 'in' } });
+  ck('noCycle', none.ok && same(codes(none), ['no_cycle']) && none.data.cycles.count === 0 && none.data.probes.every((p) => p.stats.samples === 0 && p.series.t.length === 0) && /between 1(\.\d+)? and [45]/.test(none.issues[0].message), none);
+  // a square that jumps exactly onto the level: a start on a sample is one sample; below it only at the bottom of the range: none
+  const sq = (await A('createDocument', { title: 'square', activate: true })).data.doc;
+  const square = JSON.parse(JSON.stringify(sine)); square.elements[0] = el('V1', 'VoltageSourceSquare', [0, 6], [0, 0], { max_voltage: 2.5, dc_offset: 2.5, frequency: 1000 });
+  await A('importCircuit', { doc: sq, circuit: square });
+  const top = await R('run', { doc: sq, span: '4.3 ms', reset: true, probes, maxPoints: 600, cycles: { probe: 'in', level: 5 } }), t = top.data.probes[0].series.t;
+  ck('onSample', top.data.cycles.count >= 3 && t.every((x, i) => i === 0 || x > t[i - 1]) && near(stats(top).in.mean, 2.5, 0.01), [top.data.cycles, stats(top).in]);
+  const low = await R('run', { doc: sq, span: '4.3 ms', reset: true, probes, cycles: { probe: 'in', level: 0.2 } });
+  ck('shallow', same(codes(low), ['no_cycle']) && /more than 5 %/.test(low.issues[0].message) && /middle/.test(low.issues[0].hint), low.issues);
+  // ripple of 1 mV around the level before the wave begins to swing at 2 ms starts no cycle of the result
+  const late = (await A('createDocument', { title: 'late', activate: true })).data.doc;
+  const wired = await A('importCircuit', { doc: late, circuit: { elements: [el('E1', 'ControlledVoltageSource', [0, 6], [0, 0], { expression: '0.001*sin(2*pi*20000*t)+step(t-0.002)*2*sin(2*pi*1000*t)' }),
+    el('R1', 'Resistor', [0, 0], [6, 0], {}), el('W1', 'Wire', [6, 0], [6, 6]), el('W2', 'Wire', [0, 6], [6, 6]), el('G1', 'Ground', [0, 6], [0, 8]), lab(0, 0, 'out', -2)] } });
+  const lr = await R('run', { doc: late, span: '6.4 ms', reset: true, probes: [{ net: 'out' }], cycles: { probe: 'out' } });
+  ck('lateStart', wired.ok && lr.data.cycles.count >= 2 && lr.data.cycles.count <= 4 && near(lr.data.cycles.period, 1e-3, 0.02) && lr.data.cycles.tStart > 1.9e-3, [wired.issues, lr.data.cycles, lr.issues]);
+  const bad = [];
+  for (const more of [{ cycles: { probe: 'x' } }, { cycles: {} }, { cycles: 'in' }, { cycles: { probe: 'in', level: '3 A' } }, { cycles: { probe: 'in' }, mode: 'settle' }]) { const r = await run(more); bad.push(r.ok ? 'ok' : codes(r)[0]); }
+  ck('refused', bad.every((x) => x === 'invalid_value'), bad);
+  const sw = await R('run', { doc, span: '4.3 ms', probes, cycles: { probe: 'in', level: 3 }, sweep: { element: 'V1', property: 'frequency', values: [1000, 2000, 10] } });
+  ck('sweep', sw.ok && same(sw.data.runs.map((r) => r.cycles.count), [3, 7, 0]) && near(sw.data.runs[1].probes[0].stats.mean, 3, 1e-3) && same(sw.data.runs[2].issues, ['no_cycle']), sw.data.runs);
+
+  // ---- 1 V of DC at every winding: when the currents have settled each is 1 V over the resistance of the winding
+  const xf = (await A('createDocument', { title: 'windings', activate: true })).data.doc;
+  const parts = [el('T1', 'CustomTransformer', [20, 0], null, { inductance: 1e-4, description: '1:1+2', winding_resistance: 0.5, winding_resistances: '100m, 2 Ohm,4' }),
+    el('G1', 'Ground', [0, 20], [0, 22]), lab(0, 20, 'zero', -2)];
+  const src = (id, y, minus, plus) => parts.push(el(id, 'VoltageSourceDC', [0, y], [4, y], { max_voltage: 1 }), lab(0, y, minus, -2), lab(4, y, plus));
+  src('VA', 0, 'zero', 'p'); src('VB', 4, 'tap', 's'); src('VC', 8, 'zero', 'tap');
+  const placed = await A('importCircuit', { doc: xf, circuit: { elements: parts } });
+  const posts = (await A('getCircuit', { doc: xf, ids: ['T1'] })).data.elements[0].posts;
+  await A('applyEdits', { doc: xf, edits: ['p', 'zero', 's', 'tap', 'zero'].map((n, i) => ({ op: 'add', element: lab(posts[i].at.x, posts[i].at.y, n, i < 2 ? -2 : 2) })) });
+  // the text format has no IDs, but keeps the order
+  const currents = async (d) => { const ids = (await A('getCircuit', { doc: d })).data.elements.filter((e) => e.type === 'VoltageSourceDC').map((e) => e.id);
+    const r = await R('run', { doc: d, span: '40 ms', reset: true, maxPoints: 0, budgetMs: 60000, probes: ids.map((element) => ({ element, quantity: 'current' })) }); return r.data.probes.map((p) => Math.abs(p.stats.final)); };
+  const fits = (i, r) => near(i[0], 1 / r[0]) && near(i[1], 1 / r[1]) && near(i[2], 1 / r[2]);
+  const i1 = await currents(xf);
+  ck('windings', placed.ok && fits(i1, [0.1, 2, 4]), i1);
+  for (const format of ['text', 'json']) {
+    const file = (await A('exportCircuit', { doc: xf, format })).data;
+    const d = (await A('createDocument', { title: format })).data.doc;
+    const text = file.content ?? file.text;
+    const im = await A('importCircuit', { doc: d, circuit: text });
+    ck('reload_' + format, im.ok && fits(await currents(d), [0.1, 2, 4]), [im.issues, String(text).split('\n').find((l) => /^406 |winding_res/.test(l))]);
+  }
+  const set = async (properties) => { const r = await A('applyEdits', { doc: xf, edits: [{ op: 'set', id: 'T1', properties }] }); return [r.ok, (await A('getCircuit', { doc: xf, ids: ['T1'] })).data.elements[0].properties.winding_resistances, codes(r)]; };
+  const wrong = [await set({ winding_resistances: '1, 2' }), await set({ winding_resistances: '1, 2, x' }), await set({ winding_resistances: '1, 2, -3' })];
+  ck('wrongList', wrong.every(([ok, now, c2]) => now === '100m, 2 Ohm,4' && (!ok || c2.includes('value_adjusted'))), wrong);
+  const other = await set({ description: '1:3' }), i3 = await A('getCircuit', { doc: xf, ids: ['T1'] });
+  ck('otherWindings', other[0] && !other[1] && i3.data.elements[0].posts.length === 4, other);
+  await set({ description: '1:1+2' });
+  ck('oneForAll', fits(await currents(xf), [0.5, 0.5, 0.5]));
+
+  } catch (e) { ck('ran', false, e.stack.split('\n').slice(0, 3).join(' | ')); }
+  report('agent_cycles', Object.values(out.checks).every(Boolean) && s.exceptions.length === exMark, { checks: out.checks, notes: out.notes, exceptions: s.exceptions.slice(exMark, exMark + 3) });
+}
+
 // ---------------------------------------------------------------- agent_friction
 // [SP_AGA_01_05, 01_09, 02_01, 02_07, 02_09, 02_10] What an agent must learn from an answer: notes on pins and
 // properties, choices, close names; unsolved readings; two quantities of one part; values at given times; a sweep on
@@ -17083,7 +17214,7 @@ async function scenarioModelTiers(s) {
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'text_shapes', 'transistor_charge', 'mosfet_dynamics', 'model_manager', 'spice_export', 'look_inside', 'scope_inside', 'wire_joins', 'routed_wires', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_friction', 'agent_inside', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'text_shapes', 'transistor_charge', 'mosfet_dynamics', 'model_manager', 'spice_export', 'look_inside', 'scope_inside', 'wire_joins', 'routed_wires', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_friction', 'agent_cycles', 'jfet_gate', 'agent_inside', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -17133,7 +17264,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_inside: scenarioAgentInside, agent_friction: scenarioAgentFriction, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, text_shapes: scenarioTextShapes, transistor_charge: scenarioTransistorCharge, mosfet_dynamics: scenarioMosfetDynamics, model_manager: scenarioModelManager, spice_export: scenarioSpiceExport, look_inside: scenarioLookInside, scope_inside: scenarioScopeInside, wire_joins: scenarioWireJoins, routed_wires: scenarioRoutedWires, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_cycles: scenarioAgentCycles, jfet_gate: scenarioJfetGate, agent_inside: scenarioAgentInside, agent_friction: scenarioAgentFriction, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, text_shapes: scenarioTextShapes, transistor_charge: scenarioTransistorCharge, mosfet_dynamics: scenarioMosfetDynamics, model_manager: scenarioModelManager, spice_export: scenarioSpiceExport, look_inside: scenarioLookInside, scope_inside: scenarioScopeInside, wire_joins: scenarioWireJoins, routed_wires: scenarioRoutedWires, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

@@ -140,9 +140,10 @@ d <x> <y> <x2> <y2> <flags> <modelName>
 
 ### JFET Transistor (JfetElm)
 ```
-j <x> <y> <x2> <y2> <flags> <vt> <beta> [<lambda> <cgs> <cgd>] [<vg> <v1> <v2>]
+j <x> <y> <x2> <y2> <flags> <vt> <beta> [<lambda> <cgs> <cgd>] [<gateIs>] [<vg> <v1> <v2>]
 ```
 - Flag 1: P-channel; flag 128: source and drain change sides; the values are those of a [MOSFET](#mosfet-mosfetelm), `vt` is negative.
+- `gateIs`: saturation current of the gate junctions in A; there only with flag 512, else the junctions are default diodes
 
 ### Inductor (InductorElm)
 ```
@@ -907,7 +908,7 @@ O <x> <y> <x2> <y2> <flags> <scale>
 
 ### Custom Transformer (CustomTransformerElm)
 ```
-406 <x> <y> <x2> <y2> <flags> <inductance> <couplingCoef> <description> <coilCount> [coilCurrents...] [<tapCount> [<node> <offset>]... <windingResistance> [<gap> [<voltages>...]]]
+406 <x> <y> <x2> <y2> <flags> <inductance> <couplingCoef> <description> <coilCount> [coilCurrents...] [<tapCount> [<node> <offset>]... <windingResistance> [<gap> [<voltages>... [<resistances>...]]]]
 ```
 - `inductance`: Inductance value
 - `couplingCoef`: Coupling coefficient
@@ -915,9 +916,10 @@ O <x> <y> <x2> <y2> <flags> <scale>
 - `coilCount`: Number of coils
 - `coilCurrents...`: The present current of each coil
 - `tapCount`, `node`, `offset`: nodes moved along the winding stack, and their distance from its start. A line without these fields is from the original program: it is drawn on the other side, with wider gaps ([SP_EMG_03_01](./elements-magnetics-transmission.sp.md#SP_EMG_03_01)).
-- `windingResistance`: resistance of each winding
+- `windingResistance`: resistance of every winding, unless `resistances` follow
 - `gap`: distance between two coils, when it is not 8 or voltages follow
-- `voltages...`: the present voltage across each coil; written with trapezoidal integration (no flag 2) when one is not zero
+- `voltages...`: the present voltage across each coil; written with trapezoidal integration (no flag 2) when one is not zero, and always when `resistances` follow
+- `resistances...`: a resistance for each coil, in the order of the description ([SP_EMG_01_03](./elements-magnetics-transmission.sp.md#SP_EMG_01_03))
 
 ### Optocoupler (OptocouplerElm)
 ```

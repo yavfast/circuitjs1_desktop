@@ -44,3 +44,11 @@ entries:
     trust: project
     sources:
       - written by main in the session of docs/desktop-shell.spike.md (2026-12-24)
+  - id: led-converter
+    path: led-converter/README.md
+    description: A finished circuit, a LED from 0.1 V (blocking oscillator with a depletion MOSFET as starter), with its drawing and measured values; and one for a source of 1 uW that flashes the LED
+    topics: [blocking-oscillator, transformer, mosfet, led, efficiency, cycles, low-voltage]
+    fetched: 2026-12-27
+    trust: project
+    sources:
+      - written by main in task_20261227_085000_led-converter (2026-12-27)

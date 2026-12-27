@@ -87,6 +87,10 @@ final class RunController implements SimulationRun.Client {
         boolean reset;
         /** [SP_AGA_02_10] sampleAt: increasing simulated times (s), or null. */
         double[] sampleAt;
+        /** [SP_AGA_02_10] cycles: the name of the reference probe, or null, and its level. */
+        String cycleProbe;
+        double cycleLevel;
+        JSONValue cycleLevelArg;
         /** The {@code sweep} argument as given, or null. */
         JSONObject sweep;
 
@@ -132,6 +136,8 @@ final class RunController implements SimulationRun.Client {
     private final boolean reset;
     private final List<ProbeRecorder> recorders;
     private final double[] sampleAt;
+    /** Records whole cycles only, or null. */
+    private final CycleWindow cycles;
     /** The probes are given without their series: a run of a sweep, or {@code maxPoints: 0}. */
     private final boolean summaryOnly;
     /** Simulator nodes of the document's nets (the settle condition reads every net voltage). */
@@ -163,6 +169,7 @@ final class RunController implements SimulationRun.Client {
         this.sampleAt = q.sampleAt;
         this.summaryOnly = q.sweep != null || q.maxPoints == 0;
         this.recorders = recorders;
+        this.cycles = q.cycleProbe == null ? null : new CycleWindow(recorders, indexOf(recorders, q.cycleProbe), q.cycleLevel);
         this.netNodes = netNodes;
         boolean wires = false;
         for (ProbeRecorder r : recorders) {
@@ -171,6 +178,15 @@ final class RunController implements SimulationRun.Client {
         }
         // the document is repainted after every slice when it is the visible tab
         this.run = new SimulationRun(sim, doc, this, settleMode ? maxSpan : q.span, budgetMs, 0, wires);
+    }
+
+    private static int indexOf(List<ProbeRecorder> recorders, String name) {
+        for (int i = 0; i < recorders.size(); i++) {
+            if (recorders.get(i).target.name.equals(name)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     // ---------------------------------------------------------------- validation and start
@@ -263,12 +279,33 @@ final class RunController implements SimulationRun.Client {
             }
         }
         q.sampleAt = sampleTimes(a, q);
+        cycles(a, q);
         int probeCount = q.probeCount();
         if (!a.failed() && probeCount * q.maxPoints > MAX_TOTAL_POINTS && q.sweep == null) {
             a.invalid("maxPoints", "gives " + probeCount + " x " + q.maxPoints + " = " + (probeCount * q.maxPoints)
                     + " points, above " + MAX_TOTAL_POINTS, "Keep maxPoints x probes at most " + MAX_TOTAL_POINTS + ".");
         }
         return a.failed() ? null : q;
+    }
+
+    private static void cycles(AgentArgs a, Request q) {
+        if (!a.has("cycles")) {
+            return;
+        }
+        JSONObject o = a.raw("cycles").isObject();
+        JSONValue probe = o == null ? null : o.get("probe");
+        if (probe == null || probe.isString() == null) {
+            a.invalid("cycles", "must be an object {probe, level?}", "Pass e.g. {probe: \"out\", level: 0}: the name of a probe of this run.");
+            return;
+        }
+        if (q.settleMode) {
+            a.invalid("cycles", "is not used with mode settle", "Use mode span: a circuit with cycles does not settle.");
+            return;
+        }
+        q.cycleProbe = probe.isString().stringValue();
+        if (present(o, "level")) {
+            q.cycleLevelArg = o.get("level");
+        }
     }
 
     private static double[] sampleTimes(AgentArgs a, Request q) {
@@ -328,6 +365,9 @@ final class RunController implements SimulationRun.Client {
                     }
                 }
             }
+            if (q.cycleProbe != null && issues.isEmpty()) {
+                resolveCycles(q, recorders, issues);
+            }
             if (nets.analysed) {
                 for (Connectivity.Net n : nets.list) {
                     if (n.node > 0) {
@@ -344,6 +384,31 @@ final class RunController implements SimulationRun.Client {
             netNodes[i] = nodes.get(i);
         }
         return new RunController(sim, doc, q, budgetMs, done, recorders, netNodes);
+    }
+
+    /** Finds the reference probe of {@code cycles} and reads the level in its unit. */
+    private static void resolveCycles(Request q, List<ProbeRecorder> recorders, List<Issue> issues) {
+        int reference = indexOf(recorders, q.cycleProbe);
+        if (reference < 0) {
+            List<String> names = new ArrayList<>();
+            for (ProbeRecorder r : recorders) {
+                names.add(EchoText.clip(r.target.name));
+            }
+            issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument 'cycles.probe': no probe of this run has the name '"
+                    + EchoText.clip(q.cycleProbe) + "'.", names.isEmpty() ? "Pass probes too." : "Use one of: " + String.join(", ", names) + "."));
+            return;
+        }
+        if (q.cycleLevelArg == null) {
+            return;
+        }
+        String unit = recorders.get(reference).target.unit();
+        Double level = PropertyValues.parseNumber(q.cycleLevelArg, unit);
+        if (level == null) {
+            issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument 'cycles.level' must be a number or a unit string in " + unit + ".",
+                    "Pass the value the probe rises through once in a cycle."));
+        } else {
+            q.cycleLevel = level;
+        }
     }
 
     /** Starts the run, or completes at once when the document is stopped and is not reset. */
@@ -416,8 +481,16 @@ final class RunController implements SimulationRun.Client {
 
     private void sample(double t) {
         if (t >= recordStart) {
-            for (ProbeRecorder r : recorders) {
-                r.record(t, r.target.value(doc));
+            if (cycles != null) {
+                double[] values = new double[recorders.size()];
+                for (int i = 0; i < values.length; i++) {
+                    values[i] = recorders.get(i).target.value(doc);
+                }
+                cycles.sample(t, values);
+            } else {
+                for (ProbeRecorder r : recorders) {
+                    r.record(t, r.target.value(doc));
+                }
             }
         }
         sampleTable(t);
@@ -539,6 +612,10 @@ final class RunController implements SimulationRun.Client {
         data.put("tEnd", new JSONNumber(tNow));
         data.put("steps", new JSONNumber(run.getSteps()));
         data.put("wallMs", new JSONNumber(Math.round(run.getWallMs())));
+        if (cycles != null) {
+            cycles.finish();
+            data.put("cycles", cycles.toJson());
+        }
         JSONArray probes = new JSONArray();
         for (ProbeRecorder r : recorders) {
             probes.set(probes.size(), summaryOnly ? r.toSummaryJson() : r.toJson());
@@ -587,6 +664,9 @@ final class RunController implements SimulationRun.Client {
         }
         if (run.getSteps() > 0) {
             addUndersampled(result);
+        }
+        if (cycles != null && cycles.problem() != null) {
+            result.addIssue(cycles.problem());
         }
         for (ProbeRecorder r : recorders) {
             if (r.nonFiniteCount() > 0) {

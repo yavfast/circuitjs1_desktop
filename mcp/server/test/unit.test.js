@@ -495,7 +495,7 @@ test('hints name the tools of this server, the rest of a result stays', async ()
 
 test('a sweep and sample times go to the contract unchanged', async () => {
   const agent = fakeAgent(() => ok({ reason: 'sweep_done', runs: [] }));
-  const args = { span: '5 ms', probes: [{ net: 'out' }], sampleAt: [0.001, '2 ms'], sweep: { element: 'R1', property: 'resistance', values: ['1k', 10000] } };
+  const args = { span: '5 ms', probes: [{ net: 'out' }], sampleAt: [0.001, '2 ms'], cycles: { probe: 'out', level: '1 V' }, sweep: { element: 'R1', property: 'resistance', values: ['1k', 10000] } };
   const r = await createTools(agent).call('circuit_run', args);
   assert.equal(r.isError, false);
   assert.deepEqual(agent.calls, [{ op: 'run', args }]);
@@ -504,7 +504,7 @@ test('a sweep and sample times go to the contract unchanged', async () => {
 
 test('agent-format text names the current SP_AGA rules', () => {
   for (const s of ['grid cells', '0.5', '1/16', 'stop_trigger', 'First sample', 'Determinism', '40 megapixels', '16384',
-    'file_not_allowed', '10 MB', 'result_too_large', 'markOpen', 'value_adjusted', 'post_on_wire_body', 'ground_path_no_resistance', 'current_source_no_path', 'symbol_overlap', 'toolsVersion 1.6', 'no_route', 'rewire', 'not_solved', 'sampleAt', 'sweep_done', 'dcOnReset', 'no_dc_path', 'undersampled', 'text_overlap', 'text_not_covered', 'includeBoxes',
+    'file_not_allowed', '10 MB', 'result_too_large', 'markOpen', 'value_adjusted', 'post_on_wire_body', 'ground_path_no_resistance', 'current_source_no_path', 'symbol_overlap', 'toolsVersion 1.7', 'no_cycle', 'no_route', 'rewire', 'not_solved', 'sampleAt', 'sweep_done', 'dcOnReset', 'no_dc_path', 'undersampled', 'text_overlap', 'text_not_covered', 'includeBoxes',
     'defineModel', 'name_taken', 'unknown_model', 'modelText', 'Create-only', 'forward_voltage', '"inf"', '"models": "diode"']) {
     assert.ok(AGENT_FORMAT.includes(s), s);
   }
@@ -550,7 +550,7 @@ test('the bundle contains the tool table and the agent-format text', { skip: !fs
   const text = fs.readFileSync(path.join(ROOT, 'war/scripts/mcp-server.js'), 'utf8');
   assert.ok(text.includes('circuit_connectivity'));
   assert.ok(text.includes('circuit_layout'));
-  assert.ok(text.includes('CircuitJS1 agent format (toolsVersion 1.6)'));
+  assert.ok(text.includes('CircuitJS1 agent format (toolsVersion 1.7)'));
   assert.ok(!/require\(\s*["'](node:)?crypto["']\s*\)/.test(text));
 });
 

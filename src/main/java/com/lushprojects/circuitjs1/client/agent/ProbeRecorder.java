@@ -37,8 +37,8 @@ final class ProbeRecorder {
     static final int TIME_DIGITS = 9;
 
     final Readings.ProbeTarget target;
-    private final Decimator series;
-    private final Decimator shape;
+    private Decimator series;
+    private Decimator shape;
 
     private int samples;
     private int nonFinite;
@@ -48,6 +48,9 @@ final class ProbeRecorder {
     private double integral, integralSq;
     /** Arithmetic sums, used when all samples share one time. */
     private double sum, sumSq;
+    /** The recording as it was at the last {@link #mark}, or null. */
+    private double[] marked;
+    private double endOfSeries = Double.POSITIVE_INFINITY;
 
     ProbeRecorder(Readings.ProbeTarget target, int maxPoints) {
         this.target = target;
@@ -84,6 +87,54 @@ final class ProbeRecorder {
         shape.add(t, v);
     }
 
+    /** [SP_AGA_02_10] cycles: the recording may be cut to end at the present sample. */
+    void mark() {
+        marked = new double[] { samples, tEnd, min, max, last, integral, integralSq, sum, sumSq };
+    }
+
+    /** Forgets what was recorded; the count of non-finite samples stays. */
+    void restart() {
+        samples = 0;
+        integral = integralSq = sum = sumSq = 0;
+        marked = null;
+        series = new Decimator(series.buckets);
+        shape = new Decimator(SHAPE_BUCKETS);
+    }
+
+    /** Ends the recording at the last {@link #mark}; without one nothing was recorded. */
+    void cutToMark() {
+        if (marked == null) {
+            samples = 0;
+            endOfSeries = Double.NEGATIVE_INFINITY;
+            return;
+        }
+        samples = (int) marked[0];
+        tEnd = lastT = endOfSeries = marked[1];
+        min = marked[2];
+        max = marked[3];
+        last = marked[4];
+        integral = marked[5];
+        integralSq = marked[6];
+        sum = marked[7];
+        sumSq = marked[8];
+    }
+
+    /** @return the points {t, v} of the decimator that belong to the recording */
+    private double[][] points(Decimator d) {
+        double[][] all = d.points();
+        int n = all[0].length;
+        while (n > 0 && all[0][n - 1] > endOfSeries) {
+            n--;
+        }
+        if (n == all[0].length) {
+            return all;
+        }
+        double[][] cut = new double[2][n];
+        System.arraycopy(all[0], 0, cut[0], 0, n);
+        System.arraycopy(all[1], 0, cut[1], 0, n);
+        return cut;
+    }
+
     /** @return the number of non-finite samples left out */
     int nonFiniteCount() {
         return nonFinite;
@@ -96,7 +147,7 @@ final class ProbeRecorder {
         o.put("unit", new JSONString(target.unit()));
         o.put("stats", stats());
         JSONObject ser = new JSONObject();
-        double[][] pts = series.points();
+        double[][] pts = points(series);
         ser.put("t", numbers(pts[0], TIME_DIGITS));
         ser.put("v", numbers(pts[1], VALUE_DIGITS));
         o.put("series", ser);
@@ -131,7 +182,7 @@ final class ProbeRecorder {
         s.put("rms", num(Math.sqrt(Math.max(0, meanSq)), VALUE_DIGITS));
         s.put("peakToPeak", num(p2p, VALUE_DIGITS));
         s.put("final", num(last, VALUE_DIGITS));
-        double[][] pts = shape.points();
+        double[][] pts = points(shape);
         Double freq = frequency(pts[0], pts[1], mean, p2p);
         if (freq != null) {
             s.put("frequency", num(freq, VALUE_DIGITS));

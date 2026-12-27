@@ -237,12 +237,13 @@ The skill carries a version `MAJOR.MINOR` in `evals/evals.json` and a compatibil
 | Case | Expected behavior |
 |------|-------------------|
 | App older than the compatibility line | The skill tells the agent to compare the server's `toolsVersion` (in the server instructions and instance record) with its compatibility line, and to report a mismatch instead of guessing tool names |
-| App at toolsVersion 1.5 (the skill's line is 1.6; subcircuit pins `pin1`…`pinN`, no `example`, no `part` of a probe, no `detail`, no `no_dc_path`) | Partial compatibility: the skill names the older forms and tells the agent to check biases and the time step itself |
-| App at toolsVersion 1.4 (the skill's line is 1.6; no `wire` edit, no `rewire`) | Partial compatibility: as for 1.5, and the skill tells the agent to add `Wire` elements with their corners |
-| App at toolsVersion 1.3 (the skill's line is 1.6; no `sweep`, `sampleAt`, `dcOnReset`, `not_solved`) | Partial compatibility: as for 1.4, and the skill tells the agent to set each value and run again, and to find the operating point by a settle run |
-| App at toolsVersion 1.2 (the skill's line is 1.6; no `circuit_sim` `solver`) | Partial compatibility: as for 1.3, and the skill tells the agent not to compare solve paths (no `solver` action or block) |
-| App at toolsVersion 1.1 (the skill's line is 1.6; no `circuit_layout`) | Partial compatibility: as for 1.2, and the skill tells the agent to do the render look only (`circuit_render`), without the text layout check |
-| App at toolsVersion 1.0 (the skill's line is 1.6) | Partial compatibility: as for 1.1, and the skill tells the agent to work without model definitions (`defineModel`, `circuit_types` `models`), which a 1.0 app may lack, and to ask the user to update the app when the task needs a model |
+| App at toolsVersion 1.6 (the skill's line is 1.7; no `cycles`) | Partial compatibility: the skill tells the agent to record many cycles for a mean power |
+| App at toolsVersion 1.5 (the skill's line is 1.7; subcircuit pins `pin1`…`pinN`, no `example`, no `part` of a probe, no `detail`, no `no_dc_path`) | Partial compatibility: as for 1.6, and the skill names the older forms and tells the agent to check biases and the time step itself |
+| App at toolsVersion 1.4 (the skill's line is 1.7; no `wire` edit, no `rewire`) | Partial compatibility: as for 1.5, and the skill tells the agent to add `Wire` elements with their corners |
+| App at toolsVersion 1.3 (the skill's line is 1.7; no `sweep`, `sampleAt`, `dcOnReset`, `not_solved`) | Partial compatibility: as for 1.4, and the skill tells the agent to set each value and run again, and to find the operating point by a settle run |
+| App at toolsVersion 1.2 (the skill's line is 1.7; no `circuit_sim` `solver`) | Partial compatibility: as for 1.3, and the skill tells the agent not to compare solve paths (no `solver` action or block) |
+| App at toolsVersion 1.1 (the skill's line is 1.7; no `circuit_layout`) | Partial compatibility: as for 1.2, and the skill tells the agent to do the render look only (`circuit_render`), without the text layout check |
+| App at toolsVersion 1.0 (the skill's line is 1.7) | Partial compatibility: as for 1.1, and the skill tells the agent to work without model definitions (`defineModel`, `circuit_types` `models`), which a 1.0 app may lack, and to ask the user to update the app when the task needs a model |
 | Host without the bridge and without HTTP support | The skill tells the user how to connect (hosts/ files) and stops |
 
 ### 05_05. Integration Scenarios  {#SP_AGS_05_05}
@@ -280,3 +281,4 @@ The skill carries a version `MAJOR.MINOR` in `evals/evals.json` and a compatibil
 | 2026-12-26 | toolsVersion 1.4: sweep, values at given times, DC operating point, `not_solved` in the skill; §05_04 row for a 1.3 app (task_20261226_130000_agent-friction) |
 | 2026-12-26 | toolsVersion 1.5: `wire` and `rewire` in the skill; §05_04 row for a 1.4 app (task_20261226_180000_routed-wires) |
 | 2026-12-26 | toolsVersion 1.6: subcircuit pins by labels, parts inside, examples by name; §05_04 row for a 1.5 app (task_20261226_190000_agent-friction-rest) |
+| 2026-12-27 | toolsVersion 1.7: `cycles`; §05_04 row for a 1.6 app (task_20261227_085000_led-converter) |

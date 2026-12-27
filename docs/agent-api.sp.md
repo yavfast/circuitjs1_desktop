@@ -3,7 +3,7 @@
 > **Code:** SP_AGA
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-12-26
+> **Updated:** 2026-12-27
 >
 > **Concept:** [C_AGA](./agent-api.concept.md)
 > **Depends on:** [SP_DOC](./document-model.sp.md), [SP_UND](./commands-undo.sp.md), [SP_SIM](./simulator-engine.sp.md), [SP_IOF](./io-framework.sp.md), [SP_EIC](./edit-info-contract.sp.md), [SP_FBR](./browser-file-bridge.sp.md) (existing mechanisms this spec changes or consumes)
@@ -624,6 +624,7 @@ Input:
 | maxPoints | int | no (200) | 10..2000 per probe; Σ over probes ≤ 2000; 0: no `series` in the answer |
 | reset | bool | no (false) | Reset before running |
 | sampleAt | (number \| string)[] | no | 1..100 increasing absolute simulated times ≥ 0; needs `probes` |
+| cycles | {probe: string, level: number \| string = 0} | no | `probe`: the name of one of `probes`; `level` in its unit; not with `mode: "settle"` |
 | sweep | {element: ElementId, property: string, values: (number \| string \| bool)[]} | no | 1..20 values, each valid for `set` of that key ([§03_03](#SP_AGA_03_03)); not with `reset: false` or `maxPoints`; times of `sampleAt` × probes × values ≤ 2000 |
 
 Output `data`:
@@ -634,6 +635,7 @@ Output `data`:
 | steps | int | Timesteps taken |
 | wallMs | int | Wall time used |
 | probes | ProbeResult[] | One per ProbeSpec |
+| cycles | {count: int, tStart: number?, tEnd: number?, period: number?} | With `cycles`: the whole cycles recorded, from the first start of a cycle to the last (s), and their mean period |
 | samples | {t: number[], values: map<name, (number \| null)[]>} | With `sampleAt`: the times the run reached and every probe's value at them |
 
 Result rules:
@@ -642,7 +644,7 @@ Result rules:
 - `solver_stop` adds the stop issue (severity `error`).
 - `budget_exhausted`, `settle_timeout` and `cancelled` add a `warning` with the same code as the reason.
 - **Stop trigger.** A stop-trigger element that fires during a run ends it after that timestep with `reason = stop_trigger` and a `warning` issue `stop_trigger` naming the element; as in free-running, the document's running flag is cleared ([SP_AGA_DEC_05](#SP_AGA_DEC_05)). When it fires: [SP_EIO_02_04](./elements-io-probes-meters.sp.md#SP_EIO_02_04), at a crossing, not at a level that holds from the start.
-- **First sample.** Probes record only solved states: when the run starts on a circuit that is not yet solved (no timestep finished since the last analysis — after an import, an edit, a reset or an option change), the first sample is taken after the first timestep, never from unsolved node voltages; `stats.tStart` is then one step after `data.tStart`, and `samples = steps`, else `steps + 1`.
+- **First sample.** Probes record only solved states: when the run starts on a circuit that is not yet solved (no timestep finished since the last analysis — after an import, an edit, a reset or an option change), the first sample is taken after the first timestep, never from unsolved node voltages; `stats.tStart` is then one step after `data.tStart`, and `samples = steps`, else `steps + 1` (without `cycles`).
 - **Determinism.** With `reset: true`, the same circuit and arguments give the same result, except for circuits with noise sources, which draw from the session's unseeded generator ([SP_SIM_02_05](./simulator-engine.sp.md#SP_SIM_02_05)). Switches keep the position they have and an SRAM its contents, also those an earlier run wrote (set `contents` for the same start); relays start from the one the circuit was opened with.
 - `undersampled` (`warning`): a source of the circuit has fewer than 8 maximum time steps in a period of its highest frequency (the carrier with its deviation, the end of a sweep, the highest carrier of an antenna; the voltage of a script, of an audio or a data file has none), the limit the editor sets for a frequency. One issue names the sources and a step that gives 50 steps in a period. Parts inside a subcircuit are not looked at.
 - **Sources and the step.** A source takes its value for the time at the start of a step and the sample carries the time at its end, so a wave of a source is labelled one step late; so do the scopes.
@@ -651,6 +653,12 @@ Result rules:
 - `steps` counts every timestep that advanced simulated time, forced non-converged steps included; probes sample each of them.
 
 **Values at given times.** A row of `samples` holds the values of all probes at the first sample at or after its time (a step that misses the time by rounding counts as on it). A time before the start of a run without `reset` is `invalid_value`. `recordFrom` does not apply to it.
+
+**Whole cycles.** A mean over a window that cuts a cycle is wrong by up to a part of that cycle; in a converter whose input and output take turns the efficiency of a few cycles is then off by several per cent. With `cycles` every probe records whole cycles only:
+- A cycle starts where the named probe rises through `level`, after it was below it by more than 5 % of its span (ripple on the edge starts none). Starts that turn out too shallow once the probe swings wider, as noise before an oscillator starts, are dropped. The time is interpolated within the step, and so are the values of all probes there.
+- Every probe records from the first start of a cycle at or after `recordFrom` to the last one within the run; `stats` cover exactly this window, the same for all probes; a decimated `series` may end a bucket before it, and a probe that reads no finite value at a boundary has a window of its own (`solver_warning`). The run itself still goes on to its end (`span`).
+- With fewer than two starts there is no whole cycle: `cycles.count = 0`, every `stats` is `{samples: 0}`, and the `warning` issue `no_cycle` names the range of the probe.
+- `sampleAt` does not depend on it; in a sweep each of `runs[]` has its own `cycles`.
 
 **Sweep.** With `sweep` there is one run for each value, always from the initial conditions:
 - Each run is made on a hidden copy of its own, of the document as it is at the call: circuit, element IDs, own models, options, solver mode. The document itself stays as it is: value, simulated time, undo history, modified flag; it is not busy, and an edit made meanwhile does not reach the sweep. So nothing passes from one value to the next, also not what a reset leaves (the contents of an SRAM). A copy has no tab, no handle and is never saved (`DocumentManager.openWorkingCopy`).
@@ -959,7 +967,7 @@ The text layout issues `text_overlap` and `text_not_covered` are not connectivit
 - `wire_loop` as a warning is `warning`: one wire of the loop is shown without current, node voltages and all other currents stay valid.
 - `solver_warning` is `warning`.
 - `not_solved` is `warning`; only an instant reading gives it ([§02_07](#SP_AGA_02_07)).
-- `undersampled` is `warning`; only a run gives it ([§02_10](#SP_AGA_02_10)).
+- `undersampled` and `no_cycle` are `warning`; only a run gives them ([§02_10](#SP_AGA_02_10)).
 - The culprit element is in `elements` when the simulator names one.
 
 **Operation codes**
@@ -1233,6 +1241,7 @@ A **content lifetime** begins when a document is created or its content is repla
 | describeType | clock and inverted pins | `"DFlipFlop"` | `pinNotes`: `pin4` is `clock input`, `Q_2` is `output, inverted` |
 | read | after an edit, before a run | — | Values with the warning `not_solved`; none after a run |
 | run | `sampleAt` | RC charge, 3 times | One table for all probes, values as calculated |
+| run | `cycles` | sine of 1 kHz with an offset, span 4.3 periods | 3 or 4 whole cycles, mean = offset, the same window for all probes; a level outside the wave: `no_cycle`, no samples |
 | run | `sweep` | divider, 3 values | Statistics as the same runs made by hand; the document is as before; an edit made meanwhile stays |
 | simControl | `configure {dcOnReset: true}`, run with `reset` | RC divider | The first sample is the DC value |
 | listDocuments / createDocument | create in background | `createDocument()` | New handle; active tab unchanged; listed with `active=false` |
@@ -1683,3 +1692,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-26 | §01_05 `pinNotes`, `choices`, `note`; §01_09 default names of two quantities of one element; §02_01 filter and closest names by words; §02_07 `not_solved`; §02_09 `dcOnReset`; §02_10 `sampleAt` and `sweep` (task_20261226_130000_agent-friction) |
 | 2026-12-26 | §02_04 `wire`, `move` with `rewire`, `removed`, codes `no_route`, `already_joined` (task_20261226_180000_routed-wires) |
 | 2026-12-26 | Pins of a subcircuit have the names of its labels (§03_02, §01_13); §01_09 `part` and `pin`; §02_05 `parts`; §02_04 `detail`, concise at first; §01_06 `cleared` without texts; §02_10 `maxPoints: 0`, `undersampled`; §02_14 `openExample`; §03_05 `no_dc_path` (task_20261226_190000_agent-friction-rest) |
+| 2026-12-27 | §02_10 `cycles`: means over whole cycles; code `no_cycle` (task_20261227_085000_led-converter) |

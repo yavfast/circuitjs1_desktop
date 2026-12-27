@@ -121,6 +121,7 @@ public class MosfetElm extends CircuitElm {
                 sourceCapacitance = capacitance(parseDouble(st.nextToken()), 0);
                 drainCapacitance = capacitance(parseDouble(st.nextToken()), 0);
             }
+            readGateJunction(f, st);
         } catch (Exception e) {
         }
         noteDynamicValues();
@@ -166,6 +167,14 @@ public class MosfetElm extends CircuitElm {
         sourceCharge.forget();
         drainCharge.forget();
         noteDynamicValues();
+    }
+
+    /** What a JFET has in its line before the voltages. */
+    void readGateJunction(int f, StringTokenizer st) {
+    }
+
+    String dumpGateJunction(String line) {
+        return line;
     }
 
     /** @return the saved voltages at the end of a text line, null when it has none; a '#' description stays unread */
@@ -260,6 +269,7 @@ public class MosfetElm extends CircuitElm {
         String line = dumpValues(super.dump(), vt, beta);
         if ((flags & FLAG_DYNAMIC) != 0)
             line = dumpValues(line, lambda, sourceCapacitance, drainCapacitance);
+        line = dumpGateJunction(line);
         boolean finite = Double.isFinite(v[0]) && Double.isFinite(v[1]) && Double.isFinite(v[2]);
         return isZero(v) || !finite ? line : dumpValues(line, v[0], v[1], v[2]);
     }

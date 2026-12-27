@@ -3,7 +3,7 @@
 > **Code:** SP_ETR
 > **Status:** draft
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-27
 >
 > **Concept:** [C_ETR](./elements-transistors.concept.md)
 > **Depends on specs:** [SP_ELB](./element-base.sp.md), [SP_SHM](./shared-models.sp.md)
@@ -96,6 +96,13 @@ subclass is a "new blank element" convenience.
   gate for p-JFET).
 - `JfetElm.doStep` calls `super.doStep` (MOSFET square-law) then steps
   both diodes.
+- **Leakage of the gate.** The junctions are default diodes, which leak 0.17 uA
+  in reverse: too much for a gate held through megohms. With
+  `gate_saturation_current` (A, up to 1 mA; row "Gate Saturation Current") each is
+  an ideal junction with this saturation current (1 pA for a 2N4117A); 0, the
+  default, keeps the default diodes. Text line: the value stands behind the
+  values of the MOSFET and before the voltages, with flag 512; SPICE gets the
+  same junctions.
 - `getCurrentIntoNode(n)`: `{ post 0 (gate): -(Igs+Igd), post 1: +Igs+ids,
   post 2: -ids+Igd }`; `Igs`/`Igd` are computed in `stepFinished` (since
   2026-10-04; before they stayed 0).
@@ -224,6 +231,7 @@ state (lastvbc/lastvbe, lastv0/1/2, etc.).
 | NMosfetElm | Vgs > Vt, Vds small | linear region, ids ≈ β·(Vgs-Vt)·Vds |
 | NMosfetElm | saturation | ids ≈ ½β·(Vgs-Vt)² |
 | NJfetElm | reverse-biased gate | gate diodes off, square-law channel |
+| NJfetElm, `gate_saturation_current` 1 pA | gate at -3 V through 1 GOhm; text and JSON reload | the gate stays at -3 V (with default diodes it does not), also after a reload |
 | DarlingtonElm | gain = β₁ · β₂ | current amplification |
 | two cross-coupled MOSFETs, JFETs or BJTs of either polarity | text or JSON save and load, undo | the side that conducted conducts again |
 | two PNP current source | shares a supply with an oscillating transformer stage | its current stays steady, no spikes |
@@ -264,3 +272,4 @@ as flag bits. An element takes them in `setPoints()`, and in `draw()` when they 
 | 2026-12-24 | §01_04: triode slopes named. §03: gmin escalation follows the transistor's own convergence; §05_01 row |
 | 2026-12-24 | §02_03: JFETs, Darlingtons and triodes can be mirrored |
 | 2026-12-26 | §02_05: a JFET keeps its own flags (task_20261226_092659_subcircuit-view) |
+| 2026-12-27 | §02_03: the leakage of a JFET gate can be set (task_20261227_085000_led-converter) |
