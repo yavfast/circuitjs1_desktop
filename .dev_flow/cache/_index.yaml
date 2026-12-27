@@ -52,3 +52,11 @@ entries:
     trust: project
     sources:
       - written by main in task_20261227_085000_led-converter (2026-12-27)
+  - id: tesla-link
+    path: tesla-link/README.md
+    description: Model of a wireless power transfer with two Tesla coils at 1.22 MHz (circuit, drawing, script that computes the coils and their coupling, measured values)
+    topics: [tesla-coil, wireless-power, resonance, blocking-oscillator, transformer, coupling, efficiency]
+    fetched: 2026-12-27
+    trust: project
+    sources:
+      - written by main from a sketch of the developer (2026-12-27)

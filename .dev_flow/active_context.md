@@ -6,6 +6,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Started | Contributors | Next |
 |------|-------|---------|--------------|------|
+| [task_20261227_120000_tesla-link](tasks/task_20261227_120000_tesla-link.md) — Wireless power transfer with two Tesla coils, a model by a sketch | verify | 2026-12-27 | main | done, committed |
 | [task_20261227_085000_led-converter](tasks/task_20261227_085000_led-converter.md) — A LED from 0.1 V; a LED from 1 uW; whole cycles, resistance of each winding, leakage of a JFET gate | review | 2026-12-27 | main | done, committed |
 | [task_20261226_190000_agent-friction-rest](tasks/task_20261226_190000_agent-friction-rest.md) — Subcircuits from inside, short answers and examples for AI agents | implement | 2026-12-26 | main | done, committed |
 | [task_20261226_180000_routed-wires](tasks/task_20261226_180000_routed-wires.md) — Wires around the elements | implement | 2026-12-26 | main | done, committed |
