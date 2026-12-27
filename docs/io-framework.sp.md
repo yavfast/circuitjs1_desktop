@@ -287,7 +287,7 @@ Errors:
 | TEXT_LINE_FAIL | any exception inside `processCircuitLine` | `import_element_skipped` (ERROR, at the line) | log `"Exception while parsing: " + line`; continue |
 | WIRE_TARGET_MISSING (JSON) | `connected_to` names no element or no pin | `import_wire_skipped` (WARNING) | skip that auto-wire |
 | SCOPE_LIMIT | more scopes than `getMaxScopes()` | `scope_limit` (WARNING) | ignore the rest |
-| SETTING_INVALID (JSON) | `time_step`, `min_time_step` or `voltage_range` not positive | `import_setting_invalid` (WARNING) | keep the default |
+| SETTING_INVALID (JSON) | `time_step`, `min_time_step` or `voltage_range` not positive or with another unit (`"20 V"` for a time); a `simulation` that is no object; a key of `simulation`, `display` or `hint` that is no setting; a value of the wrong kind (`"true"` for a flag) | `import_setting_invalid` (WARNING), the hint names the valid keys or the kind | log; keep the default. As with every loss, a file that had one is not overwritten by Save without a new name |
 | GEOMETRY_ADJUSTED (JSON) | single-post element without `_endpoint` takes its end point from `bounds`; `p1`/`p2` override the pin geometry | `import_geometry_adjusted` (WARNING) | apply and continue |
 | IDS_REGENERATED | invalid or repeated element ID replaced, or undo-restore count mismatch (`settleElementIds`) | `ids_regenerated` (WARNING) | generated ID used |
 | SILENT_UNIT_FAIL | `UnitParser.parse` cannot resolve | — | returns `0.0` — caller must use default-aware `parseValue` to detect |
@@ -312,7 +312,7 @@ Processing logic (JSON):
         IF flags & RC_SUBCIRCUITS:                          // [SP_AGA_03_12] subcircuit entries + their dependencies
             defineModels(root.models, subcircuitsOnly); finalizeCircuitLoading(flags, report); RETURN
         defineModels(root.models)                           // before the elements, see below
-        IF NOT (flags & RC_RETAIN): parseSimulation(root.simulation)   // invalid values -> import_setting_invalid
+        IF NOT (flags & RC_RETAIN): parseSimulation(root.simulation)   // invalid values, unknown keys -> import_setting_invalid
         parseElements(root.elements)                        // via CircuitElementFactory; keys become IDs only without RC_RETAIN
         createAutoWires(root.elements)                      // synthesise WireElm by connected_to
         applyPendingJsonScope(Scope elements)               // their `scope` property names other elements
@@ -581,3 +581,4 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | 2026-12-25 | 02_07: names in expressions of a subcircuit (task_20261225_084800_two-terminal-sources) |
 | 2026-12-25 | 01_04, 02_06, 02_08: settings of the elements inside a composite (`parts`) (task_20261225_092700_json-parts) |
 | 2026-12-26 | §02_09: the circuit as a SPICE netlist (task_20261226_033709_spice-export) |
+| 2026-12-27 | §02_04: SETTING_INVALID also for unknown keys and values of the wrong kind, which were left out in silence |

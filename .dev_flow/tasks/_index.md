@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [import-settings](task_20261227_143000_import-settings.md) | review | done | main | 2026-12-27 |
 | [three-winding](task_20261227_130500_three-winding.md) | verify | done | main | 2026-12-27 |
 | [tesla-link](task_20261227_120000_tesla-link.md) | verify | done | main | 2026-12-27 |
 | [led-converter](task_20261227_085000_led-converter.md) | review | done | main | 2026-12-27 |

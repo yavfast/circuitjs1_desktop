@@ -24,7 +24,7 @@ round-trip.
 ```json
 {
   "schema":      { "format": "circuitjs", "version": "2.1" },
-  "simulation":  { "time_step": "5 us", "max_time_step": "5 us",
+  "simulation":  { "time_step": "5 us", "min_time_step": "50 ps",
                    "voltage_range": "5 V", "current_speed": 50,
                    "power_brightness": 50, "auto_time_step": true, ... },
   "elements":    { "R1": { "type": "Resistor", "bounds": {...},

@@ -8,7 +8,7 @@ root=$(cd "$(dirname "$0")/../../../.." && pwd)
 # ours <name>: the process of the pid file still is the one start began (a pid can be reused)
 ours() {
   [ -s "$dir/$1.pid" ] && [ -r "/proc/$(cat "$dir/$1.pid")/cmdline" ] || return 1
-  tr '\0' ' ' <"/proc/$(cat "$dir/$1.pid")/cmdline" | grep -qF -- "$(cat "$dir/$1.mark")"
+  { tr '\0' ' ' <"/proc/$(cat "$dir/$1.pid")/cmdline"; } 2>/dev/null | grep -qF -- "$(cat "$dir/$1.mark")"
 }
 stop() {
   for p in nw xvfb; do

@@ -16153,6 +16153,35 @@ async function scenarioAgentFriction(s) {
   const slow = await R('run', { doc, mode: 'settle', settle: { maxSpan: '10 us', tolerance: 1e-9 }, reset: true });
   ck('settleHint', slow.data.reason === 'settle_timeout' && /dcOnReset/.test(slow.issues[0].hint), slow);
 
+  // ---- [SP_AGA_03_03, 03_04] settings of an import that the app does not have
+  {
+    const set = (await A('createDocument', { title: 'settings' })).data.doc;
+    const step = async () => (await A('getCircuit', { doc: set })).data.simulation.time_step;
+    const imp = (simulation) => A('importCircuit', { doc: set, circuit: { elements: [el('R1', 'Resistor', [0, 0], [4, 0])], simulation } });
+    const text = (simulation) => A('importCircuit', { doc: set, circuit: JSON.stringify({ schema: { format: 'circuitjs', version: '2.2' }, simulation, elements: {} }) });
+    const good = await imp({ time_step: '20 ns', display: { show_dots: true }, hint: { type: 1, item1: 0, item2: 0 } });
+    ck('settingKept', good.ok && !codes(good).includes('import_setting_invalid') && (await step()) === '20 ns', good);
+    const bad = await imp({ maxTimeStep: '1 us', display: { dots: true } });
+    ck('settingUnknown', !bad.ok && same(codes(bad), ['unknown_property', 'unknown_property']) && /'maxTimeStep'/.test(bad.issues[0].message) && /'display\.dots'/.test(bad.issues[1].message)
+      && /time_step, .*show_dots.*item1/.test(bad.issues[0].hint) && (await step()) === '20 ns', bad);
+    const file = await text({ time_step: '2 us', max_time_step: '1 us', dc_on_reset: 'true', simulation_speed: '50', display: { show_dots: 1 }, hint: 3 });
+    const said = file.issues.filter((i) => i.code === 'import_setting_invalid');
+    ck('settingWarned', file.ok && said.length === 5 && said.every((i) => i.severity === 'warning') && ['max_time_step', 'dc_on_reset', 'simulation_speed', 'display.show_dots', 'hint'].every((k) => said.some((i) => i.message.startsWith('Simulation.' + k + ' ')))
+      && [/max_time_step is not a setting/, /dc_on_reset is not true or false/, /simulation_speed is not a number/, /hint is not an object/].every((x) => said.some((i) => x.test(i.message)))
+      && /Valid keys: time_step/.test(said[0].hint) && (await step()) === '2 us', file);
+    const beside = await A('importCircuit', { doc: set, circuit: { elements: [], time_step: '20 ns' } });
+    ck('settingBeside', !beside.ok && same(codes(beside), ['unknown_property']) && /simulation\.time_step/.test(beside.issues[0].hint) && (await step()) === '2 us', beside);
+    const units = [];
+    for (const v of ['20 foo', '20 V', '', null, '-1 us']) { const r = await imp({ time_step: v }); units.push(r.ok && codes(r).includes('import_setting_invalid') && (await step()) === '5 us'); }
+    const noObject = await text('5 us');
+    ck('settingUnit', units.every(Boolean) && noObject.ok && codes(noObject).includes('import_setting_invalid'), [units, noObject]);
+    await imp({ time_step: 2e-6, dc_on_reset: true, hint: { type: 1, item1: 0, item2: 0 } });
+    const own = JSON.parse((await A('exportCircuit', { doc: set, format: 'json' })).data.content).simulation;
+    const again = await text(own);
+    ck('settingRoundTrip', own.dc_on_reset === true && own.hint && own.time_step === '2 us' && again.ok && !codes(again).includes('import_setting_invalid') && (await imp(own)).ok
+      && (await A('importCircuit', { doc: set, circuit: (await A('getCircuit', { doc: set, detail: 'full' })).data })).ok, [own, again]);
+  }
+
   } catch (e) { ck('ran', false, e.stack.split('\n').slice(0, 3).join(' | ')); }
   report('agent_friction', Object.values(out.checks).every(Boolean) && s.exceptions.length === exMark, { checks: out.checks, notes: out.notes, exceptions: s.exceptions.slice(exMark, exMark + 3) });
 }

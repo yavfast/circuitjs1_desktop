@@ -5,7 +5,7 @@
 > **Відповідність реалізації (перевірено 2026-09-30, аудит PL_AUDIT_20260930_173830; оновлено 2026-10-02, PL_AGA Phase 10).** Приклади нижче — концепція; частину полів і назв типів реалізація не приймає. Авторитетними є `JsonCircuitExporter` / `JsonCircuitImporter` / `CircuitElementFactory`:
 >
 > - `schema` **обов'язково** містить `"format": "circuitjs"` і `"version"`, що починається з `"2."` — інакше імпорт відхиляється.
-> - `simulation`: `time_step`, `min_time_step`, `voltage_range` (рядки з одиницями SI), `simulation_speed`, `current_speed`, `power_brightness` (позиції повзунків), `auto_time_step`, `display` {`show_dots`, `show_voltage`, `show_power`, `show_values`, `small_grid`}, необов'язковий `hint` {`type`, `item1`, `item2`}. Поля `max_time_step`, `options`, `iteration_count` не читаються.
+> - `simulation`: `time_step`, `min_time_step`, `voltage_range` (рядки з одиницями SI), `simulation_speed`, `current_speed`, `power_brightness` (позиції повзунків), `auto_time_step`, `dc_on_reset`, `display` {`show_dots`, `show_voltage`, `show_power`, `show_values`, `small_grid`}, необов'язковий `hint` {`type`, `item1`, `item2`}. Інший ключ (зокрема `max_time_step`, `options`, `iteration_count` ранніх прикладів) не читається, і з 2026-12-27 про це повідомляється: попередження `import_setting_invalid` для файлу чи тексту JSON, помилка `unknown_property` для AgentCircuit ([SP_AGA_03_03](./agent-api.sp.md#SP_AGA_03_03)). Значення не того виду чи з іншою одиницею (`"true"` замість `true`, `"20 V"` для часу) пропускається з попередженням `import_setting_invalid` в обох випадках.
 > - `type` елемента — ключ реєстру `CircuitElementFactory` (повний список — `CircuitElementFactory.getAllJsonTypeNames()`); назви на кшталт `DCVoltageSource`, `PolarizedCapacitor`, `NMOSFET`, `PNP`, `TextLabel` не зареєстровані.
 > - `_flags` записується завжди (відсутність означає «прапорці конструктора за замовчуванням») і з 2026-10-03 дорівнює прапорцям, які пише текстовий дамп (разом із бітами формату — наприклад, 4 у конденсатора з послідовним опором), навіть для елемента, який ще не дампився; кожна властивість із `properties` читається назад тим самим елементом.
 > - Числа з одиницями записуються без втрат (`UnitParser.parse` повертає рівно збережене значення), не залежать від налаштування точності відображення; `u` — мікро, `f` — фемто.
@@ -45,17 +45,17 @@
   },
 
   "simulation": {
-    "max_time_step": "5 us",
-    "min_time_step": "5 ns",
-    "iteration_count": 15,
+    "time_step": "5 us",
+    "min_time_step": "50 ps",
+    "auto_time_step": true,
     "voltage_range": "5 V",
-    "current_scale": "50 mA",
-    "power_scale": "26 mW",
-    "options": {
-      "show_current_dots": true,
+    "simulation_speed": 117,
+    "current_speed": 50,
+    "power_brightness": 50,
+    "display": {
+      "show_dots": true,
       "show_voltage": true,
-      "show_power": false,
-      "auto_time_step": true
+      "show_power": false
     }
   },
 
@@ -781,12 +781,11 @@ B --|                     |-- B
   },
 
   "simulation": {
-    "max_time_step": "1 us",
-    "min_time_step": "1 ns",
-    "iteration_count": 15,
+    "time_step": "1 us",
+    "min_time_step": "50 ps",
     "voltage_range": "10 V",
-    "options": {
-      "show_current_dots": true,
+    "display": {
+      "show_dots": true,
       "show_voltage": true
     }
   },

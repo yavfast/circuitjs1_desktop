@@ -215,7 +215,7 @@ const AGENT_CIRCUIT = {
   type: 'object',
   properties: {
     elements: { type: 'array', items: ELEMENT_SPEC, maxItems: 5000 },
-    simulation: { type: 'object', description: 'JSON v2 simulation settings, e.g. {"time_step": "5 us"}; "dc_on_reset": true starts at the DC operating point after a reset.' },
+    simulation: { type: 'object', description: 'JSON v2 simulation settings, e.g. {"time_step": "5 us"} (not maxTimeStep; an unknown key is an error); "dc_on_reset": true starts at the DC operating point after a reset.' },
     scopes: {
       type: 'array',
       maxItems: 20,

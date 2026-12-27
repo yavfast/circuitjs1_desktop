@@ -430,7 +430,7 @@ Input:
 
 AgentCircuit (coordinates may be any multiple of 1/16 cell, [§01_01](#SP_AGA_01_01)): `{elements: (ElementSpec | ElementRecord)[], simulation: map<string, number|string|bool>?, scopes: {element: ElementId, quantity: "voltage"|"current"|"power"?, part: int[]?, pin: int?}[]?, models: (ModelSpec | ModelText)[]?}`. `part` and `pin` name something inside a subcircuit, as `getCircuit` gives them ([SP_SCP_02_12](./scope-visualization.sp.md#SP_SCP_02_12)).
 
-`models` ([§01_13](#SP_AGA_01_13), at most 200 entries, each a ModelSpec or a ModelText; the `models` section of a JSON v2 text has no count limit, [§03_12](#SP_AGA_03_12)) are validated with the elements and defined before the elements are created, in array order (dependencies first), under the rules of [§03_11](#SP_AGA_03_11): a name that exists is accepted unchanged when the entry is identical and is otherwise `name_taken`; a rejected import removes every entry it created. `simulation` keys are those of the JSON v2 `simulation` object.
+`models` ([§01_13](#SP_AGA_01_13), at most 200 entries, each a ModelSpec or a ModelText; the `models` section of a JSON v2 text has no count limit, [§03_12](#SP_AGA_03_12)) are validated with the elements and defined before the elements are created, in array order (dependencies first), under the rules of [§03_11](#SP_AGA_03_11): a name that exists is accepted unchanged when the entry is identical and is otherwise `name_taken`; a rejected import removes every entry it created. `simulation` keys are those of the JSON v2 `simulation` object; another key, there or beside `elements`, is `unknown_property` ([§03_03](#SP_AGA_03_03)); what `getCircuit` adds (`total`, `nextOffset`, `modelsTruncated`) is ignored.
 
 Output: `data: {elements: int, ids: ElementId[]?}`; `ids` is present when `elements` ≤ 200 (otherwise read them with `getCircuit`); `connectivity` = delta against the replaced circuit. The simulation state is reset: simulated time is 0 and element states are initial.
 
@@ -881,7 +881,7 @@ Errors: only the common ones of [§02](#SP_AGA_02): `unknown_document` (Document
 - **Key source.** A type's property keys are the keys its fresh instance exports, plus its declared conditional keys.
   - Conditional keys are keys an element exports only when they differ from their default, such as a capacitor's series resistance.
   - Every such element declares each conditional key with its default value. This is a new element contract consumed only by the catalogue and `set`.
-- **Unknown keys.** Keys outside the type's PropertyInfo list are rejected with `unknown_property`; `hint` lists the valid keys.
+- **Unknown keys.** Keys outside the type's PropertyInfo list are rejected with `unknown_property`; `hint` lists the valid keys. The same holds for the keys of an AgentCircuit and of its `simulation`, `display` and `hint` included: a wrong name of the time step would otherwise run at 5 µs with a result that looks right. In a JSON v2 text, which may be a file of the user, such a key is the warning `import_setting_invalid` ([§03_04](#SP_AGA_03_04)).
 - **`quantity` and `number` values.**
   - A value is either a number or a string that parses fully as a number with an optional SI prefix and an optional unit suffix matching `unit`. Matching is case-sensitive, except that `Ohm` and `Ω` are both accepted for resistance.
   - The same string may be wrapped in one pair of double quotes (`"\"10 ms\""`, as some agent hosts double-encode number-or-string arguments); the quotes are dropped. This rule covers every number-or-string argument (properties, run `span`/`recordFrom`/`settle`, time steps).
@@ -905,7 +905,7 @@ Errors: only the common ones of [§02](#SP_AGA_02): `unknown_document` (Document
   | Text line of a subcircuit whose settings do not fit its definition ([SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)) | `invalid_value` (importCircuit) / `value_adjusted` (openFile) | error / warning |
   | Scope beyond the 20 slots | `scope_limit` | warning |
   | Auto-wire whose target is missing | `import_wire_skipped` | warning |
-  | Invalid simulation setting (kept at its default) | `import_setting_invalid` | warning |
+  | Invalid simulation setting (kept at its default), or a key that is no setting (ignored) | `import_setting_invalid` | warning |
   | Geometry re-applied differently (bounds, `p1`/`p2`) | `import_geometry_adjusted` | warning |
   | JSON element key not a valid or unique ElementId (a new ID is generated) | `ids_regenerated` | warning |
 
@@ -1249,6 +1249,8 @@ A **content lifetime** begins when a document is created or its content is repla
 | closeDocument | last document | only one open, `discardChanges` | ok; `replacement` handle returned |
 | importCircuit | RC divider in cells | 4 ElementSpecs incl. Ground, whole cells | `ok`, IDs as supplied/generated, `connectivity.errorCount = 0` |
 | importCircuit | off-lattice point | `start.x = 3.3` | `ok=false`, `off_lattice`, document unchanged |
+| importCircuit | wrong name of a setting | `simulation: {maxTimeStep: "20 ns"}`; `time_step` beside `elements`; the first in a JSON text | `unknown_property`, hint with `time_step`, document unchanged; in the text `import_setting_invalid` |
+| importCircuit | wrong value of a setting | `dc_on_reset: "true"`, `time_step: "20 foo"`, a JSON text with `simulation: "5 us"` | `import_setting_invalid`, the default kept |
 | importCircuit | round trip | `getCircuit(full)` output re-imported | identical records |
 | importCircuit | broken text | legacy text with an unknown dump code | `ok=false`, `import_element_skipped`; document unchanged (snapshot restored) |
 | applyEdits | add + set in one batch | add `R_load`, then set `R_load.resistance="4.7k"` | `ok`; record shows `resistance="4.7 kOhm"` |
@@ -1693,3 +1695,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-26 | §02_04 `wire`, `move` with `rewire`, `removed`, codes `no_route`, `already_joined` (task_20261226_180000_routed-wires) |
 | 2026-12-26 | Pins of a subcircuit have the names of its labels (§03_02, §01_13); §01_09 `part` and `pin`; §02_05 `parts`; §02_04 `detail`, concise at first; §01_06 `cleared` without texts; §02_10 `maxPoints: 0`, `undersampled`; §02_14 `openExample`; §03_05 `no_dc_path` (task_20261226_190000_agent-friction-rest) |
 | 2026-12-27 | §02_10 `cycles`: means over whole cycles; code `no_cycle` (task_20261227_085000_led-converter) |
+| 2026-12-27 | §02_03, §03_03, §03_04: unknown keys of `simulation` are reported, no longer ignored |

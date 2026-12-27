@@ -83,7 +83,7 @@ All are errors (the call was rejected) unless marked otherwise.
 | `unknown_element` | error | An ID that does not exist (deleted, renamed, or from another document) | Re-read the IDs | `circuit_get` |
 | `unknown_post` | error | A wrong pin name in a PostRef (`R1.pin3`, `Q1.b`) | Use the pin names of the type, or `<id>.#<index>` | `circuit_types {"type": "..."}` → `pins`; `circuit_get` → `posts` |
 | `unknown_net` | error | A probe on a misspelt label, or on a `$k` name that changed after an edit | Probe a labelled net, or re-read the net names | `circuit_connectivity` → `nets` |
-| `unknown_property` | error | A key the type does not have; the hint lists the valid keys | Use a listed key | `circuit_types {"type": "..."}` → `properties` |
+| `unknown_property` | error | A key the type does not have, or a key of `simulation` that is no setting (`maxTimeStep` in place of `simulation.time_step`); the hint lists the valid keys | Use a listed key | `circuit_types {"type": "..."}` → `properties` |
 | `unknown_model` | error | A ModelSpec `from`, or a `circuit_types` `model`, that names no listed model of that kind | Use a name the kind's list shows, or omit `from` (the kind's `default`) | `circuit_types {"models": "diode"}` |
 | `name_taken` | error | A model definition whose name exists with a different definition (or names an internal model); also a model line of `circuit_import` text that differs from the session's | Define it under a new name and `set` the elements' `model` to it; to load a file's own models as the editor does, open it with `circuit_file open` | `circuit_types {"models": "<kind>", "model": "<name>"}` |
 | `unknown_checkpoint` | error | A `checkpointId` that is not in the undo stack (already undone or never made) | Pick one from the list | `circuit_history {"action": "list"}` |
@@ -112,7 +112,7 @@ All are errors (the call was rejected) unless marked otherwise.
 | `import_schema_invalid` | error | A JSON v2 text without `schema: {"format": "circuitjs", "version": "2.x"}` or failing the schema | Pass an AgentCircuit object instead, or fix the schema block | `circuit_import` again |
 | `import_element_skipped` | error | An element the factory cannot create, or an unknown or unparseable line in a text circuit; the whole import is rejected | Fix or remove the named element or line | `circuit_import` again |
 | `import_wire_skipped` | warning | A JSON auto-wire (`connected_to`) whose target is missing | Add the missing wire with an `add` edit | `circuit_connectivity` |
-| `import_setting_invalid` | warning | A `simulation` setting that is not valid; its default was kept | Fix the key or value (keys of the JSON v2 `simulation` object) | `circuit_get` → `simulation` |
+| `import_setting_invalid` | warning | A `simulation` setting that is not valid, or a key of a JSON text that is no setting; its default was kept | Fix the key or value (keys of the JSON v2 `simulation` object) | `circuit_get` → `simulation` |
 | `import_geometry_adjusted` | warning | An element re-applied its geometry differently (bounds, swapped points) | Read the element's `posts` back and wire to those | `circuit_get` |
 
 ### Documents, history and runs

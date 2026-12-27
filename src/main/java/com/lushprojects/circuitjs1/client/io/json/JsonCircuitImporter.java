@@ -32,6 +32,7 @@ import com.lushprojects.circuitjs1.client.io.ImportReport;
 import com.lushprojects.circuitjs1.client.io.ModelDependencies;
 import com.lushprojects.circuitjs1.client.io.ModelSpecCodec;
 import com.lushprojects.circuitjs1.client.util.EchoText;
+import com.lushprojects.circuitjs1.client.util.UnitValues;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -415,13 +416,114 @@ public class JsonCircuitImporter implements CircuitImporter {
         }
     }
 
+    /** The keys {@link #parseSimulation} reads, by the kind of value they take ([SP_IOF_02_04] SETTING_INVALID). */
+    private static final String[] SETTING_QUANTITIES = {"time_step", "min_time_step", "voltage_range"};
+    private static final String[] SETTING_NUMBERS = {"simulation_speed", "current_speed", "power_brightness"};
+    private static final String[] SETTING_FLAGS = {"auto_time_step", "dc_on_reset"};
+    private static final String[] DISPLAY_FLAGS =
+            {"show_dots", "show_voltage", "show_power", "show_values", "small_grid"};
+    private static final String[] HINT_NUMBERS = {"type", "item1", "item2"};
+
+    /** @return the keys of a {@code simulation} object, for hints */
+    public static String settingKeys() {
+        return String.join(", ", SETTING_QUANTITIES) + ", " + String.join(", ", SETTING_NUMBERS) + ", "
+                + String.join(", ", SETTING_FLAGS) + ", display {" + String.join(", ", DISPLAY_FLAGS)
+                + "}, hint {" + String.join(", ", HINT_NUMBERS) + "}";
+    }
+
+    /** @return the keys of a {@code simulation} object that no setting has, nested ones as {@code display.<key>} */
+    public static List<String> unknownSettings(JSONObject sim) {
+        List<String> unknown = new ArrayList<>();
+        for (String key : sim.keySet()) {
+            JSONObject nested = sim.get(key).isObject();
+            if (key.equals("display") || key.equals("hint")) {
+                if (nested != null) {
+                    for (String inner : nested.keySet()) {
+                        if (!contains(key.equals("display") ? DISPLAY_FLAGS : HINT_NUMBERS, inner)) {
+                            unknown.add(key + "." + inner);
+                        }
+                    }
+                }
+            } else if (!contains(SETTING_QUANTITIES, key) && !contains(SETTING_NUMBERS, key)
+                    && !contains(SETTING_FLAGS, key)) {
+                unknown.add(key);
+            }
+        }
+        return unknown;
+    }
+
+    private static boolean contains(String[] keys, String key) {
+        for (String k : keys) {
+            if (k.equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Reports what {@link #parseSimulation} leaves out: unknown keys, and values of the wrong kind. */
+    private void reportIgnoredSettings(JSONObject sim) {
+        for (String key : unknownSettings(sim)) {
+            ignoredSetting(key, "is not a setting; ignored", "Valid keys: " + settingKeys() + ".");
+        }
+        JSONValue display = sim.get("display");
+        JSONValue hint = sim.get("hint");
+        checkKind(sim, "", SETTING_NUMBERS, false);
+        checkKind(sim, "", SETTING_FLAGS, true);
+        if (display != null && display.isObject() == null) {
+            ignoredSetting("display", "is not an object; ignored", "Pass {\"show_dots\": true}.");
+        } else if (display != null) {
+            checkKind(display.isObject(), "display.", DISPLAY_FLAGS, true);
+        }
+        if (hint != null && hint.isObject() == null) {
+            ignoredSetting("hint", "is not an object; ignored", "Pass {\"type\": 1, \"item1\": 0, \"item2\": 1}.");
+        } else if (hint != null) {
+            checkKind(hint.isObject(), "hint.", HINT_NUMBERS, false);
+        }
+    }
+
+    private void checkKind(JSONObject object, String path, String[] keys, boolean flag) {
+        for (String key : keys) {
+            JSONValue value = object.get(key);
+            if (value != null && (flag ? value.isBoolean() == null : value.isNumber() == null)) {
+                ignoredSetting(path + key, flag ? "is not true or false; ignored" : "is not a number; ignored",
+                        flag ? "Pass true or false, without quotes." : "Pass a number, without quotes.");
+            }
+        }
+    }
+
+    private void ignoredSetting(String key, String problem, String hint) {
+        ignoredSettings("simulation." + EchoText.clip(key) + " " + problem, key, hint);
+    }
+
+    private void ignoredSettings(String message, String key, String hint) {
+        CirSim.console("JSON import: " + message);
+        if (report != null) {
+            report.addForKey(ImportReport.SETTING_INVALID, ImportReport.Severity.WARNING, message, key, hint);
+        }
+    }
+
+    /** @return the value of a setting in {@code unit}, or 0 for none: "20 foo" is no 20 femto-something */
+    private static double settingQuantity(JSONValue value, String unit) {
+        if (value.isNumber() != null) {
+            return value.isNumber().doubleValue();
+        }
+        String text = value.isString() == null ? null : value.isString().stringValue();
+        return UnitValues.parse(text, unit) == null ? 0 : UnitParser.parse(text);
+    }
+
     private void parseSimulation(JSONObject root, CircuitDocument document) {
         JSONValue simValue = root.get("simulation");
-        if (simValue == null || simValue.isObject() == null) {
+        if (simValue == null) {
+            return;
+        }
+        if (simValue.isObject() == null) {
+            ignoredSettings("simulation is not an object; ignored", "simulation", "Pass {\"time_step\": \"5 us\"}.");
             return;
         }
 
         JSONObject sim = simValue.isObject();
+        reportIgnoredSettings(sim);
         CircuitSimulator simulator = document.simulator;
         CirSim cirSim = document.getCirSim();
         MenuManager menuManager = cirSim.menuManager;
@@ -429,12 +531,7 @@ public class JsonCircuitImporter implements CircuitImporter {
         // Time step (same effect as the text options line: current and max step, UI bar)
         JSONValue timeStepValue = sim.get("time_step");
         if (timeStepValue != null) {
-            double ts = 0;
-            if (timeStepValue.isString() != null) {
-                ts = UnitParser.parse(timeStepValue.isString().stringValue());
-            } else if (timeStepValue.isNumber() != null) {
-                ts = timeStepValue.isNumber().doubleValue();
-            }
+            double ts = settingQuantity(timeStepValue, "s");
             if (ts > 0) {
                 simulator.maxTimeStep = simulator.timeStep = ts;
                 // [SP_AGA_06_01 item 18] nearest bar position, without the bar's re-quantising command
@@ -449,12 +546,7 @@ public class JsonCircuitImporter implements CircuitImporter {
 
         JSONValue minTimeStepValue = sim.get("min_time_step");
         if (minTimeStepValue != null) {
-            double mts = 0;
-            if (minTimeStepValue.isString() != null) {
-                mts = UnitParser.parse(minTimeStepValue.isString().stringValue());
-            } else if (minTimeStepValue.isNumber() != null) {
-                mts = minTimeStepValue.isNumber().doubleValue();
-            }
+            double mts = settingQuantity(minTimeStepValue, "s");
             if (mts > 0) {
                 simulator.minTimeStep = mts;
             } else {
@@ -466,12 +558,7 @@ public class JsonCircuitImporter implements CircuitImporter {
         // Voltage range
         JSONValue voltageRangeValue = sim.get("voltage_range");
         if (voltageRangeValue != null) {
-            double vr = 0;
-            if (voltageRangeValue.isString() != null) {
-                vr = UnitParser.parse(voltageRangeValue.isString().stringValue());
-            } else if (voltageRangeValue.isNumber() != null) {
-                vr = voltageRangeValue.isNumber().doubleValue();
-            }
+            double vr = settingQuantity(voltageRangeValue, "V");
             if (vr > 0) {
                 ColorSettings.get().setVoltageRange(vr);
             } else {

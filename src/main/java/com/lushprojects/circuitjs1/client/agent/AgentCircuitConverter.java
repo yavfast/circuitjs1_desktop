@@ -8,9 +8,11 @@ import com.google.gwt.json.client.JSONValue;
 import com.lushprojects.circuitjs1.client.ElementIdRegistry;
 import com.lushprojects.circuitjs1.client.Scope;
 import com.lushprojects.circuitjs1.client.io.json.JsonCircuitFormat;
+import com.lushprojects.circuitjs1.client.io.json.JsonCircuitImporter;
 import com.lushprojects.circuitjs1.client.util.EchoText;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -34,6 +36,9 @@ final class AgentCircuitConverter {
 
     /** Maximum number of elements of an AgentCircuit. */
     static final int MAX_ELEMENTS = 5000;
+    /** The parts of an AgentCircuit, and what getCircuit adds to them: its answer imports unchanged. */
+    private static final Set<String> CIRCUIT_KEYS = new HashSet<>(Arrays.asList("elements", "simulation", "scopes",
+            "models", "modelsTruncated", "total", "nextOffset"));
     /** Maximum number of scope views of an AgentCircuit. */
     static final int MAX_SCOPES = 20;
 
@@ -304,6 +309,13 @@ final class AgentCircuitConverter {
                     + " entries.", "Pass at most " + MAX_ELEMENTS + " elements."));
             return null;
         }
+        for (String key : circuit.keySet()) {
+            if (!CIRCUIT_KEYS.contains(key)) {
+                issues.add(Issue.of(IssueCode.UNKNOWN_PROPERTY, "Property '" + EchoText.clip(key)
+                        + "' is not a part of an AgentCircuit.",
+                        "Pass {elements, simulation?, scopes?, models?}; the time step is simulation.time_step."));
+            }
+        }
         Converted out = new Converted();
         Set<String> supplied = new HashSet<>();
         for (int i = 0; i < elements.size(); i++) {
@@ -325,6 +337,13 @@ final class AgentCircuitConverter {
             if (simulation == null) {
                 issues.add(Issue.of(IssueCode.INVALID_VALUE, "Argument 'circuit.simulation' must be an object.",
                         "Pass the keys of the JSON v2 simulation object, e.g. {\"time_step\": \"5 us\"}."));
+            } else {
+                // [SP_AGA_03_03] a wrong key of the time step would run at 5 us and look right
+                for (String key : JsonCircuitImporter.unknownSettings(simulation)) {
+                    issues.add(Issue.of(IssueCode.UNKNOWN_PROPERTY, "Property '" + EchoText.clip(key)
+                            + "' is not a setting of circuit.simulation.",
+                            "Valid keys: " + JsonCircuitImporter.settingKeys() + "."));
+                }
             }
         }
         if (issues.size() > errors) {

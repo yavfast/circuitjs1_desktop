@@ -66,7 +66,7 @@ Building and measuring rules (cells, wiring, whole cycles, time step) are in `mc
 `model.py` begins with `from app import *; connect(open("W/run/url").read().strip())`, then `put`, `nets`, `measure`, `keep`. Do not name it like a standard module (`types.py` breaks Python).
 
 - `put` refuses a circuit with connection errors; `nets` lists each net with its pins: compare it with the list of step 1.
-- `measure` takes whole cycles; choose the net with one clean pulse a cycle, not the one that rings. It wants the time step each time and warns under 100 steps in a cycle: the app ignores a wrong key in `simulation` of an import and runs at 5 us, with a result that looks right.
+- `measure` takes whole cycles; choose the net with one clean pulse a cycle, not the one that rings. It wants the time step each time and warns under 100 steps in a cycle: a circuit without a step of its own runs at 5 us, with a result that looks right.
 - Halve the time step once and compare. Run twice as long once and compare: a ring that dies away also shows a frequency.
 - `keep` saves the text and the drawing and opens the saved file; measure that one. Its parts have new ids: `find` takes type, value and net, so that equal parts can be told apart. Look at the drawing: `circuit_layout` does not see everything, such as the arrows of a LED over a text. Check the winding dots there and the pins with `nets`.
 

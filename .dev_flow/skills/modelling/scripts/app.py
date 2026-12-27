@@ -28,8 +28,7 @@ def _doc(d): return d.get('doc') or d['document']['doc']
 
 def put(title, circuit, wires=()):
     """circuit: AgentCircuit; wires: pairs ("R1.pin1", "C1.pin2") or ((x, y), "Q1.base"). Refuses a circuit with connection errors.
-    The step is given to measure(), not here: the app ignores a wrong key of `simulation` in silence."""
-    if set(circuit.get('simulation') or {}) - {'time_step', 'dc_on_reset'}: raise ValueError('simulation takes time_step and dc_on_reset; the step belongs to measure()')
+    The step is given to measure(), not here."""
     p = lambda e: e if isinstance(e, str) else {'x': e[0], 'y': e[1]}
     d = _doc(call('circuit_documents', action='create', title=title)); call('circuit_import', doc=d, circuit=circuit)
     if wires: call('circuit_edit', doc=d, edits=[{'op': 'wire', 'from': p(a), 'to': p(b)} for a, b in wires])

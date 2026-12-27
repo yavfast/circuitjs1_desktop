@@ -211,7 +211,12 @@ public final class ImportReport {
 
     /** Adds an item reported for a JSON element key (null when the item has no key). */
     public void addForKey(String code, Severity severity, String message, String key) {
-        items.add(new Item(code, severity, message, 0, key));
+        addForKey(code, severity, message, key, null);
+    }
+
+    /** The same with a hint of its own, where the general one of the code does not fit. */
+    public void addForKey(String code, Severity severity, String message, String key, String hint) {
+        items.add(new Item(code, severity, message, 0, key, hint));
     }
 
     /** [SP_SCP_02_12] A scope that is left out: the part or the pin it plots is not there. */
