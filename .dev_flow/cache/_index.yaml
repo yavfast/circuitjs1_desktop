@@ -60,3 +60,12 @@ entries:
     trust: project
     sources:
       - written by main from a sketch of the developer (2026-12-27)
+  - id: three-winding
+    path: three-winding/README.md
+    description: Model of a two-transistor oscillator with a choke of three windings on 1.5 V, by a sketch and a video that claims more output than input (as on the sketch, with swapped ends, and corrected with parasitics to match the video; drawings, fast calculations in C, measured values)
+    topics: [oscillator, blocking-oscillator, transformer, leakage-inductance, lamp, efficiency, low-voltage, bd136]
+    fetched: 2026-12-27
+    trust: project
+    sources:
+      - written by main from a sketch of the developer (2026-12-27)
+      - https://www.youtube.com/watch?v=1xfQPW-JPYQ
