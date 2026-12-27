@@ -1,4 +1,4 @@
-updated: 2026-12-24
+updated: 2026-12-27
 
 domains:
   - path: gwt/
@@ -19,3 +19,6 @@ domains:
   - path: automation/
     description: JS API real behaviour, MCP hosting in NW.js, agent tools/skill, agent runs, circuit experiment languages
     topics: [js-api, mcp, nw-js-runtime, agent-tools, agent-skill, element-id, diagnostics, agent-run, determinism, throughput, measure, sweep, monte-carlo, circuit-language, script-host]
+  - path: modelling/
+    description: Rebuilding a circuit from a sketch, photo or video, finding its characteristics and likely mistakes; scripts for captions and frames, for the app on a virtual display, for measuring
+    topics: [sketch, photo, video, youtube, captions, netlist, characteristics, parasitics, lamp, transformer, oscillator, virtual-display]

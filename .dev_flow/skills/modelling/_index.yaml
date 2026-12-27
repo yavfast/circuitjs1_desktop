@@ -1,0 +1,16 @@
+domain: modelling
+description: Circuits of others (a sketch, a photo, a video) rebuilt and measured in the app
+updated: 2026-12-27
+skills:
+  - file: sketch-to-model.md
+    skill: sketch-to-model
+    topics: [sketch, photo, hand-drawn, video, youtube, captions, storyboard, netlist, characteristics, parasitics, corrections, lamp, transformer, oscillator, free-energy, virtual-display, circuit-model]
+    source: implementation
+    updated: 2026-12-27
+    promotion: established
+    check: "the saved .txt, opened again by app.py keep(), gives the reported numbers; the drawing has no layout issue"
+    evidence:
+      state: exercised
+      source: skill-check
+      observed_at: 2026-12-27
+      ref: .dev_flow/skills/modelling/sketch-to-model.md   # Usage in This Project: the trial
