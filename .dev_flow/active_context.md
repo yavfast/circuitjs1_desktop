@@ -6,6 +6,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Started | Contributors | Next |
 |------|-------|---------|--------------|------|
+| [task_20261228_095500_resonant-receiver](tasks/task_20261228_095500_resonant-receiver.md) — A "fuel-free flashlight" with two transistors, a model by a sketch and a video | verify | 2026-12-28 | main | done, committed |
 | [task_20261227_143000_import-settings](tasks/task_20261227_143000_import-settings.md) — An import tells which settings it does not know | review | 2026-12-27 | main | done, committed |
 | [task_20261227_130500_three-winding](tasks/task_20261227_130500_three-winding.md) — Two transistors and a choke of three windings, a model by a sketch and a video | verify | 2026-12-27 | main | done, committed |
 | [task_20261227_120000_tesla-link](tasks/task_20261227_120000_tesla-link.md) — Wireless power transfer with two Tesla coils, a model by a sketch | verify | 2026-12-27 | main | done, committed |

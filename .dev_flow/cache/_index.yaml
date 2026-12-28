@@ -69,3 +69,13 @@ entries:
     sources:
       - written by main from a sketch of the developer (2026-12-27)
       - https://www.youtube.com/watch?v=1xfQPW-JPYQ
+  - id: resonant-receiver
+    path: resonant-receiver/README.md
+    description: Model of a "fuel-free flashlight" (coil, variable capacitor, rectifier of BD139 and BD140, transformer with a LED), by a sketch and a video - a receiver of an outside field, not a source; and a variant with Schottky diodes and a higher efficiency (three circuits, drawings, fast calculation in C, measured values)
+    topics: [resonance, receiver, rectifier, transformer, led, amplitude-modulation, efficiency, low-voltage, bd139, bd140, schottky, matching]
+    fetched: 2026-12-28
+    trust: project
+    sources:
+      - written by main from a sketch of the developer (2026-12-28)
+      - https://www.youtube.com/watch?v=67JRnCEL8ks
+      - https://datasheet.octopart.com/HSMS-2820-TR1G-Avago-datasheet-10429945.pdf
