@@ -1,0 +1,11 @@
+{
+ "built": {
+  "ok": "marker-A\n"
+ },
+ "changedOnDisk": {
+  "ok": "marker-A\n"
+ },
+ "removed": {
+  "ok": "marker-A\n"
+ }
+}

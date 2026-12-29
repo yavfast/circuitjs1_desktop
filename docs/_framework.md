@@ -5,7 +5,7 @@ The project's living **architectural spine**: core abstractions, layers, extensi
 > Created 2026-06-21 by `/dev-flow audit code`; updated 2026-09-30 by the full-lens run (code-audit_20260930_173830), distilled from `.dev_flow/onboard/{layers,dependency_graph,project_structure}.md` (authoritative) + `CLAUDE.md`. The "Risk boundaries" section records what the defects audit surfaced. Maintained by [onboard](../.claude/skills/dev-flow/phases/onboard.md) and the [audit code scope](../.claude/skills/dev-flow/references/code-audit.md) — not hand-authored per feature.
 
 ## What this is
-Offline analog/digital circuit simulator. **Java** → **JavaScript (GWT 2.13)** → desktop app via **NW.js** (Node-backed Chromium). A layered, multi-document refactor of Falstad/Sharp's monolithic `CirSim`. Toolchain: JDK 17+, Maven, Node/npm. ~275 Java files, ~68k LOC.
+Offline analog/digital circuit simulator. **Java** → **JavaScript (GWT 2.13)** → desktop app via **NW.js** (Node-backed Chromium), with its replacement — a **Tauri 2** native core in Rust over the system web engine (`src-tauri/`) — built beside it until the acceptance of [C_DSH](./desktop-shell.concept.md). A layered, multi-document refactor of Falstad/Sharp's monolithic `CirSim`. Toolchain: JDK 17+, Maven, Node/npm. ~275 Java files, ~68k LOC.
 
 ## Core abstractions
 | Abstraction | Role | Detail in |
@@ -17,6 +17,7 @@ Offline analog/digital circuit simulator. **Java** → **JavaScript (GWT 2.13)**
 | `CircuitElm` (`extends BaseCircuitElm implements Editable`) | Abstract base of all 146 elements; `stamp()` + `doStep()` contract; geometry via `ElmGeometry`/`geom()` | [element-base](./element-base.concept.md), RULE_STRUCT_001/002 |
 | `*Model` catalogs | Reusable, named, serializable parameter sets (diode/transistor/logic/composite); `ModelCatalogue` looks a name up in the circuit's own models (`CircuitModels`), then in the session's | RULE_STRUCT_005, RULE_ARCH_007 |
 | `EditInfo` / `Editable` | Element parameter UI contract (`getEditInfo`/`setEditValue`) | [edit-info-contract](./edit-info-contract.concept.md), RULE_STRUCT_004 |
+| Shell seam and native core | `war/js/shell.js` (`window.CircuitShell`) gives the page one asynchronous `call(op, args)` and core events under three providers — `core` (the Rust program of `src-tauri/`, Tauri 2, which owns windows, starts, files and native dialogs), `nwjs` (until the acceptance) and `none` (a browser); `ShellBridge` is its one Java adapter | [desktop-shell](./desktop-shell.concept.md), [SP_DSH](./desktop-shell.sp.md), RULE_ARCH_008 |
 
 ## Layers (dependency direction: L0 ← L1 ← L2 ← L3; new code must not import downstream — RULE_ARCH_001)
 - **L0 — leaf utilities & primitives** · `client/util/` + root math/geometry/rendering (`Point`, `Rectangle`, `Polygon`, `Graphics`, `Color`, `CircuitMath`, `StringTokenizer`, `Expr`/`ExprParser`). Stateless.

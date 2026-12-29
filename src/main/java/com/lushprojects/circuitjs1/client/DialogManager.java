@@ -27,9 +27,11 @@ import com.lushprojects.circuitjs1.client.dialog.RunForDialog;
 import com.lushprojects.circuitjs1.client.dialog.SearchDialog;
 import com.lushprojects.circuitjs1.client.dialog.ShortcutsDialog;
 import com.lushprojects.circuitjs1.client.dialog.SliderDialog;
+import com.lushprojects.circuitjs1.client.dialog.PromptDialog;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.DiodeElm;
 import com.lushprojects.circuitjs1.client.element.TransistorElm;
+import com.lushprojects.circuitjs1.client.util.Locale;
 
 public class DialogManager extends BaseCirSimDelegate {
 
@@ -39,19 +41,61 @@ public class DialogManager extends BaseCirSimDelegate {
         super(cirSim);
     }
 
+    /**
+     * [SP_DSH_02_04] The prompt of a close request of the window. It is kept apart from the open
+     * dialog: the request comes from outside the page, over whatever is open, and must not take
+     * that dialog's place.
+     */
+    private PromptDialog closePrompt;
+
     boolean dialogIsShowing() {
-        return activeDialog != null && activeDialog.isShowing();
+        return (activeDialog != null && activeDialog.isShowing()) || isClosePromptShowing();
     }
 
+    boolean isClosePromptShowing() {
+        return closePrompt != null && closePrompt.isShowing();
+    }
+
+    /**
+     * [SP_DSH_02_04] "The page's prompt": Cancel keeps the window, Discard closes it. While it is
+     * shown another request opens no second prompt.
+     */
+    void showClosePrompt(Runnable onDiscard, Runnable onCancel) {
+        if (isClosePromptShowing()) {
+            return;
+        }
+        closePrompt = new PromptDialog(Locale.LS("Close the Window"),
+                Locale.LS("There are unsaved changes. Close the window and lose them?"),
+                Locale.LS("Discard Changes"), onDiscard, Locale.LS("Cancel"), onCancel);
+        closePrompt.show();
+    }
+
+    /** A message of the page with an OK button; it takes the place of the open dialog. */
+    void showNotice(String title, String message) {
+        closeDialog();
+        PromptDialog notice = new PromptDialog(title, message, Locale.LS("OK"), null, null, null);
+        activeDialog = notice;
+        notice.show();
+    }
+
+    /** The dialog in front, the one the Escape and Enter keys go to. */
     Dialog getShowingDialog() {
+        if (isClosePromptShowing()) {
+            return closePrompt;
+        }
         if (activeDialog instanceof Dialog) {
             return (Dialog) activeDialog;
         }
         return null;
     }
 
+    /** The open dialog of the slot; the close prompt, which shows over it, is not it. */
+    private Dialog openDialog() {
+        return activeDialog instanceof Dialog ? (Dialog) activeDialog : null;
+    }
+
     public void closeDialog() {
-        Dialog dialog = getShowingDialog();
+        Dialog dialog = openDialog();
         if (dialog != null && dialog.isShowing()) {
             dialog.closeDialog();
         }
@@ -59,7 +103,7 @@ public class DialogManager extends BaseCirSimDelegate {
     }
 
     void resetEditDialog() {
-        DialogBox dialog = getShowingDialog();
+        DialogBox dialog = openDialog();
         if (dialog instanceof EditDialog) {
             ((EditDialog)dialog).resetDialog();
         }
@@ -112,7 +156,7 @@ public class DialogManager extends BaseCirSimDelegate {
      */
     public void editModel(CatalogueModel model, CircuitDocument document, Runnable closed) {
         CirSim cirSim = (CirSim) this.cirSim;
-        final Dialog manager = getShowingDialog();
+        final Dialog manager = openDialog();
         if (model instanceof SimulationContextAware) {
             ((SimulationContextAware) model).setSimulationContext(document);
         }
@@ -128,7 +172,7 @@ public class DialogManager extends BaseCirSimDelegate {
             editor.show();
         } else if (model instanceof CustomCompositeModel) {
             showEditCompositeModelDialog((CustomCompositeModel) model);
-            editor = getShowingDialog();
+            editor = openDialog();
         } else {
             editor = new EditDialog((Editable) model, cirSim);
             editor.show();

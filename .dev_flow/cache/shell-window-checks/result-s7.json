@@ -1,0 +1,30 @@
+{
+ "default": {
+  "ok": {
+   "pref": "true",
+   "engine": {
+    "version": "2.54.5",
+    "name": "WebKitGTK",
+    "softwareRenderer": "llvmpipe (LLVM 23.1.5, 256 bits)"
+   },
+   "marker": "200 OK",
+   "dialogs": [
+    "Adjustable Sliders Ємність 15 μF ⚙ ✎ Індукція 1 H ⚙ ✎ Опір 10 Ω ⚙ ✎"
+   ]
+  }
+ },
+ "software": {
+  "ok": {
+   "pref": "true",
+   "engine": {
+    "version": "2.54.5",
+    "name": "WebKitGTK",
+    "softwareRenderer": "llvmpipe (LLVM 23.1.5, 256 bits)"
+   },
+   "marker": "200 OK",
+   "dialogs": [
+    "Adjustable Sliders Ємність 15 μF ⚙ ✎ Індукція 1 H ⚙ ✎ Опір 10 Ω ⚙ ✎"
+   ]
+  }
+ }
+}

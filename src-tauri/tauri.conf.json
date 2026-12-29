@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CircuitJS1 Desktop Mod",
+  "mainBinaryName": "circuitjs1-desktop",
+  "version": "../war/package.json",
+  "identifier": "org.circuitjs1.desktop",
+  "build": {
+    "frontendDist": "../target/site"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.png"]
+  }
+}

@@ -104,3 +104,11 @@ entries:
     trust: project
     sources:
       - written by main in the concept session of docs/desktop-shell.concept.md (2026-12-29)
+  - id: shell-window-checks
+    path: shell-window-checks/README.md
+    description: Window checks of the debug build of the Tauri core on a virtual display (2026-12-29, PL_DSH Phase 4) — a minimal WebDriver client over WebKitWebDriver, a launcher with a session bus and display of its own, a sender of the frame's close request, eight check scripts and their result files; the seed of tests/shell/
+    topics: [desktop-shell, tauri, webkitgtk, webdriver, xvfb, session-bus, close-flow, single-instance, window-checks]
+    fetched: 2026-12-29
+    trust: project
+    sources:
+      - written by main in PL_DSH Phase 4 (2026-12-29)

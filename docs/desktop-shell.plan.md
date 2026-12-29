@@ -27,19 +27,20 @@ Until the acceptance every phase leaves the NW.js variant building and passing i
 | Place of the core | `src-tauri/` at the repository root; build output in `src-tauri/target/` (git-ignored) | The layout the command line expects. Not under `target/`: `npm run full` deletes that folder, and a first release build of the core takes 8 minutes |
 | Page files of a window | `build.frontendDist: ../target/site`; windows are created in the core's setup, not in the configuration; labels `w1`, `w2`, … | [SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10): the page travels inside the program and is not compiled again; a window made in code can take a start script ([SP_DSH_02_08](./desktop-shell.sp.md#SP_DSH_02_08)) |
 | Seam in the page | One script `war/js/shell.js` with the three providers, and one Java adapter `client/ShellBridge.java` over it | RULE_ARCH_008, RULE_STRUCT_008: one place for the code that reaches a runtime. A plain script, because the help pages use the seam without the GWT module |
-| Page → core | One command `shell(op, args)` that dispatches over the closed list; the build manifest exposes this command only; one capability for the windows `w*`, none for remote origins | [SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01) (closed list, one error form), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01). `app.withGlobalTauri` gives the page the call without a bundler |
+| Page → core | One command `shell(op, args)` that dispatches over the closed list; the build manifest exposes this command only; one capability for the windows `w*` and `h*` (a help window calls its four operations), none for remote origins | [SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01) (closed list, one error form), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01). `app.withGlobalTauri` gives the page the call without a bundler |
 | Core → page | Events sent to one window by its label | The prototype's relay worked this way: 33 ms end to end |
 | HTTP listener | `axum` 0.8 on the runtime the shell already runs; one listener per window | The library the prototype served with; no second runtime |
 | MCP protocol layer | Own JSON-RPC dispatch over `serde_json` | [DEC_01](#PL_DSH_DEC_01) |
 | Tool catalogue | Descriptors and schemas as a JSON file generated from the present catalogue and built into the core; tool logic written in Rust | [DEC_02](#PL_DSH_DEC_02) |
 | Reader of the old store | `rusty-leveldb` 4.x | The library of the trial of [SP_DSH_DEC_01](./desktop-shell.sp.md#SP_DSH_DEC_01): pure Rust, every key equal, 0.03 s |
-| One program | `tauri-plugin-single-instance` | The documented way to receive a second start's arguments in the running program. On Linux it finds the running program by a name on the session bus made from the identifier; with no session bus it starts normally — Phase 4 checks that the pinned version of the plugin does so |
-| Native dialogs | `tauri-plugin-dialog`, called from Rust only | No dialog permission is given to the page |
+| One program | `tauri-plugin-single-instance` | The documented way to receive a second start's arguments in the running program. On Linux it finds the running program by a name on the session bus made from the identifier; with no session bus it starts normally — checked in Phase 4 with version 2.5.5: two starts are two programs |
+| Native dialogs | The dialog library `rfd` — the one the shell's dialog plugin is built on — called from Rust | [DEC_03](#PL_DSH_DEC_03): the plugin's start script replaces the page's `alert` and `confirm` |
 | Window size | `tauri-plugin-window-state`, for the first application window | [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04): the behaviour of the present application, kept |
 | External links | `tauri-plugin-opener`, called from Rust only, behind the scheme check of the core | As above |
 | Link handler | The handler file written by the core; registration by `xdg-mime` | The contract of [SP_PLT_02_09](./platform-bridge.sp.md#SP_PLT_02_09) unchanged |
 | Pace of a hidden window | The engine feature `HiddenPageDOMTimerThrottling` switched off on the settings of each window, through the feature list of the engine's library (its C functions; the Rust binding of the shell's version leaves them out) | [SP_DSH_DEC_06](./desktop-shell.sp.md#SP_DSH_DEC_06), measured in [Phase 1](#PL_DSH_P1). Linux only; the engines of Windows and macOS are measured with those builds |
 | Engine version | The version the shell reports for the system engine | [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09); no direct binding to the engine's library |
+| Software drawing | The renderer's name asked of the system through a drawing context of the window's toolkit (GDK, `libepoxy` found at run time) | [SP_DSH_DEC_09](./desktop-shell.sp.md#SP_DSH_DEC_09): the engine hides the name from a page |
 | Packages | `tauri build` for deb and rpm; the plain archive (program, start script, menu entry, icon) made by `scripts/dev_n_build.js` | The bundler has no plain archive; the script already writes the menu entry of the NW.js variant |
 | Application version | `version` of `tauri.conf.json` points at `war/package.json` | [SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10): one source, not repeated by hand |
 | Tests of the core | `cargo test` for the rows the specification marks `keep` that need no window | They are pure functions or file work in a scratch directory |
@@ -72,7 +73,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 - [x] [Phase 1 — Measurements on the prototype](#PL_DSH_P1)
 - [x] [Phase 2 — The shell seam: files and log](#PL_DSH_P2)
 - [x] [Phase 3 — The shell seam: windows, starts, links](#PL_DSH_P3)
-- [ ] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
+- [x] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
 - [ ] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
 - [ ] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
 - [ ] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
@@ -151,7 +152,7 @@ Notes:
 - Done beyond the table: `LinkHandler.java` is removed — its code is the provider's `links.handlerState` and `links.setHandler`, and `MenuManager` asks the seam (the menu item appears when the answer comes); the splitting of a command line and the reading of an argument moved from `util/OpenArguments` (now only the scheme and the query of a link) into the provider, with their unit tests moved from JUnit to `tests/shell/shell-nwjs.test.mjs` (`npm run test:shell-unit`); the static pages share `war/js/shell-page.js`; an external link opens in a new tab when the page has no shell (it failed there before).
 - Not run by a test: the menu items File → New Window and File → Exit themselves, and Help → About Circuits (each is one call of the operation the scenarios drive).
 
-### Phase 4 — The core: window, start, arguments [TODO]  {#PL_DSH_P4}
+### Phase 4 — The core: window, start, arguments [DONE]  {#PL_DSH_P4}
 
 **Depends on:** Phase 3
 **Implements:** [SP_DSH_01_01](./desktop-shell.sp.md#SP_DSH_01_01) (provider `core`), [SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02), [SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04), [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_01_09](./desktop-shell.sp.md#SP_DSH_01_09), [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04), [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06), [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) (the hidden-window switch), [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01), [SP_DSH_03_04](./desktop-shell.sp.md#SP_DSH_03_04), [SP_DSH_04_01](./desktop-shell.sp.md#SP_DSH_04_01), [SP_DSH_04_02](./desktop-shell.sp.md#SP_DSH_04_02)
@@ -166,9 +167,12 @@ Carried from the review of Phase 3: the seam's `emit` keeps an event of a type w
 | Dispatch | `src-tauri/src/shell/mod.rs` | `shell(op, args)`: the closed list, ShellError, the calling window |
 | Windows | `src-tauri/src/shell/window.rs` | labels, application and help windows, ready state, `app.hello`, `window.*`, the close flow with its limit and native question, the navigation guard, new-window requests of the page, the smallest size, the remembered size, the engine's timer slowing of a hidden page switched off, with one log line when the engine does not offer the switch ([SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07)) |
 | Arguments | `src-tauri/src/start_args.rs` | `onArguments`: classification (a pure function), target window, kept requests |
-| Engine | `src-tauri/src/engine.rs` | version compare against `ENGINE_FLOOR`, the refusal |
+| Engine | `src-tauri/src/engine.rs` | version compare against `ENGINE_FLOOR`, the refusal, the switch of the timer slowing, the name of a software renderer |
+| Close flow | `src-tauri/src/shell/close_flow.rs` | the close flow as a state machine that holds no window, so that each edge of [SP_DSH_04_02](./desktop-shell.sp.md#SP_DSH_04_02) has a test |
+| Native dialogs | `src-tauri/src/native_dialog.rs` | the engine message and the close question, shown with `rfd` |
+| Core log | `src-tauri/src/logs.rs` | the log directory and the core's own log file |
 | Scripted answers | `src-tauri/src/shell/test_answers.rs` | the answers file of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11): the variable, the line at the start, the record of answered dialogs, the close question; the two file dialogs join it in Phase 6 |
-| Provider `core` | `war/js/shell.js`, `ShellBridge.java` | calls and events of the core; the software-drawing check, as a value |
+| Provider `core` | `war/js/shell.js`, `ShellBridge.java` | calls and events of the core; the name of a software renderer comes in AppInfo |
 | Close prompt and notice | `DialogManager`, a dialog of `client/dialog/`, `CirSim`, the locale files | the page's answer to `close-request` (Cancel, Discard); the software-drawing notice with its preference. The browser's leave-page message of `CirSim` stays for the provider `none` |
 | Run command | `package.json`, `scripts/dev_n_build.js` | `npm run start:core`: the debug build against `target/site/` |
 
@@ -184,6 +188,25 @@ Notes:
 - `.gitignore` gains `src-tauri/target/` and the generated schema folder of the shell.
 - How the shell reports a new-window request of the page is checked first; when it gives no hook, the help links of `dialog/EditInfo.makeLink` ask for the help window through the seam.
 - `docs/_framework.md` gains the core as a module with its seam, and SP_USR the preference `shellSoftwareDrawNoticeShown` (docs sync of the phase).
+- Done beyond the table: the capability covers the help windows (`h*`); `npm run test:core` runs the tests of the core; a refused start shows its message from a minimal application without the single-program name and ends with exit code 2; `build.rs` names `target/site/` as an input, so a build after a change of the page alone embeds the new page; the seam keeps at most 100 events of a type and has its test (`tests/shell/shell-core.test.mjs`); the texts of the close prompt and the notice are in the Ukrainian and Russian locale files only.
+- Three defects the window checks found, fixed in this phase: the dialog plugin replaced the page's `alert` and `confirm` ([DEC_03](#PL_DSH_DEC_03)); a page cannot see software drawing ([SP_DSH_DEC_09](./desktop-shell.sp.md#SP_DSH_DEC_09)); a build after a change of the page alone kept the old page.
+- A file given to a start reaches the page as an open request, and the page's read is refused `unavailable` until Phase 6.
+
+Results of the window checks (debug build, WebKitGTK 2.54.5, a virtual display without a window manager; scripts and result files: `.dev_flow/cache/shell-window-checks/`):
+
+| Check | Result |
+|-------|--------|
+| The page | provider `core`; `app.hello` gives the AppInfo; the default circuit simulates; no script error |
+| Refusals | an unknown operation and one not served yet → `unavailable`; a title of 301 characters → `invalid`; `window.closeReply` with no request → `not_allowed`; another command of the shell → refused by the capability; a navigation to another origin → cancelled, one log line |
+| A hidden window | 16 ms timer ticks in 2 s: 100 visible, 101 unmapped (the prototype without the switch: 148 → 9) |
+| Windows | `window.open` gives `w2`; a link with a new-window target to a built-in help file opens a help window; links to another origin and to the application's page open nothing |
+| The close flow | a help window and an unmodified window close at once; a modified one shows the page's prompt — Cancel keeps, Discard closes, and the program ends with its help windows; a page that does not answer within the limit gets the native question, answered from the answers file (`wait`, then `close`) and recorded |
+| Size | the first window, resized and closed, opens with that size at the next start |
+| Starts | a second start with a link exits with code 0 and the circuit opens in the running window; two starts at once are one program; with no session bus two starts are two programs |
+| The link limit | links of 30 001, 60 000 and 120 000 characters arrive whole in the core, which gives the page a `too-long` request in their place, and the page shows its message; 30 000 opens |
+| An older engine | one message window, the same text on the error output, exit code 2, no state directory |
+
+Not reached by these checks: the page of a second window and of a help window (the automation interface drives the first page only; the admission of a help window's operations has its `cargo test`), the choice of the target window by focus (no window manager), a real desktop session.
 
 ### Phase 5 — The shell and engine test layers [TODO]  {#PL_DSH_P5}
 
@@ -207,6 +230,9 @@ Notes:
 - Whether a second client may use a WebDriver session of `tauri-driver` by its id is checked first; when it may not, the launcher run as a program serves the calls of the handle itself, over a socket in the run directory.
 - The scenarios of the NW.js suite are moved to the handle before any of them runs against the core, so a difference found then is a difference of the shells, not of the drivers.
 - The shell layer holds the hidden-window row of [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01): it unmaps the window on the virtual display with `xdotool`, the way Phase 1 measured it, and compares the medians of three agent runs before and after, with one run before them that is not counted: the first run of a page is the slow one.
+- From Phase 4: the engine gives its automation session the page of the first window only ([SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11)), so `openWindow`, `pages` and `closeWindow` of the handle cannot read a second page through it — they go through the window's endpoint once Phase 7 gives one, and through the frames of the display before that. The check client of Phase 4 (`.dev_flow/cache/shell-window-checks/`: a W3C client over `WebKitWebDriver`, the launcher under a session bus and a virtual display of its own, a sender of the frame's close request) is the seed of `tests/shell/`; whether `tauri-driver` adds anything over `WebKitWebDriver` driven directly is decided first.
+- A fresh profile on a virtual display shows the software-drawing notice — a dialog of the page that holds no script; a scenario closes it or starts with the preference set.
+- The launcher's output is never piped into another command: the daemons of the private session bus keep the pipe open.
 
 ### Phase 6 — The core: file, log and link operations [TODO]  {#PL_DSH_P6}
 
@@ -224,6 +250,7 @@ Notes:
 
 Notes:
 - The staging file is created with the standard library (exclusive create, permission bits, flush to disk, rename); no crate is added for it.
+- The two file dialogs are shown with `rfd`, as the close question is ([DEC_03](#PL_DSH_DEC_03)). Before `tauri-plugin-opener` is added its start script is read: it is used only when it leaves the page's links alone, or with that part switched off; else the core opens an address with the system's tool itself.
 - `files.write` is critical: the `changed` case is tested by replacing the target with a link between the check and the write, and the staging-name case by giving the function the name source.
 
 ### Phase 7 — The MCP endpoint, the registry and the relay [TODO]  {#PL_DSH_P7}
@@ -348,6 +375,7 @@ Items deferred from the current implementation cycle (each with a return trigger
 - Clients of the local network — todo `TD_20261229_100700_network-clients`; mobile builds — todo `TD_20261229_094600_mobile-builds`; both return at the acceptance or on the developer's request.
 - The stateless protocol revision `2026-07-28` — the backlog item of [PL_MCP](./mcp-server.plan.md), now for the core's protocol layer — return when: an agent host the bridge serves stops speaking the initialize-based revisions.
 - Native texts of the core in the user's language — return when: a user asks for it; until then they are English ([SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01)).
+- Dialogs of the page in place of the browser's `alert` and `confirm` (39 and 7 uses) — return when: Windows and macOS builds start; whether those engines show a page's `alert` and `confirm` in the shell's window is not known.
 - Tauri 3 — return when: a stable release exists.
 
 ## Design Decisions  {#PL_DSH_DEC}
@@ -390,6 +418,27 @@ Items deferred from the current implementation cycle (each with a return trigger
 **Rationale:** The descriptions and schemas are data, and the agent skill is checked against them; a generated copy cannot drift without a failing test.
 **Rejected because:** B — it invites the drift the comparison would then have to catch.
 
+### DEC_03 — What shows the core's native dialogs?  {#PL_DSH_DEC_03}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-12-29
+> **Decision owner:** agent (Implementer)
+> **Level:** plan
+
+**Question:** The plan named `tauri-plugin-dialog` for the engine message, the close question and the file dialogs. In Phase 4 the plugin's start script, which it adds to every page, replaced `window.alert` and `window.confirm`: an alert of the page showed nothing (the page has no dialog permission), and `confirm` returned a promise, which the page's code — written for an answer at once — took for a yes. The page has 39 uses of `alert` and 7 of `confirm`, one of them the question before a file changed outside is overwritten.
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — the dialog library `rfd` directly, the one the plugin is built on | No start script; the page's `alert` and `confirm` stay the engine's; a few lines of our own to show a dialog on the main thread |
+| B — the plugin, with a dialog permission for the page | `alert` works; `confirm` still answers later, so every use in the page has to be rewritten first |
+| C — the plugin, and a start script of ours that puts the engine's functions back | Depends on the order of two start scripts and on what the plugin replaces in a later version |
+
+**Decision:** A.
+**Rationale:** With the plugin removed, the engine showed the page's alert inside the window and the automation interface read and answered it; the engine message and the close question work through `rfd` in the window checks of Phase 4. `rfd` was already in the dependency lock through the plugin.
+**Rejected because:** B — a change of 46 places of the page for a dependency's side effect; C — fragile.
+
+
 ## Changelog
 
 | Date | Change |
@@ -405,3 +454,5 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-29 | Phase 3 done: window, link and handler operations and the event `open` under `nwjs`; `DesktopOpen` over open requests; `LinkHandler` removed; static pages through `war/js/shell-page.js`; unit tests of the provider (`npm run test:shell-unit`). |
 | 2026-12-29 | Review of Phase 3: the Callers row of Phase 3 says `LinkHandler` is removed |
 | 2026-12-29 | Review of Phase 3, round 2: Phase 4 carries the test of the events the seam keeps |
+| 2026-12-29 | Phase 4 done: the crate `src-tauri/`, the provider `core`, the close prompt and the software-drawing notice; DEC_03 — native dialogs through `rfd`, not the dialog plugin; the software renderer is found by the core; results of the window checks; notes for Phases 5 and 6; backlog item for the page's `alert` and `confirm` |
+| 2026-12-29 | Review of Phase 4: the wording of the link-limit result (the core takes a link over the limit out) |

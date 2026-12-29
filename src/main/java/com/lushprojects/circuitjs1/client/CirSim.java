@@ -382,6 +382,9 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
                     event.setMessage(Locale.LS("Are you sure?  There are unsaved changes."));
             }
         });
+        // [SP_DSH_02_04] a shell that asks before it closes the window is answered here; the
+        // message above stays for a page that only the browser closes
+        ShellBridge.onCloseRequest(this::answerCloseRequest);
         setupJSInterface();
         // [SP_MCP_02_05] the in-app MCP server starts right after the Agent API export
         AgentJsBridge.startMcpServer(this);
@@ -389,6 +392,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         resetAction();
         setSimRunning(circuitInfo.running);
         toolbar.updateRunStopButton();
+        checkDrawing();
 
         // [SP_AGA_02] Readiness: agent contracts answer not_ready until this point. The loaded
         // hook fires after it, so a host calling CircuitJS1Agent from the hook is served.
@@ -677,6 +681,56 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         getActiveDocument().circuitInfo.fileName = null;
         setUnsavedChanges(true);
     }
+
+    /**
+     * [SP_DSH_02_04] "Closing asked by the user": the window closes at once when nothing is
+     * unsaved; else the page says it is asking and shows its prompt, once.
+     */
+    private void answerCloseRequest() {
+        final ShellBridge.Callback<Void> ignored = (result, error) -> { };
+        if (!documentManager.hasModifiedDocuments()) {
+            ShellBridge.closeReply(ShellBridge.CLOSE_NOW, ignored);
+            return;
+        }
+        ShellBridge.closeReply(ShellBridge.CLOSE_ASKING, (result, error) -> {
+            if (error != null) {
+                return; // no request is pending any more: no prompt for it
+            }
+            dialogManager.showClosePrompt(
+                    // a request that ended while the prompt was shown: Discard still closes the window
+                    () -> ShellBridge.closeReply(ShellBridge.CLOSE_NOW, (r, refused) -> {
+                        if (refused != null) {
+                            ShellBridge.closeWindow(ignored);
+                        }
+                    }),
+                    () -> ShellBridge.closeReply(ShellBridge.CLOSE_KEEP, ignored));
+        });
+    }
+
+    /**
+     * [SP_DSH_02_09] "Drawing without a GPU": a warning in the log at every start, and one
+     * message per profile.
+     */
+    private void checkDrawing() {
+        ShellBridge.hello((info, error) -> {
+            if (info != null && info.softwareRenderer != null) {
+                noticeSoftwareDrawing(info.softwareRenderer);
+            }
+        });
+    }
+
+    private void noticeSoftwareDrawing(String renderer) {
+        logManager.logWarning("Drawing is not accelerated on this system (renderer: " + renderer + ")");
+        if ("true".equals(OptionsManager.getOptionFromStorage(SOFTWARE_DRAW_NOTICE_SHOWN, "false"))) {
+            return;
+        }
+        OptionsManager.setOptionInStorage(SOFTWARE_DRAW_NOTICE_SHOWN, true);
+        dialogManager.showNotice(Locale.LS("Drawing"),
+                Locale.LS("Drawing is not accelerated on this system; the simulator will work, but slowly"));
+    }
+
+    /** [SP_USR] the preference that remembers the message of {@link #checkDrawing} */
+    private static final String SOFTWARE_DRAW_NOTICE_SHOWN = "shellSoftwareDrawNoticeShown";
 
     /** [SP_DSH_02_04] The page writes its title; the shell gives the same text to the window's frame. */
     static void changeWindowTitle(boolean isCircuitChanged) {

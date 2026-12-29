@@ -1,0 +1,24 @@
+{
+ "alert": {
+  "text": "p4 alert",
+  "wins": [
+   [
+    "",
+    "(screen: 0) Geometry: 1400x900"
+   ],
+   [
+    "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+    "(screen: 0) Geometry: 1200x800"
+   ],
+   [
+    "",
+    "9,49 (screen: 0) Geometry: 1x1"
+   ]
+  ]
+ },
+ "accept": true,
+ "after": [
+  "after",
+  3
+ ]
+}

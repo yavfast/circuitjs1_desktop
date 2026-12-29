@@ -90,6 +90,8 @@ public final class ShellBridge {
         public final String windowLabel;
         public final String engineName;
         public final String engineVersion;
+        /** [SP_DSH_02_09] The system's renderer when it draws in software, else null. */
+        public final String softwareRenderer;
         /** The directory of the log files with a trailing separator; "" when there is none. */
         public final String logDirectory;
 
@@ -102,6 +104,7 @@ public final class ShellBridge {
             JSONObject e = engine == null ? null : engine.isObject();
             engineName = e == null ? null : string(e, "name");
             engineVersion = e == null ? null : string(e, "version");
+            softwareRenderer = e == null ? null : string(e, "softwareRenderer");
             String dir = string(o, "logDirectory");
             logDirectory = dir == null ? "" : dir;
         }
@@ -143,6 +146,11 @@ public final class ShellBridge {
     public interface Callback<T> {
         void done(T result, ShellError error);
     }
+
+    /** [SP_DSH_02_04] The decisions of {@code window.closeReply}. */
+    public static final String CLOSE_ASKING = "asking";
+    public static final String CLOSE_KEEP = "keep";
+    public static final String CLOSE_NOW = "close";
 
     /** Receives the requests of the core event {@code open}, in their order. */
     public interface OpenHandler {
@@ -230,6 +238,25 @@ public final class ShellBridge {
     /** [SP_DSH_02_04] {@code window.close}: closes this window at once, after the page's own checks. */
     public static void closeWindow(final Callback<Void> callback) {
         call("window.close", new JSONObject(), (result, error) -> callback.done(null, error));
+    }
+
+    /**
+     * [SP_DSH_02_04] Registers the handler of the core event {@code close-request}: the user asked
+     * the system to close this window, and the core waits for {@link #closeReply}.
+     */
+    public static void onCloseRequest(final Runnable handler) {
+        onNative("close-request", payload -> handler.run());
+    }
+
+    /**
+     * [SP_DSH_02_04] {@code window.closeReply}: the page's answer to a close request, one of
+     * {@link #CLOSE_ASKING}, {@link #CLOSE_KEEP}, {@link #CLOSE_NOW}. The error
+     * {@link #NOT_ALLOWED} tells that no request is pending any more.
+     */
+    public static void closeReply(String decision, final Callback<Void> callback) {
+        JSONObject args = new JSONObject();
+        put(args, "decision", decision);
+        call("window.closeReply", args, (result, error) -> callback.done(null, error));
     }
 
     /** [SP_DSH_02_06] Registers the handler of the core event {@code open}; events come after {@link #hello}. */

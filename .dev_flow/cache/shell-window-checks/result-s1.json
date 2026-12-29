@@ -1,0 +1,142 @@
+{
+ "namesAtStart": [
+  {
+   "id": "2097156",
+   "name": "CircuitJS1 Desktop Mod 1.3.2",
+   "w": 1200,
+   "h": 800
+  }
+ ],
+ "A.provider": [
+  "core",
+  true,
+  "tauri://localhost/circuitjs.html",
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod"
+ ],
+ "A.hello": {
+  "ok": {
+   "engine": {
+    "version": "2.54.5",
+    "name": "WebKitGTK",
+    "softwareRenderer": "llvmpipe (LLVM 23.1.5, 256 bits)"
+   },
+   "windowLabel": "w1",
+   "version": "1.3.2",
+   "logDirectory": "<scratch>",
+   "provider": "core",
+   "name": "CircuitJS1 Desktop Mod 1.3.2",
+   "profileMove": {
+    "reason": null,
+    "skipped": [],
+    "announce": false,
+    "state": "none-found",
+    "oldFolder": null,
+    "written": 0,
+    "leftOut": []
+   }
+  }
+ },
+ "A.api": [
+  [
+   "exportCircuit",
+   "exportAsJson",
+   "exportAsJsonWithState",
+   "exportAsSpice",
+   "getLogs",
+   "getLastLogs",
+   "getLogCount",
+   "addLog",
+   "clearLogs"
+  ],
+  7
+ ],
+ "A.dialogs": [
+  "Controls\n\nTime Step: 5 μs\n\n\n\nSimulation Speed\n\n\n\nCurrent Speed\n\n\n\nPower Brightness",
+  "Малювання\n\nМалювання на цій системі не прискорюється; симулятор працюватиме, але повільно\n\nOK",
+  "Adjustable Sliders\n\nЄмність\n15 μF\n\n\n\n⚙\t✎\n\n\nІндукція\n1 H\n\n\n\n⚙\t✎\n\n\nОпір\n10 Ω\n\n\n\n⚙\t✎"
+ ],
+ "A.renderer": [
+  "true",
+  [
+   "SlidersDialog.collapsed",
+   "circuitjs_tabs_session",
+   "shellSoftwareDrawNoticeShown"
+  ]
+ ],
+ "A.okPressed": [
+  "OK",
+  "⚙",
+  "✎",
+  "⚙",
+  "✎",
+  "⚙",
+  "✎"
+ ],
+ "A.dialogsAfter": 2,
+ "A.sim": [
+  0,
+  0.013059999999999553,
+  true
+ ],
+ "B.names": [
+  {
+   "id": "2097156",
+   "name": "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+   "w": 1200,
+   "h": 800
+  }
+ ],
+ "C.unknown": {
+  "err": {
+   "code": "unavailable",
+   "message": "the shell has no operation nope.op"
+  }
+ },
+ "C.filesRead": {
+  "err": {
+   "code": "unavailable",
+   "message": "this build of the core does not serve files.read yet"
+  }
+ },
+ "C.title301": {
+  "err": {
+   "code": "invalid",
+   "message": "a title is at most 300 characters"
+  }
+ },
+ "C.closeReply": {
+  "err": {
+   "code": "not_allowed",
+   "message": "no close request is pending"
+  }
+ },
+ "C.otherCommand": {
+  "err": {
+   "code": null,
+   "message": "dialog.message not allowed. Plugin not found"
+  }
+ },
+ "C.titleOk": {
+  "ok": {}
+ },
+ "C.names": [
+  {
+   "id": "2097156",
+   "name": "Перевірка — p4",
+   "w": 1200,
+   "h": 800
+  }
+ ],
+ "D.href": "tauri://localhost/circuitjs.html",
+ "E.ticks": {
+  "visible": 95,
+  "hidden": 99,
+  "documentHidden": true,
+  "after": 92
+ },
+ "log": [
+  "2026-12-29T13:46:34.947Z INFO [389882] CircuitJS1 Desktop Mod 1.3.2 starts; engine WebKitGTK 2.54.5",
+  "2026-12-29T13:46:43.776Z WARN [389882] a navigation to https://example.com was cancelled",
+  ""
+ ]
+}

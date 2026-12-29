@@ -17,6 +17,9 @@ A todo is *deferred*, not committed work. Execution happens later via `/dev-flow
 
 | ID | Description | Scope | Phase | Trigger | Status |
 |----|-------------|-------|-------|---------|--------|
+| TD_20261229_152000_models-built-before-document | At every start the page log holds «Subcircuit '~LM317-v2' could not be built (…BrokenDefinition: (TypeError) …CircuitDocument_simulator)» and the same for '~TL431': built-in subcircuit models are built before a document exists. Present under NW.js too | page start, model catalogue | — | the next task on the model catalogue or the start of the page, or the developer's request | candidate |
+| TD_20261229_155000_shell-core-leftovers | Small leftovers of the Tauri core found by the review of PL_DSH Phase 4: the remembered `maximized` flag is not updated when the first window closes through File → Exit; the provider `core` holds early events without a bound when `app.hello` is never answered; `showNotice` closes a dialog that is open; a native close question stays on the screen when the page closes its window itself | `src-tauri/src/shell/window.rs`, `war/js/shell.js`, `DialogManager.java` | — | PL_DSH Phase 5 (the shell test layer reaches these paths) or Phase 11 (acceptance A4), or the developer's request | candidate |
+| TD_20261229_155100_rust-rules | The project has no coding rules for Rust; the review of the core proposes four: no `std::env::args`/`unwrap`/`expect` on input from outside; no lock of `Shell.inner` across a call into Tauri; a SAFETY comment on every `unsafe` block; a decided terminal action leaves a terminal state | `.dev_flow/rules/` | — | before PL_DSH Phase 6 writes more of the core (`/dev-flow rule`), or the developer's request | candidate |
 | TD_20261229_114200_nwjs-server-pending-close | The NW.js in-page MCP server does not give the answer its specification names for a request still pending when the window closes: `stop()` (`mcp/server/src/index.js:268–283`) destroys every socket before the 503 "Server is shutting down" of [SP_MCP_02_01](../../docs/mcp-server.sp.md#SP_MCP_02_01) (`docs/mcp-server.sp.md:89`) leaves, so a client sees a broken connection, and the bridge reports `Instance gone`. Either the server answers before it ends the connections, or the specification line says what happens. Spotted by the reviewer of the design documents of task_20261229_090000_tauri-shell, round 3 (agent-initiated); SP_DSH §02_11 names it as a difference of the two shells. | Trivial | spec, code | a change of `mcp/server/src/`; dropped when NW.js is removed (PL_DSH Phase 12) | candidate |
 | TD_20261229_132800_page-storage-quota | What the page does when its storage refuses a write is described nowhere: `DocumentManager.java:420` (the session of open circuits, `circuitjs_tabs_session`) and `OptionsManager.java:52` (a setting) call `setItem`, and under the Tauri shell the store holds about 5 MiB counted in bytes (`NEW_STORE_SIZE` of [SP_DSH §01_09](../../docs/desktop-shell.sp.md#SP_DSH_01_09)), so a long session with text outside Latin can reach `QuotaExceededError` in normal use, not only in the profile move. Decide what the user sees and what is kept, and write it into the specification of the session store. Spotted by the reviewer of PL_DSH Phase 1, task_20261229_090000_tauri-shell (agent-initiated) | Small | spec, code | PL_DSH Phase 9 (the profile move) or Phase 11 (acceptance), whichever comes first; a user's report of a lost session | candidate |
 | TD_20261229_110600_dead-devtools-item | The menu item that toggles the developer tools is dead: `CirSim.toggleDevTools()` (`CirSim.java:796`) calls `$wnd.toggleDevTools`, which no file of `war/` defines. Remove the item, or give it a meaning under the desktop shell. Spotted by the reviewer of the design documents of task_20261229_090000_tauri-shell (agent-initiated). | Trivial | code | the next change of the menus, or PL_DSH Phase 3 (the menu's runtime calls move behind the seam) | candidate |
@@ -329,6 +332,32 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Not known.** Since which commit; whether a value equal to a default is left out on purpose (then the check is out of date) or the property is lost.
 - **Where.** `tests/live/harness.mjs` check `and_elementPins` (the notes of the scenario now hold the properties); `element/CustomLogicElm.java` `getJsonProperties`; the element view of `agent/EditOps.java`.
 - **Return trigger:** the next task that touches the Agent API's element view or the logic models, or the developer's request.
+
+### TD_20261229_152000_models-built-before-document — Two built-in subcircuits fail to build at every start
+
+> **Status:** candidate — **Created:** 2026-12-29 15:20 — found by the agent in the window checks of PL_DSH Phase 4 (task_20261229_090000_tauri-shell)
+
+- **What.** The page log of every start holds two lines: «Subcircuit '~LM317-v2' could not be built (… BrokenDefinition: (TypeError) … CircuitDocument_simulator)» and the same for '~TL431'. The same lines are in the log files of the NW.js application (`/tmp/circuit/logs/`), so the shell is not the cause.
+- **Not known.** Whether the two models work once a document exists (they are built again on use) or stay broken; since which commit.
+- **Where.** The place that builds the session's subcircuit models at the start (`CustomCompositeModel`, the built-in model texts); the read of `simulator` of a document that does not exist yet.
+- **Return trigger:** the next task on the model catalogue or the page's start, or the developer's request.
+
+### TD_20261229_155000_shell-core-leftovers — Small leftovers of the Tauri core
+
+> **Status:** candidate — **Created:** 2026-12-29 15:50 — found by the reviewer of PL_DSH Phase 4 (task_20261229_090000_tauri-shell), none blocks the phase
+
+- **What.** (1) A maximised first window closed through File → Exit (`window.close` → `destroy`, no close request) leaves the old `maximized` flag in the remembered state — `tauri-plugin-window-state` saves on a close request and at exit from its cache. (2) `early` of the provider `core` in `war/js/shell.js` grows while `app.hello` is not answered. (3) `DialogManager.showNotice` closes whatever dialog is open at the start. (4) A native close question shown for a window that the page then closes itself stays on the screen; its answer does nothing.
+- **Not known.** Whether (1) shows on a real desktop (the plugin may also save on `Destroyed`); whether (4) can happen outside a test.
+- **Where.** `src-tauri/src/shell/window.rs` (`close_now`, `ask_to_close`), `war/js/shell.js` (provider `core`), `client/DialogManager.java`.
+- **Return trigger:** PL_DSH Phase 5 (the shell test layer) or Phase 11 (acceptance A4), or the developer's request.
+
+### TD_20261229_155100_rust-rules — Coding rules for the Rust core
+
+> **Status:** candidate — **Created:** 2026-12-29 15:51 — proposed by the reviewer of PL_DSH Phase 4 (task_20261229_090000_tauri-shell)
+
+- **What.** `.dev_flow/rules/` covers Java and the page only. Proposed rules: input from outside the program is never read with a call that panics (`std::env::args`, `unwrap`, `expect`); the lock of `Shell.inner` is not held across a call into Tauri; every `unsafe` block carries a SAFETY comment; an action that ends a flow leaves a terminal state.
+- **Where.** `.dev_flow/rules/` (a new category or rows in architecture / error-handling), `_index.yaml`.
+- **Return trigger:** before PL_DSH Phase 6 writes more of the core (`/dev-flow rule`), or the developer's request.
 
 ---
 

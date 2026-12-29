@@ -1524,3 +1524,8 @@
 "Can't open the file:"="Не удалось открыть файл:"
 "Open circuitjs1:// Links in This Program"="Открывать ссылки circuitjs1:// в этой программе"
 "The links could not be switched:"="Не удалось изменить обработку ссылок:"
+"Close the Window"="Закрыть окно"
+"There are unsaved changes. Close the window and lose them?"="Есть несохранённые изменения. Закрыть окно и потерять их?"
+"Discard Changes"="Отбросить изменения"
+"Drawing"="Отрисовка"
+"Drawing is not accelerated on this system; the simulator will work, but slowly"="Отрисовка на этой системе не ускоряется; симулятор будет работать, но медленно"

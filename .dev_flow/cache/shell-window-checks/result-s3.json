@@ -1,0 +1,156 @@
+{
+ "J.helpOpen": [
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "CircuitJS1 Desktop Mod 1.3.2"
+ ],
+ "J.cancel": [
+  1,
+  3
+ ],
+ "J.afterCancel": [
+  [
+   "*Коливальний контур LRC - CircuitJS1 Desktop Mod",
+   "CircuitJS1 Desktop Mod 1.3.2"
+  ],
+  2,
+  {
+   "err": {
+    "code": "not_allowed",
+    "message": "no close request is pending"
+   }
+  }
+ ],
+ "L.resized": [
+  [
+   "*Коливальний контур LRC - CircuitJS1 Desktop Mod",
+   1000,
+   700
+  ],
+  [
+   "CircuitJS1 Desktop Mod 1.3.2",
+   900,
+   700
+  ]
+ ],
+ "J.discard": 1,
+ "J.afterDiscard": {
+  "names": [],
+  "alive": 0,
+  "state": [
+   "org.circuitjs1.desktop",
+   "org.circuitjs1.desktop"
+  ]
+ },
+ "L.back": [
+  [
+   "*Коливальний контур LRC - CircuitJS1 Desktop Mod",
+   1000,
+   700
+  ]
+ ],
+ "H.before": {
+  "tabs": 1,
+  "ohms": 10
+ },
+ "H.linkExit": {
+  "code": 0,
+  "signal": null,
+  "err": ""
+ },
+ "H.link": {
+  "tabs": 2,
+  "ohms": 1001
+ },
+ "H.fileExit": {
+  "code": 0,
+  "signal": null,
+  "err": ""
+ },
+ "H.fileAlerts": [
+  "Не вдалося відкрити файл:\n<scratch>"
+ ],
+ "H.file": {
+  "tabs": 2,
+  "ohms": 1001
+ },
+ "H.mixedExit": {
+  "code": 0,
+  "signal": null,
+  "err": ""
+ },
+ "H.mixedAlerts": [
+  "Не вдалося відкрити файл:\n<scratch>"
+ ],
+ "H.mixed": {
+  "tabs": 2,
+  "ohms": 1001
+ },
+ "I.30000": {
+  "exit": 0,
+  "alert": [],
+  "look": {
+   "tabs": 3,
+   "ohms": 1001
+  }
+ },
+ "I.30001": {
+  "exit": 0,
+  "alert": [
+   "Це посилання задовге для програми. Збережіть схему у файл і відкрийте файл."
+  ],
+  "look": {
+   "tabs": 3,
+   "ohms": 1001
+  }
+ },
+ "I.60000": {
+  "exit": 0,
+  "alert": [
+   "Це посилання задовге для програми. Збережіть схему у файл і відкрийте файл."
+  ],
+  "look": {
+   "tabs": 3,
+   "ohms": 1001
+  }
+ },
+ "I.120000": {
+  "exit": 0,
+  "alert": [
+   "Це посилання задовге для програми. Збережіть схему у файл і відкрийте файл."
+  ],
+  "look": {
+   "tabs": 3,
+   "ohms": 1001
+  }
+ },
+ "log": [
+  "INFO [369018] CircuitJS1 Desktop Mod 1.3.2 starts; engine WebKitGTK 2.54.5",
+  "INFO [369663] CircuitJS1 Desktop Mod 1.3.2 starts; engine WebKitGTK 2.54.5",
+  "INFO [369663] a second start gave arguments of lengths [108]: 1 to open",
+  "INFO [369663] the window w1 gets 1 open request(s)",
+  "INFO [369663] a second start gave arguments of lengths [165]: 1 to open",
+  "INFO [369663] the window w1 gets 1 open request(s)",
+  "INFO [369663] a second start gave arguments of lengths [172, 6, 12]: 1 to open",
+  "INFO [369663] the window w1 gets 1 open request(s)",
+  "INFO [369663] a second start gave arguments of lengths [30000]: 1 to open",
+  "INFO [369663] the window w1 gets 1 open request(s)",
+  "INFO [369663] a second start gave arguments of lengths [30001]: 1 to open",
+  "INFO [369663] the window w1 gets 1 open request(s)",
+  "INFO [369663] a second start gave arguments of lengths [60000]: 1 to open",
+  "INFO [369663] the window w1 gets 1 open request(s)",
+  "INFO [369663] a second start gave arguments of lengths [120000]: 1 to open",
+  "INFO [369663] the window w1 gets 1 open request(s)"
+ ],
+ "H.firstStart": [
+  {
+   "tabs": 1,
+   "ohms": 1001
+  },
+  true
+ ],
+ "log2": [
+  "INFO [369942] CircuitJS1 Desktop Mod 1.3.2 starts; engine WebKitGTK 2.54.5",
+  "INFO [369942] a first start gave arguments of lengths [121]: 1 to open",
+  "INFO [369942] the window w1 gets 1 open request(s)"
+ ]
+}

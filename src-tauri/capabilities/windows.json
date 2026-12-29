@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "windows",
+  "description": "What a page of the core's windows may reach: the one command of the shell seam and the core's events. Application windows are w1, w2, ...; help windows are h1, h2, ... and the core serves them a few operations only (SP_DSH_03_01).",
+  "windows": ["w*", "h*"],
+  "permissions": ["allow-shell", "core:event:allow-listen", "core:event:allow-unlisten"]
+}

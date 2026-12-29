@@ -1,0 +1,84 @@
+{
+ "notice": 1,
+ "F.open": {
+  "ok": {
+   "windowLabel": "w2"
+  }
+ },
+ "F.names": [
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod"
+ ],
+ "G.help": [
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "CircuitJS1 Desktop Mod 1.3.2"
+ ],
+ "G.refused": [
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "CircuitJS1 Desktop Mod 1.3.2"
+ ],
+ "G.scriptOpen": "null",
+ "G.afterScriptOpen": [
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "CircuitJS1 Desktop Mod 1.3.2"
+ ],
+ "J.helpClosed": [
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod"
+ ],
+ "J.w2Closed": [
+  "Коливальний контур LRC - CircuitJS1 Desktop Mod"
+ ],
+ "J.modified": [
+  7,
+  14,
+  true
+ ],
+ "J.prompt": [
+  "Закрити вікно Є незбережені зміни. Закрити вікно і втратити їх? Відкинути зміни Скасувати"
+ ],
+ "J.afterEnter": [
+  3,
+  1
+ ],
+ "J.cancel": "Escape",
+ "J.afterCancel": [
+  [
+   "*Коливальний контур LRC - CircuitJS1 Desktop Mod"
+  ],
+  2,
+  {
+   "err": {
+    "code": "not_allowed",
+    "message": "no close request is pending"
+   }
+  }
+ ],
+ "K.helpOpen": [
+  "*Коливальний контур LRC - CircuitJS1 Desktop Mod",
+  "CircuitJS1 Desktop Mod 1.3.2"
+ ],
+ "K.wait": {
+  "asked": "closeQuestion wait\n",
+  "names": [
+   "*Коливальний контур LRC - CircuitJS1 Desktop Mod",
+   "CircuitJS1 Desktop Mod 1.3.2"
+  ],
+  "dialogs": 2
+ },
+ "K.close": {
+  "asked": "closeQuestion wait\ncloseQuestion close\n",
+  "names": [],
+  "alive": 0
+ },
+ "log": [
+  "2026-12-29T13:45:48.513Z INFO [387925] CircuitJS1 Desktop Mod 1.3.2 starts; engine WebKitGTK 2.54.5",
+  "2026-12-29T13:45:48.513Z INFO [387925] native dialogs take scripted answers from <scratch>",
+  "2026-12-29T13:46:02.322Z WARN [387925] a new window at https://example.com was refused",
+  "2026-12-29T13:46:03.558Z WARN [387925] a new window at tauri://localhost/circuitjs.html was refused",
+  ""
+ ]
+}

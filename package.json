@@ -4,6 +4,7 @@
     "check": "node scripts/dev_n_build.js --checksteps",
     "devmode": "node scripts/dev_n_build.js --devmode",
     "start": "node scripts/dev_n_build.js --rungwt",
+    "start:core": "node scripts/dev_n_build.js --runcore",
     "buildgwt": "node scripts/dev_n_build.js --buildgwt",
     "package": "node scripts/dev_n_build.js --package",
     "build": "node scripts/dev_n_build.js --buildall",
@@ -13,12 +14,14 @@
     "build:mcp": "node mcp/server/build.js",
     "test:mcp-unit": "node --test mcp/server/test/",
     "test:shell-unit": "node --test tests/shell/",
+    "test:core": "cargo test --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol",
     "test:mcp": "node tests/mcp/e2e.mjs"
     },
 
 "devDependencies": {
     "nw-builder": "4.28.1",
     "nw": "0.123.0-sdk",
+    "@tauri-apps/cli": "2.13.1",
     "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "4.6.7",
     "esbuild": "0.28.2"

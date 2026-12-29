@@ -162,6 +162,29 @@ async function runGWT() {
     startDetached(await findNw(), [SITE_DIR]);
 }
 
+// [SP_DSH_02_10] The native core (src-tauri/) in a debug build. The build puts the files of
+// target/site inside the program, so a changed page needs this build again.
+const CORE_DEBUG_BINARY = 'src-tauri/target/debug/circuitjs1-desktop';
+
+function runTool(command, args) {
+    return new Promise((resolve, reject) => {
+        const tool = child_process.spawn(command, args, { stdio: 'inherit' });
+        tool.on('error', reject);
+        tool.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`${command} ${args[0]} ended with code ${code}`))));
+    });
+}
+
+async function buildCoreDebug() {
+    if (!isSiteBuilt()) await buildGWT();
+    await runTool('npx', ['tauri', 'build', '--debug', '--no-bundle', '--ci']);
+}
+
+// Arguments after the flag go to the program: a link or a file to open.
+async function runCore() {
+    await buildCoreDebug();
+    startDetached(CORE_DEBUG_BINARY, process.argv.slice(3));
+}
+
 // [SP_PLT_02_07] The web variant. Every compile gives its script a new name,
 // so the old output is deleted first.
 async function buildGWT() {
@@ -282,6 +305,7 @@ const commands = {
     '--devmode': runDevmode,
     '--buildgwt': buildGWT,
     '--rungwt': runGWT,
+    '--runcore': runCore,
     '--package': packageRelease,
     '--buildall': buildAll,
     '--fullrebuild': fullBuild,

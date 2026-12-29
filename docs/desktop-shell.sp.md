@@ -84,13 +84,13 @@ Answer of `app.hello`.
 | name | string | the application name shown in titles |
 | version | string | the application version; its one source is the manifest of the web variant ([SP_PLT_02_06](./platform-bridge.sp.md#SP_PLT_02_06)) |
 | windowLabel | string | the name of this window, unique within the run of the program |
-| engine | {name: string, version: string} | the engine that draws the page |
+| engine | {name: string, version: string, softwareRenderer: string or null} | the engine that draws the page; `softwareRenderer` is the name of the system's renderer when it draws in software ([§02_09](#SP_DSH_02_09)), and null when it does not, when the core could not find out, and under `nwjs` |
 | logDirectory | string | the directory log files are written to, with a trailing separator |
 | profileMove | {state, written: int, leftOut: string[], skipped: string[], reason: string or null, oldFolder: string or null, announce: bool} | the outcome of [§02_08](#SP_DSH_02_08), the same for every window of a run except `announce`; `state` as in [§04_04](#SP_DSH_04_04), `leftOut` and `skipped` as bounded in [§01_08](#SP_DSH_01_08); `oldFolder` is the folder of the old profile the core read or tried to read (`<config home>/CircuitSimulator`), for the messages of §02_08, and null when none was found. `announce` is true in the first `app.hello` answer of a run in which the state changed, and false in every other answer. Under `nwjs`: `none-found`, 0, [], [], null, null, false |
 
 ### 01_05. Core event  {#SP_DSH_01_05}
 
-A message of the core to the page of one window. Events reach a page only after its `app.hello`. An event of a type the page has no handler for yet is kept by the seam, under every provider, and handed in order to the first handler the page registers for that type — a page may say `app.hello` before its listeners exist.
+A message of the core to the page of one window. Events reach a page only after its `app.hello`. An event of a type the page has no handler for yet is kept by the seam, under every provider, and handed in order to the first handler the page registers for that type — a page may say `app.hello` before its listeners exist. The seam keeps at most 100 events of one type; one more drops the oldest.
 
 | Type | Payload | Sent when |
 |------|---------|-----------|
@@ -226,6 +226,8 @@ The file is written whole through a staging file and a rename, with user-only pe
 - A failed `log.append` never raises a message to the user and is not logged through the log file. A failed `log.write` is told to the user by the page: Save Logs is the user's own action.
 - No operation lists or reads log files: no caller needs one.
 
+- **The core's own log.** Under the provider `core` the core writes its own lines — a start and the lengths of its arguments, a refused navigation or window, a missing switch of the engine — to the file `shell-core.log` in the log directory and to the error output. A file over 1 MiB is renamed to `shell-core.log.1` at a start. No line of the page's log comes from this file ([§02_07](#SP_DSH_02_07)).
+
 ### 02_04. Window operations  {#SP_DSH_02_04}
 
 > Implements: [C_DSH_03_02](./desktop-shell.concept.md#C_DSH_03_02)
@@ -260,6 +262,8 @@ The file is written whole through a staging file and a rename, with user-only pe
 - **Navigation.** A window shows only the built-in files of the page. A navigation of the window to any other origin is cancelled.
 - **The title.** The page keeps writing its title to `document.title` under every provider, as today; `window.setTitle` gives the same text to the frame of the window, which under `core` shows what the core sets. Under `nwjs` the frame shows `document.title` by itself, and the operation only checks its input. The page cuts a title over the bound of [§03_02](#SP_DSH_03_02) before it asks.
 - **A new window asked by a link.** A link of the page that asks for a new window — the help links of the edit dialogs — opens a help window of the program when it leads to a built-in file other than the application's page, and is refused otherwise; an external address reaches the system browser only through `links.openExternal`. A help window is a window of the core that shows such a file: it is served the few operations of [§03_01](#SP_DSH_03_01), it has no endpoint and gets no core events, and start arguments never target it ([§02_06](#SP_DSH_02_06)). An application window is one the core created for the application's own page. The kind of a window is fixed when the core creates it: a help window that is navigated to the application's page stays a help window.
+- **The title of a help window** is the title of its page; a page without one leaves the program's name.
+- **The page's own alerts and questions.** `alert` and `confirm` of a page are the engine's: shown inside the window, and `confirm` answers before the script goes on, as in a browser. No code of the shell replaces them: a replacement answers later, and the page's code takes the answer at once ([PL_DSH_DEC_03](./desktop-shell.plan.md#PL_DSH_DEC_03)).
 
 ### 02_05. Link operations  {#SP_DSH_02_05}
 
@@ -418,8 +422,8 @@ One program runs per user session. A second start passes its arguments to the ru
 > Implements: [C_DSH_03_06](./desktop-shell.concept.md#C_DSH_03_06), [C_DSH_03_09](./desktop-shell.concept.md#C_DSH_03_09)
 
 - **Older engine.** At its start, before any window, the core reads the version of the engine. A version below `ENGINE_FLOOR` → a native message names the version found, the version needed and the system package to update; no window opens; the program ends with a non-zero exit code.
-- **Missing engine.** A system package declares the engine as its dependency, with the floor where the package format allows a version. The plain archive holds a start script that checks for the engine before it starts the program; when the engine is absent it writes the same message to the error output and shows it with the desktop's message tool when one exists, then ends with a non-zero exit code.
-- **Drawing without a GPU.** Under the provider `core` the page checks once per start whether the engine draws in software. If so, it logs a warning with the renderer's name at every start, and shows one message per profile ("Drawing is not accelerated on this system; the simulator will work, but slowly"), remembered by the preference `shellSoftwareDrawNoticeShown`.
+- **Missing engine.** A system package declares the engine as its dependency, with the floor where the package format allows a version. The plain archive holds a start script that checks for the engine before it starts the program; when the engine is absent it writes the same message to the error output and shows it with the desktop's message tool when one exists, then ends with a non-zero exit code. An engine older than the oldest one the program's own libraries can load (WebKitGTK 2.42 for the functions of [§02_07](#SP_DSH_02_07) "A hidden window") is refused by the system's loader before the engine check runs: the dependency of the package is what keeps such a system from installing the program, and a user of the plain archive, whose start script checks only that the engine is present, gets the loader's own error.
+- **Drawing without a GPU.** The core finds out once per run, when it creates the first window, whether the system draws in software: it asks the system for the name of its renderer, and a name of a software renderer is given to every page in `AppInfo.engine.softwareRenderer` ([DEC_09](#SP_DSH_DEC_09)). The page logs a warning with that name at every start, and shows one message per profile ("Drawing is not accelerated on this system; the simulator will work, but slowly") as a dialog of its own, remembered by the preference `shellSoftwareDrawNoticeShown`. When the core cannot find out, the value is null and nothing is said.
 
 ### 02_10. Build variants and packaging  {#SP_DSH_02_10}
 
@@ -431,7 +435,7 @@ One program runs per user session. A second start passes its arguments to the ru
 | Linux x64 desktop, NW.js | `target/site/` | as [SP_PLT_02_06](./platform-bridge.sp.md#SP_PLT_02_06), until the acceptance |
 | Linux x64 desktop, core | `target/site/` and the sources of the core | two system packages (deb, rpm) and one plain archive |
 
-- **The page inside the program.** The build puts the files of `target/site/` into the program. A window takes them from there; the packages hold no folder of page files and no engine.
+- **The page inside the program.** The build puts the files of `target/site/` into the program. A window takes them from there; the packages hold no folder of page files and no engine. A build that follows a change of `target/site/` alone puts the changed page into the program.
 - **What is tested is what is shipped.** The core variant packages the existing `target/site/` without compiling the page again.
 - **Package content.** The program, a menu entry that works from any folder (as [SP_PLT_02_06](./platform-bridge.sp.md#SP_PLT_02_06)), the icon; the archive also holds the start script of [§02_09](#SP_DSH_02_09).
 - **Versions.** The version of the shell is named in one place, the dependency manifest of the core. The application version is read from the manifest of the web variant; the core's manifest does not repeat it by hand.
@@ -468,6 +472,8 @@ One program runs per user session. A second start passes its arguments to the ru
 - **An expectation found later** to rest on the NW.js runtime — a text, a number or a means of observation that only that runtime gives — is changed to the part both shells give, for both shells in one change; when there is no common part, it joins the table, and the list of this section is changed in the same change, so the table and the list name the same things. It is never met by an unnamed difference.
 - **Scripted answers of native dialogs.** When the program is started with the environment variable `CIRCUITJS_SHELL_TEST_ANSWERS` naming a file, `files.chooseOpen`, `files.chooseSave` and the native question of the close flow show nothing: each takes the first line of that file not taken yet as its answer — a path or `cancel` for a file dialog, `close` or `wait` for the question — and with no line left answers `cancel` and `wait`. The variable is read once, at the start, and the core logs one line that it is set; the file is read at each dialog, so a test adds lines while the program runs. For each dialog answered this way the core appends one line to the record of scripted answers, the file `<answers file>.asked`: the dialog — `chooseOpen`, `chooseSave` or `closeQuestion` — and the answer it got; a test reads there that a dialog was asked. A scripted path is returned as given, without the replace question of `files.chooseSave`. The shell layer uses it; the dialogs themselves are seen by hand ([§05_03](#SP_DSH_05_03)).
 - **A test start is kept apart from the user's own copy.** The shell and engine layers start the program on a session bus, a home and a display of their own. The single-program check of [§02_06](#SP_DSH_02_06) goes through the session bus: on the bus of the desktop a test start would hand its arguments to a copy the user runs, and end. Each test start has its own bus, so two starts of one run are two programs, as two starts of the NW.js application are; only a scenario of the second start joins the bus of the first.
+- **What the automation interface reaches.** The engine gives its automation session one page — that of the first window of a run. The page of a further application window or of a help window is not driven through it: a scenario reaches such a window through its endpoint or sees it as a frame of the display. An `alert` of the first window's page is read and answered through the interface.
+- **The engine version in a test.** A debug build of the core takes the engine version from the environment variable `CIRCUITJS_SHELL_TEST_ENGINE` when it is set, so that the refusal of [§02_09](#SP_DSH_02_09) can be run on a machine whose engine is new enough; a release build does not read the variable.
 - Printing, sound, the clipboard, external links and the native dialogs themselves are checked by hand in the acceptance ([§05_03](#SP_DSH_05_03)): automation cannot see their effect.
 
 ## 03. Validation Rules  {#SP_DSH_03}
@@ -639,7 +645,7 @@ The acceptance list of [C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08), ru
 | Case | Input | Expected behavior | Test |
 |------|-------|-------------------|------|
 | Two starts at once, no program running | two files opened together in a file manager | both open: one start becomes the program, the other hands over and its request is kept until the page is ready | — |
-| The link limit of the new shell | links of 30 000, 60 000 and 120 000 characters given to a second start | each arrives or is refused whole; the largest size that arrives is recorded, and `LINK_MAX` changes only by a change of [§01_09](#SP_DSH_01_09) | — |
+| The link limit of the new shell | links of 30 000, 60 000 and 120 000 characters given to a second start | each arrives or is refused whole; the largest size that arrives is recorded, and `LINK_MAX` changes only by a change of [§01_09](#SP_DSH_01_09). Measured 2026-12-29 (shell 2.13.1, WebKitGTK 2.54.5): all three arrive whole in the core of the running program; for those over `LINK_MAX` the core gives the page a `too-long` request in their place ([§03_04](#SP_DSH_03_04)), and the page shows its message; `LINK_MAX` stays | — |
 | The base port is taken | another program holds 7311 | the endpoint listens on 7312 | — |
 | A reload of the page | the page of a window is reloaded while a tool call is pending | the call is answered "Server is shutting down"; after the load the endpoint listens again | — |
 | The old store is in use | the NW.js application runs during the first start of the new shell | the copy is read or the try fails and is repeated at the next start; the NW.js application is not disturbed | — |
@@ -833,6 +839,27 @@ The read of the largest store took 0.03 s; the digest of the source directory wa
 **Rationale:** The texts appear when the engine is too old or a page does not answer — rare, and never in the normal flow. B adds a second place for translations before anything shows the need.
 **Rejected because:** B — cost with no observed need; it returns through the backlog item "native texts localised" of the plan when a user asks.
 
+### DEC_09 — Who finds out that drawing is not accelerated?  {#SP_DSH_DEC_09}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-12-29
+> **Decision owner:** agent (Implementer)
+> **Level:** specification
+
+**Question:** [§02_09](#SP_DSH_02_09) had the page check whether the engine draws in software. In the window of the core the page cannot: WebKitGTK tells a page the same renderer name on every system ("Apple GPU", "WebKit WebGL"), with and without a GPU — seen in Phase 4 of the plan on a virtual display that draws with `llvmpipe`.
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — the core asks the system for the renderer's name through a drawing context of the window's toolkit, once per run, and gives a software renderer's name in AppInfo | The page keeps the warning, the message and the preference; one small piece of system code in the core, per operating system |
+| B — the page asks through WebGL | Works in Chromium only; in the core's window the notice would never appear |
+| C — no notice | The user of a machine without a GPU meets a slow simulator with no word of the cause |
+
+**Decision:** A.
+**Rationale:** On the virtual display the core read `llvmpipe (LLVM 23.1.5, 256 bits)` and the page showed the message once per profile and logged the warning at every start. A name that is not of a software renderer, or no answer, gives null and no notice, so a wrong guess never tells a user that a working GPU is absent.
+**Rejected because:** B — the engine hides the name from a page; C — [C_DSH_03_09](./desktop-shell.concept.md#C_DSH_03_09) asks that the user is told.
+
+
 ## Changelog
 
 | Date | Change |
@@ -849,3 +876,6 @@ The read of the largest store took 0.03 s; the digest of the source directory wa
 | 2026-12-29 | Review of Phase 2: §02_02 — a Save ends when its document was linked to another file meanwhile, a Save As that meets a waiting Save tells the user, a new file under `nwjs` keeps the process default; §02_03 — only a failed `log.append` is silent |
 | 2026-12-29 | PL_DSH Phase 3: §02_01 which page loads the seam, and the static pages' common code; §02_04 `window.open` and `window.setTitle` under `nwjs`; §02_06 the provider `nwjs` reads the arguments in the page; §05_01 rows `window.close` and a static page. |
 | 2026-12-29 | Review of Phase 3: §01_05 — an event of a type the page does not listen to yet is kept by the seam for the first handler of that type, under every provider |
+| 2026-12-29 | PL_DSH Phase 4: DEC_09 — the core, not the page, finds out that drawing is not accelerated (§01_04 `engine.softwareRenderer`, §02_09); the seam keeps at most 100 events of a type (§01_05); the core's own log file (§02_03); a help window's title, and the page's `alert` and `confirm` stay the engine's (§02_04); a build after a change of the page (§02_10); what the automation interface reaches and the engine version of a debug build (§02_11); the link limit measured (§05_04) |
+| 2026-12-29 | Review of Phase 4: §02_09 "Missing engine" names what refuses an engine too old to load; §05_04 the link limit — the core, not the page, takes a link over `LINK_MAX` out |
+| 2026-12-29 | Review of Phase 4, round 2: §02_09 "Missing engine" says what a user of the plain archive gets from an engine too old to load — the loader's own error; the start script checks presence only | Claude |

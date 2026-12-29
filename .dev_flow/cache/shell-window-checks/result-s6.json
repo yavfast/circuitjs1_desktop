@@ -1,0 +1,85 @@
+{
+ "M.windows": [
+  {
+   "id": "2097156",
+   "name": "CircuitJS1 Desktop Mod",
+   "geo": ": 0) Geometry: 604x213"
+  }
+ ],
+ "M.exit": {
+  "code": 2,
+  "signal": null,
+  "err": "This program needs WebKitGTK 2.54 or newer to draw its page; this system has WebKitGTK 2.40.1.\n\nUpdate the system package of the engine — webkit2gtk-4.1 (libwebkit2gtk-4.1-0 on Debian and Ubuntu, webkit2gtk4.1 on Fedora) — and start the program again.\n"
+ },
+ "M.state": [
+  "",
+  []
+ ],
+ "Q.question": [
+  {
+   "id": "2097156",
+   "name": "Коливальний контур LRC - CircuitJS1 Desktop Mod",
+   "geo": " 0) Geometry: 1200x800"
+  },
+  {
+   "id": "2097230",
+   "name": "CircuitJS1 Desktop Mod 1.3.2",
+   "geo": ": 0) Geometry: 346x118"
+  }
+ ],
+ "Q.afterDialogClosed": [
+  [
+   "Коливальний контур LRC - CircuitJS1 Desktop Mod"
+  ],
+  1
+ ],
+ "Q.afterReturn": [
+  [],
+  0
+ ],
+ "N": {
+  "windows": 2,
+  "alive": 2,
+  "errA": "still running after 100 ms",
+  "log": [
+   "INFO [375792] CircuitJS1 Desktop Mod 1.3.2 starts; engine WebKitGTK 2.54.5",
+   "INFO [375888] CircuitJS1 Desktop Mod 1.3.2 starts; engine WebKitGTK 2.54.5"
+  ]
+ },
+ "O": {
+  "windows": 1,
+  "alive": 1,
+  "exits": [
+   "running",
+   0
+  ],
+  "log": [
+   "INFO [376117] CircuitJS1 Desktop Mod 1.3.2 starts; engine WebKitGTK 2.54.5",
+   "INFO [376117] a second start gave arguments of lengths [13]: 1 to open",
+   "INFO [376117] a first start gave arguments of lengths [13]: 1 to open",
+   "INFO [376117] the window w1 gets 2 open request(s)"
+  ]
+ },
+ "SW.first": {
+  "renderer": "llvmpipe (LLVM 23.1.5, 256 bits)",
+  "dialogs": [
+   "Малювання Малювання на цій системі не прискорюється; симулятор працюватиме, але повільно OK"
+  ],
+  "pref": "true",
+  "marker": {
+   "ok": 200
+  },
+  "warned": 1
+ },
+ "SW.pressed": 1,
+ "SW.afterOk": [],
+ "SW.second": {
+  "renderer": "llvmpipe (LLVM 23.1.5, 256 bits)",
+  "dialogs": [],
+  "pref": "true",
+  "marker": {
+   "ok": 200
+  },
+  "warned": 1
+ }
+}

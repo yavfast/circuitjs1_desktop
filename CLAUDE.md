@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-CircuitJS1 Desktop Mod — an offline analog/digital circuit simulator. The simulation engine and UI are written in **Java**, cross-compiled to JavaScript by **GWT 2.13**, and packaged as a desktop app via **NW.js**. It is a fork of Paul Falstad / Iain Sharp's CircuitJS1, refactored from the original monolithic `CirSim` into a layered, multi-document architecture.
+CircuitJS1 Desktop Mod — an offline analog/digital circuit simulator. The simulation engine and UI are written in **Java**, cross-compiled to JavaScript by **GWT 2.13**, and packaged as a desktop app via **NW.js**; a **Tauri 2** shell (`src-tauri/`, Rust, the system web engine) is being built to replace it (`docs/desktop-shell.concept.md`, plan `docs/desktop-shell.plan.md`). It is a fork of Paul Falstad / Iain Sharp's CircuitJS1, refactored from the original monolithic `CirSim` into a layered, multi-document architecture.
 
-Toolchain: JDK 17+, Maven 3.9+, Node.js + npm.
+Toolchain: JDK 17+, Maven 3.9+, Node.js + npm; for the Tauri shell also Rust (cargo) and the system package of WebKitGTK 4.1.
 
 ## Build & run commands
 
@@ -17,6 +17,7 @@ All npm scripts delegate to `scripts/dev_n_build.js` (an interactive menu when r
 | `npm install` | Install Node deps (NW.js, nw-builder) | `node_modules/` |
 | `npm run buildgwt` | Web variant: GWT compile + static files of `war/` (`mvn prepare-package`) | `target/site/` |
 | `npm start` | Launch NW.js SDK against `target/site/` (detached; returns immediately) | — |
+| `npm run start:core` | Debug build of the Tauri shell with the existing `target/site/` inside, then run it (a change of the page needs `npm run buildgwt` first) | `src-tauri/target/debug/` |
 | `npm run devmode` | `mvn gwt:devmode` + NW.js dev UI. Long-running. Serves/recompiles from the `war/` dir (separate from `target/site/`) | `war/` |
 | `npm run build` | Web variant + Linux x64 desktop package | `out/linux-x64/` |
 | `npm run package` | Package the existing `target/site/` without a compile | `out/linux-x64/` |
@@ -26,7 +27,7 @@ All npm scripts delegate to `scripts/dev_n_build.js` (an interactive menu when r
 
 There are two build variants, web and Linux x64 desktop; `pom.xml` names the GWT version and builds no WAR (`docs/platform-bridge.sp.md` §02_07). GWT compiles in `-draftCompile` / `DETAILED` style (fast, unobfuscated) into one script for all browsers. The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
 
-The build runs no tests. `npm run test:unit` runs the plain-JVM JUnit tests of the solver kernel and the model catalogue (`src/test/`); `npm run test:shell-unit` runs the node tests of the shell seam's NW.js provider (`tests/shell/`); functional testing is done in-browser against the JS API — see "Testing" below.
+The build runs no tests. `npm run test:unit` runs the plain-JVM JUnit tests of the solver kernel and the model catalogue (`src/test/`); `npm run test:shell-unit` runs the node tests of the shell seam's providers (`tests/shell/`); `npm run test:core` runs the Rust tests of the Tauri core (`src-tauri/`); functional testing is done in-browser against the JS API — see "Testing" below.
 
 ## Architecture
 
