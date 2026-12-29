@@ -30,14 +30,14 @@ div.comp{
 </head>
 <body>
 <div>
-  <h4>CircuitJS1 Desktop Mod version <script>document.write(nw.App.manifest.version);</script></h4><br>
+  <h4>CircuitJS1 Desktop Mod version <span id="appVersion"></span></h4><br>
   
   <p style="font-size:9px">CircuitJS1 (web application) version <span class="ver"></span> (pfalstad)<br>
-  NW.js version v<script>document.write(process.versions['node-webkit']);</script></p>
+  <span id="appEngine"></span></p>
   
-  <p>Original by Paul Falstad.<br><a href="javascript:nw.Shell.openExternal('https://www.falstad.com/');">https://www.falstad.com/</a></p>
-  <p>JavaScript conversion by Iain Sharp.<br><a href="javascript:nw.Shell.openExternal('https://lushprojects.com/');">https://lushprojects.com/</a></p>
-  <p>Compilation to desktop application by Usevalad Khatkevich.<br><a href="javascript:nw.Shell.openExternal('https://my77thblog.pp.ua/');">https://my77thblog.pp.ua/</a></p>
+  <p>Original by Paul Falstad.<br><a href="https://www.falstad.com/">https://www.falstad.com/</a></p>
+  <p>JavaScript conversion by Iain Sharp.<br><a href="https://lushprojects.com/">https://lushprojects.com/</a></p>
+  <p>Compilation to desktop application by Usevalad Khatkevich.<br><a href="https://my77thblog.pp.ua/">https://my77thblog.pp.ua/</a></p>
   <p>Thanks to: Edward Calver for 15 new components and other improvements;
     Rodrigo Hausen for file import/export and many other UI improvements;
     J. Mike Rollins for the Zener diode code;
@@ -53,9 +53,9 @@ div.comp{
   <p style="font-size:9px">This program uses free icons. For more information, please read the <a href="font/webfontlicense.html" target="_self">list of authors and licenses of these icons and webfonts</a>.</p>
   <p style="font-size:9px">This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.</p>
   <p style="font-size:9px">This program is distributed in the hope that it will be useful,but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.</p>
-  <p style="font-size:9px">Source code (Paul):<a href="javascript:nw.Shell.openExternal('https://github.com/pfalstad/circuitjs1');">https://github.com/pfalstad/circuitjs1</a></p>
-  <p style="font-size:9px">Source code (Iain):<a href="javascript:nw.Shell.openExternal('https://github.com/sharpie7/circuitjs1');">https://github.com/sharpie7/circuitjs1</a></p>
-  <p style="font-size:9px">Source code (Usevalad): <a href="javascript:nw.Shell.openExternal('https://github.com/SEVA77/circuitjs1');">https://github.com/SEVA77/circuitjs1</a></p>
+  <p style="font-size:9px">Source code (Paul):<a href="https://github.com/pfalstad/circuitjs1">https://github.com/pfalstad/circuitjs1</a></p>
+  <p style="font-size:9px">Source code (Iain):<a href="https://github.com/sharpie7/circuitjs1">https://github.com/sharpie7/circuitjs1</a></p>
+  <p style="font-size:9px">Source code (Usevalad): <a href="https://github.com/SEVA77/circuitjs1">https://github.com/SEVA77/circuitjs1</a></p>
   <p style="font-size:9px">
 Copyright (c) 1985-1991 The Regents of the University of California.
 All rights reserved.</p>
@@ -79,6 +79,14 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
 
 </div>
+<script src="js/shell-page.js"></script>
+<script>
+  // [SP_DSH_01_04] the version of the application and the engine that draws it
+  CircuitShellPage.appInfo(function (info) {
+    document.getElementById('appVersion').textContent = info.version;
+    if (info.engine) document.getElementById('appEngine').textContent = info.engine.name + ' version ' + info.engine.version;
+  });
+</script>
 <script>
   // Add version from versionString variable
   let versionString = document.querySelector('.ver');

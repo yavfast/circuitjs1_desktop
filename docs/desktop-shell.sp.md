@@ -90,7 +90,7 @@ Answer of `app.hello`.
 
 ### 01_05. Core event  {#SP_DSH_01_05}
 
-A message of the core to the page of one window. Events reach a page only after its `app.hello`.
+A message of the core to the page of one window. Events reach a page only after its `app.hello`. An event of a type the page has no handler for yet is kept by the seam, under every provider, and handed in order to the first handler the page registers for that type — a page may say `app.hello` before its listeners exist.
 
 | Type | Payload | Sent when |
 |------|---------|-----------|
@@ -173,6 +173,7 @@ The file is written whole through a staging file and a rename, with user-only pe
 - **Plain data.** Arguments and results are JSON values. No operation hands the page an object of the core or of the runtime.
 - **Closed list.** The operations are those of §02_02–§02_08. An unknown name is refused with `unavailable`.
 - **One place in the page.** The seam with its three providers is the only code of the page that reaches the core or the NW.js runtime (RULE_ARCH_008, RULE_STRUCT_008). Help pages use it for their external links.
+- **Which page loads it.** The application's page loads the seam marked as the application's (`data-application`): only such a page takes start arguments. A static page shown in a frame of an application window — About, help, licences — uses the seam of that window; a static page in a window of its own loads the seam unmarked. Their common code is `war/js/shell-page.js`: an external link of the page goes to `links.openExternal`, and in a plain browser it opens in a new tab.
 - **Failures are answers.** A refusal is an ordinary answer for the caller to handle. A defect of the seam itself — an answer that is neither a result nor a ShellError — goes to the application's uncaught-exception handler (RULE_ERR_004) and is logged (RULE_ERR_005).
 - **Availability.** Whether a shell is available — the provider is `core` or `nwjs` — is a value of the seam that the page reads at once, without an operation.
 - **First operation.** `app.hello` is the first operation of the page of an application window: it takes no arguments, returns AppInfo and marks the page ready for core events; called again by the same load, it returns AppInfo and changes nothing. Under the provider `none` it is refused like every operation. The window start step of [§02_08](#SP_DSH_02_08) is not part of the page and reports before it. What a help window may call is the rule of [§03_01](#SP_DSH_03_01).
@@ -237,7 +238,7 @@ The file is written whole through a staging file and a rename, with user-only pe
 | `window.closeReply` | decision: `asking` \| `keep` \| `close` | {} | `invalid`; `not_allowed` when no close request is pending |
 | `window.close` | — | {} | — |
 
-- **New window.** `window.open` opens another window of the running program. Its page is loaded from the same built-in files, at the address the page already uses for a new window; it gets no start arguments.
+- **New window.** `window.open` opens another window of the running program. Its page is loaded from the same built-in files, at the address the page already uses for a new window; it gets no start arguments. Under `nwjs` the new window is a process of its own, as before, and its label is not known to the caller: `windowLabel` is an empty string.
 - **Smallest size.** Every window has the smallest size of the present application manifest. It is a property the core sets, not an operation.
 - **Size and place.** The first application window of a run opens with the size it had when the program last ended, and at its place where the display system lets a program choose one; with nothing remembered, at the default size. The core keeps this in a file of its own, outside the old profile. Other windows open at the default size.
 - **Closing asked by the user.**
@@ -257,7 +258,7 @@ The file is written whole through a staging file and a rename, with user-only pe
 - **Closing asked by the page.** `window.close` closes the calling window at once; the page calls it after its own checks (File → Exit).
 - **Closing a window** stops its endpoint ([§04_03](#SP_DSH_04_03)) and ends its pending agent calls. When the last application window closes, the help windows that remain are closed and the program ends.
 - **Navigation.** A window shows only the built-in files of the page. A navigation of the window to any other origin is cancelled.
-- **The title.** The page keeps writing its title to `document.title` under every provider, as today; `window.setTitle` gives the same text to the frame of the window, which under `core` shows what the core sets.
+- **The title.** The page keeps writing its title to `document.title` under every provider, as today; `window.setTitle` gives the same text to the frame of the window, which under `core` shows what the core sets. Under `nwjs` the frame shows `document.title` by itself, and the operation only checks its input. The page cuts a title over the bound of [§03_02](#SP_DSH_03_02) before it asks.
 - **A new window asked by a link.** A link of the page that asks for a new window — the help links of the edit dialogs — opens a help window of the program when it leads to a built-in file other than the application's page, and is refused otherwise; an external address reaches the system browser only through `links.openExternal`. A help window is a window of the core that shows such a file: it is served the few operations of [§03_01](#SP_DSH_03_01), it has no endpoint and gets no core events, and start arguments never target it ([§02_06](#SP_DSH_02_06)). An application window is one the core created for the application's own page. The kind of a window is fixed when the core creates it: a help window that is navigated to the application's page stays a help window.
 
 ### 02_05. Link operations  {#SP_DSH_02_05}
@@ -298,6 +299,7 @@ One program runs per user session. A second start passes its arguments to the ru
 - Requests kept for a window that closes before its page is ready go to the next target by the same rule; with no window left they are dropped.
 - A second start brings the target forward also when it carries no argument; under NW.js the window comes forward only when something was opened or refused.
 - A second start is never lost: it reaches the core, not a page. The agreement among windows of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08) is not used under the provider `core`.
+- Under `nwjs` the provider does the same reading of the arguments in the page: those of the first start at the first load of the first window, those of a second start in the window the agreement of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08) picks. It leaves out a path that names a folder — NW.js started with its application folder gives one — and brings the window forward when it sends requests.
 
 ### 02_07. The agent endpoint of a window and the agent relay  {#SP_DSH_02_07}
 
@@ -579,6 +581,8 @@ A help window ([§02_04](#SP_DSH_02_04)) has none of these states: it is never `
 | `files.chooseSave` | cancel | the user cancels | PathChoice with null; the document is unchanged | — |
 | `log.append` | bad name | `../x.log` | `invalid`; no file outside the log directory | keep |
 | `window.open` | — | File → New Window | a second window with its own documents; the first keeps its state | — |
+| `window.close` | — | File → Exit | the window closes at once | — |
+| a static page | About in its frame | the page is shown; one of its external links is pressed | it shows the version and the engine of AppInfo; the address goes to `links.openExternal`, the frame stays on the page | — |
 | new window by a link | built-in and foreign | a help link of an edit dialog; a link that asks for a new window at an external address, and one at the application's own page | a help window opens; both requests are refused | — |
 | help window | what it may call | `links.openExternal` and `files.read` from a help page | the browser opens; `not_allowed` | — |
 | close request | unsaved changes | the user closes a window with a modified document | the page's prompt; Cancel keeps the window, Discard closes it | — |
@@ -843,3 +847,5 @@ The read of the largest store took 0.03 s; the digest of the source directory wa
 | 2026-12-29 | Review of Phase 1: the window start step keeps `MOVE_ROOM` free and gives `MOVE_MARK` its place (§02_08, new constants `MOVE_ROOM`, `MOVE_PROBE`); the keys the new store had no room for are reported apart, as `leftOut`, and `MOVE_MARK` holds the outcome of the move (§01_08, `profile.moveDone`); `AppInfo.profileMove.oldFolder`; the order of the move is C_DSH DEC_10; the bound of the store is stated as measured (ASCII, Cyrillic); the hidden-window row compares medians; new rows in §05_01 |
 | 2026-12-29 | PL_DSH Phase 2: §02_02 «A Save that waits» gains two rules found in the code — a change made while a Save waits keeps the document modified; the wait covers the file operations and binds the user's Save only |
 | 2026-12-29 | Review of Phase 2: §02_02 — a Save ends when its document was linked to another file meanwhile, a Save As that meets a waiting Save tells the user, a new file under `nwjs` keeps the process default; §02_03 — only a failed `log.append` is silent |
+| 2026-12-29 | PL_DSH Phase 3: §02_01 which page loads the seam, and the static pages' common code; §02_04 `window.open` and `window.setTitle` under `nwjs`; §02_06 the provider `nwjs` reads the arguments in the page; §05_01 rows `window.close` and a static page. |
+| 2026-12-29 | Review of Phase 3: §01_05 — an event of a type the page does not listen to yet is kept by the seam for the first handler of that type, under every provider |

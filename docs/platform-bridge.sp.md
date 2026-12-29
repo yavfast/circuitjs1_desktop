@@ -125,7 +125,7 @@ The module produces one script for all browsers (`collapse-all-properties`) and 
 
 ### 02_08. Links and files given to the program  {#SP_PLT_02_08}
 
-> Implements: [C_PLT_03_05](./platform-bridge.concept.md#C_PLT_03_05). Code: `DesktopOpen`, `LoadFile`, `DocumentManager`.
+> Implements: [C_PLT_03_05](./platform-bridge.concept.md#C_PLT_03_05). Code: `DesktopOpen`, `LoadFile`, `DocumentManager`; where the arguments come from — the provider `nwjs` of the shell seam, `war/js/shell.js` ([SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06)).
 
 **Link.** `circuitjs1://open?<parameters>`; the scheme and `open` in any letter case, a slash before `?` is accepted (browsers add it).
 
@@ -142,30 +142,35 @@ Other parameters are ignored. The circuit opens as [SP_DOC_02_09](./document-mod
 
 **Where the arguments come from.**
 
-    FUNCTION DesktopOpen.start(sim):                  // the last step of start-up, desktop only
+    ON the seam is loaded by the application's page (provider nwjs):      // before the application starts
         IF not the page of a new window AND the page was not reloaded:
-            openAll(nw.App.argv)
+            take(nw.App.argv)
         request the lock "circuitjs1-open" and keep it while the window lives
-        FOR each command line of a second start (kept by the page since it began to load):
-            IF this window holds the lock: openAll(split(commandLine) without its first item), ELSE drop it
+        FOR each command line of a second start (kept by the seam since the page began to load):
+            IF this window holds the lock: take(split(commandLine) without its first item), ELSE drop it
 
-    FUNCTION openAll(arguments):
+    FUNCTION take(arguments):                          // onArguments of SP_DSH_02_06
         FOR a in arguments that are not switches ("-…"):
-            link or local web address → open the circuit; absolute path or file:// address → open the file; a folder or anything else → ignored
-        IF something was opened or refused with a message: show and focus the window
+            link or local web address → an OpenRequest `link`, or `too-long` for the stand-in of §02_09 and for a link over 30000 characters
+            absolute path or file:// address → an OpenRequest `file`; a folder or anything else → ignored
+        IF there are requests: when the page has said app.hello and listens — show and focus the window, send the core event `open`
+
+    FUNCTION DesktopOpen.start(sim):                  // the last step of start-up, desktop only
+        listen for the core event `open`; say app.hello
+        ON open(requests): open each in its order — the circuit of a link, the file of a path — with one message per failure
 
 - NW.js 0.123.0 reports a second start to **every** window, as an array with one string: the whole command line, items with spaces in double quotes, `"` as `\"`. The lock (Web Locks) lets one window answer; when it closes, the next one takes over.
 - A second start that comes before the page of the first one begins to load is lost without a message: no window hears it yet. Measured on a loaded machine: second starts 50 to 1200 ms after the first one were lost, one given while the page was loading was opened. So of two files opened at once in a file manager while the program is not running, only one may open.
 - Every window sees the arguments of the first start, so File → New Window opens `circuitjs.html?newWindow=true`, and such a page does not read them.
-- `split` is a pure function with unit tests.
+- `split`, the reading of an argument and the choice of the window are code of the provider `nwjs`, with unit tests (`npm run test:shell-unit`); under the provider `core` the core does this ([SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06)).
 
 **Errors.** One message per link or file: a link without a readable circuit; a link that is too long (`circuitjs1://too-long`, §02_09); a file that does not exist, cannot be read or is too large.
 
 ### 02_09. Taking over the links of the scheme  {#SP_PLT_02_09}
 
-> Implements: [C_PLT_03_05](./platform-bridge.concept.md#C_PLT_03_05). Code: `LinkHandler`, `war/scripts/open-link.sh`.
+> Implements: [C_PLT_03_05](./platform-bridge.concept.md#C_PLT_03_05). Code: the operations `links.handlerState` and `links.setHandler` of the shell seam ([SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05)), `MenuManager`, `war/scripts/open-link.sh`.
 
-Options → **Open circuitjs1:// Links in This Program** (a check item; Linux desktop only, absent elsewhere). It is on when the handler file exists and names this copy of the program.
+Options → **Open circuitjs1:// Links in This Program** (a check item; Linux desktop only, absent elsewhere). It is on when the handler file exists and names this copy of the program. The item appears when the shell has answered that the links are supported, a moment after the menu is built.
 
 - **On:** writes `$XDG_DATA_HOME/applications/circuitjs1-desktop.desktop` (default `~/.local/share`), then runs `xdg-mime default circuitjs1-desktop.desktop x-scheme-handler/circuitjs1`. An error is shown and the file is removed again.
 - **Off:** removes that file. Nothing else is touched.
@@ -242,3 +247,4 @@ N/A — stateless utilities.
 | 2026-12-23 | §02_06: desktop runtime and packaging (NW.js 0.123.0, official build). |
 | 2026-12-24 | §02_07: build variants (web, Linux x64 desktop), GWT 2.13.1, Maven run without WAR and install, compiler settings; §02_06: Linux x64 is the only desktop target. |
 | 2026-12-28 | §02_08, §02_09: links `circuitjs1://` and files given to the program; taking over the scheme. |
+| 2026-12-29 | PL_DSH Phase 3: §02_08, §02_09 — the arguments of a start, the agreement among windows and the handler of the links are code of the shell seam (`war/js/shell.js`); `DesktopOpen` handles open requests; `LinkHandler` removed; a link over 30000 characters given directly is refused as too long. |

@@ -17346,7 +17346,15 @@ async function scenarioStartLink(s) {
     await menu(/circuitjs1:\/\//); await sleep(300);
     ck('handlerOff', !fs.existsSync(entry));
     // two windows: one of them answers
-    await s.eval(`CircuitJS1.setSimRunning(false); nw.Window.open('circuitjs.html?newWindow=true', { new_instance: true }); true`);
+    // the About page takes the version and the engine from the shell, and its links leave through the seam
+    const about = JSON.parse(await s.eval(`new Promise((done) => { const f = document.createElement('iframe'); f.src = 'about.html';
+      f.onload = () => setTimeout(() => { const d = f.contentDocument; nw.Shell.openExternal = (u) => { window.__external = u; };
+        d.querySelector('a[href^="https://www.falstad.com"]').click();
+        setTimeout(() => { done(JSON.stringify({ version: d.getElementById('appVersion').textContent, engine: d.getElementById('appEngine').textContent, external: window.__external || null, at: f.contentWindow.location.pathname })); f.remove(); }, 300); }, 300);
+      document.body.appendChild(f); })`));
+    const manifest = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'package.json'), 'utf8'));
+    ck('aboutThroughShell', about.version === manifest.version && /^NW\.js version \d/.test(about.engine) && about.external === 'https://www.falstad.com/' && /about\.html$/.test(about.at), about);
+    await s.eval(`CircuitJS1.setSimRunning(false); CircuitShell.call('window.open').then(() => true)`);
     const other = await waitFor(async () => (await (await fetch(`http://127.0.0.1:${s.cdpPort}/json/list`)).json()).find((t) => t.type === 'page' && /newWindow/.test(t.url)), 20000, 'second window');
     const cdp2 = new CDP(other.webSocketDebuggerUrl); await cdp2.open(); const s2 = new Session(cdp2, s.baseUrl); await cdp2.send('Runtime.enable'); await cdp2.send('Page.enable');
     await waitFor(() => s2.eval(`!!(window.CircuitJS1 && window.CircuitJS1Agent && CircuitJS1.getElementCount() >= 0)`), 30000, 'second app'); await sleep(1000);
@@ -17354,7 +17362,8 @@ async function scenarioStartLink(s) {
     const before = [(await look()).tabs, await tabs2()];
     l = await second(`circuitjs1://open?ctz=${C}`);
     ck('oneWindowAnswers', l.tabs === before[0] + 1 && (await tabs2()) === before[1], { before, l, other: await tabs2() });
-    await s2.eval(`nw.Window.get().close(true); true`).catch(() => {}); cdp2.close(); await sleep(500);
+    await s2.eval(`CircuitShell.call('window.close'); true`).catch(() => {}); cdp2.close(); await sleep(500);
+    ck('windowClosed', !(await (await fetch(`http://127.0.0.1:${s.cdpPort}/json/list`)).json()).some((t) => t.type === 'page' && /newWindow/.test(t.url)));
     await second(`circuitjs1://open?ctz=${await pack(evil)}`);
     // the first start of a new profile, with a link: the default circuit does not come over it
     const port3 = await freePort();

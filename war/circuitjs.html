@@ -409,20 +409,10 @@
         }
     </style>
 
-    <script src="js/shell.js"></script>
+    <!-- [SP_DSH_02_06] The shell seam is loaded first: a start of the desktop program that comes -->
+    <!-- while this page still loads waits in it until the application listens. -->
+    <script src="js/shell.js" data-application></script>
     <script src="js/sys.js"></script>
-
-    <!-- [SP_PLT_02_08] A second start of the desktop program may come while this page still loads: -->
-    <!-- its command line waits here until DesktopOpen takes it. -->
-    <script>
-        if (window.nw && nw.App && typeof nw.App.on === 'function') {
-            window.CircuitJS1SecondStarts = { lines: [], arrived: function () {} };
-            nw.App.on('open', function (commandLine) {
-                CircuitJS1SecondStarts.lines.push(commandLine);
-                CircuitJS1SecondStarts.arrived();
-            });
-        }
-    </script>
 
     <!-- Remote Debug Agent - loads dynamically when ?remote-debug=<channel-id> is in URL -->
     <script>

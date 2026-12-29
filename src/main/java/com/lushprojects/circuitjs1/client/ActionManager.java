@@ -260,9 +260,12 @@ public class ActionManager extends BaseCirSimDelegate {
             cirSim.loadFileInput.click();
         }
         if (item == "newwindow") {
-            // Window.open(Document.get().getURL(), "_blank", "");
-            // Maybe this can help with lags:
-            CirSim.executeJS("nw.Window.open('circuitjs.html?" + DesktopOpen.NEW_WINDOW + "=true', {new_instance: true, mixed_context: false});");
+            // [SP_DSH_02_04] another window of the program
+            ShellBridge.openWindow((label, error) -> {
+                if (error != null) {
+                    CirSim.console("New Window: " + error.message);
+                }
+            });
         }
         if (item == "newtab") {
             CircuitDocument newDoc = cirSim.documentManager.createDocument();
@@ -340,7 +343,7 @@ public class ActionManager extends BaseCirSimDelegate {
             String channelId = "cjs-" + System.currentTimeMillis();
             String debugUrl = "http://localhost:3030/?channel=" + channelId;
             // Open Web Viewer Dashboard in default browser
-            CirSim.executeJS("nw.Shell.openExternal('" + debugUrl + "')");
+            openExternal(debugUrl);
             // Note: CircuitJS1 needs to be opened with ?remote-debug=same-channel-id to
             // connect
             Window.alert(
@@ -836,5 +839,21 @@ public class ActionManager extends BaseCirSimDelegate {
                 ColorSettings.get().getVoltageRange(),
                 cirSim.powerBar.getValue(),
                 simulator.minTimeStep);
+    }
+
+    /**
+     * [SP_DSH_02_05] Opens an address outside the program: in the user's browser through the
+     * shell, in a new tab of the browser when the page has no shell.
+     */
+    static void openExternal(final String url) {
+        if (!ShellBridge.isAvailable()) {
+            Window.open(url, "_blank", "");
+            return;
+        }
+        ShellBridge.openExternal(url, (done, error) -> {
+            if (error != null) {
+                CirSim.console("The address was not opened (" + url + "): " + error.message);
+            }
+        });
     }
 }

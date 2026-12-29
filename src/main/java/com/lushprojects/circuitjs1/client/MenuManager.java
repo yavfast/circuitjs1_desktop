@@ -190,7 +190,12 @@ public class MenuManager extends BaseCirSimDelegate {
                     public void execute() {
                         // [SP_MCP_04_01] remove the MCP instance record before closing (unload does it too)
                         ((CirSim) cirSim).stopMcpServer();
-                        CirSim.executeJS("nw.Window.get().close(true)");
+                        // [SP_DSH_02_04] the page has made its checks: the window closes at once
+                        ShellBridge.closeWindow((done, error) -> {
+                            if (error != null) {
+                                CirSim.console("Exit: " + error.message);
+                            }
+                        });
                     }
                 }));
         /*
@@ -377,10 +382,12 @@ public class MenuManager extends BaseCirSimDelegate {
                 }));
         wiresFollowCheckItem.setState(OptionsManager.getBoolOptionFromStorage("wiresFollow", false));
 
-        if (LinkHandler.isSupported()) {
+        if (ShellBridge.isAvailable()) {
+            // [SP_PLT_02_09] shown once the shell has said that this copy can take the links over
             m.addItem(openLinksCheckItem = new CheckboxMenuItem(cirSim, Locale.LS("Open circuitjs1:// Links in This Program"),
                     this::switchLinkHandler));
-            openLinksCheckItem.setState(LinkHandler.isOn());
+            openLinksCheckItem.setVisible(false);
+            showLinkHandlerState();
         }
 
         m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Shortcuts..."), new MyCommand("options", "shortcuts")));
@@ -400,18 +407,20 @@ public class MenuManager extends BaseCirSimDelegate {
 
     /** [SP_PLT_02_09] The item has changed its state already; it goes back when the switch fails. */
     private void switchLinkHandler() {
-        if (openLinksCheckItem.getState()) {
-            LinkHandler.turnOn(this::linkHandlerSwitched);
-        } else {
-            linkHandlerSwitched(LinkHandler.turnOff());
-        }
+        ShellBridge.setLinkHandler(openLinksCheckItem.getState(), (on, error) -> {
+            showLinkHandlerState();
+            if (error != null) {
+                Window.alert(Locale.LS("The links could not be switched:") + "\n" + error.message);
+            }
+        });
     }
 
-    private void linkHandlerSwitched(String error) {
-        openLinksCheckItem.setState(LinkHandler.isOn());
-        if (error != null) {
-            Window.alert(Locale.LS("The links could not be switched:") + "\n" + error);
-        }
+    /** [SP_DSH_02_05] The item follows what the shell says: there when supported, checked when on. */
+    private void showLinkHandlerState() {
+        ShellBridge.linkHandlerState((state, error) -> {
+            openLinksCheckItem.setVisible(state != null && state.supported);
+            openLinksCheckItem.setState(state != null && state.on);
+        });
     }
 
     /** [SP_MCP_02_04] "MCP Server...", followed by "(off)" when the server is disabled. */
@@ -819,14 +828,13 @@ public class MenuManager extends BaseCirSimDelegate {
         h.addItem(aboutCircuitsItem = iconMenuItem("link", "About Circuits",
                 new Command() {
                     public void execute() {
-                        CirSim.executeJS("nw.Shell.openExternal('https://www.falstad.com/circuit/e-index.html')");
+                        ActionManager.openExternal("https://www.falstad.com/circuit/e-index.html");
                     }
                 }));
         h.addItem(aboutCircuitsPLItem = iconMenuItem("link", "About Circuits (Polish ver.)",
                 new Command() {
                     public void execute() {
-                        CirSim.executeJS(
-                                "nw.Shell.openExternal('https://www.falstad.com/circuit/polish/e-index.html');");
+                        ActionManager.openExternal("https://www.falstad.com/circuit/polish/e-index.html");
                     }
                 }));
 

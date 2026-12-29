@@ -5,14 +5,32 @@
 //    the call.
 //  - The provider is picked once, here: 'nwjs' in the NW.js runtime, else 'none', which refuses
 //    every operation with 'unavailable' (SP_DSH_01_01).
+//  - on(type, handler) registers a handler of a core event (SP_DSH_01_05); handler(payload).
 // Operations of this file: app.hello, files.stat, files.read, files.write, files.chooseSave,
-// log.append, log.write (SP_DSH_02_02, SP_DSH_02_03).
+// log.append, log.write (SP_DSH_02_02, SP_DSH_02_03), window.open, window.setTitle,
+// window.closeReply, window.close (SP_DSH_02_04), links.openExternal, links.handlerState,
+// links.setHandler (SP_DSH_02_05); the event of this file: open (SP_DSH_02_06).
+// The application's own page loads this file with the attribute data-application: only that page
+// takes start arguments. A help page loads it without the attribute.
 (function (global) {
   'use strict';
 
   var FILE_READ_MAX = 10485760;
   var LOG_TEXT_MAX = 1048576;
   var LOG_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,119}$/;
+  var LINK_MAX = 30000;
+  var TITLE_MAX = 300;
+  var URL_MAX = 2000;
+  var LINK_SCHEME = 'circuitjs1:';
+  // what open-link.sh passes in place of a link that would end the running program
+  var TOO_LONG_MARK = 'too-long';
+  var LOCAL_PAGES = ['http://localhost', 'http://127.0.0.1', 'http://[::1]',
+    'https://localhost', 'https://127.0.0.1', 'https://[::1]'];
+  var NEW_WINDOW = 'newWindow';
+  var HANDLER_ENTRY = 'circuitjs1-desktop.desktop';
+
+  var script = global.document && global.document.currentScript;
+  var isApplicationPage = !!(script && script.hasAttribute && script.hasAttribute('data-application'));
 
   function refuse(code, message) {
     return Promise.reject({ code: code, message: String(message) });
@@ -20,8 +38,110 @@
 
   var handlers = {};
 
+  var listening = function () { };
+
+  // [SP_DSH_01_05] events of a type nothing listens to yet; the first handler of the type gets them
+  var kept = {};
+
   function on(type, handler) {
     (handlers[type] = handlers[type] || []).push(handler);
+    var early = kept[type] || [];
+    delete kept[type];
+    early.forEach(function (payload) {
+      handler(payload);
+    });
+    listening(type);
+  }
+
+  function emit(type, payload) {
+    var list = handlers[type];
+    if (!list || !list.length) {
+      (kept[type] = kept[type] || []).push(payload);
+      return;
+    }
+    list.slice().forEach(function (handler) {
+      handler(payload);
+    });
+  }
+
+  // ------------------------------------------------------------------ start arguments (SP_PLT_02_08)
+
+  /**
+   * Splits the command line NW.js reports for a second start: items separated by spaces, an item
+   * with special characters in double quotes, \" and \\ inside them.
+   */
+  function splitCommandLine(commandLine) {
+    var items = [], item = '', quoted = false, started = false;
+    for (var i = 0; i < commandLine.length; i++) {
+      var c = commandLine.charAt(i), next = commandLine.charAt(i + 1);
+      if (quoted && c === '\\' && (next === '"' || next === '\\')) {
+        item += next;
+        i++;
+      } else if (c === '"') {
+        quoted = !quoted;
+        started = true;
+      } else if (c === ' ' && !quoted) {
+        if (started) items.push(item);
+        item = '';
+        started = false;
+      } else {
+        item += c;
+        started = true;
+      }
+    }
+    if (started) items.push(item);
+    return items;
+  }
+
+  function isLocalPage(s) {
+    if (s.indexOf('file://') === 0) return true;
+    return LOCAL_PAGES.some(function (page) {
+      // the host ends here: "http://localhost.example.com" is another computer
+      return s.indexOf(page) === 0 && s.length > page.length && ':/?'.indexOf(s.charAt(page.length)) >= 0;
+    });
+  }
+
+  /**
+   * @return whether the argument is a link with a circuit: any address of the program's scheme,
+   *         or the page of the web version on this computer with ctz in its query
+   */
+  function isLink(argument) {
+    var s = argument.toLowerCase();
+    if (s.indexOf(LINK_SCHEME) === 0) return true;
+    return isLocalPage(s) && (s.indexOf('?ctz=') >= 0 || s.indexOf('&ctz=') >= 0);
+  }
+
+  /** @return the path of a file:// address */
+  function pathOfFileAddress(address) {
+    var path = address.substring('file://'.length);
+    if (path.indexOf('localhost/') === 0) path = path.substring('localhost'.length);
+    try {
+      return decodeURIComponent(path);
+    } catch (e) {
+      return path; // not percent-encoded
+    }
+  }
+
+  /**
+   * [SP_DSH_02_06] onArguments: the OpenRequests of a list of arguments.
+   * @param isAbsolute tells an absolute path
+   * @param isFolder tells a path of a folder: NW.js started with its application folder names it
+   */
+  function openRequestsOf(args, isAbsolute, isFolder) {
+    var requests = [];
+    args.forEach(function (a) {
+      a = String(a);
+      if (a.charAt(0) === '-') return; // a switch
+      if (isLink(a)) {
+        var marked = a.toLowerCase().indexOf(LINK_SCHEME) === 0 && a.indexOf(TOO_LONG_MARK) >= 0 && a.indexOf('?') < 0;
+        requests.push(marked || a.length > LINK_MAX ? { kind: 'too-long' } : { kind: 'link', value: a });
+        return;
+      }
+      var path = a.indexOf('file://') === 0 ? pathOfFileAddress(a) : a;
+      // a relative path (the folder of a second start is not known here) and anything else is ignored
+      if (isAbsolute(path) && !isFolder(path)) requests.push({ kind: 'file', path: path });
+    });
+    return requests;
   }
 
   // ------------------------------------------------------------------ provider 'none'
@@ -264,10 +384,249 @@
       return Promise.resolve({ path: f.path });
     }
 
+    // ---------------------------------------------------------------- windows (SP_DSH_02_04)
+
+    function windowOpen() {
+      try {
+        // a process of its own: a busy window does not slow the others down
+        global.nw.Window.open('circuitjs.html?' + NEW_WINDOW + '=true', { new_instance: true, mixed_context: false });
+      } catch (e) {
+        return ioError(e);
+      }
+      // the new window is another process: its label is not known here
+      return Promise.resolve({ windowLabel: '' });
+    }
+
+    function windowSetTitle(a) {
+      if (typeof a.title !== 'string' || a.title.length > TITLE_MAX) {
+        return refuse('invalid', 'a title of at most ' + TITLE_MAX + ' characters is needed');
+      }
+      // the frame of an NW.js window shows document.title, which the page writes itself
+      return Promise.resolve({});
+    }
+
+    function windowCloseReply(a) {
+      if (['asking', 'keep', 'close'].indexOf(a.decision) < 0) return refuse('invalid', 'the decision is asking, keep or close');
+      // this provider sends no close-request
+      return refuse('not_allowed', 'no close request is pending');
+    }
+
+    function windowClose() {
+      try {
+        global.nw.Window.get().close(true);
+      } catch (e) {
+        return ioError(e);
+      }
+      return Promise.resolve({});
+    }
+
+    // ---------------------------------------------------------------- links (SP_DSH_02_05)
+
+    function openExternal(a) {
+      var scheme = typeof a.url === 'string' ? /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(a.url) : null;
+      if (!scheme) return refuse('invalid', 'an address with a scheme is needed');
+      if (a.url.length > URL_MAX) return refuse('invalid', 'an address of at most ' + URL_MAX + ' characters is needed');
+      if (['http', 'https', 'mailto'].indexOf(scheme[1].toLowerCase()) < 0) {
+        return refuse('not_allowed', 'only http, https and mailto addresses are opened');
+      }
+      try {
+        global.nw.Shell.openExternal(a.url);
+      } catch (e) {
+        return ioError(e);
+      }
+      return Promise.resolve({});
+    }
+
+    /**
+     * [SP_PLT_02_09] The desktop entry of this copy: {folder, path, text}; null when the program
+     * is not the Linux application or runs without its script (development mode).
+     */
+    function handlerEntry() {
+      var process = global.nw.process || global.process;
+      if (!process || process.platform !== 'linux') return null;
+      var os = global.nw.require('os');
+      var packaged = np.join(np.dirname(process.execPath), 'package.nw');
+      var isPackaged = fs.existsSync(packaged);
+      var application = isPackaged ? packaged : process.cwd();
+      var script = np.join(application, 'scripts', 'open-link.sh');
+      if (!fs.existsSync(script)) return null;
+      // Desktop Entry Specification: an argument in double quotes, then the escapes of a string value.
+      // Quotes only where they are needed: xdg-open without a desktop environment does not read them
+      var quote = function (s) {
+        s = s.replace(/%/g, '%%');
+        if (!/[\s"'\\><~|&;$*?#()`]/.test(s)) return s;
+        return '"' + s.replace(/(["`$\\])/g, '\\$1').replace(/\\/g, '\\\\') + '"';
+      };
+      var program = [script, process.execPath].concat(isPackaged ? [] : [application]);
+      var data = process.env.XDG_DATA_HOME || np.join(os.homedir(), '.local', 'share');
+      var folder = np.join(data, 'applications');
+      return { folder: folder, path: np.join(folder, HANDLER_ENTRY), text: [
+        '[Desktop Entry]',
+        'Type=Application',
+        'Version=1.5',
+        'Name=CircuitJS1',
+        'Comment=Electronic circuit simulator',
+        'Icon=' + np.join(application, 'icon.png').replace(/\\/g, '\\\\'),
+        'Exec=sh ' + program.map(quote).join(' ') + ' %u',
+        'Terminal=false',
+        'Categories=Education;Electronics;',
+        'MimeType=x-scheme-handler/circuitjs1;',
+        ''
+      ].join('\n') };
+    }
+
+    function handlerIsOn(entry) {
+      try {
+        return fs.readFileSync(entry.path, 'utf8') === entry.text;
+      } catch (e) {
+        return false; // no entry
+      }
+    }
+
+    function handlerState() {
+      var entry = handlerEntry();
+      return Promise.resolve({ supported: entry != null, on: entry != null && handlerIsOn(entry) });
+    }
+
+    /** @return null, or the error that kept the entry in place */
+    function removeEntry(entry) {
+      try {
+        fs.unlinkSync(entry.path);
+      } catch (e) {
+        if (e.code !== 'ENOENT') return e;
+      }
+      return null;
+    }
+
+    function setHandler(a) {
+      if (typeof a.on !== 'boolean') return refuse('invalid', 'on is true or false');
+      var entry = handlerEntry();
+      if (entry == null) return refuse('unavailable', 'this copy of the program cannot take over the links');
+      if (!a.on) {
+        var kept = removeEntry(entry);
+        return kept ? ioError(kept) : Promise.resolve({ on: false });
+      }
+      try {
+        fs.mkdirSync(entry.folder, { recursive: true });
+        fs.writeFileSync(entry.path, entry.text);
+      } catch (e) {
+        return ioError(e);
+      }
+      return new Promise(function (resolve, reject) {
+        global.nw.require('child_process').execFile('xdg-mime',
+          ['default', HANDLER_ENTRY, 'x-scheme-handler/circuitjs1'], { timeout: 15000 }, function (error) {
+            if (!error) {
+              resolve({ on: true });
+              return;
+            }
+            removeEntry(entry); // the entry this call wrote
+            reject({ code: 'io_error', message: systemText(error) });
+          });
+      });
+    }
+
+    // ---------------------------------------------------------------- the event open (SP_DSH_02_06)
+
+    // Requests wait here until the page has said app.hello and listens (SP_DSH_01_05).
+    var helloAnswered = false, waiting = [];
+
+    function bringToFront() {
+      var win = global.nw.Window.get();
+      if (global.document.visibilityState === 'hidden') win.restore();
+      win.show();
+      win.focus();
+    }
+
+    function deliver() {
+      if (!helloAnswered || !waiting.length || !(handlers.open && handlers.open.length)) return;
+      var requests = waiting;
+      waiting = [];
+      // only when something is opened or refused: a start with nothing leaves the window where it is
+      bringToFront();
+      emit('open', { requests: requests });
+    }
+
+    function takeArguments(args) {
+      var isFolder = function (path) {
+        try {
+          return fs.statSync(path).isDirectory();
+        } catch (e) {
+          return false;
+        }
+      };
+      waiting = waiting.concat(openRequestsOf(args, absolute, isFolder));
+      deliver();
+    }
+
+    listening = function (type) {
+      if (type === 'open') deliver();
+    };
+
+    /**
+     * [SP_PLT_02_08] NW.js tells every window about a second start. The window that holds the
+     * lock answers it, the others drop it; when that window closes, the lock goes to the next one.
+     * A command line that comes before the lock is decided waits.
+     */
+    function listenForStarts() {
+      var app = global.nw.App, locks = global.navigator.locks;
+      var lines = [], arrived = function () { };
+      app.on('open', function (commandLine) {
+        lines.push(commandLine);
+        arrived();
+      });
+      var answer = function () {
+        while (lines.length) {
+          var line = lines.shift();
+          // the first item is the program itself
+          takeArguments(splitCommandLine(typeof line === 'string' ? line : String(line[0])).slice(1));
+        }
+      };
+      var drop = function () {
+        lines.length = 0;
+      };
+      var hold = function () {
+        arrived = answer;
+        answer();
+        return new Promise(function () { });
+      };
+      locks.request('circuitjs1-open', { ifAvailable: true }, function (lock) {
+        if (lock) return hold();
+        arrived = drop; // another window answers
+        drop();
+        locks.request('circuitjs1-open', hold);
+      });
+    }
+
+    function isPageRevisited() {
+      var visit = global.performance && global.performance.getEntriesByType
+        && global.performance.getEntriesByType('navigation')[0];
+      return !!visit && (visit.type === 'reload' || visit.type === 'back_forward');
+    }
+
+    function isNewWindowPage() {
+      var value = new global.URLSearchParams(global.location.search).get(NEW_WINDOW);
+      return value != null && (value === '1' || value.toLowerCase() === 'true');
+    }
+
+    if (isApplicationPage && global.nw.App && typeof global.nw.App.on === 'function') {
+      // the manifest gives the smallest size to the first window only
+      global.nw.Window.get().setMinimumSize(640, 480);
+      // the arguments belong to the first window, and to its first load
+      if (!isNewWindowPage() && !isPageRevisited()) takeArguments(global.nw.App.argv || []);
+      listenForStarts();
+    }
+
     // [SP_DSH_01_04] AppInfo of this provider.
     function hello() {
       var manifest = (global.nw.App && global.nw.App.manifest) || {};
       var process = global.process || {};
+      if (!helloAnswered) {
+        // after the answer: events reach a page only after its app.hello
+        global.setTimeout(function () {
+          helloAnswered = true;
+          deliver();
+        }, 0);
+      }
       return Promise.resolve({
         provider: 'nwjs',
         name: (manifest.window && manifest.window.title) || manifest.name || '',
@@ -286,7 +645,14 @@
       'files.write': write,
       'files.chooseSave': chooseSave,
       'log.append': logAppend,
-      'log.write': logWrite
+      'log.write': logWrite,
+      'window.open': windowOpen,
+      'window.setTitle': windowSetTitle,
+      'window.closeReply': windowCloseReply,
+      'window.close': windowClose,
+      'links.openExternal': openExternal,
+      'links.handlerState': handlerState,
+      'links.setHandler': setHandler
     };
 
     return {

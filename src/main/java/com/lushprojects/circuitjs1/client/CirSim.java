@@ -678,7 +678,12 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         setUnsavedChanges(true);
     }
 
-    static native void changeWindowTitle(boolean isCircuitChanged)/*-{
+    /** [SP_DSH_02_04] The page writes its title; the shell gives the same text to the window's frame. */
+    static void changeWindowTitle(boolean isCircuitChanged) {
+        ShellBridge.setTitle(writeDocumentTitle(isCircuitChanged));
+    }
+
+    private static native String writeDocumentTitle(boolean isCircuitChanged)/*-{
 		var newTitle = "CircuitJS1 Desktop Mod";
 		var filename = @com.lushprojects.circuitjs1.client.CirSim::theSim.@com.lushprojects.circuitjs1.client.CirSim::getCircuitInfoFileName()();
 		var changed = (isCircuitChanged) ? "*" : "";
@@ -687,10 +692,11 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 		} else {
 			$doc.title = newTitle;
 		}
+		return $doc.title;
 	}-*/;
 
     static native void nodeSave(String path, String dump) /*-{
-		// Use standard download approach instead of nw.js file system
+		// Use standard download approach instead of the desktop runtime's file system
 		try {
 			var blob = new Blob([dump], {type: 'text/plain;charset=utf-8'});
 			var url = $wnd.URL.createObjectURL(blob);

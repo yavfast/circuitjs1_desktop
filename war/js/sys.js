@@ -1,37 +1,15 @@
 //System commands for calling:
 
-// Check if running in nw.js environment before accessing nw APIs
-if (typeof nw !== 'undefined' && nw.App && nw.App.manifest) {
-  document.title = nw.App.manifest.window.title;
-  nw.Window.get().setMinimumSize(640, 480); // for new windows
+// [SP_DSH_02_04] Until the application writes its own title, the window shows the application's name.
+if (window.CircuitShell && CircuitShell.available) {
+  CircuitShell.call('app.hello').then(function (info) {
+    if (info.name) document.title = info.name;
+  }, function () { });
 }
 
 let losesFocusPause = false;
 
-//nw.Window.get().on with 'focus' and 'blur' are not working properly
-//(https://github.com/nwjs/nw.js/issues/7982)
-//Need another method.
-
-/*
-nw.Window.get().on('focus', function(){
-  let needPause = localStorage.getItem('MOD_setPauseWhenWinUnfocused');
-  if (losesFocusPause && needPause=="true"){
-    CircuitJS1.setSimRunning(true);
-    losesFocusPause=false;
-    SetBtnsStyle();
-  }
-})
-nw.Window.get().on('blur', function(){
-  let needPause = localStorage.getItem('MOD_setPauseWhenWinUnfocused');
-  if (needPause=="true"){
-    if (CircuitJS1.isRunning()) losesFocusPause=true;
-      CircuitJS1.setSimRunning(false);
-      SetBtnsStyle();
-  }
-})
-*/
-
-// New method:
+// The focus and blur events of the desktop runtime's window were unreliable; the page's own are used.
 
 function onWinFocus(){
   let needPause = localStorage.getItem('MOD_setPauseWhenWinUnfocused');

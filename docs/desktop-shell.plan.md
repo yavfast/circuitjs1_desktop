@@ -71,7 +71,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 
 - [x] [Phase 1 — Measurements on the prototype](#PL_DSH_P1)
 - [x] [Phase 2 — The shell seam: files and log](#PL_DSH_P2)
-- [ ] [Phase 3 — The shell seam: windows, starts, links](#PL_DSH_P3)
+- [x] [Phase 3 — The shell seam: windows, starts, links](#PL_DSH_P3)
 - [ ] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
 - [ ] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
 - [ ] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
@@ -133,27 +133,31 @@ Notes:
 - Docs sync of the phase: the "Timing" rule of [SP_AGA_02](./agent-api.sp.md#SP_AGA_02) and `docs/JS_API.md` name the file contracts as asynchronous; the adapter named in [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05), in [SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09) and in RULE_TEST_007 becomes the seam; SP_FBR_02_05 takes the two rules of a Save that waits.
 - Done with the phase beyond its table: `app.hello` is served under `nwjs` already, because the log needs the directory it returns; `CircuitInfo` counts the document's changes, so a change made while a Save waits keeps the document modified; `DocumentManager` asks at a session restore whether a linked file changed outside; both test suites call the file contracts through `callAsync`, and `tests/live/harness.mjs` fakes the seam (`window.CircuitShell`) where it faked `window.nw`.
 
-### Phase 3 — The shell seam: windows, starts, links [TODO]  {#PL_DSH_P3}
+### Phase 3 — The shell seam: windows, starts, links [DONE]  {#PL_DSH_P3}
 
 **Depends on:** Phase 2
 **Implements:** [SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04), the event `open` of [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04) and [SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05) for the provider `nwjs`; the page side of [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06)
-**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `window.open`, `links.setHandler`, `window.setTitle` under `nwjs` — by the existing scenarios of `npm run test:mcp` and one run by hand of New Window, a second start with a link, an external link of a help page; plus: no `nw.` is left in Java outside `ShellBridge.java`, and none anywhere under `war/` outside `shell.js` and the generated server bundle
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `window.open`, `links.setHandler`, `window.setTitle` under `nwjs` — by the existing scenarios of `npm run test:mcp`, by `NW=1 node tests/live/harness.mjs start_link` (second starts with links and files, the handler item, a new window and its closing through the seam, an external link and the version of the About page) and by `npm run test:shell-unit` (the reading of arguments, the refusals); plus: no `nw.` is left in Java outside `ShellBridge.java`, and none anywhere under `war/` outside `shell.js` and the generated server bundle
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
 | Provider `nwjs` | `war/js/shell.js` | `app.hello`, `window.open`, `window.setTitle`, `window.close`, `links.*`; the event `open` (start arguments and the `open` event of the runtime). No `close-request`: closing keeps its present behaviour under this provider |
-| Callers | `ActionManager` (new window, external link), `MenuManager` (exit, external links), `CirSim` (window title), `DesktopOpen` (arguments), `LinkHandler` (handler state and registration) | their runtime calls become shell operations and core events |
+| Callers | `ActionManager` (new window, external link), `MenuManager` (exit, external links), `CirSim` (window title), `DesktopOpen` (arguments), `LinkHandler` (handler state and registration; the class is removed, `MenuManager` asks the seam) | their runtime calls become shell operations and core events |
 | Static pages | `war/circuitjs.html`, `war/js/sys.js`, `war/about.html`, `war/opampreal.html`, `war/help/EN.html`, `war/help/RU.html`, `war/font/webfontlicense.html` | title and external links through the seam; `war/about.html` takes the version from `AppInfo` and shows `AppInfo.engine` in the line that names the NW.js version today |
 
 Notes:
 - Under `nwjs` the agreement among windows of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08) stays inside the provider; `DesktopOpen` above the seam handles OpenRequests only.
-- The smallest window size stays in the NW.js manifest for this provider.
+- The smallest window size stays in the NW.js manifest for this provider; the provider gives it to a new window, which the manifest does not reach.
+- Done beyond the table: `LinkHandler.java` is removed — its code is the provider's `links.handlerState` and `links.setHandler`, and `MenuManager` asks the seam (the menu item appears when the answer comes); the splitting of a command line and the reading of an argument moved from `util/OpenArguments` (now only the scheme and the query of a link) into the provider, with their unit tests moved from JUnit to `tests/shell/shell-nwjs.test.mjs` (`npm run test:shell-unit`); the static pages share `war/js/shell-page.js`; an external link opens in a new tab when the page has no shell (it failed there before).
+- Not run by a test: the menu items File → New Window and File → Exit themselves, and Help → About Circuits (each is one call of the operation the scenarios drive).
 
 ### Phase 4 — The core: window, start, arguments [TODO]  {#PL_DSH_P4}
 
 **Depends on:** Phase 3
 **Implements:** [SP_DSH_01_01](./desktop-shell.sp.md#SP_DSH_01_01) (provider `core`), [SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02), [SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04), [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_01_09](./desktop-shell.sp.md#SP_DSH_01_09), [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04), [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06), [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) (the hidden-window switch), [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01), [SP_DSH_03_04](./desktop-shell.sp.md#SP_DSH_03_04), [SP_DSH_04_01](./desktop-shell.sp.md#SP_DSH_04_01), [SP_DSH_04_02](./desktop-shell.sp.md#SP_DSH_04_02)
 **Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows seam, `window.open`, new window by a link, help window, close request (all three), `window.setTitle`, `onArguments` (`cargo test`), engine check (`cargo test`), a hidden window — the engine does not offer the switch (`cargo test`); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) "only pages of the core's windows get operations"; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) two starts at once, the link limit of the new shell — the three `cargo test` rows by test, the others by hand in this phase and as scenarios of the shell layer from Phase 5 — plus: the page of the debug build loads with no script error and a circuit simulates
+
+Carried from the review of Phase 3: the seam's `emit` keeps an event of a type with no handler for the first handler of that type ([SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05)); no path of the provider `nwjs` reaches that store, so this phase gives it its test (the `core` provider sends through `emit`) and decides, when the core starts to send, whether the store needs a bound or is for application pages only.
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
@@ -398,3 +402,6 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-29 | Phase 1 done: the pace of a hidden window, the start script and the bound of the new store measured; the engine's timer slowing is switched off per window (Technology Decisions, Phase 4); the start step reports by itself and writes the shortest values first (Phase 9) |
 | 2026-12-29 | Review of Phase 1: Phase 4 implements and verifies the hidden-window switch and its absence; Phase 5 verifies the hidden-window row by medians; Phase 9 keeps `MOVE_ROOM` free and reports `leftOut`; the results table states the times and the byte rule as measured |
 | 2026-12-29 | Phase 2 done: the seam script, `ShellBridge`, `PathNames`; `PathFileAdapter` removed; the file contracts of the Agent API asynchronous; Verify wording about `nw.require('fs')` narrowed to the file and log code |
+| 2026-12-29 | Phase 3 done: window, link and handler operations and the event `open` under `nwjs`; `DesktopOpen` over open requests; `LinkHandler` removed; static pages through `war/js/shell-page.js`; unit tests of the provider (`npm run test:shell-unit`). |
+| 2026-12-29 | Review of Phase 3: the Callers row of Phase 3 says `LinkHandler` is removed |
+| 2026-12-29 | Review of Phase 3, round 2: Phase 4 carries the test of the events the seam keeps |

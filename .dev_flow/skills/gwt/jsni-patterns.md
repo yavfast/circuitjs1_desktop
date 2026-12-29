@@ -40,8 +40,7 @@ public static native void foo(String s) /*-{
 |---|---|---|
 | `circuitjs1.java:72-83` | `navigator.language(s)` for locale resolution | Only inbound JSNI in bootstrap |
 | `QueryParameters.java` | `$wnd.location`, the navigation type of `performance` | Read-only |
-| `DesktopOpen.java` | `nw.App.argv`, `nw.App` event `open`, a Web Lock, `nw.Window` | Links and files of the command line; guarded by `isDesktop()` |
-| `LinkHandler.java` | `nw.require` of `fs`, `path`, `os`, `child_process` | Desktop entry and `xdg-mime`; Linux only |
+| `ShellBridge.java` | `window.CircuitShell` (`war/js/shell.js`) | The only JSNI of the desktop shell: operations answered through callbacks, core events (`onOpen`). `DesktopOpen`, `MenuManager`, `ActionManager`, `LogManager` call it and hold no runtime call of their own (since PL_DSH Phase 3 no `nw.` is left in Java) |
 | `CirSim.java:1437` (`setupJSInterface`) | Publishes the whole `$wnd.CircuitJS1` API | Outbound: setSimRunning, getTime, setTimeStep, resetSimulation, stepSimulation, etc. |
 | `CirSim.java:1510-1528` | Fires `$wnd.CircuitJS1.onupdate/onanalyze/ontimestep/onsvgrendered` hooks | Outbound event dispatch |
 | `CirSim.java` static natives | `clipboardWriteImage`, `executeJS`, `nodeSave`, `nodeSaveAs`, `toggleDevTools`, `changeWindowTitle`, `createSVGContext`, `getSerializedSVG`, `devicePixelRatio`, `console`, `debugger` | OS/NW.js integration |

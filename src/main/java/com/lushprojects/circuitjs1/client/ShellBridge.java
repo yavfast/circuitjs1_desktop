@@ -2,6 +2,8 @@ package com.lushprojects.circuitjs1.client;
 
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.core.client.JavaScriptObject;
+import com.google.gwt.json.client.JSONArray;
+import com.google.gwt.json.client.JSONBoolean;
 import com.google.gwt.json.client.JSONNull;
 import com.google.gwt.json.client.JSONNumber;
 import com.google.gwt.json.client.JSONObject;
@@ -25,6 +27,7 @@ import java.util.List;
  *     operation is refused with {@link #UNAVAILABLE}.</li>
  * <li>An answer that is neither a result nor a ShellError is a defect of the seam: it goes to the
  *     uncaught-exception handler (RULE_ERR_004), and the caller gets {@link #IO_ERROR}.</li>
+ * <li>A core event ([SP_DSH_01_05]) reaches the handler registered for it, after {@link #hello}.</li>
  * </ul>
  */
 public final class ShellBridge {
@@ -41,6 +44,8 @@ public final class ShellBridge {
 
     /** [SP_DSH_01_09] {@code LOG_TEXT_MAX}: the longest text of one log operation, in characters. */
     public static final int LOG_TEXT_MAX = 1048576;
+    /** [SP_DSH_03_02] The longest title {@code window.setTitle} takes, in characters. */
+    public static final int TITLE_MAX = 300;
 
     /** [SP_DSH_01_02] The refusal of an operation. */
     public static final class ShellError {
@@ -102,9 +107,50 @@ public final class ShellBridge {
         }
     }
 
+    /** [SP_DSH_01_05] One thing a start of the program asks this window to open. */
+    public static final class OpenRequest {
+        public static final String LINK = "link";
+        public static final String FILE = "file";
+        public static final String TOO_LONG = "too-long";
+
+        public final String kind;
+        /** Of {@link #LINK}: the link or the local web address. */
+        public final String value;
+        /** Of {@link #FILE}: the absolute path. */
+        public final String path;
+
+        OpenRequest(JSONObject o) {
+            kind = string(o, "kind");
+            value = string(o, "value");
+            path = string(o, "path");
+        }
+    }
+
+    /** [SP_DSH_02_05] The answer of {@code links.handlerState}. */
+    public static final class LinkHandlerState {
+        /** Whether this copy of the program can take over the links of the desktop. */
+        public final boolean supported;
+        /** Whether the links belong to this copy. */
+        public final boolean on;
+
+        LinkHandlerState(JSONObject o) {
+            supported = bool(o, "supported");
+            on = bool(o, "on");
+        }
+    }
+
     /** Receives the answer of one operation: {@code error} is null when it succeeded. */
     public interface Callback<T> {
         void done(T result, ShellError error);
+    }
+
+    /** Receives the requests of the core event {@code open}, in their order. */
+    public interface OpenHandler {
+        void open(List<OpenRequest> requests);
+    }
+
+    private interface Event {
+        void arrived(JavaScriptObject payload);
     }
 
     private interface Raw {
@@ -158,6 +204,72 @@ public final class ShellBridge {
                 waiter.done(appInfo, error);
             }
         });
+    }
+
+    // ---------------------------------------------------------------- windows
+
+    /** [SP_DSH_02_04] {@code window.open}: another window of the program; the result is its label. */
+    public static void openWindow(final Callback<String> callback) {
+        call("window.open", new JSONObject(), (result, error) -> callback.done(error != null ? null : string(new JSONObject(result), "windowLabel"), error));
+    }
+
+    /**
+     * [SP_DSH_02_04] {@code window.setTitle}: the text of the window's frame. The page writes
+     * {@code document.title} itself; a title over {@link #TITLE_MAX} is cut here. Without a shell
+     * nothing is asked, and no answer is awaited: a title that is not set harms nothing.
+     */
+    public static void setTitle(String title) {
+        if (!isAvailable() || title == null) {
+            return;
+        }
+        JSONObject args = new JSONObject();
+        put(args, "title", title.length() > TITLE_MAX ? title.substring(0, TITLE_MAX) : title);
+        call("window.setTitle", args, (result, error) -> { });
+    }
+
+    /** [SP_DSH_02_04] {@code window.close}: closes this window at once, after the page's own checks. */
+    public static void closeWindow(final Callback<Void> callback) {
+        call("window.close", new JSONObject(), (result, error) -> callback.done(null, error));
+    }
+
+    /** [SP_DSH_02_06] Registers the handler of the core event {@code open}; events come after {@link #hello}. */
+    public static void onOpen(final OpenHandler handler) {
+        onNative("open", payload -> {
+            List<OpenRequest> requests = new ArrayList<>();
+            JSONValue list = new JSONObject(payload).get("requests");
+            JSONArray items = list == null ? null : list.isArray();
+            for (int i = 0; items != null && i < items.size(); i++) {
+                JSONObject item = items.get(i).isObject();
+                if (item != null) {
+                    requests.add(new OpenRequest(item));
+                }
+            }
+            handler.open(requests);
+        });
+    }
+
+    // ---------------------------------------------------------------- links
+
+    /**
+     * [SP_DSH_02_05] {@code links.openExternal}: the address opens in the user's default program;
+     * only {@code http}, {@code https} and {@code mailto} are taken.
+     */
+    public static void openExternal(String url, final Callback<Void> callback) {
+        JSONObject args = new JSONObject();
+        put(args, "url", url);
+        call("links.openExternal", args, (result, error) -> callback.done(null, error));
+    }
+
+    /** [SP_DSH_02_05] {@code links.handlerState}: whether the desktop's links can and do come to this copy. */
+    public static void linkHandlerState(final Callback<LinkHandlerState> callback) {
+        call("links.handlerState", new JSONObject(), (result, error) -> callback.done(error != null ? null : new LinkHandlerState(new JSONObject(result)), error));
+    }
+
+    /** [SP_DSH_02_05] {@code links.setHandler}: takes the links over or gives them back; the result is the new state. */
+    public static void setLinkHandler(boolean on, final Callback<Boolean> callback) {
+        JSONObject args = new JSONObject();
+        args.put("on", JSONBoolean.getInstance(on));
+        call("links.setHandler", args, (result, error) -> callback.done(error != null ? null : Boolean.valueOf(bool(new JSONObject(result), "on")), error));
     }
 
     // ---------------------------------------------------------------- files
@@ -243,6 +355,29 @@ public final class ShellBridge {
         JSONValue v = o.get(key);
         return v == null || v.isString() == null ? null : v.isString().stringValue();
     }
+
+    private static boolean bool(JSONObject o, String key) {
+        JSONValue v = o.get(key);
+        return v != null && v.isBoolean() != null && v.isBoolean().booleanValue();
+    }
+
+    // Called from JSNI
+    private static void event(Event handler, JavaScriptObject payload) {
+        handler.arrived(payload);
+    }
+
+    /** Registers a handler of a core event; a payload that is no object is a defect of the seam. */
+    private static native void onNative(String type, Event handler) /*-{
+        var shell = $wnd.CircuitShell;
+        if (!shell || typeof shell.on !== 'function') return;
+        shell.on(type, $entry(function(payload) {
+            if (payload !== null && typeof payload === 'object') {
+                @com.lushprojects.circuitjs1.client.ShellBridge::event(*)(handler, payload);
+            } else {
+                @com.lushprojects.circuitjs1.client.ShellBridge::defect(Ljava/lang/String;Ljava/lang/String;)('the event ' + type, 'payload ' + payload);
+            }
+        }));
+    }-*/;
 
     private static void call(String op, JSONObject args, Raw callback) {
         callNative(op, args.getJavaScriptObject(), callback);
