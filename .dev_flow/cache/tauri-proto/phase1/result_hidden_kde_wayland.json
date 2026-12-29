@@ -1,0 +1,191 @@
+{
+ "states": {
+  "visible": [
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 2744,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2729,
+    "httpMs": 2755
+   },
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 2712,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2702,
+    "httpMs": 2718
+   },
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 2902,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2887,
+    "httpMs": 2907
+   }
+  ],
+  "minimised": [
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 2913,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2896,
+    "httpMs": 2926
+   },
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 2645,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2634,
+    "httpMs": 2651
+   }
+  ],
+  "covered": [
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 2694,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2676,
+    "httpMs": 2710
+   },
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 2540,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2529,
+    "httpMs": 2546
+   }
+  ],
+  "visible_again": [
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 3006,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2992,
+    "httpMs": 3012
+   },
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 2460,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2450,
+    "httpMs": 2464
+   }
+  ],
+  "other_desktop": [
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 3717,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 3696,
+    "httpMs": 3728
+   },
+   {
+    "err": null,
+    "hidden": false,
+    "ok": true,
+    "pageMs": 3011,
+    "reason": "span_reached",
+    "vis": "visible",
+    "wallMs": 2996,
+    "httpMs": 3018
+   }
+  ]
+ },
+ "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+ "calib": [
+  {
+   "span": 20,
+   "err": null,
+   "hidden": false,
+   "ok": true,
+   "pageMs": 301,
+   "reason": "span_reached",
+   "vis": "visible",
+   "wallMs": 233
+  },
+  {
+   "span": 773,
+   "err": null,
+   "hidden": false,
+   "ok": true,
+   "pageMs": 3241,
+   "reason": "span_reached",
+   "vis": "visible",
+   "wallMs": 3230
+  }
+ ],
+ "span": "773 ms",
+ "kwin": [
+  "vis min=false desk=Стільниця 1 cur=Стільниця 1 active=CircuitJS1 — Tauri prototype (main) geo={\"x\":165,\"y\":0,\"width\":1206,\"height\":831,\"left\":165,\"top\":0,\"right\":1371,\"bottom\":831} top=plasmashell",
+  "min min=true desk=Стільниця 1 cur=Стільниця 1 active= geo={\"x\":165,\"y\":0,\"width\":1206,\"height\":831,\"left\":165,\"top\":0,\"right\":1371,\"bottom\":831} top=plasmashell",
+  "unmin min=false desk=Стільниця 1 cur=Стільниця 1 active=CircuitJS1 — Tauri prototype (main) geo={\"x\":165,\"y\":0,\"width\":1206,\"height\":831,\"left\":165,\"top\":0,\"right\":1371,\"bottom\":831} top=plasmashell",
+  "cover min=false desk=Стільниця 1 cur=Стільниця 1 active=p1-cover geo={\"x\":165,\"y\":0,\"width\":1206,\"height\":831,\"left\":165,\"top\":0,\"right\":1371,\"bottom\":831} top=plasmashell",
+  "desk min=false desk=p1-measure cur=Стільниця 1 active=CircuitJS1 — Tauri prototype (main) geo={\"x\":165,\"y\":0,\"width\":1206,\"height\":831,\"left\":165,\"top\":0,\"right\":1371,\"bottom\":831} top=plasmashell",
+  "deskback min=false desk=Стільниця 1 cur=Стільниця 1 active=CircuitJS1 — Tauri prototype (main) geo={\"x\":165,\"y\":0,\"width\":1206,\"height\":831,\"left\":165,\"top\":0,\"right\":1371,\"bottom\":831} top=plasmashell",
+  "deskrm min=false desk=Стільниця 1 cur=Стільниця 1 active=CircuitJS1 — Tauri prototype (main) geo={\"x\":165,\"y\":0,\"width\":1206,\"height\":831,\"left\":165,\"top\":0,\"right\":1371,\"bottom\":831} top=plasmashell"
+ ],
+ "free": {
+  "visible": {
+   "simPerS": 0.0082259903106837,
+   "framesIn3s": 0,
+   "wallS": 3.509,
+   "hidden": false
+  },
+  "minimised": {
+   "simPerS": 0.008260931289094437,
+   "framesIn3s": 0,
+   "wallS": 3.522,
+   "hidden": false
+  },
+  "covered": {
+   "simPerS": 0.008245164960236041,
+   "framesIn3s": 0,
+   "wallS": 3.516,
+   "hidden": false
+  },
+  "visible_again": {
+   "simPerS": 0.008236213757870899,
+   "framesIn3s": 0,
+   "wallS": 3.518,
+   "hidden": false
+  },
+  "other_desktop": {
+   "simPerS": 0.00823637911469641,
+   "framesIn3s": 0,
+   "wallS": 3.524,
+   "hidden": false
+  }
+ },
+ "desktopsBefore": "1",
+ "desktopsAfter": "1"
+}

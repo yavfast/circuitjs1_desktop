@@ -38,6 +38,7 @@ Until the acceptance every phase leaves the NW.js variant building and passing i
 | Window size | `tauri-plugin-window-state`, for the first application window | [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04): the behaviour of the present application, kept |
 | External links | `tauri-plugin-opener`, called from Rust only, behind the scheme check of the core | As above |
 | Link handler | The handler file written by the core; registration by `xdg-mime` | The contract of [SP_PLT_02_09](./platform-bridge.sp.md#SP_PLT_02_09) unchanged |
+| Pace of a hidden window | The engine feature `HiddenPageDOMTimerThrottling` switched off on the settings of each window, through the feature list of the engine's library (its C functions; the Rust binding of the shell's version leaves them out) | [SP_DSH_DEC_06](./desktop-shell.sp.md#SP_DSH_DEC_06), measured in [Phase 1](#PL_DSH_P1). Linux only; the engines of Windows and macOS are measured with those builds |
 | Engine version | The version the shell reports for the system engine | [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09); no direct binding to the engine's library |
 | Packages | `tauri build` for deb and rpm; the plain archive (program, start script, menu entry, icon) made by `scripts/dev_n_build.js` | The bundler has no plain archive; the script already writes the menu entry of the NW.js variant |
 | Application version | `version` of `tauri.conf.json` points at `war/package.json` | [SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10): one source, not repeated by hand |
@@ -68,7 +69,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 
 ## Progress
 
-- [ ] [Phase 1 — Measurements on the prototype](#PL_DSH_P1)
+- [x] [Phase 1 — Measurements on the prototype](#PL_DSH_P1)
 - [ ] [Phase 2 — The shell seam: files and log](#PL_DSH_P2)
 - [ ] [Phase 3 — The shell seam: windows, starts, links](#PL_DSH_P3)
 - [ ] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
@@ -85,7 +86,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 
 ## Phases
 
-### Phase 1 — Measurements on the prototype [TODO]  {#PL_DSH_P1}
+### Phase 1 — Measurements on the prototype [DONE]  {#PL_DSH_P1}
 
 **Depends on:** none
 **Implements:** the resolution trigger of [SP_DSH_DEC_06](./desktop-shell.sp.md#SP_DSH_DEC_06); the means of [SP_DSH_DEC_05](./desktop-shell.sp.md#SP_DSH_DEC_05)
@@ -95,9 +96,19 @@ No project code is edited: the prototype is rebuilt from `.dev_flow/cache/tauri-
 
 | Measurement | How | Decides |
 |-------------|-----|---------|
-| Pace of a hidden window | an agent run of a fixed simulated time through the prototype's relay with the window visible, minimised, covered and on another workspace, on the real display | DEC_06: A when every ratio is at most 1.5; else the settings of the engine and of the shell are tried, then a wake-up by the core while a call is pending (B) |
+| Pace of a hidden window | an agent run of a fixed simulated time through the prototype's relay with the window visible, minimised, covered and on another workspace, on the real display | DEC_06, closed as A by the results below; the rule was: A when every ratio is at most 1.5; else the settings of the engine and of the shell are tried, then a wake-up by the core while a call is pending (B) |
 | Start script and the page's storage | a start script writes items into the storage before the page's first script and calls the core | whether the window start step reports by itself or through `shell.js` |
 | Limit of the new store | items written up to 10 million characters | what "the new store refuses an item" means in numbers; the message of [SP_DSH_02_08](./desktop-shell.sp.md#SP_DSH_02_08) names it |
+
+Results (2026-12-29, Tauri 2.13.1, WebKitGTK 2.54.5; scripts and result files in `.dev_flow/cache/tauri-proto/phase1/`):
+
+| Measurement | Result | Consequence |
+|-------------|--------|-------------|
+| Pace of a hidden window, the developer's desktop (KDE Plasma 6.8 on Wayland; window states set through the compositor and read back from it) | an agent run of 773 ms of simulated time: visible 2.70–2.89 s, minimised 2.63–2.90 s, covered 2.53–2.68 s, on another virtual desktop 3.00–3.70 s, visible again 2.45–2.99 s — the largest ratio to the visible median is 1.35. The free-running simulation advanced at the same rate in every state. The page stayed "visible" for the engine in every state, and the compositor delivered no frame callbacks in any of them, the visible ones included — the screen was probably not shown at that time | on this desktop the engine does not learn that a window is hidden, and nothing slows the page |
+| Pace of a hidden window, an X display where the engine does learn it (virtual display, the window unmapped) | timer calls of a 16 ms interval in 3 s: 148 visible, 9 hidden; a run that took 0.38–1.05 s visible took 10.9 s hidden, about 11 s and about 55 s after the window was hidden | the hidden run takes about 21 times the visible one, against the bound of 1.5, wherever the engine learns of the hiding |
+| The same with the engine feature `HiddenPageDOMTimerThrottling` off | 151 timer calls in 3 s hidden; the hidden runs took 0.26–0.49 s against 0.42–0.93 s visible | DEC_06 is closed as A: the core switches the feature off for every window (Phase 4) |
+| Start script and the page's storage | the script ran with the document still loading and no script element present; it wrote the storage, the page read the value, and the value was there after a reload and after a restart of the program; a call to the core made from the script was answered in 8–14 ms, before the document had loaded | the window start step writes the items and reports by itself; `shell.js` has no part in it (Phase 9) |
+| Limit of the new store | one item of 5 234 375 characters of Latin text was stored and one of 6 000 000 refused; many items together: 5 240 000 characters; Cyrillic text: 2 617 187 characters (each to 50 000 characters). The refusal is the error `QuotaExceededError`. The store counts bytes — one per character of ASCII text, two per Cyrillic character; nothing between them was measured — and holds about 5 MiB | `NEW_STORE_SIZE` of SP_DSH §01_09; the start step writes the shortest values first and keeps `MOVE_ROOM` free (Phase 9). The profile of the trial held 4.45 million characters: it fits only while its text is Latin |
 
 ### Phase 2 — The shell seam: files and log [TODO]  {#PL_DSH_P2}
 
@@ -140,15 +151,15 @@ Notes:
 ### Phase 4 — The core: window, start, arguments [TODO]  {#PL_DSH_P4}
 
 **Depends on:** Phase 3
-**Implements:** [SP_DSH_01_01](./desktop-shell.sp.md#SP_DSH_01_01) (provider `core`), [SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02), [SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04), [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_01_09](./desktop-shell.sp.md#SP_DSH_01_09), [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04), [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06), [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01), [SP_DSH_03_04](./desktop-shell.sp.md#SP_DSH_03_04), [SP_DSH_04_01](./desktop-shell.sp.md#SP_DSH_04_01), [SP_DSH_04_02](./desktop-shell.sp.md#SP_DSH_04_02)
-**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows seam, `window.open`, new window by a link, help window, close request (all three), `window.setTitle`, `onArguments` (`cargo test`), engine check (`cargo test`); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) "only pages of the core's windows get operations"; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) two starts at once, the link limit of the new shell — the two `cargo test` rows by test, the others by hand in this phase and as scenarios of the shell layer from Phase 5 — plus: the page of the debug build loads with no script error and a circuit simulates
+**Implements:** [SP_DSH_01_01](./desktop-shell.sp.md#SP_DSH_01_01) (provider `core`), [SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02), [SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04), [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_01_09](./desktop-shell.sp.md#SP_DSH_01_09), [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04), [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06), [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) (the hidden-window switch), [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01), [SP_DSH_03_04](./desktop-shell.sp.md#SP_DSH_03_04), [SP_DSH_04_01](./desktop-shell.sp.md#SP_DSH_04_01), [SP_DSH_04_02](./desktop-shell.sp.md#SP_DSH_04_02)
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows seam, `window.open`, new window by a link, help window, close request (all three), `window.setTitle`, `onArguments` (`cargo test`), engine check (`cargo test`), a hidden window — the engine does not offer the switch (`cargo test`); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) "only pages of the core's windows get operations"; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) two starts at once, the link limit of the new shell — the three `cargo test` rows by test, the others by hand in this phase and as scenarios of the shell layer from Phase 5 — plus: the page of the debug build loads with no script error and a circuit simulates
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
 | Crate | `src-tauri/Cargo.toml`, `build.rs`, `tauri.conf.json`, `capabilities/windows.json` | the shell, its one command, the capability of the windows |
 | Start | `src-tauri/src/main.rs`, `lib.rs` | engine check → single program → log directory → first window → start arguments |
 | Dispatch | `src-tauri/src/shell/mod.rs` | `shell(op, args)`: the closed list, ShellError, the calling window |
-| Windows | `src-tauri/src/shell/window.rs` | labels, application and help windows, ready state, `app.hello`, `window.*`, the close flow with its limit and native question, the navigation guard, new-window requests of the page, the smallest size, the remembered size |
+| Windows | `src-tauri/src/shell/window.rs` | labels, application and help windows, ready state, `app.hello`, `window.*`, the close flow with its limit and native question, the navigation guard, new-window requests of the page, the smallest size, the remembered size, the engine's timer slowing of a hidden page switched off, with one log line when the engine does not offer the switch ([SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07)) |
 | Arguments | `src-tauri/src/start_args.rs` | `onArguments`: classification (a pure function), target window, kept requests |
 | Engine | `src-tauri/src/engine.rs` | version compare against `ENGINE_FLOOR`, the refusal |
 | Scripted answers | `src-tauri/src/shell/test_answers.rs` | the answers file of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11): the variable, the line at the start, the record of answered dialogs, the close question; the two file dialogs join it in Phase 6 |
@@ -173,7 +184,7 @@ Notes:
 
 **Depends on:** Phase 4
 **Implements:** [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11)
-**Verify:** phase-local — `npm run test:mcp` passes against NW.js with unchanged expected results after its scenarios moved to the handle; `npm run test:shell` starts the core variant on a virtual display with a scratch home, passes the engine layer (the page loads with no script error, a circuit is drawn, a simulation advances) and the window and start scenarios of Phase 4; the user's own profile, registry and handler file have the same digest before and after
+**Verify:** phase-local — `npm run test:mcp` passes against NW.js with unchanged expected results after its scenarios moved to the handle; `npm run test:shell` starts the core variant on a virtual display with a scratch home, passes the engine layer (the page loads with no script error, a circuit is drawn, a simulation advances) and the window and start scenarios of Phase 4 and the row "a hidden window — the engine knows the window is hidden" of [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01); the user's own profile, registry and handler file have the same digest before and after
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
@@ -190,6 +201,7 @@ Notes:
 - The scenarios run against the debug build until Phase 10 and against the packaged program in Phase 11.
 - Whether a second client may use a WebDriver session of `tauri-driver` by its id is checked first; when it may not, the launcher run as a program serves the calls of the handle itself, over a socket in the run directory.
 - The scenarios of the NW.js suite are moved to the handle before any of them runs against the core, so a difference found then is a difference of the shells, not of the drivers.
+- The shell layer holds the hidden-window row of [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01): it unmaps the window on the virtual display with `xdotool`, the way Phase 1 measured it, and compares the medians of three agent runs before and after, with one run before them that is not counted: the first run of a page is the slow one.
 
 ### Phase 6 — The core: file, log and link operations [TODO]  {#PL_DSH_P6}
 
@@ -226,7 +238,7 @@ Notes:
 | Suite | `tests/mcp/e2e.mjs` | a parameter of the run chooses the shell and its launcher; everything that differs by shell stands in one table of the suite, as [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11) lists it: the driving forms — among them giving a path to a file dialog, seeing that one was asked and a Save dialog left unanswered, which replace the scenarios' own use of `#LoadFileElement` and `#SaveFileElement` — the `pid` rule of the two-window scenarios (two values under NW.js, one under the core), and the three expectations of one shell only; the request pending at a close is outside the table (a known defect of the NW.js server, no check) — the clipboard after Copy, the staging name, the bound of the hidden-window row |
 
 Notes:
-- The hidden-window means decided in Phase 1 is built here when it is B.
+- The hidden-window means decided in Phase 1 is A and is built in Phase 4; nothing of it is built here.
 - The phase ends with the catalogue of one tool (`circuit_documents`), enough to prove the path end to end.
 
 ### Phase 8 — The tool catalogue and the resources [TODO]  {#PL_DSH_P8}
@@ -253,18 +265,19 @@ Notes:
 
 **Depends on:** Phases 4, 5; Phase 1 for the start-script result
 **Implements:** [SP_DSH_01_08](./desktop-shell.sp.md#SP_DSH_01_08), [SP_DSH_02_08](./desktop-shell.sp.md#SP_DSH_02_08), [SP_DSH_03_05](./desktop-shell.sp.md#SP_DSH_03_05), [SP_DSH_04_04](./desktop-shell.sp.md#SP_DSH_04_04)
-**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `readOldProfile` (three stores, `cargo test`) and start step (a scenario of the shell layer on a prepared scratch home: the old values replace, the second report is refused); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) the old profile is unchanged (`cargo test`), the move runs once; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) the old store is in use, the new store refuses an item, the state file is damaged (`cargo test`)
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `readOldProfile` (three stores, `cargo test`) and start step (a scenario of the shell layer on a prepared scratch home: the old values replace, the second report is refused; an old profile that does not fit leaves `MOVE_ROOM` free, sets `MOVE_MARK` and names the keys left out, and a store that already holds the mark is reported from it); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) the old profile is unchanged (`cargo test`), the move runs once; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) the old store is in use, the new store refuses an item, the state file is damaged (`cargo test`)
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
 | State | `src-tauri/src/profile/state.rs` | `shell-state.json`: defaults, atomic write, the damaged-file rule |
-| Reader | `src-tauri/src/profile/old_store.rs` | copy, read, key filter by `OLD_ORIGIN`, decoding, skipped keys, the tries |
-| Start step | `src-tauri/src/profile/start_step.rs`, `src-tauri/js/start-step.js` | the script of the first window with the items; `profile.moveDone` |
+| Reader | `src-tauri/src/profile/old_store.rs` | copy, read, key filter by `OLD_ORIGIN`, decoding, skipped keys, the tries, the folder of the old profile for `AppInfo.profileMove.oldFolder` |
+| Start step | `src-tauri/src/profile/start_step.rs`, `src-tauri/js/start-step.js` | the line of every application window that removes `MOVE_PROBE`; the script of the first window with the items — the order, the room check, the mark with its lists, the report from a mark that exists; `profile.moveDone` |
 | Message | `CirSim` at its start, the locale files | reads `AppInfo.profileMove` from the adapter and shows the text of the outcome when `announce` is true |
-| Fixtures | `src-tauri/tests/fixtures/old-store-*/` | three small stores written by the NW.js application on a scratch profile with the script of the trial (`.dev_flow/cache/old-profile-trial/`): a log only, a log with removed and rewritten keys, a store with a table file; at most 500 KB together |
+| Fixtures | `src-tauri/tests/fixtures/old-store-*/` | three small stores written by the NW.js application on a scratch profile with the script of the trial (`.dev_flow/cache/old-profile-trial/`): a log only, a log with removed and rewritten keys, a store with a table file; at most 500 KB together. The store of the scenario "the old profile does not fit" is no fixture: the test writes it at its start with the library the reader uses |
 
 Notes:
 - The fixtures hold synthetic keys only; no file of a real profile enters the repository.
+- The start step reports by itself: Phase 1 showed the call to the core answered from a start script before the document had loaded. It writes the shortest values first, puts a key the storage refuses (`QuotaExceededError`) into `leftOut`, then frees `MOVE_ROOM` by taking back the items written last, and only then sets `MOVE_MARK`, which holds the outcome (C_DSH DEC_10).
 - Docs sync of the phase: SP_USR names the key `shell.profileMoved`.
 - When a table file cannot be made under the size budget, the third store is written by the reader's own library and the trial script stays the check against a real one.
 
@@ -323,7 +336,7 @@ Notes:
 ## Backlog
 
 Items deferred from the current implementation cycle (each with a return trigger):
-- Windows and macOS builds — return when: the acceptance of Phase 11 passed and the developer asks for them; they are built on those systems.
+- Windows and macOS builds — return when: the acceptance of Phase 11 passed and the developer asks for them; they are built on those systems, and the pace of a hidden window is measured for each engine.
 - An AppImage beside deb, rpm and the archive — return when: a user of a distribution without both package formats reports that the archive does not serve.
 - Functions of the page moved into the core ([C_DSH_03_04](./desktop-shell.concept.md#C_DSH_03_04)) — return when: a measurement names a function the page is too slow for.
 - A lower engine floor — return when: a user of an older distribution reports the refusal; then the engine layer and A1 run on that version ([SP_DSH_DEC_04](./desktop-shell.sp.md#SP_DSH_DEC_04)).
@@ -381,3 +394,5 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-29 | Design review, round 2: the handle is complete and the launcher also runs as the application wrapper of the bridge scenarios (Phase 5); the scripted answers start in Phase 4; the page writes the endpoint's log lines, the suite's table names everything that differs by shell (Phase 7); verification of the new rows (Phases 4, 6, 9); steps of A4 and A8 by hand (Phase 11) |
 | 2026-12-29 | Design review, round 3: the handle gives a path to a file dialog and tells that one was asked; a launch takes a prepared home and may skip the wait for the endpoint; the launcher starts the program on a session bus of its own (Phase 5); the record of answered dialogs (Phases 4, 6); the page writes the endpoint's log lines from the status (Phase 7); the runtime line of the About page (Phase 3) |
 | 2026-12-29 | Design review, round 4: the registry removes the unfinished record files too (Phase 7); the launcher keeps the address of its session bus and the NW.js scenarios stop reading the page's file inputs (Phase 5); the no-bus behaviour of the plugin is checked in Phase 4 |
+| 2026-12-29 | Phase 1 done: the pace of a hidden window, the start script and the bound of the new store measured; the engine's timer slowing is switched off per window (Technology Decisions, Phase 4); the start step reports by itself and writes the shortest values first (Phase 9) |
+| 2026-12-29 | Review of Phase 1: Phase 4 implements and verifies the hidden-window switch and its absence; Phase 5 verifies the hidden-window row by medians; Phase 9 keeps `MOVE_ROOM` free and reports `leftOut`; the results table states the times and the byte rule as measured |

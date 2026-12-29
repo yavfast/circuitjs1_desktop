@@ -354,10 +354,12 @@ name = "circuitjs-proto"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "glib",
  "serde_json",
  "tauri",
  "tauri-build",
  "tokio",
+ "webkit2gtk",
 ]
 
 [[package]]

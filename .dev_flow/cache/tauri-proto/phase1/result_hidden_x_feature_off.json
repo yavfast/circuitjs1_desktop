@@ -1,0 +1,70 @@
+{
+ "visible": [
+  {
+   "hidden": false,
+   "ok": true,
+   "wallMs": 932,
+   "httpMs": 998
+  },
+  {
+   "hidden": false,
+   "ok": true,
+   "wallMs": 424,
+   "httpMs": 467
+  },
+  {
+   "hidden": false,
+   "ok": true,
+   "wallMs": 429,
+   "httpMs": 461
+  }
+ ],
+ "visibleTicks": {
+  "hidden": false,
+  "ms": 3000,
+  "ticks": 139
+ },
+ "xids": [
+  "2097156"
+ ],
+ "unmappedTicks": {
+  "hidden": true,
+  "ms": 3000,
+  "ticks": 151
+ },
+ "unmapped": [
+  {
+   "hidden": true,
+   "ok": true,
+   "wallMs": 489,
+   "httpMs": 525
+  },
+  {
+   "hidden": true,
+   "ok": true,
+   "wallMs": 256,
+   "httpMs": 275
+  }
+ ],
+ "unmappedLaterTicks": {
+  "hidden": true,
+  "ms": 3000,
+  "ticks": 151
+ },
+ "unmappedLater": [
+  {
+   "hidden": true,
+   "ok": true,
+   "wallMs": 417,
+   "httpMs": 447
+  }
+ ],
+ "mappedAgain": [
+  {
+   "hidden": false,
+   "ok": true,
+   "wallMs": 556,
+   "httpMs": 584
+  }
+ ]
+}

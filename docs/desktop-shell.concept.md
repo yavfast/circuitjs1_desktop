@@ -23,7 +23,7 @@
 - [2. Domain Model](#C_DSH_02) — page, core, core server, engine, shell operations, windows, endpoints, and how a request travels
 - [3. Mechanisms](#C_DSH_03) — the seam, windows and starts, the MCP server in the core, what may move into the core, user data, packaging, testing, acceptance, the seam for clients of the local network
 - [4. Integration Points](#C_DSH_04) — the concepts this one rewrites when it becomes active, and what it exposes
-- [5. Design Decisions](#C_DSH_DEC) — eight decisions of the developer and one of the agent
+- [5. Design Decisions](#C_DSH_DEC) — eight decisions of the developer, one of the agent, and one the developer delegated to the agent
 
 ## 1. Philosophy  {#C_DSH_01}
 
@@ -164,7 +164,7 @@ G4 is bounded by one rule: **a function moves into the core when a page cannot d
 
 Settings, stored subcircuit models and the open circuits live in the page's storage, and that storage belongs to the address the page is loaded from. The new shell loads the page from another address, so it starts empty.
 
-- **One move.** At its first start the new shell takes over the data of the old profile. The user loses nothing and is not asked to do anything.
+- **One move.** At its first start the new shell takes over the data of the old profile, and the user is not asked to do anything. An item the new store has no room for is not moved: it remains in the old profile's folder, and the user is told which ([DEC_10](#C_DSH_DEC_10)). The new store is taken to hold less text outside Latin than the old one: its bound was measured, the old one's was not.
 - **Read only.** The old profile is never changed.
 - **Not twice.** After the move the new store is the only one in use; a later start does not read the old profile again.
 - **How the data is read:** the core reads a copy of the old store itself ([DEC_08](#C_DSH_DEC_08), [SP_DSH §02_08](./desktop-shell.sp.md#SP_DSH_02_08)).
@@ -464,6 +464,28 @@ Conditions: the built page from a loopback server, a 1200×800 window on a real 
 
 **Return:** the todo `TD_20261229_100700_network-clients`, after the acceptance of [§3.8](#C_DSH_03_08) or on the developer's request.
 
+### DEC_10 — Which items are left out when the old profile does not fit the new store?  {#C_DSH_DEC_10}
+
+> **Status:** resolved (delegated)
+> **Date:** 2026-12-29
+> **Decision owner:** agent (Implementer) — delegated by the developer: «продовжуй в автономному режимі»
+> **Level:** concept
+
+**Question:** Phase 1 measured that the new store holds about 5 MiB counted in bytes (`NEW_STORE_SIZE` of [SP_DSH §01_09](./desktop-shell.sp.md#SP_DSH_01_09)), and that Cyrillic text costs two bytes a character. An old profile that NW.js accepted can then be larger than the new store, so the sentence of [§3.5](#C_DSH_03_05) "The user loses nothing" did not hold for it as written. Which of the user's items does the move leave out, and what becomes of them?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — the shortest values first; what does not fit stays in the old profile and is named to the user | Settings, small models and small circuits always enter; the items left out are the largest — a long session of open circuits or a large stored model. The user reads their names and the folder that still holds them. No list of key names to keep in step with the page |
+| B — by kind: settings, then models, then open circuits, by a list of key names | The order follows what the user would miss most; the core holds a list of the page's key names, which changes with the page, and a large item of an early kind still pushes out many small ones |
+| C — the move is refused whole when the profile does not fit | Nothing is cut; the user of such a profile starts the new shell empty and keeps everything only in NW.js, which is removed after the acceptance |
+| D — the core keeps the items left out in files of its own and feeds them to the page later | Nothing stays behind; a second store beside the page's, with its own rules of reading and writing, for a case no profile has shown yet |
+
+**Decision:** A. The sentence of §3.5 is reworded: an item with no room is not moved, it remains in the old profile's folder, and the user is told which.
+**Rationale:** The old profile is never changed ([§3.5](#C_DSH_03_05) "Read only"), so an item left out is not destroyed. The one real profile read in the trial holds 4.45 million characters and fits while its text is Latin. A needs no knowledge of the page's keys.
+**Rejected because:** B — a list of names in the core for an order nobody has asked for; C — loses everything to save one item; D — a second store before any profile needs it.
+**Left for the developer:** the decision was taken under the order of autonomy and is named in the report of the phase. A known limit: once NW.js is removed after the acceptance, no program reads the old profile's folder, so an item left out is then reached only with an old release; option D, or an export of the items left out into plain files, answers that and can be weighed when a profile shows the case. A different answer changes the order of the loop in [SP_DSH §02_08](./desktop-shell.sp.md#SP_DSH_02_08) and nothing else.
+
 ## Changelog
 
 | Date | Change |
@@ -474,3 +496,4 @@ Conditions: the built page from a loopback server, a 1200×800 window on a real 
 | 2026-12-29 | Design review, round 2: A1 compares with the bare engine and says what a failed circuit means; A3 names what differs by shell (§3.8); "application window" in §3.3 |
 | 2026-12-29 | Design review, round 3: A3 also names the checks only one shell can make (§3.8) |
 | 2026-12-29 | Design sign-off: DEC_08 resolved by the developer (the core reads a copy); §3.1 says which files an operation takes, after SP_DSH DEC_03 |
+| 2026-12-29 | §3.5 "One move" reworded after the measurement of the new store: an item with no room is not moved, remains in the old profile's folder and the user is told; new record DEC_10, decided by the agent under the developer's order of autonomy |

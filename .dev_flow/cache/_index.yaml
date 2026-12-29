@@ -82,11 +82,12 @@ entries:
   - id: tauri-proto
     path: tauri-proto/README.md
     description: Sources and results of the scratch Tauri 2 application of 2026-12-29 — the unchanged built page in a window, an axum server in the core's process serving the page to the local network and relaying requests to the page; the probe result in the Tauri window and the report of a network client; behind docs/tauri-migration.spike.md
-    topics: [desktop-shell, tauri, axum, local-network, relay, prototype, package-size]
+    topics: [desktop-shell, tauri, axum, local-network, relay, prototype, package-size, hidden-window, storage-quota, start-script]
     fetched: 2026-12-29
     trust: project
     sources:
       - written by main in the research session of docs/tauri-migration.spike.md (2026-12-29)
+      - phase1/ written by main in PL_DSH Phase 1 (2026-12-29): scripts and result files of the hidden-window, start-script and store-bound measurements
   - id: old-profile-trial
     path: old-profile-trial/README.md
     description: Trial read of the page storage of a real NW.js 0.123.0 profile (2026-12-29) — a script that records what the NW.js page sees on a profile copy, two direct readers of the store, the comparison; the store's layout and the origin of the application; the evidence behind SP_DSH DEC_01 and the source of fixtures for the profile-move test

@@ -19,3 +19,13 @@ LAN_OUT=$PWD/lan.json PROTO_PORT=7341 <target>/release/circuitjs-proto       # s
 ```
 
 The server of the prototype has no protection: it listens on all interfaces and lets any client call the JS API of the page. Run it in a trusted network only.
+
+## Phase 1 of the plan (2026-12-29)
+
+`phase1/` holds the measurements of [PL_DSH Phase 1](../../../docs/desktop-shell.plan.md#PL_DSH_P1). For them `src-tauri/` gained a command `save` (a file of the test in `PROTO_OUT`), a start script read at run time (`PROTO_INIT`), the relay method `__eval`, a relay limit of 180 s, and `PROTO_FEATURES_OFF` — engine features switched off by name on the window's settings.
+
+- `hidden.mjs`, `kwin.sh`, `cover.py` — the pace of an agent run with the window visible, minimised, covered and on another virtual desktop, on a KDE Wayland session (it creates a virtual desktop and removes it) → `result_hidden_kde_wayland.json`.
+- `xhid.mjs` — a shorter run (span 100 ms, not the calibrated 773 ms of `hidden.mjs`) with the window unmapped on a virtual X display, where the engine learns that the page is hidden → `result_hidden_x_default.json`, and with `PROTO_FEATURES_OFF=HiddenPageDOMTimerThrottling` → `result_hidden_x_feature_off.json` (the file does not record that the variable was set; its name and the 151 ticks are the signs).
+- `m23.mjs`, `init.js` — what a start script sees and can do, and the bound of the page's storage → `result_start_script_and_store.json`.
+
+Run on a virtual display: `env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a node <script> <binary> <scratch directory>`.

@@ -1,0 +1,115 @@
+{
+ "load1": {
+  "at": 27,
+  "before": null,
+  "count": 1,
+  "hasBody": false,
+  "hasInternals": true,
+  "hasInvoke": true,
+  "hasTauri": true,
+  "href": "tauri://localhost/circuitjs.html",
+  "invoke": "answered true after 8 ms, readyState loading",
+  "invokeCalled": true,
+  "pageApi": "undefined",
+  "readyState": "loading",
+  "scripts": 0,
+  "storage": "ok"
+ },
+ "reload": {
+  "at": 15,
+  "before": "written-by-start-script",
+  "count": 2,
+  "hasBody": false,
+  "hasInternals": true,
+  "hasInvoke": true,
+  "hasTauri": true,
+  "href": "tauri://localhost/circuitjs.html",
+  "invoke": "answered true after 11 ms, readyState loading",
+  "invokeCalled": true,
+  "pageApi": "undefined",
+  "readyState": "loading",
+  "scripts": 0,
+  "storage": "ok"
+ },
+ "pageSees": {
+  "count": "2",
+  "keys": [
+   "p1_count",
+   "SlidersDialog.collapsed",
+   "circuitjs_tabs_session",
+   "p1_start"
+  ],
+  "start": "written-by-start-script"
+ },
+ "raf": 124,
+ "limit": {
+  "keysLeft": [
+   "p1_count",
+   "SlidersDialog.collapsed",
+   "circuitjs_tabs_session",
+   "p1_start"
+  ],
+  "maxSingle": 5234375,
+  "single": [
+   [
+    1000000,
+    "ok"
+   ],
+   [
+    2000000,
+    "ok"
+   ],
+   [
+    2500000,
+    "ok"
+   ],
+   [
+    3000000,
+    "ok"
+   ],
+   [
+    4000000,
+    "ok"
+   ],
+   [
+    5000000,
+    "ok"
+   ],
+   [
+    6000000,
+    "QuotaExceededError: The quota has been exceeded."
+   ],
+   [
+    8000000,
+    "QuotaExceededError: The quota has been exceeded."
+   ],
+   [
+    10000000,
+    "QuotaExceededError: The quota has been exceeded."
+   ]
+  ],
+  "total": {
+   "chars": 5240000,
+   "chunks": 20,
+   "error": "QuotaExceededError: The quota has been exceeded.",
+   "smalls": 24
+  }
+ },
+ "limitWide": 2617187,
+ "restart": {
+  "at": 30,
+  "before": "written-by-start-script",
+  "count": 3,
+  "hasBody": false,
+  "hasInternals": true,
+  "hasInvoke": true,
+  "hasTauri": true,
+  "href": "tauri://localhost/circuitjs.html",
+  "invoke": "answered true after 14 ms, readyState loading",
+  "invokeCalled": true,
+  "pageApi": "undefined",
+  "readyState": "loading",
+  "scripts": 0,
+  "storage": "ok"
+ }
+}
