@@ -20,6 +20,7 @@ import net from 'node:net';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { makeHandle, localeTexts } from '../shell/handle.mjs';
 
 const shaping = createRequire(import.meta.url)('../../mcp/server/src/shaping.js');
 
@@ -248,15 +249,18 @@ class Cdp {
 let DISPLAY = null;
 
 /**
- * Launches NW.js on SITE_DIR with a scratch HOME and profile (both under OUT_DIR/run/<name> unless
- * given); resolves when the page's CircuitJS1Agent answers and the server left its start state.
+ * Launches NW.js on SITE_DIR with a scratch HOME and profile (both under OUT_DIR/run/<name>, or
+ * a prepared `home`, or those of an earlier handle, `again`); resolves, once the page's
+ * CircuitJS1Agent answers and the server left its start state, with the handle of
+ * tests/shell/handle.mjs: what a scenario may ask of a running application, whatever the shell
+ * (SP_DSH_02_11). What the handle does not have, a scenario does not do.
  */
-async function launchNw(name, { home, udd, env = {}, waitServer = true } = {}) {
+async function launchNw(name, { home, again, env = {}, waitServer = true } = {}) {
   const dir = path.join(OUT_DIR, 'run', name);
   rmrf(dir);
   fs.mkdirSync(dir, { recursive: true });
-  home = home || path.join(dir, 'home');
-  udd = udd || path.join(dir, 'udd');
+  home = again ? again.home : (home || path.join(dir, 'home'));
+  const udd = again ? again.own.profile : path.join(dir, 'udd');
   fs.mkdirSync(home, { recursive: true });
   const cdpPort = await freePort();
   const childEnv = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share'), DISPLAY, ...env };
@@ -310,22 +314,74 @@ async function launchNw(name, { home, udd, env = {}, waitServer = true } = {}) {
   const A = async (op, args) => JSON.parse(await cdp.ev(op === 'openFile' || op === 'saveFile'
     ? `new Promise((resolve) => CircuitJS1Agent.callAsync(${JSON.stringify(op)}, ${JSON.stringify(JSON.stringify(args || {}))}, resolve))`
     : `CircuitJS1Agent.call(${JSON.stringify(op)}, ${JSON.stringify(JSON.stringify(args || {}))})`));
-  return { name, dir, home, udd, proc, get cdp() { return cdp; }, cdpPort, kill, quit, waitExit, status, targets, ev, A };
+  // ---- what only this shell's driver can do: the debugging protocol and the runtime's own calls
+  const pages = async () => {
+    const out = [];
+    for (const p of (await targets()).filter((t) => t.type === 'page' && /circuitjs\.html/.test(t.url))) {
+      const c = await Cdp.open(p.webSocketDebuggerUrl);
+      out.push({ pid: await c.ev('process.pid').catch(() => null), url: p.url, ws: p.webSocketDebuggerUrl });
+      c.close();
+    }
+    return out;
+  };
+  // a window-manager close: nw.Window.get().close(); with force, the File -> Exit call without the menu
+  const CLOSE = (force) => `setTimeout(() => nw.Window.get().close(${force ? 'true' : ''}), 50); 'ok'`;
+  // native file dialogs never open: the debugging protocol takes the request, and a path is set on the page's input
+  const FILE_INPUT = { open: '#LoadFileElement', save: '#SaveFileElement' };
+  let intercepting = false;
+  const interceptFileDialogs = async () => {
+    if (intercepting) return;
+    intercepting = true;
+    await cdp.send('Page.enable'); await cdp.send('DOM.enable');
+    await cdp.send('Page.setInterceptFileChooserDialog', { enabled: true });
+  };
+  const inputThere = (kind) => cdp.ev(`!!document.querySelector(${JSON.stringify(FILE_INPUT[kind])})`);
+  const saveOnly = (kind) => { if (kind !== 'save') throw new Error('handle: under NW.js only the Save dialog can be watched (the input of Open is always in the page)'); };
+  return makeHandle({
+    shell: 'nwjs', name, dir, home,
+    pid: await cdp.ev('process.pid'),
+    runtime: { shell: 'nwjs', ...(await cdp.ev('({node: process.versions.node, nw: process.versions.nw, flavor: process.versions["nw-flavor"]})')) },
+    ev, A, status, kill, quit, waitExit,
+    pressKey: async (key, mods = {}) => {
+      const [code, vk] = { Enter: ['Enter', 13], Escape: ['Escape', 27] }[key] || ['Key' + key.toUpperCase(), key.toUpperCase().charCodeAt(0)];
+      const modifiers = (mods.alt ? 1 : 0) | (mods.ctrl ? 2 : 0) | (mods.shift ? 8 : 0);
+      for (const type of ['rawKeyDown', 'keyUp']) await cdp.send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers });
+    },
+    // a real press through the protocol's input (a user gesture)
+    click: async (x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); },
+    // what the user's "New Window" does: ActionManager's call of nw.Window.open with new_instance
+    openWindow: async () => { await cdp.ev(`nw.Window.open('circuitjs.html', {new_instance: true, mixed_context: false}); true`); return {}; },
+    pages,
+    closeWindow: async (target, force) => {
+      if (!target) return cdp.ev(CLOSE(force));
+      const page = (await pages()).find((p) => p.pid === target.pid);
+      if (!page) return 'no such page';
+      const c = await Cdp.open(page.ws);
+      try { return await c.ev(CLOSE(force)); } catch (e) { return 'err ' + e.message; } finally { c.close(); }
+    },
+    // answers the dialog of a file input with a path (fires its change event); `ask` runs when the input is not there yet
+    chooseFile: async (kind, file, ask) => {
+      await interceptFileDialogs();
+      if (ask && !(await inputThere(kind))) await ask();
+      await sleep(300);
+      const { result: { root } } = await cdp.send('DOM.getDocument', {});
+      const { result: { nodeId } } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: FILE_INPUT[kind] });
+      const r = nodeId ? await cdp.send('DOM.setFileInputFiles', { nodeId, files: [file] }) : { error: 'no input' };
+      await sleep(400);
+      return r;
+    },
+    watchFileDialog: async (kind) => { saveOnly(kind); await interceptFileDialogs(); await cdp.ev(`(document.querySelector('#SaveFileElement') || { remove() {} }).remove(), true`); },
+    fileDialogAsked: async (kind) => { saveOnly(kind); return inputThere(kind); },
+    clipboardText: async (text) => {
+      if (text !== undefined) await cdp.ev(`nw.Clipboard.get().set(${JSON.stringify(text)}, 'text'), true`);
+      return cdp.ev(`nw.Clipboard.get().get('text')`);
+    },
+  }, { profile: udd });
 }
 
 // ---------------------------------------------------------------- page helpers
 // English key plus its translations in the bundled locale files (menu labels follow the system locale)
-function texts(key) {
-  const out = new Set([key]);
-  const dir = path.join(SITE_DIR, 'circuitjs1');
-  for (const f of fs.readdirSync(dir).filter((x) => /^locale_.*\.txt$/.test(x))) {
-    for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
-      const m = /^"(.*)"="(.*)"\s*$/.exec(line);
-      if (m && m[1] === key) out.add(m[2].replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim());
-    }
-  }
-  return [...out];
-}
+function texts(key) { return localeTexts(SITE_DIR, key); }
 let T = null; // menu/dialog texts, read once the build is known to exist
 
 // Options -> "MCP Server..." menu and the info dialog (#mcpServerInfo); injected as window.__M3
@@ -401,10 +457,6 @@ const openDialog = async (nw) => { const r = await nw.ev(`__M3.openMenu(${JSON.s
 const readDlg = (nw) => nw.ev('__M3.read()');
 const dlgRow = (d, i) => (d && d.rows[i] ? d.rows[i][1] : null);
 const menuItem = (nw) => nw.ev(`__M3.menuItemText(${JSON.stringify(T.options)}, ${JSON.stringify(T.mcp)})`);
-async function pressKey(nw, code, key, vk) {
-  await nw.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, code, key });
-  await nw.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, code, key });
-}
 
 // [SP_AGA_05_02] R1/R2 helpers: a minimal copy of the tests/live agent_bg page helpers (r1Sample,
 // slice probe, Sliders-dialog observer, debugDocState, debugClosedTabs); injected as window.__E
@@ -489,8 +541,8 @@ async function scenEndpoint(R) {
   try {
     const st = await nw.status();
     const recs = records(nw.home);
-    const pid = await nw.ev('process.pid');
-    R.record.note('runtime', await nw.ev('({node: process.versions.node, nw: process.versions.nw, flavor: process.versions["nw-flavor"]})'));
+    const pid = nw.pid;
+    R.record.note('runtime', nw.runtime);
     R.record.ck('listening', st.state === 'listening' && st.port === BASE && st.urls[0] === `http://127.0.0.1:${st.port}/mcp`, st);
     const r = recs[0] && recs[0].rec;
     R.record.ck('oneRecord0600', recs.length === 1 && recs[0].mode === '600' && r.pid === pid && r.instanceId.startsWith(pid + '-') && r.port === st.port && r.host === '127.0.0.1'
@@ -693,8 +745,7 @@ async function scenInstances(R) {
   const nw = await launchNw('instances');
   try {
     const st1 = await nw.status();
-    // "New window" = ActionManager's nw.Window.open(..., {new_instance: true})
-    await nw.ev(`nw.Window.open('circuitjs.html', {new_instance: true, mixed_context: false}); true`);
+    await nw.openWindow();
     let recs = [];
     for (let i = 0; i < 80 && recs.length < 2; i++) { await sleep(500); recs = records(nw.home); }
     const O = R.oneRecord;
@@ -705,22 +756,16 @@ async function scenInstances(R) {
     let x = null;
     for (let i = 0; second && i < 20; i++) { try { x = await mcpPost(second.rec.urls[0], { jsonrpc: '2.0', id: 1, method: 'ping' }); break; } catch (e) { await sleep(250); } }
     O.ck('secondServes', x && x.status === 200, x);
-    // close the second window like a window-manager close: nw.Window.get().close() (no force)
-    let closed = 'no second page';
-    for (const p of (await nw.targets()).filter((t) => t.type === 'page' && /circuitjs\.html/.test(t.url))) {
-      const c = await Cdp.open(p.webSocketDebuggerUrl);
-      const pid = await c.ev('process.pid').catch(() => null);
-      if (second && pid === second.rec.pid) closed = await c.ev(`setTimeout(() => nw.Window.get().close(), 50); 'ok'`).catch((e) => 'err ' + e.message);
-      c.close();
-    }
+    // close the second window like a window-manager close (no force)
+    const closed = second ? await nw.closeWindow(second.rec, false) : 'no second page';
     for (let i = 0; i < 40 && records(nw.home).length !== 1; i++) await sleep(250);
     recs = records(nw.home);
     O.ck('closeOneLeavesOne', recs.length === 1 && recs[0].rec.port === st1.port, { closed, recs: recs.map((r) => r.rec && r.rec.port) });
     let refused = false; try { await mcpPost(second.rec.urls[0], { jsonrpc: '2.0', id: 1, method: 'ping' }); } catch (e) { refused = true; }
     O.ck('closedPortReleased', refused);
     O.done();
-    // close(true) of the first (the File -> Exit call without the menu) removes its record
-    await nw.ev(`setTimeout(() => nw.Window.get().close(true), 50); 'ok'`).catch(() => {});
+    // a forced close of the first (the File -> Exit call without the menu) removes its record
+    await nw.closeWindow(null, true).catch(() => {});
     for (let i = 0; i < 40 && records(nw.home).length; i++) await sleep(250);
     R.closeTrue.ck('closeTrueRemovesRecord', records(nw.home).length === 0, records(nw.home));
     R.closeTrue.done();
@@ -1055,13 +1100,13 @@ async function scenDialog(R) {
     await sleep(200);
     d = await readDlg(nw);
     C.ck('counter3Live', dlgRow(d, 3) === '3', dlgRow(d, 3));
-    // Copy: a real click through CDP input (a user gesture), then the system clipboard
+    // Copy: a real press (a user gesture), then the system clipboard
     const P = R.copyClose;
-    await nw.ev(`nw.Clipboard.get().set('before', 'text'), true`);
+    await nw.clipboardText('before');
     const rect = await nw.ev(`__M3.buttonRect(${JSON.stringify(T.copy)})`);
-    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await nw.cdp.send('Input.dispatchMouseEvent', { type, x: rect.x, y: rect.y, button: 'left', clickCount: 1 });
+    await nw.click(rect.x, rect.y);
     await sleep(400);
-    const clip = await nw.ev(`nw.Clipboard.get().get('text')`);
+    const clip = await nw.clipboardText();
     P.ck('copyToClipboard', clip === cmd, clip);
     P.ck('closeButton', await nw.ev(`__M3.click(${JSON.stringify(T.close)})`));
     await sleep(200);
@@ -1071,7 +1116,7 @@ async function scenDialog(R) {
     d = await readDlg(nw);
     C.ck('reopenCounter4', dlgRow(d, 3) === '4', dlgRow(d, 3));
     C.done();
-    await pressKey(nw, 'Escape', 'Escape', 27);
+    await nw.pressKey('Escape');
     await sleep(300);
     P.ck('escapeCloses', (await readDlg(nw)) === null);
     await mcpPost(url, { jsonrpc: '2.0', id: 21, method: 'tools/call', params: { name: 'circuit_types', arguments: {} } });
@@ -1085,10 +1130,9 @@ async function scenSettings(R) {
   const base = path.join(OUT_DIR, 'run', 'settings_shared');
   rmrf(base);
   const home = path.join(base, 'home');
-  const udd = path.join(base, 'udd');
   fs.mkdirSync(home, { recursive: true });
   // 1) invalid settings are rejected; then untick Enabled and Save
-  let nw = await launchNw('settings1', { home, udd });
+  let nw = await launchNw('settings1', { home });
   try {
     await prepDialog(nw);
     const st = await nw.status();
@@ -1115,7 +1159,7 @@ async function scenSettings(R) {
   } finally { R.disable.ck('gracefulQuit', await nw.quit()); }
   R.disable.ck('recordRemovedOnQuit', records(home).length === 0, records(home));
   // 2) restart: disabled, no port bound, no record, menu "(off)", dialog shows disabled
-  nw = await launchNw('settings2', { home, udd });
+  nw = await launchNw('settings2', { again: nw });
   try {
     await prepDialog(nw);
     const st = await nw.status();
@@ -1133,7 +1177,7 @@ async function scenSettings(R) {
     // re-enable on another base port, opened to the network (0.0.0.0); Enter in a settings field saves
     await nw.ev(`__M3.set(true, '7400', '0.0.0.0')`);
     await nw.ev('__M3.focusPort()');
-    await pressKey(nw, 'Enter', 'Enter', 13);
+    await nw.pressKey('Enter');
     await sleep(300);
     const d2 = await readDlg(nw);
     const stored = await nw.ev('__M3.store()');
@@ -1142,7 +1186,7 @@ async function scenSettings(R) {
   } finally { await nw.quit(); }
   // 3) restart: listening on 0.0.0.0:7400 (loopback URL first, then one per LAN address; a LAN
   // URL answers), menu without "(off)"
-  nw = await launchNw('settings3', { home, udd });
+  nw = await launchNw('settings3', { again: nw });
   try {
     await prepDialog(nw);
     const st = await nw.status();
@@ -1199,34 +1243,25 @@ async function scenUserSave(R) {
     const read = (n) => fs.readFileSync(P(n), 'utf8');
     const CIRCUIT = FILE_OPTS + '\nr 0 0 64 0 0 100\nw 64 0 64 64 0\n';
     for (const n of ['a.txt', 'ro/r.txt']) fs.writeFileSync(P(n), CIRCUIT);
-    const { ev, cdp } = nw;
-    await cdp.send('Page.enable'); await cdp.send('DOM.enable');
-    await cdp.send('Page.setInterceptFileChooserDialog', { enabled: true });
+    const { ev } = nw;
     await ev('window.__alerts = [], window.alert = (m) => { window.__alerts.push(String(m)); }, window.__confirms = [], window.confirm = (m) => { window.__confirms.push(String(m)); return !!window.__answer; }, true');
     const active = async () => (await nw.A('listDocuments')).data.documents.find((d) => d.active);
     const ds = async () => JSON.parse(await ev(`CircuitJS1Agent.debugDocState(${JSON.stringify((await active()).doc)})`));
     const pathOf = async () => (await ds()).ui.filePath;
     const button = (cls, n = 0) => ev(`document.querySelectorAll('.cirjsicon-${cls}')[${n}].dispatchEvent(new MouseEvent('click', { bubbles: true })), true`);
-    // answers the open native dialog of a file input with a path (fires its change event)
-    const choose = async (sel, file) => {
-      await sleep(300);
-      const { result: { root } } = await cdp.send('DOM.getDocument', {});
-      const { result: { nodeId } } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: sel });
-      const r = nodeId ? await cdp.send('DOM.setFileInputFiles', { nodeId, files: [file] }) : { error: 'no input' };
-      await sleep(400);
-      return r;
-    };
+    // a path given to the Open dialog; the toolbar's Open asks for it where the dialog is not an input of the page
+    const openFile = (file) => nw.chooseFile('open', file, () => button('folder'));
     // a user edit: a resistor added by the clipboard-free route of the editor (select all + duplicate)
-    const edit = async () => { const n = await ev('CircuitJS1.getElementCount()'); await key('KeyA', 'a', 65, 2); await key('KeyD', 'd', 68, 2); return (await ev('CircuitJS1.getElementCount()')) > n; };
-    const key = async (code, k, vk, modifiers) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp.send('Input.dispatchKeyEvent', { type, code, key: k, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers }); await sleep(200); };
-    const ctrlS = () => key('KeyS', 's', 83, 2);
+    const edit = async () => { const n = await ev('CircuitJS1.getElementCount()'); await key('a', { ctrl: true }); await key('d', { ctrl: true }); return (await ev('CircuitJS1.getElementCount()')) > n; };
+    const key = async (k, mods) => { await nw.pressKey(k, mods); await sleep(200); };
+    const ctrlS = () => key('s', { ctrl: true });
     const lines = (t) => t.split('\n').filter((l) => /^[rw] /.test(l)).length;
     const noDownload = () => fs.readdirSync(downloads).length === 0;
     await sleep(1000);
 
     // open by the file picker, edit, Save (toolbar), edit, Ctrl+S
     const O = R.save;
-    await choose('#LoadFileElement', P('a.txt'));
+    await openFile(P('a.txt'));
     O.ck('pathKept', (await pathOf()) === P('a.txt'), await pathOf());
     O.ck('edited', (await edit()) && (await active()).modified);
     O.ck('untouchedBeforeSave', read('a.txt') === CIRCUIT);
@@ -1242,11 +1277,12 @@ async function scenUserSave(R) {
     // Save As: cancelled, then a path; the next Save writes there; a .json name writes JSON
     const S = R.saveAs;
     await edit();
+    await nw.watchFileDialog('save');
     await button('floppy', 1);
     await sleep(300);
-    S.ck('dialogOpened', await ev(`!!document.querySelector('#SaveFileElement')`));
+    S.ck('dialogOpened', await nw.fileDialogAsked('save'));
     S.ck('unansweredKeepsModified', (await active()).modified === true && (await pathOf()) === P('a.txt'));
-    const r = await choose('#SaveFileElement', P('b.json'));
+    const r = await nw.chooseFile('save', P('b.json'), () => button('floppy', 1));
     S.ck('answered', !r.error, r);
     let j = null; try { j = JSON.parse(read('b.json')); } catch (e) {}
     S.ck('jsonWritten', j && j.schema && j.schema.format === 'circuitjs' && Object.keys(j.elements).length === 16, j && Object.keys(j.elements || {}).length);
@@ -1281,19 +1317,19 @@ async function scenUserSave(R) {
     Object.values(Object.values(lost.elements).find((x) => x.pins && Object.keys(x.pins).length).pins)[0].connected_to = 'NoSuch.a';
     for (const [n, text] of [['lostwire.json', JSON.stringify(lost)], ['cp1251.txt', Buffer.concat([Buffer.from(CIRCUIT), Buffer.from([0x23, 0xcf, 0xf0, 0x0a])])], ['notes.txt', 'Dear all,\nresistors are cheap.\n'], ['part.txt', CIRCUIT + '999 0 0 64 0 0 1\n'], ['cut.json', '{"schema":{"format":"circuitjs"']]) {
       fs.writeFileSync(P(n), text);
-      await choose('#LoadFileElement', P(n));
+      await openFile(P(n));
       const msgs = await ev('window.__alerts.splice(0)');
       B.ck('notLinked_' + n, msgs.length === 1 && (await pathOf()) === null, { msgs, p: await pathOf() });
-      await ev(`(document.querySelector('#SaveFileElement') || { remove() {} }).remove(), true`);
+      await nw.watchFileDialog('save');
       await button('floppy');
       await sleep(200);
-      B.ck('asksForPath_' + n, (await ev(`!!document.querySelector('#SaveFileElement')`)) && Buffer.compare(fs.readFileSync(P(n)), Buffer.from(text)) === 0);
+      B.ck('asksForPath_' + n, (await nw.fileDialogAsked('save')) && Buffer.compare(fs.readFileSync(P(n)), Buffer.from(text)) === 0);
     }
     B.done();
 
     // a failed write: message with the reason, still modified, file untouched
     const F = R.saveFails;
-    await choose('#LoadFileElement', P('ro/r.txt'));
+    await openFile(P('ro/r.txt'));
     F.ck('opened', (await pathOf()) === P('ro/r.txt'), await pathOf());
     fs.chmodSync(P('ro'), 0o555);
     await edit();
@@ -1308,7 +1344,7 @@ async function scenUserSave(R) {
     const E = R.restored;
     await sleep(1500); // the session is stored one second after the last change
     await nw.quit();
-    const again = await launchNw('user_save_again', { waitServer: false, home: nw.home, udd: nw.udd });
+    const again = await launchNw('user_save_again', { waitServer: false, again: nw });
     try {
       const d = (await again.A('listDocuments')).data.documents.find((x) => x.active);
       const st = JSON.parse(await again.ev(`CircuitJS1Agent.debugDocState(${JSON.stringify(d.doc)})`));
@@ -1759,6 +1795,19 @@ async function stopInstances(dir, home) {
   for (const r of records(home)) { if (r.rec && !pidAlive(r.rec.pid)) fs.rmSync(path.join(instDir(home), r.name), { force: true }); }
 }
 function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+/**
+ * How the bridge scenarios get instances of the application under this shell (SP_DSH_02_11,
+ * "Driving"): the executable the bridge launches, a second live instance beside the first, the end
+ * of one instance while the other stays.
+ */
+const BRIDGE_SHELL = {
+  wrapper: appWrapper,
+  start: (app) => { spawn(app, [], { detached: true, stdio: 'ignore' }).unref(); },
+  // under NW.js a second start of the wrapper, on a profile of its own
+  secondInstance: (app) => BRIDGE_SHELL.start(app),
+  // under NW.js the process group of the instance is ended
+  endInstance: stopInstance,
+};
 // harness exit (also abortRun and signals): end the registered groups too
 process.on('exit', () => { for (const d of GROUP_DIRS) for (const g of wrapperGroups(d)) signalGroup(g, 'SIGKILL'); });
 
@@ -1802,7 +1851,7 @@ async function scenBridge(R) {
   rmrf(dir);
   const home = path.join(dir, 'home');
   fs.mkdirSync(instDir(home), { recursive: true, mode: 0o700 });
-  const app = appWrapper(dir, home);
+  const app = BRIDGE_SHELL.wrapper(dir, home);
   const lrc = path.join(SITE_DIR, 'circuitjs1/circuits/lrc.txt');
   const docsOf = async (raw) => { const r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'list' } }); return (r.structuredContent && r.structuredContent.data && r.structuredContent.data.documents) || []; };
   const hasLrc = (docs) => docs.some((d) => /lrc\.txt$/.test(d.filePath || ''));
@@ -1925,9 +1974,8 @@ async function scenBridge(R) {
     R.edges.ck('stdinEqualsInline', inline.code === 0 && viaStdin.code === 0 && norm(inline.json) === norm(viaStdin.json) && inline.json.data.elements === 400, { inline: clip(inline.out, 200), viaStdin: clip(viaStdin.out, 200) });
     R.edges.done();
 
-    // --- two windows: a second start of the wrapper (its own profile)
-    const startWrapper = () => spawn(app, [], { detached: true, stdio: 'ignore' }).unref();
-    startWrapper();
+    // --- two windows: a second live instance beside the first
+    BRIDGE_SHELL.secondInstance(app);
     for (let i = 0; i < 120 && records(home).filter((x) => x.rec).length < 2; i++) await sleep(500);
     fs.writeFileSync(path.join(instDir(home), `${deadRec.instanceId}.json`), JSON.stringify(deadRec));
     r = await bridgeCli(['instances'], { home });
@@ -1954,7 +2002,7 @@ async function scenBridge(R) {
     // --- app closed mid-session
     await direct.close().catch(() => {}); direct = null;
     // the target first (the other window keeps the registry non-empty for the re-resolution check below)
-    await stopInstance(dir, records(home).find((x) => x.rec && x.rec.instanceId === first.instanceId).rec);
+    await BRIDGE_SHELL.endInstance(dir, records(home).find((x) => x.rec && x.rec.instanceId === first.instanceId).rec);
     r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'list' } });
     R.closed.ck('instanceGone', r.isError && toolText(r) === `Instance gone: ${first.url}`, r);
     r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'list' } });
@@ -1964,7 +2012,7 @@ async function scenBridge(R) {
     r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'list' } });
     R.closed.ck('allClosedInstanceGone', r.isError && /^Instance gone: /.test(toolText(r)), r);
     const before = new Set([first.instanceId, second && second.instanceId]);
-    startWrapper();
+    BRIDGE_SHELL.start(app);
     for (let i = 0; i < 120 && !records(home).some((x) => x.rec && !before.has(x.rec.instanceId)); i++) await sleep(500);
     r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'list' } });
     R.closed.ck('restartedCallSucceeds', !r.isError && r.structuredContent && r.structuredContent.ok === true, r);

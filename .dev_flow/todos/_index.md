@@ -362,3 +362,5 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 ---
 
 *Created and groomed by `/dev-flow todo` and `/dev-flow audit`.*
+
+Added 2026-12-29 (PL_DSH Phases 4–5): two more candidates — a function inserted next to a documented one keeps each doc comment on its own item (review of Phase 4, round 2); a change of `src-tauri/` or of the provider `core` of `war/js/shell.js` runs `npm run test:core` and the touched scenarios of `npm run test:shell` (a testing rule beside RULE_TEST_007).

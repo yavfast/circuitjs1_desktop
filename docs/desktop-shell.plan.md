@@ -44,7 +44,7 @@ Until the acceptance every phase leaves the NW.js variant building and passing i
 | Packages | `tauri build` for deb and rpm; the plain archive (program, start script, menu entry, icon) made by `scripts/dev_n_build.js` | The bundler has no plain archive; the script already writes the menu entry of the NW.js variant |
 | Application version | `version` of `tauri.conf.json` points at `war/package.json` | [SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10): one source, not repeated by hand |
 | Tests of the core | `cargo test` for the rows the specification marks `keep` that need no window | They are pure functions or file work in a scratch directory |
-| Shell and engine test layers | `tauri-driver` with the installed `WebKitWebDriver` on `Xvfb`; a W3C client of about a hundred lines in `tests/shell/webdriver.mjs`; Node's test style of `tests/mcp/e2e.mjs` | The documented automation of the shell on Linux; no test framework is added for a dozen calls |
+| Shell and engine test layers | `WebKitWebDriver`, the engine's own WebDriver server, driven directly on `Xvfb` by a W3C client of about a hundred lines in `tests/shell/webdriver.mjs`; Node's test style of `tests/mcp/e2e.mjs` | The engine's standard automation; `tauri-driver` only passes requests on to this server on Linux ([DEC_04](#PL_DSH_DEC_04)); no test framework is added for a dozen calls |
 | Build economy | Development runs use the debug build; a release build is made in Phase 10 and for the acceptance | A 4-core machine: one release build, only the scenarios a phase touched |
 
 No file of the prototype is promoted: it served the page from the core's server, which [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) forbids. Its sources in `.dev_flow/cache/tauri-proto/` stay as a reference for the window setup and the relay.
@@ -74,7 +74,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 - [x] [Phase 2 — The shell seam: files and log](#PL_DSH_P2)
 - [x] [Phase 3 — The shell seam: windows, starts, links](#PL_DSH_P3)
 - [x] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
-- [ ] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
+- [x] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
 - [ ] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
 - [ ] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
 - [ ] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
@@ -208,7 +208,7 @@ Results of the window checks (debug build, WebKitGTK 2.54.5, a virtual display w
 
 Not reached by these checks: the page of a second window and of a help window (the automation interface drives the first page only; the admission of a help window's operations has its `cargo test`), the choice of the target window by focus (no window manager), a real desktop session.
 
-### Phase 5 — The shell and engine test layers [TODO]  {#PL_DSH_P5}
+### Phase 5 — The shell and engine test layers [DONE]  {#PL_DSH_P5}
 
 **Depends on:** Phase 4
 **Implements:** [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11)
@@ -217,22 +217,27 @@ Not reached by these checks: the page of a second window and of a help window (t
 | Entity | Module | Purpose |
 |--------|--------|---------|
 | Client | `tests/shell/webdriver.mjs` (new) | session, script execution, key actions over the W3C protocol |
-| Handle | `tests/shell/handle.mjs` (new) | what a scenario may ask of a running application, whatever the shell. Data: `name`, `dir`, `home`, `pid`, `runtime`. Calls: `ev`, `A` (a call of the Agent API), `status`, `pressKey` (with modifiers), `click`, `openWindow`, `pages`, `closeWindow(force)`, `chooseFile(kind, path, ask)` (gives a path to a file dialog: under NW.js it sets the path on the page's file input; under the core it adds a scripted answer and runs `ask`, the page's action that asks for the dialog), `watchFileDialog(kind)` and `fileDialogAsked(kind)` (whether a dialog of the kind was asked since the watch began: the page's file input under NW.js, a new line of the record of scripted answers under the core), `answerDialogs` (the core only: lines for the native close question, used by the shell layer), `clipboardText` (NW.js only), `quit`, `kill`, `waitExit`. A launch may name a prepared home, an earlier handle to start again on its profile, and that it does not wait for the endpoint |
-| Launcher, core | `tests/shell/launch.mjs` (new) | own `Xvfb`, a session bus per start (`dbus-run-session`: on the desktop's bus the single-program check would end a test start in the developer's running copy; a second start beside a living handle, for the scenarios of [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06), is given that handle's bus and home — the child that `dbus-run-session` starts writes the address of its bus into the run directory first, since only that child is told it), scratch home and data directories, `tauri-driver`, the program; gives the handle over WebDriver, shell operations and the scripted answers of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11). Run as a program it is the application wrapper of the bridge scenarios: it starts the core the same way, writes the address and the id of its WebDriver session into the run directory and lives as long as the program; the suite makes a handle from that file |
+| Handle | `tests/shell/handle.mjs` (new) | what a scenario may ask of a running application, whatever the shell. Data: `shell`, `name`, `dir`, `home`, `pid`, `runtime`; what only one launcher gives stands apart under `own`. Calls: `ev`, `A` (a call of the Agent API), `status`, `pressKey` (with modifiers), `click`, `openWindow`, `pages`, `closeWindow(force)`, `chooseFile(kind, path, ask)` (gives a path to a file dialog: under NW.js it sets the path on the page's file input; under the core it adds a scripted answer and runs `ask`, the page's action that asks for the dialog), `watchFileDialog(kind)` and `fileDialogAsked(kind)` (whether a dialog of the kind was asked since the watch began: the page's file input under NW.js, a new line of the record of scripted answers under the core), `answerDialogs` (the core only: lines for the native close question, used by the shell layer), `clipboardText` (NW.js only), `quit`, `kill`, `waitExit`. A launch may name a prepared home, an earlier handle to start again on its profile, and that it does not wait for the endpoint |
+| Launcher, core | `tests/shell/launch.mjs` (new) | own `Xvfb`, a session bus per start (`dbus-run-session`: on the desktop's bus the single-program check would end a test start in the developer's running copy; a second start beside a living handle, for the scenarios of [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06), is given that handle's bus and home — the child that `dbus-run-session` starts writes the address of its bus into the run directory first, since only that child is told it), scratch home and data directories, the engine's WebDriver server (`WebKitWebDriver`), the program; gives the handle over WebDriver, shell operations and the scripted answers of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11). A plain start without the driver serves the second starts and the starts whose page nothing drives. Its run as the application wrapper of the bridge scenarios is built in Phase 7 |
 | Launcher, NW.js | `tests/mcp/e2e.mjs` | its present launcher gives the same handle over the debugging protocol and the runtime calls. The scenarios stop calling `nw.cdp.send` (pointer, keys, file chooser), `nw.targets()`, `nw.Window.open` and `close`, `nw.App.quit`, `nw.Clipboard`, `process.pid` and `process.versions` directly, and stop reading the page's file inputs (`#LoadFileElement`, `#SaveFileElement`): they ask the handle (`chooseFile`, `watchFileDialog`, `fileDialogAsked`) |
 | Bridge scenarios | `tests/mcp/e2e.mjs` (`appWrapper`, `scenBridge`) | the wrapper comes from the launcher of the shell; "a second live instance" and "end one instance" become two calls with the forms of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11): the present `startWrapper` and `stopInstance` under NW.js, `openWindow` and `closeWindow` of the handle under the core |
-| Scenarios | `tests/shell/harness.mjs` (new), `tests/shell/README.md` | engine layer; shell scenarios, extended by Phases 6, 7 and 9 |
-| Command | `package.json` | `test:shell` |
+| Scenarios | `tests/shell/harness.mjs` (new), `tests/shell/README.md` | engine layer; shell scenarios `window`, `hidden`, `close`, `question`, `starts`, `program`, extended by Phases 6, 7 and 9; a digest of the user's own profile, registry and handler file before and after a run |
+| Command | `package.json` | `test:shell`; `test:shell-unit` names its files (`tests/shell/*.test.mjs`) |
+| Frame close | `tests/shell/wmdel.py` (new) | sends a frame the close request of a window manager's button: the virtual display has no window manager |
 
 Notes:
-- `tauri-driver` is a development tool installed with `cargo install`; the README names the command and the version.
+- `tauri-driver` is not used ([DEC_04](#PL_DSH_DEC_04)); `tests/shell/README.md` names the programs of the machine the layer needs.
 - The scenarios run against the debug build until Phase 10 and against the packaged program in Phase 11.
-- Whether a second client may use a WebDriver session of `tauri-driver` by its id is checked first; when it may not, the launcher run as a program serves the calls of the handle itself, over a socket in the run directory.
+- Moved to Phase 7, where a window has an endpoint and the suite can run against the core: the launcher run as the application wrapper of the bridge scenarios (whether a second client may use the driver's session by its id is checked there first; when it may not, the launcher run as a program serves the calls of the handle itself, over a socket in the run directory), and the suite's parameter that chooses the shell.
 - The scenarios of the NW.js suite are moved to the handle before any of them runs against the core, so a difference found then is a difference of the shells, not of the drivers.
 - The shell layer holds the hidden-window row of [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01): it unmaps the window on the virtual display with `xdotool`, the way Phase 1 measured it, and compares the medians of three agent runs before and after, with one run before them that is not counted: the first run of a page is the slow one.
 - From Phase 4: the engine gives its automation session the page of the first window only ([SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11)), so `openWindow`, `pages` and `closeWindow` of the handle cannot read a second page through it — they go through the window's endpoint once Phase 7 gives one, and through the frames of the display before that. The check client of Phase 4 (`.dev_flow/cache/shell-window-checks/`: a W3C client over `WebKitWebDriver`, the launcher under a session bus and a virtual display of its own, a sender of the frame's close request) is the seed of `tests/shell/`; whether `tauri-driver` adds anything over `WebKitWebDriver` driven directly is decided first.
 - A fresh profile on a virtual display shows the software-drawing notice — a dialog of the page that holds no script; a scenario closes it or starts with the preference set.
 - The launcher's output is never piped into another command: the daemons of the private session bus keep the pipe open.
+- Done in this phase. `tests/shell/handle.mjs` states the handle and builds it for both launchers (`makeHandle` refuses a member outside the contract; a call of one shell alone throws under the other). The NW.js launcher of `tests/mcp/e2e.mjs` gives the handle; its scenarios no longer reach the debugging protocol, the runtime's calls or the page's file inputs, and the bridge scenarios name their three shell-bound steps in one place (`BRIDGE_SHELL`). The launcher of the core closes the software-drawing notice of a fresh profile unless a scenario asks to keep it.
+- Before the windows have endpoints, `pages()` of the core's handle gives the frames of the display, and `closeWindow` of another window without its prompt, or by an instance record, is refused with a message that names Phase 7.
+
+**Result (2026-12-29, debug build, WebKitGTK 2.54.5, virtual display):** `npm run test:shell` — one run of the seven scenarios, after the fixes of the review: 50 checks pass, none fails, in 92 s (engine 10, window 10, hidden 3, close 8, question 6, starts 8, program 4, and the user's own files untouched); the hidden-window row: medians 458 ms shown and 267 ms hidden for a run of 100 ms of simulated time. `npm run test:mcp` against NW.js after the move to the handle — the default group, 89 rows: 77 pass, 0 fail, 12 skipped (8 of the groups not selected, 3 manual rows, 1 covered by the live suite). The bridge scenario ran here for the first time in this task: its rows had been skipped in the runs of Phases 2 and 3, because the bridge's own dependencies (`npm install` in `mcp/bridge/`) were not installed; with them the scenario passes (12 rows), start with a file and two windows included.
 
 ### Phase 6 — The core: file, log and link operations [TODO]  {#PL_DSH_P6}
 
@@ -272,6 +277,8 @@ Notes:
 Notes:
 - The hidden-window means decided in Phase 1 is A and is built in Phase 4; nothing of it is built here.
 - The phase ends with the catalogue of one tool (`circuit_documents`), enough to prove the path end to end.
+- From Phase 5: the launcher of the core, run as a program, becomes the application wrapper of the bridge scenarios, and a parameter of the run chooses the shell; `openWindow`, `pages` and `closeWindow` of the core's handle go through the windows' endpoints from here on; the scenario's page action that asks for the Open dialog (the toolbar's Open) is first exercised under the core here.
+- From the review of Phase 5: `ev` of the core's handle evaluates a script the way the debugging protocol does (the value of its last expression statement) and a call may name the time its script takes, so the suite's scenarios need no second form. Still different between the launchers, to be made one before the suite runs against the core: the NW.js launcher builds an Agent call with `call` for most operations, the core's with `callAsync` for all (`agentExpr` of `tests/shell/handle.mjs`); and the NW.js launcher leaves a test start on the developer's session bus and runtime directory, which the core's launcher replaces.
 
 ### Phase 8 — The tool catalogue and the resources [TODO]  {#PL_DSH_P8}
 
@@ -439,6 +446,26 @@ Items deferred from the current implementation cycle (each with a return trigger
 **Rejected because:** B — a change of 46 places of the page for a dependency's side effect; C — fragile.
 
 
+### DEC_04 — What drives the page in the shell and engine layers?  {#PL_DSH_DEC_04}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-12-29
+> **Decision owner:** agent (Implementer)
+> **Level:** plan
+
+**Question:** The plan named `tauri-driver` over the installed `WebKitWebDriver`, and asked that Phase 5 decide first whether `tauri-driver` adds anything over the engine's server driven directly.
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — `WebKitWebDriver` directly | Nothing to install beyond the engine's package; the capability names the program (`webkitgtk:browserOptions`); the launcher starts the server under the session bus of the start |
+| B — `tauri-driver` in front of it | One more tool to build with `cargo install` on every machine that runs the layer; on Linux it starts `WebKitWebDriver` and passes the requests on, translating one capability |
+
+**Decision:** A.
+**Rationale:** The window checks of Phase 4 and the seven scenarios of Phase 5 run this way. On Windows `tauri-driver` wraps another server; the choice is made again when a Windows build starts (backlog).
+**Rejected because:** B adds a build step and a process and gives nothing the layer uses on Linux.
+
+
 ## Changelog
 
 | Date | Change |
@@ -456,3 +483,5 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-29 | Review of Phase 3, round 2: Phase 4 carries the test of the events the seam keeps |
 | 2026-12-29 | Phase 4 done: the crate `src-tauri/`, the provider `core`, the close prompt and the software-drawing notice; DEC_03 — native dialogs through `rfd`, not the dialog plugin; the software renderer is found by the core; results of the window checks; notes for Phases 5 and 6; backlog item for the page's `alert` and `confirm` |
 | 2026-12-29 | Review of Phase 4: the wording of the link-limit result (the core takes a link over the limit out) |
+| 2026-12-29 | Phase 5 done: `tests/shell/` (WebDriver client, handle, launcher of the core, seven scenarios, `npm run test:shell`); the MCP suite under NW.js asks the handle only; DEC_04 — the layer drives `WebKitWebDriver` directly; the wrapper mode of the launcher and the suite's run against the core move to Phase 7 |
+| 2026-12-29 | Review of Phase 5: the client's `ev` takes a script and a time, an alert that cannot be asked about is an error, weak and time-bound checks of the shell layer made exact, a test start has a runtime directory of its own; the Result names one run of all seven scenarios |

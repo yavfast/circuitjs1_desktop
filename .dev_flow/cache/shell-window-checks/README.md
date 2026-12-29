@@ -38,3 +38,4 @@ Results are in the table of `docs/desktop-shell.plan.md` Phase 4. Three defects 
 - The automation session drives the page of the first window only; a second window and a help window were seen as frames (`xdotool`).
 - No window manager: focus and the choice of the target window by focus were not exercised.
 - The result files of `s3`–`s6` and `s8` are of the first runs; `s1`, `s2` and `s7` ran again after the review fixes of Phase 4 (`s1` and `s2` answer the software-drawing notice of a fresh profile first; `s2` also presses Enter and Escape on the close prompt). The build each ran against is not kept.
+- Do not run these scripts again: `tests/shell/` replaced them. Their `stopAll` ends only the direct child, so the services of each private bus stayed alive (46 processes were found and ended on 2026-12-29), and its `pkill` by the binary's path would also end a debug copy the developer runs.
