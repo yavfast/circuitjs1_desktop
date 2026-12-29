@@ -33,6 +33,7 @@ import com.lushprojects.circuitjs1.client.io.CircuitExporter;
 import com.lushprojects.circuitjs1.client.io.CircuitFormat;
 import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
 import com.lushprojects.circuitjs1.client.util.Locale;
+import com.lushprojects.circuitjs1.client.util.PathNames;
 
 public class ActionManager extends BaseCirSimDelegate {
 
@@ -598,37 +599,65 @@ public class ActionManager extends BaseCirSimDelegate {
      * saved only after the write.
      */
     private void doSave() {
-        CircuitInfo info = circuitInfo();
-        String path = info.filePath;
-        if (!PathFileAdapter.isAvailable()) {
+        final CircuitInfo info = circuitInfo();
+        final String path = info.filePath;
+        if (!ShellBridge.isAvailable()) {
             downloadCircuit(path);
             return;
         }
-        if (path == null || !PathFileAdapter.isAbsolute(path) || path.contains(":\\fakepath\\")) {
+        if (path == null || !PathNames.isAbsolute(path) || path.contains(":\\fakepath\\")) {
             doSaveAs();
             return;
         }
-        if (info.isFileChangedOutside() && !Window.confirm(PathFileAdapter.baseName(path) + ": "
-                + Locale.LS("the file on disk differs from the one this circuit was opened from or saved to. Overwrite it?"))) {
+        if (info.savePending) {
             return;
         }
-        reportSaveFailure(saveTo(getActiveDocument(), path));
+        final CircuitDocument doc = getActiveDocument();
+        info.savePending = true;
+        info.checkFileChangedOutside(changedOutside -> {
+            info.savePending = false;
+            // the document may have been closed while the file was compared: nothing is written
+            if (!isOpen(doc)) {
+                return;
+            }
+            // the document was linked to another file while this one was compared (an agent's
+            // saveFile does not wait for a Save): the file asked for is no longer its file
+            if (!path.equals(info.filePath)) {
+                return;
+            }
+            if (changedOutside && !Window.confirm(PathNames.baseName(path) + ": "
+                    + Locale.LS("the file on disk differs from the one this circuit was opened from or saved to. Overwrite it?"))) {
+                return;
+            }
+            saveTo(doc, path);
+        });
     }
 
     /** [SP_FBR_02_05] Save As: asks for a path; a cancelled dialog changes nothing. */
     private void doSaveAs() {
         CirSim cirSim = (CirSim) this.cirSim;
-        if (!PathFileAdapter.isAvailable()) {
+        if (!ShellBridge.isAvailable()) {
             downloadCircuit(null);
             return;
         }
-        CircuitDocument doc = getActiveDocument();
-        PathFileAdapter.chooseSavePath(cirSim.getLastFileName(), path -> {
+        final CircuitDocument doc = getActiveDocument();
+        ShellBridge.chooseSave(cirSim.getLastFileName(), (path, error) -> {
+            if (error != null) {
+                // busy: the window already shows a dialog, which the user answers
+                if (!error.is(ShellBridge.BUSY)) {
+                    reportSaveFailure(error.message);
+                }
+                return;
+            }
             // the document may have been closed or left for another tab while the dialog was open
-            if (cirSim.documentManager.getDocuments().contains(doc)) {
-                reportSaveFailure(DocumentScope.call(cirSim, doc, () -> saveTo(doc, path)));
+            if (path != null && isOpen(doc)) {
+                saveTo(doc, path);
             }
         });
+    }
+
+    private boolean isOpen(CircuitDocument doc) {
+        return ((CirSim) cirSim).documentManager.getDocuments().contains(doc);
     }
 
     /** The browser build can only start a download; the document counts as saved without proof. */
@@ -650,30 +679,48 @@ public class ActionManager extends BaseCirSimDelegate {
     }
 
     /**
-     * Writes {@code doc}, the bound document, to {@code path}; the format follows the extension.
-     *
-     * @return null when the file was written, else the reason (the document stays modified)
+     * [SP_FBR_02_05] Writes the open document {@code doc} to {@code path}; the format follows the
+     * extension. The answers come later: until the last one no second Save of the document
+     * starts. A failure is told to the user and the document stays modified; when the document
+     * was closed meanwhile the write still completes and its answer is dropped.
      */
-    private String saveTo(CircuitDocument doc, String path) {
-        CirSim cirSim = (CirSim) this.cirSim;
-        sealTransaction(doc);
-        String content = dumpCircuit(path.toLowerCase().endsWith(".json") ? "json" : CircuitFormatRegistry.DEFAULT_FORMAT_ID);
-        PathFileAdapter.Result result = PathFileAdapter.stat(path);
-        if (result.isOk() || result.status == PathFileAdapter.Status.NOT_FOUND) {
-            result = PathFileAdapter.write(path, content, result.isOk() ? result.realPath : null);
+    private void saveTo(final CircuitDocument doc, final String path) {
+        final CirSim cirSim = (CirSim) this.cirSim;
+        final CircuitInfo info = doc.circuitInfo;
+        if (info.savePending) {
+            // a path was chosen while another Save of the document still waits: say so
+            reportSaveFailure(Locale.LS("another save of this circuit is still in progress. Try again."));
+            return;
         }
-        if (!result.isOk()) {
-            return result.reason != null ? result.reason : result.status.name();
-        }
-        cirSim.setFileState(result.path, content);
-        return null;
+        final String content = DocumentScope.call(cirSim, doc, () -> {
+            sealTransaction(doc);
+            return dumpCircuit(path.toLowerCase().endsWith(".json") ? "json" : CircuitFormatRegistry.DEFAULT_FORMAT_ID);
+        });
+        final int changes = info.getChangeCount();
+        info.savePending = true;
+        ShellBridge.stat(path, (existing, statError) -> {
+            if (statError != null && !statError.is(ShellBridge.NOT_FOUND)) {
+                info.savePending = false;
+                reportSaveFailure(statError.message);
+                return;
+            }
+            // the order stat -> write is the check the write relies on (expectedRealPath)
+            ShellBridge.write(path, content, existing != null ? existing.realPath : null, (written, writeError) -> {
+                info.savePending = false;
+                if (writeError != null) {
+                    reportSaveFailure(writeError.message);
+                } else if (isOpen(doc)) {
+                    // a change made while the write waited is not in the file: the document stays modified
+                    DocumentScope.run(cirSim, doc,
+                            () -> cirSim.setFileState(written.path, content, info.getChangeCount() != changes));
+                }
+            });
+        });
     }
 
     private void reportSaveFailure(String reason) {
-        if (reason != null) {
-            cirSim.log("Save failed: " + reason);
-            Window.alert(Locale.LS("The file was not saved:") + " " + reason);
-        }
+        cirSim.log("Save failed: " + reason);
+        Window.alert(Locale.LS("The file was not saved:") + " " + reason);
     }
 
     /** [SP_SCP_02_10] Saves what the scope shows as a file; the circuit does not change. */

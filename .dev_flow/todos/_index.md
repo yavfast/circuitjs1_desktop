@@ -233,7 +233,7 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 
 > **Status:** promoted — [task_20261223_160427_save-to-open-file](../tasks/task_20261223_160427_save-to-open-file.md) (was candidate) — **Created:** 2026-12-23 15:33 — agent-initiated; confirmed the same day on NW.js 0.123.0
 
-- **Observation:** `CirSim.nodeSave` ignores the directory of `filePath` and starts a download with the file's base name; `ActionManager` then clears the modified flag without knowing whether the download was completed. `PathFileAdapter.write` can already write to a path.
+- **Observation:** `CirSim.nodeSave` ignores the directory of `filePath` and starts a download with the file's base name; `ActionManager` then clears the modified flag without knowing whether the download was completed. The shell operation `files.write` (before PL_DSH Phase 2: `PathFileAdapter.write`) can already write to a path.
 - **Confirmed:** a file opened by path, changed, then Save: the file was unchanged two seconds later, a temporary download file appeared, and the document was already marked as saved. Closing the save dialog without a choice would therefore lose the change unnoticed. Files opened through the file picker were not tried.
 - **Return trigger:** next; it does not depend on the runtime update.
 
@@ -320,6 +320,15 @@ Related, filed elsewhere: **TD_20261005_145712_sparse-solver** (sparse LU for la
 - **Not known.** Which earlier scenario leaves the state, and whether `circuitUntouched` hides a defect of the program: the exported text differs before and after the SPICE export then.
 - **Where.** `tests/live/harness.mjs`: the two checks by name; `resetApp`.
 - **Return trigger:** the developer asks for it. Put off on 2026-12-26: «Експорт можна поки відкласти».
+
+### TD_20261229_135500_customlogic-input-count — A custom logic element does not give `input_count`
+
+> **Status:** candidate — **Created:** 2026-12-29 13:55 — found by the agent while checking PL_DSH Phase 2 (task_20261229_090000_tauri-shell)
+
+- **What.** `node tests/live/harness.mjs agent_models_logic` fails in `and_elementPins`, alone too: a `CustomLogic` element bound to a model of two inputs and one output shows the properties `{model_name, output_count: 1}` — `input_count` is absent, the pins A, B, Y are right. The phase that found it changed no element or catalogue code.
+- **Not known.** Since which commit; whether a value equal to a default is left out on purpose (then the check is out of date) or the property is lost.
+- **Where.** `tests/live/harness.mjs` check `and_elementPins` (the notes of the scenario now hold the properties); `element/CustomLogicElm.java` `getJsonProperties`; the element view of `agent/EditOps.java`.
+- **Return trigger:** the next task that touches the Agent API's element view or the logic models, or the developer's request.
 
 ---
 

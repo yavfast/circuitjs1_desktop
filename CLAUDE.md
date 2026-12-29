@@ -31,7 +31,7 @@ The build runs no tests. `npm run test:unit` runs the plain-JVM JUnit tests of t
 ## Architecture
 
 ### Compilation & layering
-Java in `src/main/java/com/lushprojects/circuitjs1/client/` → GWT → JS. Static web assets (HTML, CSS, help, fonts, example circuits) live under `src/main/java/com/lushprojects/circuitjs1/public/` and `war/`. The Java/JS boundary is crossed only through clustered `native` JSNI methods (entry point, `CirSim` `$wnd.CircuitJS1.*` bridge, `ClipboardManager`, `LoadFile`, `LogManager`, audio elements) — **do not sprinkle JSNI into element/domain classes.**
+Java in `src/main/java/com/lushprojects/circuitjs1/client/` → GWT → JS. Static web assets (HTML, CSS, help, fonts, example circuits) live under `src/main/java/com/lushprojects/circuitjs1/public/` and `war/`. The Java/JS boundary is crossed only through clustered `native` JSNI methods (entry point, `CirSim` `$wnd.CircuitJS1.*` bridge, `ClipboardManager`, `LoadFile`, `LogManager`, `ShellBridge` — the seam to the desktop shell, `war/js/shell.js` — audio elements) — **do not sprinkle JSNI into element/domain classes.**
 
 Package layering (enforced by convention, not tooling — see `.dev_flow/rules/architecture.md`):
 - **L0** — `client/util/` + root primitives (`Point`, `Rectangle`, `Polygon`, `Graphics`, `Color`, `StringTokenizer`). Stateless.

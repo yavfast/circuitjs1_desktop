@@ -208,7 +208,8 @@ The file is written whole through a staging file and a rename, with user-only pe
 - Which paths and which content are allowed is the caller's rule — the user's Save, the agent's file actions — with the bound of [§03_02](#SP_DSH_03_02).
 - Whether a path is absolute and what its last component is are pure functions of the page; they are not operations.
 - **File contracts of the Agent API.** A file operation answers later, so the contracts `openFile` and `saveFile` of [SP_AGA](./agent-api.sp.md) complete asynchronously under every provider, as `run` and `render` do. Their arguments, results and issue codes do not change; a synchronous call of one is refused as a synchronous call of `run` is. The "Timing" rule of [SP_AGA_02](./agent-api.sp.md#SP_AGA_02) names them from the change that makes the seam.
-- **A Save that waits.** While a Save of a document waits for its answers, another Save of that document is not started. When the document was closed meanwhile, the write that was asked still completes and its answer is dropped. [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05) takes both rules with the change that makes the seam.
+- **A Save that waits.** While a Save of a document waits for its answers, another Save of that document is not started. When the document was closed meanwhile, the write that was asked still completes and its answer is dropped. A change made to the document while its Save waits is not in the file, so the document stays modified after the answer. The wait covers the file operations of the Save, not the dialog that asks for a path, and binds the user's Save: a `saveFile` of an agent neither sets nor obeys it. When the document was linked to another file while its own was compared, the Save ends and writes nothing. A path chosen in Save As while a Save of the document still waits is not written, and the user is told. [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05) holds these rules.
+- **A new file under `nwjs`.** The provider `nwjs` creates a new file with the default permission bits of the process, as the application did before the seam; the user-only rule of the pseudo-code binds the provider `core`.
 
 ### 02_03. Log operations  {#SP_DSH_02_03}
 
@@ -221,7 +222,7 @@ The file is written whole through a staging file and a rename, with user-only pe
 
 - The log directory is `<system temporary directory>/circuit/logs/`; when it cannot be created, `logs/` in the state directory of the core. The core creates it at its start, for the user only, and reports it in `AppInfo.logDirectory`; when `circuit` or `logs` exists there and belongs to another user it is not used, and the fallback serves. Under `nwjs` the directory and its fallback stay those of [SP_LOG](./session-logging.sp.md).
 - `log.append` adds the text to the end of the file, creating it; `log.write` replaces the file whole.
-- A failed log operation never raises a message to the user and is not logged through the log file.
+- A failed `log.append` never raises a message to the user and is not logged through the log file. A failed `log.write` is told to the user by the page: Save Logs is the user's own action.
 - No operation lists or reads log files: no caller needs one.
 
 ### 02_04. Window operations  {#SP_DSH_02_04}
@@ -840,3 +841,5 @@ The read of the largest store took 0.03 s; the digest of the source directory wa
 | 2026-12-29 | Design sign-off: DEC_01, DEC_03 and DEC_04 resolved by the developer, each as A |
 | 2026-12-29 | PL_DSH Phase 1: DEC_06 resolved — the core switches off the engine's timer slowing of a hidden page (§02_07); the bound of the new store measured and named, the start step writes the shortest values first (§01_09, §02_08, §05_04) |
 | 2026-12-29 | Review of Phase 1: the window start step keeps `MOVE_ROOM` free and gives `MOVE_MARK` its place (§02_08, new constants `MOVE_ROOM`, `MOVE_PROBE`); the keys the new store had no room for are reported apart, as `leftOut`, and `MOVE_MARK` holds the outcome of the move (§01_08, `profile.moveDone`); `AppInfo.profileMove.oldFolder`; the order of the move is C_DSH DEC_10; the bound of the store is stated as measured (ASCII, Cyrillic); the hidden-window row compares medians; new rows in §05_01 |
+| 2026-12-29 | PL_DSH Phase 2: §02_02 «A Save that waits» gains two rules found in the code — a change made while a Save waits keeps the document modified; the wait covers the file operations and binds the user's Save only |
+| 2026-12-29 | Review of Phase 2: §02_02 — a Save ends when its document was linked to another file meanwhile, a Save As that meets a waiting Save tells the user, a new file under `nwjs` keeps the process default; §02_03 — only a failed `log.append` is silent |

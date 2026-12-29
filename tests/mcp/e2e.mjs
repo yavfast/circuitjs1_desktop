@@ -306,7 +306,10 @@ async function launchNw(name, { home, udd, env = {}, waitServer = true } = {}) {
   }
   } catch (e) { await kill(); throw e; }
   const ev = (expr, t) => cdp.ev(expr, t);
-  const A = async (op, args) => JSON.parse(await cdp.ev(`CircuitJS1Agent.call(${JSON.stringify(op)}, ${JSON.stringify(JSON.stringify(args || {}))})`));
+  // the file contracts complete asynchronously (SP_DSH_02_02); callAsync serves every contract
+  const A = async (op, args) => JSON.parse(await cdp.ev(op === 'openFile' || op === 'saveFile'
+    ? `new Promise((resolve) => CircuitJS1Agent.callAsync(${JSON.stringify(op)}, ${JSON.stringify(JSON.stringify(args || {}))}, resolve))`
+    : `CircuitJS1Agent.call(${JSON.stringify(op)}, ${JSON.stringify(JSON.stringify(args || {}))})`));
   return { name, dir, home, udd, proc, get cdp() { return cdp; }, cdpPort, kill, quit, waitExit, status, targets, ev, A };
 }
 
@@ -1466,7 +1469,8 @@ async function scenFiles(R) {
     fs.writeFileSync(P('.e.txt.rs0.tmp'), 'not ours\n');
     const ee = JSON.parse(await nw.ev(`(() => { const ws = [window, ...Array.from(document.querySelectorAll('iframe')).map((f) => { try { return f.contentWindow; } catch (e) { return null; } }).filter(Boolean)];
       const saved = ws.map((w) => [w.Date.now, w.Math.random]); ws.forEach((w) => { w.Date.now = () => 1000; w.Math.random = () => 0; });
-      try { return CircuitJS1Agent.call('saveFile', JSON.stringify({ doc: ${JSON.stringify(X)}, path: ${JSON.stringify(P('e.txt'))} })); } finally { ws.forEach((w, i) => { w.Date.now = saved[i][0]; w.Math.random = saved[i][1]; }); } })()`));
+      return new Promise((resolve) => CircuitJS1Agent.callAsync('saveFile', JSON.stringify({ doc: ${JSON.stringify(X)}, path: ${JSON.stringify(P('e.txt'))} }), resolve))
+        .finally(() => { ws.forEach((w, i) => { w.Date.now = saved[i][0]; w.Math.random = saved[i][1]; }); }); })()`));
     SG.ck('eexistRefusedLeftInPlace', code0(ee) === 'file_error' && /EEXIST/.test(ee.issues[0].message) && fs.readFileSync(P('.e.txt.rs0.tmp'), 'utf8') === 'not ours\n' && !fs.existsSync(P('e.txt')), ee);
     fs.unlinkSync(P('.e.txt.rs0.tmp'));
     const fr = await A('saveFile', { doc: X, path: P('fresh.txt') });

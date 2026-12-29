@@ -21,8 +21,8 @@
 | isWriting | boolean | false | True during NW.js callback wait. |
 | logWriteScheduled | boolean | false | Vestigial; set, never read for gating. |
 | currentLogFileName | String | null | `circuit_log_<yyyyMMdd_HHmmss>.txt`. |
-| logDirectory | String | `/tmp/circuit/logs/` | May be replaced by `process.cwd()/logs/`. |
-| fileLoggingEnabled | boolean | true | False under browser or JSNI error. |
+| logDirectory | String | `/tmp/circuit/logs/` | Named by the shell in the answer of `app.hello` ([SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03)); under NW.js it may be `process.cwd()/logs/`. Unknown until that answer: entries wait in the queue. |
+| fileLoggingEnabled | boolean | true with a shell | False without a shell (browser) and after `app.hello` failed or named no log directory. |
 | LOG_WRITE_DELAY_MS | int (const) | 100 | Batch interval. |
 | MAX_QUEUE_SIZE | int (const) | 1000 | Force-flush threshold. |
 
@@ -75,7 +75,7 @@ Entry format: `"[HH:mm:ss.SSS] <msg>"`.
 
     FUNCTION shutdown():
         forceFlushLogs()
-        JSNI fs.appendFileSync(path, "[session end banner]")
+        shell operation log.append(file name, "[session end banner]")
 
 ### 02_05. startNewSession  {#SP_LOG_02_05}
 
@@ -97,8 +97,8 @@ Entry format: `"[HH:mm:ss.SSS] <msg>"`.
 | From | To | Trigger | Side effect |
 |------|----|---------|-------------|
 | idle | scheduled | queueLogEntry with queue<MAX | scheduleFixedDelay(100ms) |
-| scheduled | writing | logWriteCommand fired | flushLogQueue → NW.js appendFile |
-| writing | idle | fs.appendFile callback | checkForPendingWrites reschedules if queue non-empty |
+| scheduled | writing | logWriteCommand fired | flushLogQueue → shell operation `log.append` |
+| writing | idle | answer of `log.append` | checkForPendingWrites reschedules if queue non-empty |
 | any | idle | clearLogs | forceFlush + logEntries.clear |
 
 ## 05. Verification Criteria  {#SP_LOG_05}
@@ -124,11 +124,13 @@ Entry format: `"[HH:mm:ss.SSS] <msg>"`.
 |------|-------|----------|
 | JS bridge clearLogs | external clear | bypasses clearLogs(); loses pending queue (known bug) |
 | Long-running session | hours of logs | unbounded memory growth (known smell) |
-| saveLogsToFile in NW.js | user action | synchronous `fs.writeFileSync`; UI stall acceptable |
-| saveLogsToFile in browser | user action | Blob + object URL download |
+| saveLogsToFile with a shell | user action | shell operation `log.write`; the message follows its answer |
+| An entry of `LOG_TEXT_MAX` characters or more | any | cut to what one log operation takes |
+| saveLogsToFile without a shell | user action | message "File logging is not available in this environment." |
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-29 | The log file is written through the shell seam of [SP_DSH](./desktop-shell.sp.md) (`log.append`, `log.write`); the directory comes from `app.hello` — PL_DSH Phase 2 |

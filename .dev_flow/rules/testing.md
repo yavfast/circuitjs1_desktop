@@ -65,7 +65,7 @@ The 2026-09-30 audit found undo loading an empty circuit, paste dropping an elem
 
 **Category:** testing
 **Severity:** should
-**Applies to:** `mcp/server/**`, the MCP start-up and status path (`AgentJsBridge.startMcpServer`, `McpServerStatus`, `dialog/McpServerDialog`, the Options menu item), `PathFileAdapter`, `agent/FileOps`, `agent/CircuitContentTest`, the Chromium arguments in `war/package.json`
+**Applies to:** `mcp/server/**`, the MCP start-up and status path (`AgentJsBridge.startMcpServer`, `McpServerStatus`, `dialog/McpServerDialog`, the Options menu item), the shell seam (`war/js/shell.js`, `ShellBridge`), `agent/FileOps`, `agent/CircuitContentTest`, the Chromium arguments in `war/package.json`
 
 ### Description
 After `npm run buildgwt`, run `npm run test:mcp` (`tests/mcp/e2e.mjs`, see `tests/mcp/README.md`). It launches the real NW.js SDK binary under its own Xvfb with a scratch `HOME` and profile per launch and checks the SP_MCP_05 rows (endpoint, Origin, start-up/shutdown and registry, tools and resources with the "no circuit logic" invariant, sizing, info dialog and settings restarts) and the SP_AGA file rows (real `openFile`/`saveFile`, R1/R2 `openFile` step). Run `npm run test:mcp -- slow` when request or run timeouts change, and `-- clients` (Inspector CLI, Claude Code; auto-SKIP without them) when transport or host-facing behaviour changes. Close running CircuitJS1 instances first: ports 7311..7330 and 7400 must be free. `tests/live` cannot replace it: headless Chromium has no Node, so it runs neither the server nor the file system.

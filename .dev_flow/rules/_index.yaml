@@ -329,7 +329,7 @@ rules:
     category: testing
     severity: should
     file: testing.md
-    summary: After npm run buildgwt, run npm run test:mcp (tests/mcp/e2e.mjs, real NW.js under Xvfb) for changes to mcp/server/**, the MCP start-up/status/dialog code, PathFileAdapter or agent/FileOps; the slow and clients groups when timeouts or host behaviour change.
+    summary: After npm run buildgwt, run npm run test:mcp (tests/mcp/e2e.mjs, real NW.js under Xvfb) for changes to mcp/server/**, the MCP start-up/status/dialog code, the shell seam (war/js/shell.js, ShellBridge) or agent/FileOps; the slow and clients groups when timeouts or host behaviour change.
   - id: RULE_TEST_008
     title: Solver bit identity for engine changes
     category: testing

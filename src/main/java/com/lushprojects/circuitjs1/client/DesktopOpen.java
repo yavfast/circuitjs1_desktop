@@ -6,6 +6,7 @@ import com.google.gwt.http.client.URL;
 import com.google.gwt.user.client.Window;
 import com.lushprojects.circuitjs1.client.util.Locale;
 import com.lushprojects.circuitjs1.client.util.OpenArguments;
+import com.lushprojects.circuitjs1.client.util.PathNames;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -98,8 +99,13 @@ final class DesktopOpen {
     }
 
     private void openAll(List<String> arguments) {
-        boolean answered = false;
-        for (String argument : arguments) {
+        openFrom(arguments, 0, false);
+    }
+
+    /** Opens the arguments from {@code index} on, one after the other: a file answers later ([SP_DSH_02_02]). */
+    private void openFrom(final List<String> arguments, int index, boolean answered) {
+        for (int i = index; i < arguments.size(); i++) {
+            String argument = arguments.get(i);
             if (argument.startsWith("-")) {
                 continue;
             }
@@ -108,7 +114,10 @@ final class DesktopOpen {
                 openLink(argument);
                 answered = true;
             } else {
-                answered |= openFile(argument);
+                final int next = i + 1;
+                final boolean before = answered;
+                openFile(argument, named -> openFrom(arguments, next, before || named));
+                return;
             }
         }
         if (answered) {
@@ -130,26 +139,33 @@ final class DesktopOpen {
         }
     }
 
-    /** @return whether the argument named a file: it was opened, or a message told why not */
-    private boolean openFile(String argument) {
-        String path = argument.startsWith("file://") ? pathOf(argument) : argument;
+    /** Receives whether an argument named a file: it was opened, or a message told why not. */
+    private interface Named {
+        void done(boolean namedFile);
+    }
+
+    private void openFile(String argument, final Named named) {
+        final String path = argument.startsWith("file://") ? pathOf(argument) : argument;
         // a relative path: the folder of a second start is not known here
-        if (!PathFileAdapter.isAbsolute(path)) {
-            return false;
+        if (!PathNames.isAbsolute(path)) {
+            named.done(false);
+            return;
         }
-        PathFileAdapter.Result file = PathFileAdapter.read(path, MAX_FILE_BYTES);
-        if (file.status == PathFileAdapter.Status.NOT_REGULAR) {
-            return false; // the folder of the application, when NW.js was started with one
-        }
-        bringToFront();
-        if (file.isOk()) {
-            LoadFile.doLoadCallback(file.text, PathFileAdapter.baseName(file.path), file.path);
-        } else if (file.status == PathFileAdapter.Status.TOO_LARGE) {
-            Window.alert(Locale.LS("File too large!") + "\n" + path);
-        } else {
-            Window.alert(Locale.LS("Can't open the file:") + "\n" + path);
-        }
-        return true;
+        ShellBridge.read(path, MAX_FILE_BYTES, (file, error) -> {
+            if (error != null && error.is(ShellBridge.NOT_REGULAR)) {
+                named.done(false); // the folder of the application, when NW.js was started with one
+                return;
+            }
+            bringToFront();
+            if (error == null) {
+                LoadFile.doLoadCallback(file.text, PathNames.baseName(file.path), file.path);
+            } else if (error.is(ShellBridge.TOO_LARGE)) {
+                Window.alert(Locale.LS("File too large!") + "\n" + path);
+            } else {
+                Window.alert(Locale.LS("Can't open the file:") + "\n" + path);
+            }
+            named.done(true);
+        });
     }
 
     private static String pathOf(String fileAddress) {

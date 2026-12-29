@@ -23,6 +23,9 @@ public class CircuitInfo extends BaseCirSimDelegate {
      * which also refreshes the window title and the tab "*" marker.
      */
     private boolean modified;
+    private int changeCount;
+    /** [SP_FBR_02_05] A Save of this document waits for its file answers: no second one is started. */
+    boolean savePending;
     /** The circuit changed since its last analysis: the next frame analyses it. */
     public boolean analyzeFlag;
     /** The DC operating point is being looked for ({@link CircuitSimulator#findOperatingPoint}). */
@@ -115,21 +118,30 @@ public class CircuitInfo extends BaseCirSimDelegate {
     }
 
     /**
-     * @return true when the linked file exists with another text than this document last read or
-     *         wrote (changed by another program or tab, or a restored older session)
+     * Asks whether the linked file exists with another text than this document last read or
+     * wrote (changed by another program or tab, or a restored older session). The answer comes
+     * later ([SP_DSH_02_02]).
      */
-    boolean isFileChangedOutside() {
-        PathFileAdapter.Result file = PathFileAdapter.read(filePath, MAX_COMPARED_BYTES);
-        switch (file.status) {
-            case OK:
-                return !stampOf(file.text).equals(fileStamp);
-            case NOT_FOUND:
-            case UNAVAILABLE:
-                return false;
-            default:
-                // it exists and cannot be compared
-                return true;
-        }
+    void checkFileChangedOutside(final FileCheck check) {
+        final String path = filePath;
+        ShellBridge.read(path, MAX_COMPARED_BYTES, (file, error) -> {
+            if (path == null || !path.equals(filePath)) {
+                // the document was linked to another file meanwhile
+                check.done(false);
+            } else if (error == null) {
+                check.done(!stampOf(file.text).equals(fileStamp));
+            } else {
+                // a file that exists and cannot be compared counts as changed
+                // a path the shell refuses as not absolute names no file, as a missing one
+                check.done(!error.is(ShellBridge.NOT_FOUND) && !error.is(ShellBridge.UNAVAILABLE)
+                        && !error.is(ShellBridge.INVALID));
+            }
+        });
+    }
+
+    /** Receives the answer of {@link #checkFileChangedOutside}. */
+    interface FileCheck {
+        void done(boolean changedOutside);
     }
 
     /** @return true if this document has changes that were not saved/exported yet */
@@ -140,6 +152,19 @@ public class CircuitInfo extends BaseCirSimDelegate {
     /** Sets the modified state of this document (no UI refresh; see CirSim.setUnsavedChanges). */
     public void setModified(boolean modified) {
         this.modified = modified;
+        if (modified) {
+            // counts every call, also one that restates the flag (a switch back to a modified
+            // tab): a Save that waited then leaves the document modified, the safe side
+            changeCount++;
+        }
+    }
+
+    /**
+     * @return a number that grows with every change of this document; a save compares it with the
+     *         one it took with the content, to see a change made while the write waited
+     */
+    public int getChangeCount() {
+        return changeCount;
     }
 
     void loadQueryParameters() {

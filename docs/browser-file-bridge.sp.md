@@ -99,8 +99,10 @@ Purpose: write the active document to disk (`ActionManager.doSave`, `doSaveAs`; 
     FUNCTION saveTo(doc, path):
         seal an open agent transaction
         content ← the document in JSON when path ends in ".json" (any case), else in the text format
-        write content through PathFileAdapter (whole file or nothing)
-        IF written: file path, name, last file name ← path; Save item enabled; modified ← false
+        changes ← the document's count of changes
+        write content with the shell operation files.write (whole file or nothing); the answer comes later
+        IF written and doc is still open: file path, name, last file name ← path; Save item enabled;
+                                          modified ← false unless the count of changes differs from changes
         ELSE: alert "The file was not saved:" + the system reason; the document stays modified
 
 Rules:
@@ -111,6 +113,7 @@ Rules:
 - `LoadFile.doLoad` links the document only when it holds all of the file: nothing was left out (an element, a wire, a scope, a setting, a model name), the text is UTF-8, and it is a circuit or blank. Otherwise it shows a message and leaves `filePath` null. An agent's `openFile` that left something out keeps the link without a stamp, so the user's Save asks. The path is taken before the asynchronous read.
 - Import from Text, Re-Import in the export dialogs and the scripted import and clear end the link. After Re-Import the document is modified.
 - The session keeps the modified state of every document. A restored linked document is also modified when its file differs from the stamp.
+- **A Save that waits.** The file operations of a Save answer later ([SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02)). While a Save of a document waits for them, another Save of that document is not started; the wait covers the file operations, not the dialog that asks for a path. When the document was closed meanwhile, the write that was asked still completes and its answer is dropped. A change made to the document while its Save waits is not in the file, so the document stays modified after the answer; every setting of the modified state counts as a change, a switch back to the document's tab included. When the document was linked to another file while its own was compared, the Save ends and writes nothing. A path chosen in Save As while a Save of the document still waits is not written, and the user is told. The wait binds the user's Save: an agent's `saveFile` neither sets nor obeys it.
 
 ## 03. Validation Rules  {#SP_FBR_03}
 
@@ -174,3 +177,4 @@ Rules:
 | 2026-12-24 | §02_05: the session keeps the modified state of a document without a file too. |
 | 2026-12-24 | Size cap of a circuit file 2 MB; a file in a read-only format (Falstad XML) is opened without its path ([SP_IOF_02_07](./io-framework.sp.md#SP_IOF_02_07)). |
 | 2026-12-28 | Links that open a circuit: §02_02 uses `documentForNewCircuit`. |
+| 2026-12-29 | §02_05: Save writes through the shell seam of [SP_DSH](./desktop-shell.sp.md) and waits for its answer; the rules of a Save that waits — PL_DSH Phase 2 |

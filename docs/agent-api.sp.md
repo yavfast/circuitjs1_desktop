@@ -352,7 +352,7 @@ ModelRecord (output of `listModels` and of `defineModel` results): `{kind, name,
 Common rules for every contract:
 - **Document.** `doc: DocumentHandle?` — absent means the active document. An unknown handle yields `unknown_document`. The contract acts on that document only ([§03_08](#SP_AGA_03_08)).
 - **Result.** Every call returns OperationResult ([§01_08](#SP_AGA_01_08)).
-- **Timing.** Contracts are synchronous, except `run` ([§02_10](#SP_AGA_02_10)) and `render` ([§02_08](#SP_AGA_02_08)), which complete asynchronously.
+- **Timing.** Contracts are synchronous, except `run` ([§02_10](#SP_AGA_02_10)), `render` ([§02_08](#SP_AGA_02_08)) and the file contracts `openFile` and `saveFile` ([§02_14](#SP_AGA_02_14)), which complete asynchronously: the shell answers a file operation later ([SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02)). A synchronous call of one of them returns `invalid_value`.
 - **Readiness.** A contract called before application start-up completed returns `not_ready`.
 - **Argument ranges.** Any argument outside its stated range, enumeration or list cardinality returns `invalid_value` naming the argument; nothing is applied.
 - **Modified flag.** Every successful mutating contract, and every successful `undo`, `redo` and `restoreCheckpoint`, sets the target document's modified flag.
@@ -761,7 +761,7 @@ Errors: `nothing_to_undo`, `nothing_to_redo` (fewer entries than `steps`; nothin
 
 Rules:
 - **Examples.** `openExample` opens an example circuit of the program by its path in the list of the menu Circuits (`setuplist.txt`); any other path is `file_not_found`, so no other file of the program is readable. It needs no desktop runtime and answers asynchronously. It loads as `openFile` does; the document gets the title of the example, no file path, and is not modified.
-- **File access.** `openFile` and `saveFile` access the file system through a new path-based read/write adapter ([§03_09](#SP_AGA_03_09)) and obey the file rules there.
+- **File access.** `openFile` and `saveFile` access the file system through the shell seam ([SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02)) and obey the file rules of [§03_09](#SP_AGA_03_09). While a `saveFile` waits for its write, the document may change or be closed: a document changed meanwhile stays modified, and for a document closed meanwhile the file is written and the document's state is not set.
 - **Opening into a document.** `openFile` with a handle behaves as `importCircuit` into that document (agent transaction), except for model lines and JSON `models`: those load like a user load and define the document's own models, put back on rejection ([§03_11](#SP_AGA_03_11)). With `"new"` it creates a document, loads the file like a user load (the undo history is reset and seeded with the loaded state) and opens no transaction.
 - **After a successful `openFile`.** The document's file path and title are set, and its modified flag is cleared; this clear is applied last and takes precedence over the common modified-flag rule.
 - **Rejected `openFile`.** A file whose content is not a circuit ([§03_09](#SP_AGA_03_09) circuit test: `file_not_allowed`) or fails to load (any `error` import issue, [§03_04](#SP_AGA_03_04)) is rejected: with `into: "new"` no document is created and the visible tab does not change; with a handle the document is unchanged. Issues follow the no-content-disclosure rule of [§03_09](#SP_AGA_03_09).
@@ -1035,7 +1035,7 @@ The protected state:
 ### 03_09. File rules  {#SP_AGA_03_09}
 
 [SP_AGA_DEC_03](#SP_AGA_DEC_03), [SP_MCP_DEC_03](./mcp-server.sp.md#SP_MCP_DEC_03).
-- **Adapter.** Path-based reads and writes go through one new adapter for the desktop runtime's file system. It is placed with the existing file-bridge adapters (RULE_ARCH_008). Without the desktop runtime every file contract returns `file_unavailable`.
+- **Adapter.** Path-based reads and writes go through the shell seam: the script `war/js/shell.js` and its one adapter in Java, `ShellBridge` ([SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01); RULE_ARCH_008). Without a shell that has files every file contract returns `file_unavailable`.
 - **Allowed files.** `path` must be absolute and end in `.txt` or `.json` (case-insensitive). Otherwise: `file_not_allowed`.
 - **Reading.** `openFile` reads at most 10 MB. A larger file is rejected with `file_not_allowed`. A leading byte-order mark is dropped.
 - **Links and directories.** Symbolic links are followed; the resolved file must also end in `.txt` or `.json`. A dangling link or a missing parent directory gives `file_not_found` for `openFile` and `file_error` for `saveFile`; parent directories are never created. `saveFile` writes to the path it checked: when the resolved target changed between the overwrite check and the write, the save is refused with `file_error`.
@@ -1048,7 +1048,7 @@ The protected state:
   Format detection by first character alone is not a circuit test.
 - **Overwriting.** `saveFile` may overwrite an existing file only when the file is empty (whitespace only counts as empty) or its content is a circuit. Otherwise, and for an existing file over 10 MB: `file_not_allowed`.
 - **No content disclosure.** A rejected or failed `openFile` returns one issue per code and severity with counts and line numbers only; issue text never quotes file content and names no element keys.
-- **Writing.** The adapter writes to a staging file in the same directory, flushes it to disk, and then renames it over the target; on failure it removes only a staging file it created itself.
+- **Writing.** The seam's `files.write` writes to a staging file in the same directory, flushes it to disk, and then renames it over the target; on failure it removes only a staging file it created itself.
 
 ### 03_10. Error reporting  {#SP_AGA_03_10}
 
@@ -1696,3 +1696,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-26 | Pins of a subcircuit have the names of its labels (§03_02, §01_13); §01_09 `part` and `pin`; §02_05 `parts`; §02_04 `detail`, concise at first; §01_06 `cleared` without texts; §02_10 `maxPoints: 0`, `undersampled`; §02_14 `openExample`; §03_05 `no_dc_path` (task_20261226_190000_agent-friction-rest) |
 | 2026-12-27 | §02_10 `cycles`: means over whole cycles; code `no_cycle` (task_20261227_085000_led-converter) |
 | 2026-12-27 | §02_03, §03_03, §03_04: unknown keys of `simulation` are reported, no longer ignored |
+| 2026-12-29 | `openFile` and `saveFile` complete asynchronously (§02 Timing, §02_14); file access goes through the shell seam of [SP_DSH](./desktop-shell.sp.md) in place of the path adapter (§03_09) — PL_DSH Phase 2 |

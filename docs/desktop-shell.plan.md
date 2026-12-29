@@ -70,7 +70,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 ## Progress
 
 - [x] [Phase 1 — Measurements on the prototype](#PL_DSH_P1)
-- [ ] [Phase 2 — The shell seam: files and log](#PL_DSH_P2)
+- [x] [Phase 2 — The shell seam: files and log](#PL_DSH_P2)
 - [ ] [Phase 3 — The shell seam: windows, starts, links](#PL_DSH_P3)
 - [ ] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
 - [ ] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
@@ -110,11 +110,11 @@ Results (2026-12-29, Tauri 2.13.1, WebKitGTK 2.54.5; scripts and result files in
 | Start script and the page's storage | the script ran with the document still loading and no script element present; it wrote the storage, the page read the value, and the value was there after a reload and after a restart of the program; a call to the core made from the script was answered in 8–14 ms, before the document had loaded | the window start step writes the items and reports by itself; `shell.js` has no part in it (Phase 9) |
 | Limit of the new store | one item of 5 234 375 characters of Latin text was stored and one of 6 000 000 refused; many items together: 5 240 000 characters; Cyrillic text: 2 617 187 characters (each to 50 000 characters). The refusal is the error `QuotaExceededError`. The store counts bytes — one per character of ASCII text, two per Cyrillic character; nothing between them was measured — and holds about 5 MiB | `NEW_STORE_SIZE` of SP_DSH §01_09; the start step writes the shortest values first and keeps `MOVE_ROOM` free (Phase 9). The profile of the trial held 4.45 million characters: it fits only while its text is Latin |
 
-### Phase 2 — The shell seam: files and log [TODO]  {#PL_DSH_P2}
+### Phase 2 — The shell seam: files and log [DONE]  {#PL_DSH_P2}
 
 **Depends on:** none
 **Implements:** [SP_DSH_01_01](./desktop-shell.sp.md#SP_DSH_01_01), [SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02), [SP_DSH_01_03](./desktop-shell.sp.md#SP_DSH_01_03), [SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01), [SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02) and [SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03) for the providers `nwjs` and `none`
-**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows seam, `files.read`, `files.write`, `files.chooseSave`, `log.append` under `nwjs` — by `npm run test:mcp` (file and Save scenarios) with unchanged expected results, and `npm run test:live` for the provider `none`; plus: no `nw.require('fs')` is left outside `shell.js`
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows seam, `files.read`, `files.write`, `files.chooseSave`, `log.append` under `nwjs` — by `npm run test:mcp` (file and Save scenarios) with unchanged expected results, and `npm run test:live` for the provider `none`; plus: no `nw.require('fs')` is left in the file and log code outside `shell.js` (`LinkHandler` keeps its own until Phase 3)
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
@@ -131,6 +131,7 @@ Notes:
 - Reach check before the first edit: every caller of `CircuitJS1Agent.call` with `openFile` or `saveFile` in `tests/`, `mcp/` and `docs/JS_API.md`.
 - The adapter's fallback to a Node `require` outside NW.js (`PathFileAdapter.node()`) is not carried over: none of the three providers has that case.
 - Docs sync of the phase: the "Timing" rule of [SP_AGA_02](./agent-api.sp.md#SP_AGA_02) and `docs/JS_API.md` name the file contracts as asynchronous; the adapter named in [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05), in [SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09) and in RULE_TEST_007 becomes the seam; SP_FBR_02_05 takes the two rules of a Save that waits.
+- Done with the phase beyond its table: `app.hello` is served under `nwjs` already, because the log needs the directory it returns; `CircuitInfo` counts the document's changes, so a change made while a Save waits keeps the document modified; `DocumentManager` asks at a session restore whether a linked file changed outside; both test suites call the file contracts through `callAsync`, and `tests/live/harness.mjs` fakes the seam (`window.CircuitShell`) where it faked `window.nw`.
 
 ### Phase 3 — The shell seam: windows, starts, links [TODO]  {#PL_DSH_P3}
 
@@ -396,3 +397,4 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-29 | Design review, round 4: the registry removes the unfinished record files too (Phase 7); the launcher keeps the address of its session bus and the NW.js scenarios stop reading the page's file inputs (Phase 5); the no-bus behaviour of the plugin is checked in Phase 4 |
 | 2026-12-29 | Phase 1 done: the pace of a hidden window, the start script and the bound of the new store measured; the engine's timer slowing is switched off per window (Technology Decisions, Phase 4); the start step reports by itself and writes the shortest values first (Phase 9) |
 | 2026-12-29 | Review of Phase 1: Phase 4 implements and verifies the hidden-window switch and its absence; Phase 5 verifies the hidden-window row by medians; Phase 9 keeps `MOVE_ROOM` free and reports `leftOut`; the results table states the times and the byte rule as measured |
+| 2026-12-29 | Phase 2 done: the seam script, `ShellBridge`, `PathNames`; `PathFileAdapter` removed; the file contracts of the Agent API asynchronous; Verify wording about `nw.require('fs')` narrowed to the file and log code |

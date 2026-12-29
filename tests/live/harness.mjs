@@ -290,6 +290,8 @@ function pageHelpers() {
     // Agent API (window.CircuitJS1Agent): parsed OperationResult, or {__undefined: true} when the
     // call returned no string (a Java exception went to the uncaught handler).
     agentCall(op, args) {
+      // the file contracts complete asynchronously (SP_DSH_02_02): the caller awaits the result
+      if (op === 'openFile' || op === 'saveFile') return this.agentAsync(op, args);
       const r = CircuitJS1Agent.call(op, JSON.stringify(args || {}));
       return typeof r === 'string' ? JSON.parse(r) : { __undefined: true, type: typeof r };
     },
@@ -4766,19 +4768,7 @@ async function scenarioAgentModels(s) {
     for (const e of Object.values(jsonDoc.elements)) if (e.type === 'CustomLogic') e.properties.model_name = 'nope-file-j';
     const files = { '/tmp/am_logic.txt': opts + '\n' + withModel('nope-file-t') + '\n', '/tmp/am_logic.json': JSON.stringify(jsonDoc),
       '/tmp/am_reject.txt': opts + '\n' + withModel('nope-file-r') + '\nd 0 64 64 64 1 0.778\n32 am-badt 0 abc\n' };
-    await s.eval(`(() => {
-      const files = ${JSON.stringify(files)};
-      const err = (p) => { const e = new Error('ENOENT: no such file or directory, ' + p); e.code = 'ENOENT'; return e; };
-      const loose = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : () => undefined) });
-      const fs = loose({
-        realpathSync: (p) => { if (!(p in files)) throw err(p); return p; },
-        statSync: (p) => { if (!(p in files)) throw err(p); return { isFile: () => true, size: files[p].length, mode: 420 }; },
-        readFileSync: (p) => { if (!(p in files)) throw err(p); const t = files[p]; return { length: t.length, toString: () => t }; },
-      });
-      const path = loose({ resolve: (p) => p, isAbsolute: (p) => p.startsWith('/'), basename: (p) => p.replace(/^.*\\//, ''), join: (...a) => a.join('/'), dirname: (p) => p.replace(/\\/[^/]*$/, '') });
-      window.__savedNw = window.nw;
-      window.nw = { require: (m) => (m === 'fs' ? fs : m === 'path' ? path : m === 'buffer' ? { Buffer: function () {} } : undefined) };
-    })()`);
+    await s.eval(fakeFsScript(files));
     try {
       const docsBefore = (await A('listDocuments', {})).data.documents.length;
       const ot = await A('openFile', { path: '/tmp/am_logic.txt' });
@@ -4798,7 +4788,7 @@ async function scenarioAgentModels(s) {
         && has(await A('listModels', { kind: 'diode', name: 'fwdrop=0.778' }), 'unknown_model')
         && (await A('listDocuments', {})).data.documents.length === docsBefore);
     } finally {
-      await s.eval('window.nw = window.__savedNw; delete window.__savedNw; if (window.nw === undefined) delete window.nw;');
+      await s.eval(FAKE_FS_RESTORE);
     }
 
     for (const doc of [D, L, I, RT, F, F2, T]) await A('closeDocument', { doc, discardChanges: true });
@@ -4863,7 +4853,7 @@ async function scenarioAgentModelsLogic(s) {
     const and = await define(D, andSpec, [{ op: 'add', element: { id: 'CL1', type: 'CustomLogic', start: { x: 10, y: 4 }, properties: { model_name: 'lg-and' } } }]);
     const cl1 = and.ok ? and.data.elements.find((e) => e.id === 'CL1') : null;
     const m0 = and.ok ? and.data.models[0] : null;
-    out.notes.and = { ok: and.ok, issues: codes(and), model: m0, posts: cl1 && cl1.posts };
+    out.notes.and = { ok: and.ok, issues: codes(and), model: m0, posts: cl1 && cl1.posts, properties: cl1 && cl1.properties };
     ck('and_defined', and.ok && m0 && m0.kind === 'logic' && m0.builtIn === false && !m0.existing && same(m0.inputs, ['A', 'B']) && same(m0.outputs, ['Y'])
       && same(m0.rules, ['11=1', '??=0']) && m0.info === 'lg-and' && same(m0.usedBy, [{ doc: D, ids: ['CL1'] }]));
     ck('and_elementPins', same(posts(cl1), ['A', 'B', 'Y']) && cl1.properties.input_count === 2 && cl1.properties.output_count === 1);
@@ -5031,19 +5021,7 @@ async function scenarioAgentModelsLogic(s) {
 
     // ---------------------------------------------------------------- openFile of a file with a bad rule: loads, warning, no alert
     const files = { '/tmp/aml_bad.txt': opts + '\n! lg-fbad 0 A,B Y lg-fbad 11\\q1\\n1\\q11\\n\n' };
-    await s.eval(`(() => {
-      const files = ${JSON.stringify(files)};
-      const err = (p) => { const e = new Error('ENOENT: no such file or directory, ' + p); e.code = 'ENOENT'; return e; };
-      const loose = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : () => undefined) });
-      const fs = loose({
-        realpathSync: (p) => { if (!(p in files)) throw err(p); return p; },
-        statSync: (p) => { if (!(p in files)) throw err(p); return { isFile: () => true, size: files[p].length, mode: 420 }; },
-        readFileSync: (p) => { if (!(p in files)) throw err(p); const t = files[p]; return { length: t.length, toString: () => t }; },
-      });
-      const path = loose({ resolve: (p) => p, isAbsolute: (p) => p.startsWith('/'), basename: (p) => p.replace(/^.*\\//, ''), join: (...a) => a.join('/'), dirname: (p) => p.replace(/\\/[^/]*$/, '') });
-      window.__savedNw = window.nw;
-      window.nw = { require: (m) => (m === 'fs' ? fs : m === 'path' ? path : m === 'buffer' ? { Buffer: function () {} } : undefined) };
-    })()`);
+    await s.eval(fakeFsScript(files));
     try {
       const a0 = (await alerts()).length;
       const of = await A('openFile', { path: '/tmp/aml_bad.txt' });
@@ -5053,7 +5031,7 @@ async function scenarioAgentModelsLogic(s) {
         && (await alerts()).length === a0);
       if (of.ok) await A('closeDocument', { doc: of.data.doc, discardChanges: true });
     } finally {
-      await s.eval('window.nw = window.__savedNw; delete window.__savedNw; if (window.nw === undefined) delete window.nw;');
+      await s.eval(FAKE_FS_RESTORE);
     }
 
     // ---------------------------------------------------------------- user load of a bad rule alerts (editor behaviour); agent undo/redo over it do not
@@ -7457,33 +7435,32 @@ async function scenarioSolverOptions(s) {
 const TIMER_SQUARE_HZ = 239.521;
 const TIMER_SQUARE_DUTY = 0.507567;
 
-// In-page fake of the desktop file system (nw.require('fs'|'path'|'buffer')) for openFile/saveFile
-// checks in headless Chromium: reads and writes go to window.__fakeFiles.
+// In-page fake of the shell seam (window.CircuitShell, war/js/shell.js) for openFile/saveFile
+// checks in headless Chromium: the file operations read and write window.__fakeFiles.
 function fakeFsScript(files) {
   return `(() => {
     const files = window.__fakeFiles = ${JSON.stringify(files)};
-    const fds = {}; let nfd = 3;
-    const err = (p, code) => { const e = new Error((code || 'ENOENT') + ': ' + p); e.code = code || 'ENOENT'; return e; };
-    const loose = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : () => undefined) });
-    const fs = loose({
-      realpathSync: (p) => { if (!(p in files)) throw err(p); return p; },
-      statSync: (p) => { if (!(p in files)) throw err(p); return { isFile: () => true, size: files[p].length, mode: 420 }; },
-      lstatSync: (p) => { throw err(p); },
-      readFileSync: (p) => { if (!(p in files)) throw err(p); const t = files[p]; return { length: t.length, toString: () => t }; },
-      openSync: (p, flag) => { if (p in files && flag === 'wx') throw err(p, 'EEXIST'); const fd = nfd++; fds[fd] = { p, data: '' }; return fd; },
-      fchmodSync: () => {}, fsyncSync: () => {},
-      writeSync: (fd, buf, off, len) => { fds[fd].data += buf.s.substr(off, len); return len; },
-      closeSync: (fd) => { if (fds[fd]) { files[fds[fd].p] = fds[fd].data; delete fds[fd]; } },
-      renameSync: (a, b) => { files[b] = files[a]; delete files[a]; },
-      unlinkSync: (p) => { delete files[p]; },
-    });
-    const path = loose({ resolve: (p) => p, isAbsolute: (p) => p.startsWith('/'), basename: (p) => p.replace(/^.*\\//, ''), join: (...a) => a.join('/'), dirname: (p) => p.replace(/\\/[^/]*$/, '') });
-    const buffer = { Buffer: { from: (s) => ({ length: s.length, s }) } };
-    window.__savedNw = window.nw;
-    window.nw = { require: (m) => (m === 'fs' ? fs : m === 'path' ? path : m === 'buffer' ? buffer : undefined) };
+    const refuse = (code, message) => Promise.reject({ code, message });
+    window.__savedShell = window.CircuitShell;
+    window.CircuitShell = { provider: 'nwjs', available: true, on() {}, call(op, a) {
+      const p = a && a.path;
+      if (op === 'files.stat' || op === 'files.read') {
+        if (typeof p !== 'string' || !p.startsWith('/')) return refuse('invalid', 'the path is not absolute');
+        if (!(p in files)) return refuse('not_found', 'ENOENT: no such file or directory, ' + p);
+        const text = files[p];
+        if (op === 'files.read' && text.length > a.maxBytes) return refuse('too_large', 'the file is larger than ' + a.maxBytes + ' bytes');
+        return Promise.resolve(op === 'files.stat' ? { path: p, realPath: p, size: text.length } : { path: p, realPath: p, size: text.length, text });
+      }
+      if (op === 'files.write') {
+        if ((p in files ? p : null) !== (a.expectedRealPath == null ? null : a.expectedRealPath)) return refuse('changed', 'the target changed after it was checked');
+        files[p] = a.text;
+        return Promise.resolve({ path: p, realPath: p, size: a.text.length });
+      }
+      return refuse('unavailable', 'the fake shell has no operation ' + op);
+    } };
   })()`;
 }
-const FAKE_FS_RESTORE = 'window.nw = window.__savedNw; delete window.__savedNw; if (window.nw === undefined) delete window.nw;';
+const FAKE_FS_RESTORE = 'window.CircuitShell = window.__savedShell; delete window.__savedShell;';
 
 // Opens the app in a side page, runs fn(s2) and closes the page. The page is served as
 // http://localhost:<port> — another origin than the main page (127.0.0.1), so its local storage is
@@ -9213,8 +9190,11 @@ async function echoProbe() {
     at65: ['describeType', { type: at65 }, true],
     surrogate: ['describeType', { type: pair }, true],
   };
+  // the file contracts complete asynchronously (SP_DSH_02_02)
+  const callLater = (op, args) => new Promise((resolve) => { const t = performance.now();
+    CircuitJS1Agent.callAsync(op, JSON.stringify(args), (text) => resolve({ ms: performance.now() - t, size: text.length, r: JSON.parse(text) })); });
   for (const [name, [op, args, echo]] of Object.entries(cases)) {
-    const x = call(op, args);
+    const x = op === 'openFile' || op === 'saveFile' ? await callLater(op, args) : call(op, args);
     let issues = [...(x.r.issues || []), ...((x.r.connectivity && x.r.connectivity.added) || [])];
     let size = x.size, ms = x.ms;
     if (name === 'labelSet' || name === 'labelText') {

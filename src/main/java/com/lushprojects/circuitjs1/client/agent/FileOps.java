@@ -15,7 +15,7 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitModels;
 import com.lushprojects.circuitjs1.client.DocumentManager;
 import com.lushprojects.circuitjs1.client.DocumentScope;
-import com.lushprojects.circuitjs1.client.PathFileAdapter;
+import com.lushprojects.circuitjs1.client.ShellBridge;
 import com.lushprojects.circuitjs1.client.io.CircuitContentTest;
 import com.lushprojects.circuitjs1.client.io.CircuitFormat;
 import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
@@ -23,6 +23,7 @@ import com.lushprojects.circuitjs1.client.io.ImportReport;
 import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitFormat;
 import com.lushprojects.circuitjs1.client.io.xml.XmlCircuitImporter;
 import com.lushprojects.circuitjs1.client.util.EchoText;
+import com.lushprojects.circuitjs1.client.util.PathNames;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,11 +32,13 @@ import java.util.Map;
 
 /**
  * [SP_AGA_02_14] Path-based files: {@code openFile} and {@code saveFile}, and the example circuits
- * of the program: {@code openExample}. Files go through {@link PathFileAdapter} under the file rules of [SP_AGA_03_09] (SP_MCP_DEC_03: circuit files
- * only).
+ * of the program: {@code openExample}. Files go through the shell seam ({@link ShellBridge}) under the
+ * file rules of [SP_AGA_03_09] (SP_MCP_DEC_03: circuit files only).
  * <ul>
- * <li>Without the desktop runtime both return {@code file_unavailable}, before any argument
- *     check.</li>
+ * <li>All three complete asynchronously ([SP_DSH_02_02]: a file operation answers later). After
+ *     each answer the call looks at its document again: it may be closed or busy by then.</li>
+ * <li>Without a desktop shell the file contracts return {@code file_unavailable}, before any
+ *     argument check.</li>
  * <li>Allowed files: an absolute path ending in {@code .txt} or {@code .json} (any case); an
  *     existing file reached through a symbolic link must also have such a name.</li>
  * <li>{@code openFile} reads at most 10 MB and opens only content that passes the circuit test
@@ -68,44 +71,83 @@ final class FileOps {
     static void register(AgentApi api) {
         // openFile names its target with "into", not "doc": the busy rule (into a handle only) and
         // the transaction field (into a handle only) are applied by the handler
-        api.register("openFile", AgentApi.DocPolicy.NONE, AgentApi.BusyPolicy.SERVED, FileOps::openFile);
+        api.registerAsync("openFile", AgentApi.DocPolicy.NONE, AgentApi.BusyPolicy.SERVED, FileOps::openFile);
         // the files of the program itself, also without the desktop runtime
         api.registerAsync("openExample", AgentApi.DocPolicy.NONE, AgentApi.BusyPolicy.SERVED, FileOps::openExample);
-        api.register("saveFile", AgentApi.DocPolicy.OPTIONAL, AgentApi.BusyPolicy.SERVED, FileOps::saveFile);
+        api.registerAsync("saveFile", AgentApi.DocPolicy.OPTIONAL, AgentApi.BusyPolicy.SERVED, FileOps::saveFile);
     }
 
     // ---------------------------------------------------------------- openFile
 
-    static OperationResult openFile(AgentApi.Call call) {
-        if (!PathFileAdapter.isAvailable()) {
-            return unavailable();
+    static void openFile(final AgentApi.Call call, AgentApi.Completion completion) {
+        final AgentApi.Completion done = once(completion);
+        if (!ShellBridge.isAvailable()) {
+            done.complete(unavailable());
+            return;
         }
-        String path = call.args.requireString("path");
-        boolean activate = call.args.optBool("activate", false);
+        final String path = call.args.requireString("path");
+        final boolean activate = call.args.optBool("activate", false);
         CircuitDocument target = target(call);
         OperationResult refused = refusal(call, target);
         if (refused != null) {
-            return refused;
+            done.complete(refused);
+            return;
         }
         Issue notAllowed = checkPath(path, "path");
         if (notAllowed != null) {
-            return withTransaction(OperationResult.failure(notAllowed), target);
+            done.complete(withTransaction(OperationResult.failure(notAllowed), target));
+            return;
         }
-        PathFileAdapter.Result file = PathFileAdapter.read(path, MAX_BYTES);
-        OperationResult failed = readFailure(file, path);
-        if (failed == null) {
-            failed = checkRealPath(file);
-        }
-        if (failed == null) {
-            CircuitContentTest.Result test = CircuitContentTest.test(file.text);
-            if (!test.isCircuit()) {
-                failed = OperationResult.failure(notACircuit(test, "is not a circuit file"));
+        ShellBridge.read(path, MAX_BYTES, (file, error) -> later(call, done, null, "opening the file", () -> {
+            // the document may be closed or busy by now
+            CircuitDocument now = target(call);
+            OperationResult late = refusal(call, now);
+            if (late != null) {
+                done.complete(late);
+                return;
             }
+            OperationResult failed = error != null ? readFailure(error, path) : checkRealPath(file);
+            if (failed == null) {
+                CircuitContentTest.Result test = CircuitContentTest.test(file.text);
+                if (!test.isCircuit()) {
+                    failed = OperationResult.failure(notACircuit(test, "is not a circuit file"));
+                }
+            }
+            if (failed != null) {
+                done.complete(withTransaction(failed, now));
+                return;
+            }
+            done.complete(open(call, now, file.text, activate, whole -> call.sim.setFileState(file.path, whole ? file.text : null)));
+        }));
+    }
+
+    /** @return a completion that passes the first result on and drops any other */
+    private static AgentApi.Completion once(final AgentApi.Completion completion) {
+        final boolean[] completed = { false };
+        return result -> {
+            if (!completed[0]) {
+                completed[0] = true;
+                completion.complete(result);
+            }
+        };
+    }
+
+    /**
+     * Runs the part of a call that follows a file answer, with the model catalogue a handler has
+     * ({@code models}: the document's, or null for the session's); a throw completes the call.
+     */
+    private static void later(AgentApi.Call call, AgentApi.Completion done, CircuitModels models, String what, Runnable rest) {
+        CircuitModels.bind(models);
+        try {
+            rest.run();
+        } catch (Throwable t) {
+            // Shown and logged as before (RULE_ERR_004); the caller gets the message
+            GWT.reportUncaughtException(t);
+            done.complete(OperationResult.failure(Issue.of(IssueCode.INTERNAL_ERROR,
+                    "Internal error while " + what + ".", "Report the error; the call can be retried.")));
+        } finally {
+            CircuitModels.bind(call.sim.getActiveDocument().getModels());
         }
-        if (failed != null) {
-            return withTransaction(failed, target);
-        }
-        return open(call, target, file.text, activate, whole -> call.sim.setFileState(file.path, whole ? file.text : null));
     }
 
     /** @return the open document that {@code into} names, or null for a new one or a wrong argument */
@@ -339,52 +381,75 @@ final class FileOps {
 
     // ---------------------------------------------------------------- saveFile
 
-    static OperationResult saveFile(AgentApi.Call call) {
-        if (!PathFileAdapter.isAvailable()) {
-            return unavailable();
+    static void saveFile(final AgentApi.Call call, AgentApi.Completion completion) {
+        final AgentApi.Completion done = once(completion);
+        if (!ShellBridge.isAvailable()) {
+            done.complete(unavailable());
+            return;
         }
         String given = call.args.optString("path", null);
         String format = call.args.optEnum("format", new String[] { "text", "json" }, null);
         if (call.args.failed()) {
-            return call.args.failure();
+            done.complete(call.args.failure());
+            return;
         }
         final CircuitDocument doc = call.doc;
-        String path = given != null ? given : doc.circuitInfo.getFilePath();
+        final String handle = DocumentHandles.of(doc);
+        final String path = given != null ? given : doc.circuitInfo.getFilePath();
         if (path == null) {
-            return OperationResult.failure(Issue.of(IssueCode.NO_PATH,
-                    "Document " + DocumentHandles.of(doc) + " has never been saved and no path was given.",
-                    "Pass an absolute path ending in .txt or .json."));
+            done.complete(OperationResult.failure(Issue.of(IssueCode.NO_PATH,
+                    "Document " + handle + " has never been saved and no path was given.",
+                    "Pass an absolute path ending in .txt or .json.")));
+            return;
         }
         Issue notAllowed = checkPath(path, given != null ? "path" : "the document's file path");
         if (notAllowed != null) {
-            return OperationResult.failure(notAllowed);
+            done.complete(OperationResult.failure(notAllowed));
+            return;
         }
-        final Checked checked = checkOverwrite(path);
-        if (checked.refused != null) {
-            return checked.refused;
-        }
-        if (format == null) {
-            format = path.toLowerCase().endsWith(".json") ? "json" : "text";
-        }
-        final CircuitFormat f = CircuitFormatRegistry.getById(format);
-        final String target = path;
-        final CirSim sim = call.sim;
-        return DocumentScope.call(sim, doc, () -> {
-            // [SP_AGA_02_14] "Before saving" / [SP_AGA_04_01]: any save seals the open transaction
-            doc.undoManager.sealTransaction();
-            sim.enableUndoRedo();
-            String content = f.createExporter().export(doc);
-            // [SP_AGA_03_09] the write goes to the target checked above, or is refused
-            PathFileAdapter.Result written = PathFileAdapter.write(target, content, checked.realPath);
-            if (!written.isOk()) {
-                return writeFailure(written);
+        final CircuitFormat f = CircuitFormatRegistry.getById(
+                format != null ? format : path.toLowerCase().endsWith(".json") ? "json" : "text");
+        checkOverwrite(call, done, path, checked -> {
+            if (checked.refused != null) {
+                done.complete(checked.refused);
+                return;
             }
-            sim.setFileState(written.path, content);
-            JSONObject data = new JSONObject();
-            data.put("path", new JSONString(written.path));
-            data.put("bytes", new JSONNumber(written.size));
-            return OperationResult.success(data);
+            final CirSim sim = call.sim;
+            // the document may be closed by now
+            if (!sim.documentManager.isOpen(doc)) {
+                done.complete(OperationResult.failure(DocumentHandles.unknown(sim, handle)));
+                return;
+            }
+            final String content = DocumentScope.call(sim, doc, () -> {
+                // [SP_AGA_02_14] "Before saving" / [SP_AGA_04_01]: any save seals the open transaction
+                doc.undoManager.sealTransaction();
+                sim.enableUndoRedo();
+                return f.createExporter().export(doc);
+            });
+            final int changes = doc.circuitInfo.getChangeCount();
+            // [SP_AGA_03_09] the write goes to the target checked above, or is refused
+            ShellBridge.write(path, content, checked.realPath, (written, error) -> later(call, done, doc.getModels(), "saving the file", () -> {
+                if (error != null) {
+                    done.complete(writeFailure(error, path));
+                    return;
+                }
+                // a document closed meanwhile is written all the same; a change made while the
+                // write waited is not in the file, and the document stays modified
+                if (sim.documentManager.isOpen(doc)) {
+                    DocumentScope.run(sim, doc,
+                            () -> sim.setFileState(written.path, content, doc.circuitInfo.getChangeCount() != changes));
+                }
+                JSONObject data = new JSONObject();
+                data.put("path", new JSONString(written.path));
+                data.put("bytes", new JSONNumber(written.size));
+                done.complete(OperationResult.success(data));
+            }));
         });
+    }
+
+    /** Receives the outcome of {@link #checkOverwrite}, with the model catalogue of the call's document bound. */
+    private interface CheckedCallback {
+        void done(Checked checked);
     }
 
     /** Outcome of the overwrite check: the rejection, or the checked target. */
@@ -408,57 +473,66 @@ final class FileOps {
      * blank, or whose content is a circuit. A missing file may be created. The checked target
      * (its resolved path) is what the write must still find.
      */
-    private static Checked checkOverwrite(String path) {
-        PathFileAdapter.Result st = PathFileAdapter.stat(path);
-        switch (st.status) {
-            case NOT_FOUND:
-                return new Checked(null, null);
-            case NOT_REGULAR:
-                return refuse(OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
-                        "The path " + path(st.path) + " exists and is not a regular file.",
-                        "Save to a .txt or .json circuit file.")));
-            case OK:
-                break;
-            default:
-                return refuse(OperationResult.failure(fileError("Cannot check the existing file", st)));
-        }
-        OperationResult real = checkRealPath(st);
-        if (real != null) {
-            return refuse(real);
-        }
-        Checked ok = new Checked(null, st.realPath);
-        if (st.size == 0) {
-            return ok;
-        }
-        if (st.size > MAX_BYTES) {
-            return refuse(OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
-                    "The existing file " + path(st.path) + " is larger than 10 MB and is not overwritten.",
-                    "Save to a new file.")));
-        }
-        PathFileAdapter.Result existing = PathFileAdapter.read(path, MAX_BYTES);
-        if (!existing.isOk()) {
-            OperationResult failed = readFailure(existing, path);
-            return refuse(failed != null ? failed : OperationResult.failure(fileError("Cannot read the existing file", existing)));
-        }
-        if (!st.realPath.equals(existing.realPath)) {
-            return refuse(OperationResult.failure(Issue.of(IssueCode.FILE_ERROR,
-                    "The file " + path(st.path) + " was re-linked while it was checked.", "Retry the save.")));
-        }
-        if (existing.text.trim().isEmpty()) {
-            return ok;
-        }
-        CircuitContentTest.Result test = CircuitContentTest.test(existing.text);
-        if (!test.isCircuit()) {
-            return refuse(OperationResult.failure(notACircuit(test, "exists and is not a circuit file; it is not overwritten")));
-        }
-        return ok;
+    private static void checkOverwrite(final AgentApi.Call call, final AgentApi.Completion done, final String path,
+            final CheckedCallback next) {
+        final CircuitModels models = call.doc.getModels();
+        ShellBridge.stat(path, (st, statError) -> later(call, done, models, "checking the existing file", () -> {
+            if (statError != null) {
+                if (statError.is(ShellBridge.NOT_FOUND)) {
+                    next.done(new Checked(null, null));
+                } else if (statError.is(ShellBridge.NOT_REGULAR)) {
+                    next.done(refuse(OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
+                            "The path " + path(path) + " exists and is not a regular file.",
+                            "Save to a .txt or .json circuit file."))));
+                } else if (statError.is(ShellBridge.UNAVAILABLE)) {
+                    next.done(refuse(unavailable()));
+                } else {
+                    next.done(refuse(OperationResult.failure(fileError("Cannot check the existing file", statError))));
+                }
+                return;
+            }
+            OperationResult real = checkRealPath(st);
+            if (real != null) {
+                next.done(refuse(real));
+                return;
+            }
+            final Checked ok = new Checked(null, st.realPath);
+            if (st.size == 0) {
+                next.done(ok);
+                return;
+            }
+            if (st.size > MAX_BYTES) {
+                next.done(refuse(OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
+                        "The existing file " + path(st.path) + " is larger than 10 MB and is not overwritten.",
+                        "Save to a new file."))));
+                return;
+            }
+            ShellBridge.read(path, MAX_BYTES, (existing, readError) -> later(call, done, models, "checking the existing file", () -> {
+                if (readError != null) {
+                    next.done(refuse(readFailure(readError, path)));
+                    return;
+                }
+                if (!st.realPath.equals(existing.realPath)) {
+                    next.done(refuse(OperationResult.failure(Issue.of(IssueCode.FILE_ERROR,
+                            "The file " + path(st.path) + " was re-linked while it was checked.", "Retry the save."))));
+                    return;
+                }
+                if (existing.text.trim().isEmpty()) {
+                    next.done(ok);
+                    return;
+                }
+                CircuitContentTest.Result test = CircuitContentTest.test(existing.text);
+                next.done(test.isCircuit() ? ok
+                        : refuse(OperationResult.failure(notACircuit(test, "exists and is not a circuit file; it is not overwritten"))));
+            }));
+        }));
     }
 
     // ---------------------------------------------------------------- shared
 
     /** [SP_AGA_03_09] "Allowed files": an absolute path ending in .txt or .json. */
     private static Issue checkPath(String path, String what) {
-        if (path == null || path.isEmpty() || !PathFileAdapter.isAbsolute(path)) {
+        if (path == null || path.isEmpty() || !PathNames.isAbsolute(path)) {
             return Issue.of(IssueCode.FILE_NOT_ALLOWED, "The " + what + " '" + path(path) + "' is not an absolute path.",
                     "Pass an absolute path ending in .txt or .json.");
         }
@@ -470,7 +544,7 @@ final class FileOps {
     }
 
     /** An existing file reached through a symbolic link must have a circuit file name as well. */
-    private static OperationResult checkRealPath(PathFileAdapter.Result file) {
+    private static OperationResult checkRealPath(ShellBridge.FileResult file) {
         if (file.realPath != null && !hasCircuitExtension(file.realPath)) {
             return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
                     "The path " + path(file.path) + " is a link to " + path(file.realPath) + ", which does not end in .txt or .json.",
@@ -489,41 +563,39 @@ final class FileOps {
         return p.endsWith(".txt") || p.endsWith(".json");
     }
 
-    /** @return the rejection of a failed read, or null when it succeeded */
-    private static OperationResult readFailure(PathFileAdapter.Result file, String path) {
-        switch (file.status) {
-            case OK:
-                return null;
-            case UNAVAILABLE:
-                return unavailable();
-            case NOT_FOUND:
-                return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_FOUND,
-                        "No file exists at " + path(file.path != null ? file.path : path) + ".",
-                        "Check the path; it must be absolute."));
-            case NOT_REGULAR:
-                return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
-                        "The path " + path(file.path) + " is not a regular file.", "Pass a .txt or .json circuit file."));
-            case TOO_LARGE:
-                return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
-                        "The file " + path(file.path) + " is larger than 10 MB.", "Circuit files are at most 10 MB."));
-            default:
-                return OperationResult.failure(fileError("Cannot read the file", file));
-        }
-    }
-
-    private static OperationResult writeFailure(PathFileAdapter.Result written) {
-        if (written.status == PathFileAdapter.Status.UNAVAILABLE) {
+    /** @return the rejection of a failed read of {@code path} */
+    private static OperationResult readFailure(ShellBridge.ShellError error, String path) {
+        if (error.is(ShellBridge.UNAVAILABLE)) {
             return unavailable();
         }
-        if (written.status == PathFileAdapter.Status.NOT_REGULAR) {
-            return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
-                    "The path " + path(written.path) + " is not a regular file.", "Save to a .txt or .json circuit file."));
+        if (error.is(ShellBridge.NOT_FOUND)) {
+            return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_FOUND,
+                    "No file exists at " + path(path) + ".", "Check the path; it must be absolute."));
         }
-        return OperationResult.failure(fileError("Cannot write the file", written));
+        if (error.is(ShellBridge.NOT_REGULAR)) {
+            return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
+                    "The path " + path(path) + " is not a regular file.", "Pass a .txt or .json circuit file."));
+        }
+        if (error.is(ShellBridge.TOO_LARGE)) {
+            return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
+                    "The file " + path(path) + " is larger than 10 MB.", "Circuit files are at most 10 MB."));
+        }
+        return OperationResult.failure(fileError("Cannot read the file", error));
     }
 
-    private static Issue fileError(String what, PathFileAdapter.Result r) {
-        return Issue.of(IssueCode.FILE_ERROR, what + ": " + (r.reason != null ? path(r.reason) : "unknown reason") + ".",
+    private static OperationResult writeFailure(ShellBridge.ShellError error, String path) {
+        if (error.is(ShellBridge.UNAVAILABLE)) {
+            return unavailable();
+        }
+        if (error.is(ShellBridge.NOT_REGULAR)) {
+            return OperationResult.failure(Issue.of(IssueCode.FILE_NOT_ALLOWED,
+                    "The path " + path(path) + " is not a regular file.", "Save to a .txt or .json circuit file."));
+        }
+        return OperationResult.failure(fileError("Cannot write the file", error));
+    }
+
+    private static Issue fileError(String what, ShellBridge.ShellError error) {
+        return Issue.of(IssueCode.FILE_ERROR, what + ": " + path(error.message) + ".",
                 "Check the path and the file permissions.");
     }
 

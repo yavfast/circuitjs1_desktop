@@ -1,11 +1,12 @@
 'use strict';
 // [PL_MCP_P1] Agent client: a Promise wrapper over window.CircuitJS1Agent (SP_AGA). Every call
 // goes through callAsync, which calls back synchronously for the synchronous contracts and once
-// at the end for the asynchronous ones (run, render, openExample). The result is the parsed OperationResult.
+// at the end for the asynchronous ones (run, render and the file contracts). The result is the parsed
+// OperationResult.
 
 // Asynchronous contracts of SP_AGA_02 ("Timing"); every other contract calls back before
 // callAsync returns.
-const ASYNC_OPS = new Set(['run', 'render', 'openExample']);
+const ASYNC_OPS = new Set(['run', 'render', 'openExample', 'openFile', 'saveFile']);
 
 // Upper bound for an asynchronous contract that never calls back (an exception before the
 // handler started is swallowed by the GWT $entry wrapper). Runs end within their budgetMs

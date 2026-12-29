@@ -153,7 +153,7 @@ public final class AgentApi {
     }
 
     /**
-     * Registers an asynchronous contract ([SP_AGA_02] "Timing": run, render). It is served by
+     * Registers an asynchronous contract ([SP_AGA_02] "Timing": run, render, openExample, openFile, saveFile). It is served by
      * {@link #callAsync}; a synchronous {@link #call} of it is rejected with {@code invalid_value}.
      */
     void registerAsync(String op, DocPolicy docPolicy, BusyPolicy busyPolicy, AsyncHandler handler) {
@@ -174,7 +174,7 @@ public final class AgentApi {
     /**
      * Runs a contract and delivers its JSON result to {@code callback}. Synchronous contracts,
      * and asynchronous ones rejected by a common rule or argument check, call back before this
-     * method returns; an accepted asynchronous contract ({@code run}, {@code render}) calls back
+     * method returns; an accepted asynchronous contract ({@code run}, {@code render}, the file contracts) calls back
      * exactly once when it completes.
      */
     public void callAsync(String op, String argsJson, final ResultCallback callback) {

@@ -336,6 +336,26 @@ public class DocumentManager {
         scheduleSave();
     }
 
+    /**
+     * [SP_FBR_02_05] A restored document whose file holds another text than the document last read
+     * or wrote counts as modified. The file answers later ([SP_DSH_02_02]).
+     */
+    private void markWhenFileChangedOutside(final CircuitDocument doc) {
+        final CircuitInfo info = doc.circuitInfo;
+        info.checkFileChangedOutside(changedOutside -> {
+            if (!changedOutside || info.isModified() || !documents.contains(doc)) {
+                return;
+            }
+            if (cirSim.getActiveDocument() == doc) {
+                // also the window title
+                cirSim.setUnsavedChanges(true);
+            } else {
+                info.setModified(true);
+                notifyTitleChanged(doc);
+            }
+        });
+    }
+
     private void notifyDocumentAdded(CircuitDocument doc) {
         for (DocumentManagerListener listener : listeners) {
             listener.onDocumentAdded(doc);
@@ -472,8 +492,10 @@ public class DocumentManager {
                     }
                 }
                 // [SP_FBR_02_05] the restored content is in no file, or not what its file holds
-                doc.circuitInfo.setModified(docObj.containsKey("modified")
-                        || (doc.circuitInfo.filePath != null && doc.circuitInfo.isFileChangedOutside()));
+                doc.circuitInfo.setModified(docObj.containsKey("modified"));
+                if (!doc.circuitInfo.isModified() && doc.circuitInfo.filePath != null) {
+                    markWhenFileChangedOutside(doc);
+                }
                 if (docObj.containsKey("lastFileName")) {
                     doc.circuitInfo.lastFileName = docObj.get("lastFileName").isString().stringValue();
                 }

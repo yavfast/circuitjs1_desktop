@@ -1,8 +1,10 @@
 package com.lushprojects.circuitjs1.client;
 
+import com.lushprojects.circuitjs1.client.util.Locale;
 import com.google.gwt.core.client.Duration;
 import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.i18n.client.DateTimeFormat;
+import com.google.gwt.user.client.Window;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -23,13 +25,14 @@ public class LogManager extends BaseCirSimDelegate {
     // File logging fields
     private String currentLogFileName;
     private String sessionStartTime;
-    private String logDirectory = "/tmp/circuit/logs/";
+    /** The directory of the log files, from the shell ([SP_DSH_02_03]); null until it answered. */
+    private String logDirectory;
     private DateTimeFormat fileNameFormat;
     private DateTimeFormat logEntryFormat;
     /** The last formatted entry timestamp and its millisecond. */
     private String lastStamp;
     private double lastStampMillis;
-    private boolean fileLoggingEnabled = true;
+    private boolean fileLoggingEnabled = ShellBridge.isAvailable();
 
     // Asynchronous logging fields
     private final ArrayList<String> logWriteQueue = new ArrayList<>();
@@ -57,8 +60,8 @@ public class LogManager extends BaseCirSimDelegate {
 
         startNewSession();
 
-        // Create log directory if it doesn't exist
-        createLogDirectory();
+        // The shell names the log directory; entries wait in the queue until it answers
+        askLogDirectory();
 
         // Add application start log entry
         addLogEntry("CircuitJS1 Desktop application started");
@@ -104,7 +107,7 @@ public class LogManager extends BaseCirSimDelegate {
 
     // Flush log queue to file asynchronously
     private void flushLogQueue() {
-        if (!fileLoggingEnabled || logWriteQueue.isEmpty()) {
+        if (!fileLoggingEnabled || logDirectory == null || logWriteQueue.isEmpty()) {
             return;
         }
 
@@ -120,54 +123,43 @@ public class LogManager extends BaseCirSimDelegate {
             logWriteQueue.clear();
 
             // Write entries asynchronously
-            writeLogEntriesAsync(entriesToWrite);
+            appendEntries(entriesToWrite, 0);
         }
     }
 
-    // Write multiple log entries asynchronously using native methods
-    private native void writeLogEntriesAsync(ArrayList<String> entries) /*-{
-        var self = this;
-        setTimeout(function() {
-            try {
-                if (!self.@com.lushprojects.circuitjs1.client.LogManager::fileLoggingEnabled) {
-                    self.@com.lushprojects.circuitjs1.client.LogManager::isWriting = false;
-                    return;
-                }
-
-                if ($wnd.nw && $wnd.nw.require) {
-                    var fs = $wnd.nw.require('fs');
-                    var logDir = self.@com.lushprojects.circuitjs1.client.LogManager::logDirectory;
-                    var fileName = self.@com.lushprojects.circuitjs1.client.LogManager::currentLogFileName;
-
-                    // Convert Java ArrayList to JavaScript array
-                    var jsEntries = [];
-                    for (var i = 0; i < entries.@java.util.ArrayList::size()(); i++) {
-                        jsEntries.push(entries.@java.util.ArrayList::get(I)(i));
-                    }
-
-                    // Batch write all entries at once
-                    var logContent = jsEntries.join('\n') + '\n';
-
-                    // Use async write to avoid blocking the UI thread
-                    fs.appendFile(logDir + fileName, logContent, 'utf8', function(err) {
-                        if (err) {
-                            console.log('Error writing to log file: ' + err.message);
-                        }
-
-                        // Mark writing as complete
-                        self.@com.lushprojects.circuitjs1.client.LogManager::isWriting = false;
-
-                        // Check if there are more entries to write
-                        self.@com.lushprojects.circuitjs1.client.LogManager::checkForPendingWrites()();
-                    });
-                } else {
-                    self.@com.lushprojects.circuitjs1.client.LogManager::isWriting = false;
-                }
-            } catch (e) {
-                console.log('Error in async log write: ' + e.message);
-                self.@com.lushprojects.circuitjs1.client.LogManager::isWriting = false;
+    /**
+     * [SP_DSH_02_03] Appends the entries from {@code from} on to the log file, in texts of at most
+     * {@code LOG_TEXT_MAX} characters, one {@code log.append} after the other. A failure goes to
+     * the console only: the log file cannot report it.
+     */
+    private void appendEntries(final ArrayList<String> entries, int from) {
+        if (!fileLoggingEnabled) {
+            isWriting = false;
+            return;
+        }
+        StringBuilder text = new StringBuilder();
+        int i = from;
+        while (i < entries.size()
+                && (text.length() == 0 || text.length() + bounded(entries.get(i)).length() + 1 <= ShellBridge.LOG_TEXT_MAX)) {
+            text.append(bounded(entries.get(i))).append('\n');
+            i++;
+        }
+        final int next = i;
+        ShellBridge.logAppend(currentLogFileName, text.toString(), (result, error) -> {
+            if (error != null) {
+                console("Error writing to log file: " + error.message);
             }
-        }, 0); // Use setTimeout to make it truly asynchronous
+            if (next < entries.size()) {
+                appendEntries(entries, next);
+                return;
+            }
+            isWriting = false;
+            checkForPendingWrites();
+        });
+    }
+
+    private static native void console(String message) /*-{
+        $wnd.console.log(message);
     }-*/;
 
     // Check for pending writes after async operation completes
@@ -219,126 +211,68 @@ public class LogManager extends BaseCirSimDelegate {
         queueLogEntry(logEntry);
     }
 
-    // Create log directory using native methods
-    private native void createLogDirectory() /*-{
-        try {
-            // For Electron/NW.js environment
-            if ($wnd.nw && $wnd.nw.require) {
-                var fs = $wnd.nw.require('fs');
-                var path = $wnd.nw.require('path');
-
-                // Try to create /tmp/circuit/logs directory
-                var tmpDir = '/tmp/circuit/logs';
-                try {
-                    fs.mkdirSync(tmpDir, {recursive: true});
-                    this.@com.lushprojects.circuitjs1.client.LogManager::logDirectory = tmpDir + '/';
-                } catch (e) {
-                    // If /tmp is not available, use app directory
-                    var appDir = path.join(process.cwd(), 'logs');
-                    fs.mkdirSync(appDir, {recursive: true});
-                    this.@com.lushprojects.circuitjs1.client.LogManager::logDirectory = appDir + '/';
-                }
-            } else {
-                // Browser environment - disable file logging
-                this.@com.lushprojects.circuitjs1.client.LogManager::fileLoggingEnabled = false;
-            }
-        } catch (e) {
-            console.log('Could not create log directory: ' + e.message);
-            this.@com.lushprojects.circuitjs1.client.LogManager::fileLoggingEnabled = false;
+    /** [SP_DSH_02_01] Asks the shell for the log directory; without one the file log is off. */
+    private void askLogDirectory() {
+        if (!fileLoggingEnabled) {
+            return;
         }
-    }-*/;
-
-    // Write log entry to file using native methods
-    private native void writeLogToFile(String logEntry) /*-{
-        try {
-            if (!this.@com.lushprojects.circuitjs1.client.LogManager::fileLoggingEnabled) {
+        ShellBridge.hello((info, error) -> {
+            if (error != null || info.logDirectory.isEmpty()) {
+                console("Could not create log directory" + (error != null ? ": " + error.message : ""));
+                fileLoggingEnabled = false;
+                logWriteQueue.clear();
                 return;
             }
+            logDirectory = info.logDirectory;
+            flushLogQueue();
+        });
+    }
 
-            if ($wnd.nw && $wnd.nw.require) {
-                var fs = $wnd.nw.require('fs');
-                var logDir = this.@com.lushprojects.circuitjs1.client.LogManager::logDirectory;
-                var fileName = this.@com.lushprojects.circuitjs1.client.LogManager::currentLogFileName;
-
-                // Append log entry to file
-                fs.appendFileSync(logDir + fileName, logEntry + '\n', 'utf8');
-            }
-        } catch (e) {
-            console.log('Error writing to log file: ' + e.message);
+    /** Appends one entry at once, past the queue (the last line of a session). */
+    private void writeLogToFile(String logEntry) {
+        if (!fileLoggingEnabled || logDirectory == null) {
+            return;
         }
-    }-*/;
+        ShellBridge.logAppend(currentLogFileName, logEntry + "\n", (result, error) -> {
+            if (error != null) {
+                console("Error writing to log file: " + error.message);
+            }
+        });
+    }
 
-    // Save all logs to file using native methods
-    private native void saveAllLogsToFile() /*-{
-        try {
-            if (!this.@com.lushprojects.circuitjs1.client.LogManager::fileLoggingEnabled) {
-                alert('File logging is not available in this environment.');
+    /** @return the entry, cut to what one log operation takes with its line end */
+    private static String bounded(String entry) {
+        return entry.length() < ShellBridge.LOG_TEXT_MAX ? entry : entry.substring(0, ShellBridge.LOG_TEXT_MAX - 1);
+    }
+
+    /** [SP_DSH_02_03] Writes the entries held in memory as the whole log file and tells where it is. */
+    private void saveAllLogsToFile() {
+        if (!fileLoggingEnabled || logDirectory == null) {
+            Window.alert(Locale.LS("File logging is not available in this environment."));
+            return;
+        }
+        final ArrayList<String> entries = new ArrayList<>(logEntries);
+        final StringBuilder first = new StringBuilder();
+        int i = 0;
+        while (i < entries.size()
+                && (first.length() == 0 || first.length() + bounded(entries.get(i)).length() + 1 <= ShellBridge.LOG_TEXT_MAX)) {
+            first.append(bounded(entries.get(i))).append('\n');
+            i++;
+        }
+        final int next = i;
+        ShellBridge.logWrite(currentLogFileName, first.toString(), (path, error) -> {
+            if (error != null) {
+                Window.alert(Locale.LS("Error saving logs:") + " " + error.message);
+                console("Error saving logs: " + error.message);
                 return;
             }
-
-            if ($wnd.nw && $wnd.nw.require) {
-                var fs = $wnd.nw.require('fs');
-                var logDir = this.@com.lushprojects.circuitjs1.client.LogManager::logDirectory;
-                var fileName = this.@com.lushprojects.circuitjs1.client.LogManager::currentLogFileName;
-                var logEntries = this.@com.lushprojects.circuitjs1.client.LogManager::logEntries;
-
-                // Convert Java ArrayList to JavaScript array
-                var jsLogEntries = [];
-                for (var i = 0; i < logEntries.@java.util.ArrayList::size()(); i++) {
-                    jsLogEntries.push(logEntries.@java.util.ArrayList::get(I)(i));
-                }
-
-                // Write all log entries to file
-                var logContent = jsLogEntries.join('\n') + '\n';
-                fs.writeFileSync(logDir + fileName, logContent, 'utf8');
-
-                alert('Logs saved to: ' + logDir + fileName);
-            } else {
-                // Browser fallback - download as file
-                this.@com.lushprojects.circuitjs1.client.LogManager::downloadLogsAsFile()();
+            // what one log.write cannot take follows through the queue
+            for (int rest = next; rest < entries.size(); rest++) {
+                queueLogEntry(entries.get(rest));
             }
-        } catch (e) {
-            alert('Error saving logs: ' + e.message);
-            console.log('Error saving logs: ' + e.message);
-        }
-    }-*/;
-
-    // Download logs as file for browser environment
-    private native void downloadLogsAsFile() /*-{
-        try {
-            var logEntries = this.@com.lushprojects.circuitjs1.client.LogManager::logEntries;
-            var fileName = this.@com.lushprojects.circuitjs1.client.LogManager::currentLogFileName;
-
-            // Convert Java ArrayList to JavaScript array
-            var jsLogEntries = [];
-            for (var i = 0; i < logEntries.@java.util.ArrayList::size()(); i++) {
-                jsLogEntries.push(logEntries.@java.util.ArrayList::get(I)(i));
-            }
-
-            // Create downloadable content
-            var logContent = jsLogEntries.join('\n');
-            var blob = new Blob([logContent], {type: 'text/plain'});
-            var url = URL.createObjectURL(blob);
-
-            // Create download link
-            var link = $doc.createElement('a');
-            link.href = url;
-            link.download = fileName;
-            link.style.display = 'none';
-
-            // Trigger download
-            $doc.body.appendChild(link);
-            link.click();
-            $doc.body.removeChild(link);
-
-            // Clean up
-            URL.revokeObjectURL(url);
-
-            alert('Log file downloaded: ' + fileName);
-        } catch (e) {
-            alert('Error downloading logs: ' + e.message);
-        }
-    }-*/;
+            Window.alert(Locale.LS("Logs saved to:") + " " + path);
+        });
+    }
 
     public void addLogEntry(String message) {
         // Create timestamped log entry
@@ -503,7 +437,7 @@ public class LogManager extends BaseCirSimDelegate {
 
     // Get current log file path for external access
     public String getCurrentLogFilePath() {
-        if (fileLoggingEnabled && currentLogFileName != null) {
+        if (fileLoggingEnabled && logDirectory != null && currentLogFileName != null) {
             return logDirectory + currentLogFileName;
         }
         return null;

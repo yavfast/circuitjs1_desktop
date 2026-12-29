@@ -74,6 +74,7 @@ import com.lushprojects.circuitjs1.client.io.ImportReport;
 import com.lushprojects.circuitjs1.client.run.UserRun;
 import com.lushprojects.circuitjs1.client.ui.tabs.TabBarPanel;
 import com.lushprojects.circuitjs1.client.util.Locale;
+import com.lushprojects.circuitjs1.client.util.PathNames;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -643,11 +644,20 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
      * @param text the file's text, read or written; null when the document does not hold all of it
      */
     public void setFileState(String path, String text) {
-        String name = PathFileAdapter.baseName(path);
+        setFileState(path, text, false);
+    }
+
+    /**
+     * As {@link #setFileState(String, String)}, after a write that waited ([SP_FBR_02_05]).
+     *
+     * @param changedSince the document changed after {@code text} was taken from it: it stays modified
+     */
+    public void setFileState(String path, String text, boolean changedSince) {
+        String name = PathNames.baseName(path);
         getActiveDocument().circuitInfo.setFile(path, name, text);
         setLastFileName(name);
         allowSave(true);
-        setUnsavedChanges(false);
+        setUnsavedChanges(changedSince);
     }
 
     /** The bound document holds an example circuit: it has its title, no file, and is not modified. */

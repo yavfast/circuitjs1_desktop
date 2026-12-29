@@ -74,7 +74,7 @@ public class LoadFile extends FileUpload implements ChangeHandler {
         sim.setCircuitTitle(t);
         sim.setLastFileName(t);
         sim.setUnsavedChanges(false);
-        if (!complete && !readOnly && PathFileAdapter.isAvailable()) {
+        if (!complete && !readOnly && ShellBridge.isAvailable()) {
             Window.alert(Locale.LS("Part of this file could not be read. To protect it, Save will ask for a file name."));
         }
     }
