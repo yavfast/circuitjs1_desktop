@@ -1,0 +1,86 @@
+{
+ "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+ "dpr": 2,
+ "inner": [
+  1200,
+  800
+ ],
+ "visibility": "visible",
+ "circuits": {
+  "lrc.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 0,
+   "fps": 45.7,
+   "frameIntervalMs": 21,
+   "stepsPerSec": 1653,
+   "running": true,
+   "stop": null
+  },
+  "555square.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 2,
+   "fps": 48.7,
+   "frameIntervalMs": 20,
+   "stepsPerSec": 830,
+   "running": true,
+   "stop": null
+  },
+  "alu74181.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 10,
+   "fps": 46.2,
+   "frameIntervalMs": 21,
+   "stepsPerSec": 49,
+   "running": true,
+   "stop": null
+  },
+  "multiplier4.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 12,
+   "fps": 47.4,
+   "frameIntervalMs": 20,
+   "stepsPerSec": 192,
+   "running": true,
+   "stop": null
+  },
+  "qam-256.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 16,
+   "fps": 22.6,
+   "frameIntervalMs": 46,
+   "stepsPerSec": 283,
+   "running": true,
+   "stop": null
+  }
+ },
+ "errors": [],
+ "rafPerSec": 61,
+ "visibilityEnd": "visible",
+ "env": {
+  "origin": "tauri://localhost",
+  "localStorage": true,
+  "print": "function",
+  "wav": "maybe",
+  "ogg": "maybe",
+  "mp3": "maybe",
+  "audioContext": "function",
+  "ipcPingMs": 0.99,
+  "ipcEcho1MbMs": 22.2,
+  "echoOk": true
+ }
+}

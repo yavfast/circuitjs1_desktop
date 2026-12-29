@@ -1,0 +1,22 @@
+{
+ "ua": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+ "origin": "http://192.168.1.100:7341",
+ "hasTauri": false,
+ "inner": [
+  500,
+  828
+ ],
+ "simTimeAdvanced": 0.015974999999999556,
+ "elements": 7,
+ "core": {
+  "pid": 273925,
+  "tauri": "2.13.1",
+  "windows": [
+   "main",
+   "w4"
+  ]
+ },
+ "desktopPage": {
+  "ok": 0.12188500000005152
+ }
+}

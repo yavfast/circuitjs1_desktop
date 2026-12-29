@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_MCB](./mcp-bridge.concept.md)
 > **Depends on:** [SP_MCP](./mcp-server.sp.md)
-> **Used by:** [SP_AGS](./agent-skill.sp.md)
+> **Used by:** [SP_AGS](./agent-skill.sp.md), [SP_DSH](./desktop-shell.sp.md)
 > **Plan:** [mcp-bridge.plan.md](./mcp-bridge.plan.md)
 >
 > This specification defines the `circuitjs-mcp` program. Run without a subcommand it is a stdio MCP server that forwards to an app instance. Run with a subcommand it is a command-line client. The spec covers target resolution, the bridge-owned tools, forwarding, launch, the CLI grammar, output and exit codes. Read it to implement the bridge, to configure a stdio host, or to script the app.

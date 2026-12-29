@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_LOG](./session-logging.concept.md)
 > **Depends on specs:** SP_PLT, SP_UTL
-> **Used by specs:** SP_DIN, SP_APC
+> **Used by specs:** SP_DIN, SP_APC, [SP_DSH](./desktop-shell.sp.md)
 > **Plan:** [session-logging.plan.md](./session-logging.plan.md)
 
 ## 01. Data Structures  {#SP_LOG_01}

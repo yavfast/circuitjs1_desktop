@@ -1,0 +1,74 @@
+{
+ "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+ "dpr": 2,
+ "inner": [
+  1200,
+  800
+ ],
+ "visibility": "visible",
+ "circuits": {
+  "lrc.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 0,
+   "fps": 47.4,
+   "frameIntervalMs": 20,
+   "stepsPerSec": 1661,
+   "running": true,
+   "stop": null
+  },
+  "555square.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 0,
+   "fps": 46.7,
+   "frameIntervalMs": 21,
+   "stepsPerSec": 829,
+   "running": true,
+   "stop": null
+  },
+  "alu74181.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 8,
+   "fps": 44.9,
+   "frameIntervalMs": 21,
+   "stepsPerSec": 51,
+   "running": true,
+   "stop": null
+  },
+  "multiplier4.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 24,
+   "fps": 46.7,
+   "frameIntervalMs": 21,
+   "stepsPerSec": 189,
+   "running": true,
+   "stop": null
+  },
+  "qam-256.txt": {
+   "canvas": [
+    2400,
+    1404
+   ],
+   "idleFrameMs": 6,
+   "fps": 27,
+   "frameIntervalMs": 38,
+   "stepsPerSec": 299,
+   "running": true,
+   "stop": null
+  }
+ },
+ "errors": [],
+ "rafPerSec": 61,
+ "visibilityEnd": "visible"
+}

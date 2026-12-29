@@ -1,0 +1,383 @@
+# Implementation Plan: Desktop Shell  {#PL_DSH}
+
+> **Code:** PL_DSH
+> **Status:** draft
+> **Created:** 2026-12-29
+> **Updated:** 2026-12-29
+>
+> **Concept:** [C_DSH](./desktop-shell.concept.md)
+> **Specification:** [SP_DSH](./desktop-shell.sp.md)
+> **Depends on:** [PL_MCP](./mcp-server.plan.md) (the server that is carried over), [PL_APE](./app-entrypoint.plan.md) (links and files from outside)
+> **Used by:** —
+>
+> The steps that move the desktop application from NW.js to Tauri 2: the shell seam in the page, the native core with its operations, the MCP server in the core, the move of user data, packaging, two new test layers, the acceptance and the removal of NW.js.
+
+## Goal
+
+The desktop application runs on Tauri 2 with the system's engine and a native core written in Rust, and NW.js is removed after the acceptance on Linux x64 ([C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08)). The four goals of the task are held by the phases: a small package (Phase 10 records the sizes; the prototype's system package is 4.7 MB), independence from NW.js (Phase 12), a way to Windows and macOS (nothing in the core or the seam is bound to Linux except the items the specification marks so), and a core that can take over functions of the page (the seam of Phases 2–4 is where such a function enters).
+
+Until the acceptance every phase leaves the NW.js variant building and passing its tests: the rollback of [SP_DSH_06](./desktop-shell.sp.md#SP_DSH_06) is to delete what this plan added.
+
+## Technology Decisions
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| Shell framework | Tauri 2 — crate `tauri` 2.13.x, command line `@tauri-apps/cli` 2.13.x as an npm development dependency | [C_DSH_DEC_01](./desktop-shell.concept.md#C_DSH_DEC_01); the versions the prototype was built and measured with. The command line comes prebuilt, so `npm install` needs no Rust |
+| Language of the core | Rust, edition 2021; the toolchain of the machine (1.100) is above the 1.94 the plugins need | Given by the framework; «Серверна частина повинна бути частиною застосунку на rust» |
+| Place of the core | `src-tauri/` at the repository root; build output in `src-tauri/target/` (git-ignored) | The layout the command line expects. Not under `target/`: `npm run full` deletes that folder, and a first release build of the core takes 8 minutes |
+| Page files of a window | `build.frontendDist: ../target/site`; windows are created in the core's setup, not in the configuration; labels `w1`, `w2`, … | [SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10): the page travels inside the program and is not compiled again; a window made in code can take a start script ([SP_DSH_02_08](./desktop-shell.sp.md#SP_DSH_02_08)) |
+| Seam in the page | One script `war/js/shell.js` with the three providers, and one Java adapter `client/ShellBridge.java` over it | RULE_ARCH_008, RULE_STRUCT_008: one place for the code that reaches a runtime. A plain script, because the help pages use the seam without the GWT module |
+| Page → core | One command `shell(op, args)` that dispatches over the closed list; the build manifest exposes this command only; one capability for the windows `w*`, none for remote origins | [SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01) (closed list, one error form), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01). `app.withGlobalTauri` gives the page the call without a bundler |
+| Core → page | Events sent to one window by its label | The prototype's relay worked this way: 33 ms end to end |
+| HTTP listener | `axum` 0.8 on the runtime the shell already runs; one listener per window | The library the prototype served with; no second runtime |
+| MCP protocol layer | Own JSON-RPC dispatch over `serde_json` | [DEC_01](#PL_DSH_DEC_01) |
+| Tool catalogue | Descriptors and schemas as a JSON file generated from the present catalogue and built into the core; tool logic written in Rust | [DEC_02](#PL_DSH_DEC_02) |
+| Reader of the old store | `rusty-leveldb` 4.x | The library of the trial of [SP_DSH_DEC_01](./desktop-shell.sp.md#SP_DSH_DEC_01): pure Rust, every key equal, 0.03 s |
+| One program | `tauri-plugin-single-instance` | The documented way to receive a second start's arguments in the running program. On Linux it finds the running program by a name on the session bus made from the identifier; with no session bus it starts normally — Phase 4 checks that the pinned version of the plugin does so |
+| Native dialogs | `tauri-plugin-dialog`, called from Rust only | No dialog permission is given to the page |
+| Window size | `tauri-plugin-window-state`, for the first application window | [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04): the behaviour of the present application, kept |
+| External links | `tauri-plugin-opener`, called from Rust only, behind the scheme check of the core | As above |
+| Link handler | The handler file written by the core; registration by `xdg-mime` | The contract of [SP_PLT_02_09](./platform-bridge.sp.md#SP_PLT_02_09) unchanged |
+| Engine version | The version the shell reports for the system engine | [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09); no direct binding to the engine's library |
+| Packages | `tauri build` for deb and rpm; the plain archive (program, start script, menu entry, icon) made by `scripts/dev_n_build.js` | The bundler has no plain archive; the script already writes the menu entry of the NW.js variant |
+| Application version | `version` of `tauri.conf.json` points at `war/package.json` | [SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10): one source, not repeated by hand |
+| Tests of the core | `cargo test` for the rows the specification marks `keep` that need no window | They are pure functions or file work in a scratch directory |
+| Shell and engine test layers | `tauri-driver` with the installed `WebKitWebDriver` on `Xvfb`; a W3C client of about a hundred lines in `tests/shell/webdriver.mjs`; Node's test style of `tests/mcp/e2e.mjs` | The documented automation of the shell on Linux; no test framework is added for a dozen calls |
+| Build economy | Development runs use the debug build; a release build is made in Phase 10 and for the acceptance | A 4-core machine: one release build, only the scenarios a phase touched |
+
+No file of the prototype is promoted: it served the page from the core's server, which [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) forbids. Its sources in `.dev_flow/cache/tauri-proto/` stay as a reference for the window setup and the relay.
+
+## Required Knowledge
+
+| Kind | Ref | Applies to | Note |
+|------|-----|-----------|------|
+| rule | RULE_ARCH_008, RULE_STRUCT_008 | Phases 2, 3, 7, 9 | JSNI only in `ShellBridge.java`; no runtime call elsewhere in Java |
+| rule | RULE_ARCH_001 | Phases 2, 3, 4, 9 | `ShellBridge` is an adapter of L1: it returns data and calls back, and imports no manager. Managers of L3 call it, show messages and read preferences; elements never reach it |
+| rule | RULE_ERR_004, RULE_ERR_005, RULE_STYLE_008 | Phases 2, 3, 7 | a defect of the seam goes to the uncaught-exception handler, which logs it; the adapter reaches the handler through a callback the entry point sets |
+| rule | RULE_STYLE_003 | Phases 3, 4, 9 | every new text for the user through `Locale.LS` |
+| rule | RULE_STRUCT_007 | Phase 2 | pure helpers (absolute path, base name) in `client/util/` |
+| rule | RULE_TEST_001 | every phase that edits the page | `npm run buildgwt` before a commit |
+| rule | RULE_TEST_006 | Phases 2, 3 | `npm run test:live` after a change of page code |
+| rule | RULE_TEST_007 | Phases 2, 3, 7, 8 | `npm run test:mcp` after a change of MCP or file code; rewritten in Phase 12 |
+| skill (apply) | gwt/desktop-shell | all | current — pitfalls 15–22 (no CDP in WebKitGTK, old store layout, `npm start` shares the real profile) outrank the prior |
+| skill (apply) | gwt/jsni-patterns, gwt/build-pipeline | Phases 2, 3, 10 | current |
+| skill (apply) | automation/agent-mcp-surface | Phases 7, 8 | current |
+| skill (update) | gwt/desktop-shell | Phases 1, 4, 5, 9 | each measured fact and each trap of the new shell |
+| skill (create) | — | Phase 4 | the conventions of the core's code (layout, dispatch, error form, tests) when they pass the non-triviality filter |
+| rule (create) | — | Phase 4 | rules for Rust code of the core, proposed to the developer once the skeleton shows them |
+
+## Progress
+
+- [ ] [Phase 1 — Measurements on the prototype](#PL_DSH_P1)
+- [ ] [Phase 2 — The shell seam: files and log](#PL_DSH_P2)
+- [ ] [Phase 3 — The shell seam: windows, starts, links](#PL_DSH_P3)
+- [ ] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
+- [ ] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
+- [ ] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
+- [ ] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
+- [ ] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
+- [ ] [Phase 9 — The move of the old profile](#PL_DSH_P9)
+- [ ] [Phase 10 — Build variants and packages](#PL_DSH_P10)
+- [ ] [Phase 11 — The acceptance](#PL_DSH_P11)
+- [ ] [Phase 12 — The removal of NW.js](#PL_DSH_P12)
+- [backlog] Windows and macOS builds
+- [backlog] Functions of the page moved into the core
+
+## Phases
+
+### Phase 1 — Measurements on the prototype [TODO]  {#PL_DSH_P1}
+
+**Depends on:** none
+**Implements:** the resolution trigger of [SP_DSH_DEC_06](./desktop-shell.sp.md#SP_DSH_DEC_06); the means of [SP_DSH_DEC_05](./desktop-shell.sp.md#SP_DSH_DEC_05)
+**Verify:** phase-local — the three results below are recorded in this plan and SP_DSH DEC_06 is closed as A or B, or returned to the developer as C
+
+No project code is edited: the prototype is rebuilt from `.dev_flow/cache/tauri-proto/` in a scratch directory.
+
+| Measurement | How | Decides |
+|-------------|-----|---------|
+| Pace of a hidden window | an agent run of a fixed simulated time through the prototype's relay with the window visible, minimised, covered and on another workspace, on the real display | DEC_06: A when every ratio is at most 1.5; else the settings of the engine and of the shell are tried, then a wake-up by the core while a call is pending (B) |
+| Start script and the page's storage | a start script writes items into the storage before the page's first script and calls the core | whether the window start step reports by itself or through `shell.js` |
+| Limit of the new store | items written up to 10 million characters | what "the new store refuses an item" means in numbers; the message of [SP_DSH_02_08](./desktop-shell.sp.md#SP_DSH_02_08) names it |
+
+### Phase 2 — The shell seam: files and log [TODO]  {#PL_DSH_P2}
+
+**Depends on:** none
+**Implements:** [SP_DSH_01_01](./desktop-shell.sp.md#SP_DSH_01_01), [SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02), [SP_DSH_01_03](./desktop-shell.sp.md#SP_DSH_01_03), [SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01), [SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02) and [SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03) for the providers `nwjs` and `none`
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows seam, `files.read`, `files.write`, `files.chooseSave`, `log.append` under `nwjs` — by `npm run test:mcp` (file and Save scenarios) with unchanged expected results, and `npm run test:live` for the provider `none`; plus: no `nw.require('fs')` is left outside `shell.js`
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| Seam script | `war/js/shell.js` (new) | `CircuitShell.call(op, args)` → a promise of a result or a ShellError; `CircuitShell.on(type, handler)`; providers `nwjs` (the present adapter code, moved) and `none` |
+| Adapter | `client/ShellBridge.java` (new) | typed calls with callbacks; `provider()` and `isAvailable()` answer at once; the only JSNI of the shell |
+| Path helpers | `client/util/PathNames.java` (new) | `isAbsolute`, `baseName` — pure functions, moved out of the file adapter |
+| File adapter | `client/PathFileAdapter.java` | removed; its callers move to `ShellBridge` |
+| Callers | `ActionManager`, `DesktopOpen`, `CircuitInfo`, `LoadFile`, `CirSim`, `agent/FileOps` | every read, stat and write continues in a callback; a Save that waits blocks a second Save of its document, and the answer for a closed document is dropped ([SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02)) |
+| Log | `client/LogManager.java` | four file sites become `log.append` / `log.write`; lines written before `app.hello` answers are queued |
+| Agent API | `agent/FileOps.java`, `mcp/server/src/agent.js` | `openFile` and `saveFile` are registered as asynchronous contracts and join `ASYNC_OPS` |
+
+Notes:
+- The save path is critical ([SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05)): the order stat → check → write and the `expectedRealPath` argument are kept as they are; only the form of the calls changes.
+- Reach check before the first edit: every caller of `CircuitJS1Agent.call` with `openFile` or `saveFile` in `tests/`, `mcp/` and `docs/JS_API.md`.
+- The adapter's fallback to a Node `require` outside NW.js (`PathFileAdapter.node()`) is not carried over: none of the three providers has that case.
+- Docs sync of the phase: the "Timing" rule of [SP_AGA_02](./agent-api.sp.md#SP_AGA_02) and `docs/JS_API.md` name the file contracts as asynchronous; the adapter named in [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05), in [SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09) and in RULE_TEST_007 becomes the seam; SP_FBR_02_05 takes the two rules of a Save that waits.
+
+### Phase 3 — The shell seam: windows, starts, links [TODO]  {#PL_DSH_P3}
+
+**Depends on:** Phase 2
+**Implements:** [SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04), the event `open` of [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04) and [SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05) for the provider `nwjs`; the page side of [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06)
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `window.open`, `links.setHandler`, `window.setTitle` under `nwjs` — by the existing scenarios of `npm run test:mcp` and one run by hand of New Window, a second start with a link, an external link of a help page; plus: no `nw.` is left in Java outside `ShellBridge.java`, and none anywhere under `war/` outside `shell.js` and the generated server bundle
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| Provider `nwjs` | `war/js/shell.js` | `app.hello`, `window.open`, `window.setTitle`, `window.close`, `links.*`; the event `open` (start arguments and the `open` event of the runtime). No `close-request`: closing keeps its present behaviour under this provider |
+| Callers | `ActionManager` (new window, external link), `MenuManager` (exit, external links), `CirSim` (window title), `DesktopOpen` (arguments), `LinkHandler` (handler state and registration) | their runtime calls become shell operations and core events |
+| Static pages | `war/circuitjs.html`, `war/js/sys.js`, `war/about.html`, `war/opampreal.html`, `war/help/EN.html`, `war/help/RU.html`, `war/font/webfontlicense.html` | title and external links through the seam; `war/about.html` takes the version from `AppInfo` and shows `AppInfo.engine` in the line that names the NW.js version today |
+
+Notes:
+- Under `nwjs` the agreement among windows of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08) stays inside the provider; `DesktopOpen` above the seam handles OpenRequests only.
+- The smallest window size stays in the NW.js manifest for this provider.
+
+### Phase 4 — The core: window, start, arguments [TODO]  {#PL_DSH_P4}
+
+**Depends on:** Phase 3
+**Implements:** [SP_DSH_01_01](./desktop-shell.sp.md#SP_DSH_01_01) (provider `core`), [SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02), [SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04), [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_01_09](./desktop-shell.sp.md#SP_DSH_01_09), [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04), [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06), [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01), [SP_DSH_03_04](./desktop-shell.sp.md#SP_DSH_03_04), [SP_DSH_04_01](./desktop-shell.sp.md#SP_DSH_04_01), [SP_DSH_04_02](./desktop-shell.sp.md#SP_DSH_04_02)
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows seam, `window.open`, new window by a link, help window, close request (all three), `window.setTitle`, `onArguments` (`cargo test`), engine check (`cargo test`); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) "only pages of the core's windows get operations"; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) two starts at once, the link limit of the new shell — the two `cargo test` rows by test, the others by hand in this phase and as scenarios of the shell layer from Phase 5 — plus: the page of the debug build loads with no script error and a circuit simulates
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| Crate | `src-tauri/Cargo.toml`, `build.rs`, `tauri.conf.json`, `capabilities/windows.json` | the shell, its one command, the capability of the windows |
+| Start | `src-tauri/src/main.rs`, `lib.rs` | engine check → single program → log directory → first window → start arguments |
+| Dispatch | `src-tauri/src/shell/mod.rs` | `shell(op, args)`: the closed list, ShellError, the calling window |
+| Windows | `src-tauri/src/shell/window.rs` | labels, application and help windows, ready state, `app.hello`, `window.*`, the close flow with its limit and native question, the navigation guard, new-window requests of the page, the smallest size, the remembered size |
+| Arguments | `src-tauri/src/start_args.rs` | `onArguments`: classification (a pure function), target window, kept requests |
+| Engine | `src-tauri/src/engine.rs` | version compare against `ENGINE_FLOOR`, the refusal |
+| Scripted answers | `src-tauri/src/shell/test_answers.rs` | the answers file of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11): the variable, the line at the start, the record of answered dialogs, the close question; the two file dialogs join it in Phase 6 |
+| Provider `core` | `war/js/shell.js`, `ShellBridge.java` | calls and events of the core; the software-drawing check, as a value |
+| Close prompt and notice | `DialogManager`, a dialog of `client/dialog/`, `CirSim`, the locale files | the page's answer to `close-request` (Cancel, Discard); the software-drawing notice with its preference. The browser's leave-page message of `CirSim` stays for the provider `none` |
+| Run command | `package.json`, `scripts/dev_n_build.js` | `npm run start:core`: the debug build against `target/site/` |
+
+Pseudocode sketch:
+
+    ON program start:
+        IF engine version < ENGINE_FLOOR: native message; EXIT non-zero
+        register single program (second start → onArguments(args, true))
+        make the log directory; items ← readOldProfile()        # Phase 9; empty until then
+        open window w1 (start script when items exist); onArguments(own args, false)
+
+Notes:
+- `.gitignore` gains `src-tauri/target/` and the generated schema folder of the shell.
+- How the shell reports a new-window request of the page is checked first; when it gives no hook, the help links of `dialog/EditInfo.makeLink` ask for the help window through the seam.
+- `docs/_framework.md` gains the core as a module with its seam, and SP_USR the preference `shellSoftwareDrawNoticeShown` (docs sync of the phase).
+
+### Phase 5 — The shell and engine test layers [TODO]  {#PL_DSH_P5}
+
+**Depends on:** Phase 4
+**Implements:** [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11)
+**Verify:** phase-local — `npm run test:mcp` passes against NW.js with unchanged expected results after its scenarios moved to the handle; `npm run test:shell` starts the core variant on a virtual display with a scratch home, passes the engine layer (the page loads with no script error, a circuit is drawn, a simulation advances) and the window and start scenarios of Phase 4; the user's own profile, registry and handler file have the same digest before and after
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| Client | `tests/shell/webdriver.mjs` (new) | session, script execution, key actions over the W3C protocol |
+| Handle | `tests/shell/handle.mjs` (new) | what a scenario may ask of a running application, whatever the shell. Data: `name`, `dir`, `home`, `pid`, `runtime`. Calls: `ev`, `A` (a call of the Agent API), `status`, `pressKey` (with modifiers), `click`, `openWindow`, `pages`, `closeWindow(force)`, `chooseFile(kind, path, ask)` (gives a path to a file dialog: under NW.js it sets the path on the page's file input; under the core it adds a scripted answer and runs `ask`, the page's action that asks for the dialog), `watchFileDialog(kind)` and `fileDialogAsked(kind)` (whether a dialog of the kind was asked since the watch began: the page's file input under NW.js, a new line of the record of scripted answers under the core), `answerDialogs` (the core only: lines for the native close question, used by the shell layer), `clipboardText` (NW.js only), `quit`, `kill`, `waitExit`. A launch may name a prepared home, an earlier handle to start again on its profile, and that it does not wait for the endpoint |
+| Launcher, core | `tests/shell/launch.mjs` (new) | own `Xvfb`, a session bus per start (`dbus-run-session`: on the desktop's bus the single-program check would end a test start in the developer's running copy; a second start beside a living handle, for the scenarios of [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06), is given that handle's bus and home — the child that `dbus-run-session` starts writes the address of its bus into the run directory first, since only that child is told it), scratch home and data directories, `tauri-driver`, the program; gives the handle over WebDriver, shell operations and the scripted answers of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11). Run as a program it is the application wrapper of the bridge scenarios: it starts the core the same way, writes the address and the id of its WebDriver session into the run directory and lives as long as the program; the suite makes a handle from that file |
+| Launcher, NW.js | `tests/mcp/e2e.mjs` | its present launcher gives the same handle over the debugging protocol and the runtime calls. The scenarios stop calling `nw.cdp.send` (pointer, keys, file chooser), `nw.targets()`, `nw.Window.open` and `close`, `nw.App.quit`, `nw.Clipboard`, `process.pid` and `process.versions` directly, and stop reading the page's file inputs (`#LoadFileElement`, `#SaveFileElement`): they ask the handle (`chooseFile`, `watchFileDialog`, `fileDialogAsked`) |
+| Bridge scenarios | `tests/mcp/e2e.mjs` (`appWrapper`, `scenBridge`) | the wrapper comes from the launcher of the shell; "a second live instance" and "end one instance" become two calls with the forms of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11): the present `startWrapper` and `stopInstance` under NW.js, `openWindow` and `closeWindow` of the handle under the core |
+| Scenarios | `tests/shell/harness.mjs` (new), `tests/shell/README.md` | engine layer; shell scenarios, extended by Phases 6, 7 and 9 |
+| Command | `package.json` | `test:shell` |
+
+Notes:
+- `tauri-driver` is a development tool installed with `cargo install`; the README names the command and the version.
+- The scenarios run against the debug build until Phase 10 and against the packaged program in Phase 11.
+- Whether a second client may use a WebDriver session of `tauri-driver` by its id is checked first; when it may not, the launcher run as a program serves the calls of the handle itself, over a socket in the run directory.
+- The scenarios of the NW.js suite are moved to the handle before any of them runs against the core, so a difference found then is a difference of the shells, not of the drivers.
+
+### Phase 6 — The core: file, log and link operations [TODO]  {#PL_DSH_P6}
+
+**Depends on:** Phase 4; Phase 5 for the checks
+**Implements:** [SP_DSH_01_03](./desktop-shell.sp.md#SP_DSH_01_03), [SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02), [SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03), [SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05), [SP_DSH_03_02](./desktop-shell.sp.md#SP_DSH_03_02)
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `files.read` (both), `files.write` (all four), `files.chooseSave`, `log.append`, `links.openExternal`, `links.setHandler`; [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) "a refused operation changes nothing"; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) "the log directory cannot be made" — the `keep` rows as `cargo test` in a scratch directory, the others once through the shell layer
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| Files | `src-tauri/src/shell/files.rs` | stat, read with the limit, write through a staging file and a rename, the two dialogs with the `busy` state of a window |
+| Log | `src-tauri/src/shell/log.rs` | the log directory with its fallback, the name rule, append and write; the core's own log lines |
+| Scripted answers | `src-tauri/src/shell/test_answers.rs` | the two file dialogs take their answers from the file of Phase 4 and add their lines to its record |
+| Error names | `src-tauri/src/shell/files.rs` | the name of a system error number in the message of `io_error` ([SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02)); the provider `nwjs` already gives it |
+| Links | `src-tauri/src/shell/links.rs` | the scheme check and the opener; the handler file, its registration and its removal on failure |
+
+Notes:
+- The staging file is created with the standard library (exclusive create, permission bits, flush to disk, rename); no crate is added for it.
+- `files.write` is critical: the `changed` case is tested by replacing the target with a link between the check and the write, and the staging-name case by giving the function the name source.
+
+### Phase 7 — The MCP endpoint, the registry and the relay [TODO]  {#PL_DSH_P7}
+
+**Depends on:** Phases 4, 5
+**Implements:** the event `agent-call` of [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_01_06](./desktop-shell.sp.md#SP_DSH_01_06), [SP_DSH_01_07](./desktop-shell.sp.md#SP_DSH_01_07), [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) (operations, endpoint start, instance record, relay, hidden window), [SP_DSH_03_03](./desktop-shell.sp.md#SP_DSH_03_03), [SP_DSH_04_03](./desktop-shell.sp.md#SP_DSH_04_03)
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `agent.attach` (default; disabled and bad host as `cargo test`), `agent.status`, relay (a foreign answer as `cargo test`; the page throws); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) one endpoint per window, MCP only (404 for a page file), a window works when its endpoint failed; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) the base port is taken, a reload — plus: the endpoint, hostile-request, port and instance scenarios of `tests/mcp/e2e.mjs` pass against the core
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| Endpoint | `src-tauri/src/mcp/endpoint.rs` | `agent.attach`: validation, the port walk, one listener per window, status, stop on close and reload |
+| HTTP | `src-tauri/src/mcp/http.rs` | the path, methods, sizes, statuses, the Origin rule and the timeouts of [SP_MCP_02_01](./mcp-server.sp.md#SP_MCP_02_01) |
+| Protocol | `src-tauri/src/mcp/protocol.rs` | JSON-RPC classification and dispatch, the two revisions, `initialize`, `ping`, the 200 s backstop |
+| Registry | `src-tauri/src/mcp/registry.rs` | the instance record, strictly increasing `startedAtMs`, removal of the records and the unfinished record files (`.json.tmp`) of dead processes by the rule of `removeDeadRecords` in `mcp/server/src/registry.js` — the count is `removedRecords` |
+| Relay | `src-tauri/src/mcp/relay.rs` | `callAgent`, pending calls by `callId`, the limit, failures on close and reload |
+| Page | `war/js/shell.js`, `ShellBridge.java`, `agent/AgentJsBridge.java`, `McpServerStatus.java`, `dialog/McpServerDialog.java` | `agent.attach` after the Agent API is exported; its answer goes to the status handler of today (`AgentJsBridge.onMcpStatus`), which writes the endpoint's log lines from the status, with `removedRecords` read as a count; the `agent-call` handler over `callAsync`; the dialog reads `agent.status`. Under `nwjs` the provider maps both operations to the in-page server |
+| Suite | `tests/mcp/e2e.mjs` | a parameter of the run chooses the shell and its launcher; everything that differs by shell stands in one table of the suite, as [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11) lists it: the driving forms — among them giving a path to a file dialog, seeing that one was asked and a Save dialog left unanswered, which replace the scenarios' own use of `#LoadFileElement` and `#SaveFileElement` — the `pid` rule of the two-window scenarios (two values under NW.js, one under the core), and the three expectations of one shell only; the request pending at a close is outside the table (a known defect of the NW.js server, no check) — the clipboard after Copy, the staging name, the bound of the hidden-window row |
+
+Notes:
+- The hidden-window means decided in Phase 1 is built here when it is B.
+- The phase ends with the catalogue of one tool (`circuit_documents`), enough to prove the path end to end.
+
+### Phase 8 — The tool catalogue and the resources [TODO]  {#PL_DSH_P8}
+
+**Depends on:** Phase 7
+**Implements:** "What stays" of [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) — [SP_MCP_02_02](./mcp-server.sp.md#SP_MCP_02_02), [SP_MCP_02_03](./mcp-server.sp.md#SP_MCP_02_03), [SP_MCP_03](./mcp-server.sp.md#SP_MCP_03), tool descriptors and results; the file rule of agents enforced by the core
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) row relay (a tool call equals the NW.js server's result); A3 of [SP_DSH_05_03](./desktop-shell.sp.md#SP_DSH_05_03) — `npm run test:mcp` against the core, the bridge scenarios included, with the expected results of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11) — plus: `tools/list`, `resources/list` and `resources/templates/list` of both servers are equal as JSON
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| Dump | `mcp/server/tools/dump-catalogue.js` (new), `npm run build:mcp` | writes `src-tauri/catalogue/tools.json` and `resources.json` from the present catalogue; a unit test of `mcp/server/test/` fails when the committed files differ from a fresh dump |
+| Catalogue | `src-tauri/src/mcp/catalogue.rs` | the built-in descriptors, the instructions text, the agent-format document |
+| Validation | `src-tauri/src/mcp/validate.rs` | the schema subset the server enforces: types, required fields, enumerations, unknown arguments ([SP_MCP_03_02](./mcp-server.sp.md#SP_MCP_03_02)) |
+| Tools | `src-tauri/src/mcp/tools.rs` | the 15 tools: action routing, argument mapping, the relay call |
+| Shaping | `src-tauri/src/mcp/shaping.rs` | text sizing, hint rewriting, the reduction notes, the image content of a render |
+| Resources | `src-tauri/src/mcp/resources.rs` | fixed resources and templates |
+| File rule | `src-tauri/src/mcp/tools.rs` | [SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09) checked before the relay for the tools that name a file |
+
+Notes:
+- The tools are carried over one group at a time, each closed by its scenarios of the suite; the suite is the measure of equality, texts included.
+- Unit tests of the JavaScript server are not ported one for one: the `keep` rows of the specification and the suite cover the behaviour.
+
+### Phase 9 — The move of the old profile [TODO]  {#PL_DSH_P9}
+
+**Depends on:** Phases 4, 5; Phase 1 for the start-script result
+**Implements:** [SP_DSH_01_08](./desktop-shell.sp.md#SP_DSH_01_08), [SP_DSH_02_08](./desktop-shell.sp.md#SP_DSH_02_08), [SP_DSH_03_05](./desktop-shell.sp.md#SP_DSH_03_05), [SP_DSH_04_04](./desktop-shell.sp.md#SP_DSH_04_04)
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `readOldProfile` (three stores, `cargo test`) and start step (a scenario of the shell layer on a prepared scratch home: the old values replace, the second report is refused); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) the old profile is unchanged (`cargo test`), the move runs once; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) the old store is in use, the new store refuses an item, the state file is damaged (`cargo test`)
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| State | `src-tauri/src/profile/state.rs` | `shell-state.json`: defaults, atomic write, the damaged-file rule |
+| Reader | `src-tauri/src/profile/old_store.rs` | copy, read, key filter by `OLD_ORIGIN`, decoding, skipped keys, the tries |
+| Start step | `src-tauri/src/profile/start_step.rs`, `src-tauri/js/start-step.js` | the script of the first window with the items; `profile.moveDone` |
+| Message | `CirSim` at its start, the locale files | reads `AppInfo.profileMove` from the adapter and shows the text of the outcome when `announce` is true |
+| Fixtures | `src-tauri/tests/fixtures/old-store-*/` | three small stores written by the NW.js application on a scratch profile with the script of the trial (`.dev_flow/cache/old-profile-trial/`): a log only, a log with removed and rewritten keys, a store with a table file; at most 500 KB together |
+
+Notes:
+- The fixtures hold synthetic keys only; no file of a real profile enters the repository.
+- Docs sync of the phase: SP_USR names the key `shell.profileMoved`.
+- When a table file cannot be made under the size budget, the third store is written by the reader's own library and the trial script stays the check against a real one.
+
+### Phase 10 — Build variants and packages [TODO]  {#PL_DSH_P10}
+
+**Depends on:** Phases 6, 8, 9
+**Implements:** [SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10); the missing-engine start script of [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09)
+**Verify:** [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) "the web variant needs no core" (the page tests pass with `cargo` off the path) — plus: `npm run package:core` makes deb, rpm and the archive from the existing `target/site/` without a GWT compile; a failed step ends the command non-zero; the archive starts from another folder; the three sizes are recorded here
+
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| Build steps | `scripts/dev_n_build.js`, `package.json` | `build:core` (page, then packages), `package:core` (packages only), the entries of the menu and of `npm run check` |
+| Bundle | `src-tauri/tauri.conf.json`, `src-tauri/icons/` | identifier, the engine dependency with its floor for deb and rpm, the menu entry, the icon |
+| Archive | `scripts/core/start.sh` (new) | the engine check before the program starts, with the message of [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09) |
+| Documents | `CLAUDE.md`, `README.md`, [SP_PLT_02_07](./platform-bridge.sp.md#SP_PLT_02_07) | the third variant in the build tables (docs sync) |
+
+### Phase 11 — The acceptance [TODO]  {#PL_DSH_P11}
+
+**Depends on:** Phase 10
+**Implements:** [C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08)
+**Verify:** [SP_DSH_05_03](./desktop-shell.sp.md#SP_DSH_05_03) A1–A8 on the packaged core variant; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) a fractional display scale
+
+| # | Result | Date |
+|---|--------|------|
+| A1 Speed | — | — |
+| A2 Files | — | — |
+| A3 MCP | — | — |
+| A4 Windows and starts | — | — |
+| A5 By hand | — | — |
+| A6 Old profile | — | — |
+| A7 Offline and size | — | — |
+| A8 Hidden window | — | — |
+
+Notes:
+- A1, A5 and the native dialogs of A2 need the real display and the developer's eyes and ears; the others run through the shell layer, except two steps done by hand on the developer's desktop: the size that comes back (A4) and the other workspace (A8) — a virtual display has no window manager that keeps either.
+- A circuit of A1 below the bound is written into the table with its measurements; the developer decides on it with the list.
+- A6 uses a scratch copy of a profile written by the packaged NW.js application, never the developer's own.
+- The phase ends with the developer's decision on the list; Phase 12 does not start without it ([C_DSH_DEC_02](./desktop-shell.concept.md#C_DSH_DEC_02)).
+
+### Phase 12 — The removal of NW.js [TODO]  {#PL_DSH_P12}
+
+**Depends on:** Phase 11 and the developer's go
+**Implements:** [C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08) (removed in one step), [SP_DSH_06_01](./desktop-shell.sp.md#SP_DSH_06_01)
+**Verify:** phase-local — no `nw` in `package.json`, in `war/` and in the Java sources; `npm run build:core`, `npm run test:live`, `npm run test:shell` and `npm run test:mcp` pass; the documents below name one desktop runtime
+
+| From | To |
+|------|----|
+| provider `nwjs` in `war/js/shell.js` | removed |
+| `mcp/server/src/`, `mcp/server/build.js`, `war/scripts/mcp-server.js`, its `<script>` in `war/circuitjs.html` | removed; `src-tauri/catalogue/*.json` and `mcp/server/agent-format.md` become the sources; `mcp/skill/tools/check-consistency.mjs` reads the JSON catalogue |
+| `nw`, `nw-builder`, `esbuild`, `zod` in `package.json`; the NW.js steps of `scripts/dev_n_build.js`; `war/scripts/open-link.sh`; the NW.js launcher of `tests/mcp/e2e.mjs` | removed, each after a search shows no other user |
+| the runtime sections of SP_MCP, SP_PLT, SP_FBR, SP_LOG; C_PLT §3.3–3.5; C_MCP §3.1–3.3 with its DEC_03; the application example of SP_MCB; `docs/JS_API.md` | rewritten to refer to SP_DSH |
+| `war/package.json` | kept as the manifest of the web variant with the name and the version; its NW.js fields removed |
+| `mcp/server/test/`, the scripts `build:mcp` and `test:mcp-unit` | removed with the server they test |
+| `CLAUDE.md`, `README.md`, RULE_TEST_007, the skills `gwt/desktop-shell` and `automation/agent-mcp-surface` | name Tauri as the desktop runtime |
+
+## Backlog
+
+Items deferred from the current implementation cycle (each with a return trigger):
+- Windows and macOS builds — return when: the acceptance of Phase 11 passed and the developer asks for them; they are built on those systems.
+- An AppImage beside deb, rpm and the archive — return when: a user of a distribution without both package formats reports that the archive does not serve.
+- Functions of the page moved into the core ([C_DSH_03_04](./desktop-shell.concept.md#C_DSH_03_04)) — return when: a measurement names a function the page is too slow for.
+- A lower engine floor — return when: a user of an older distribution reports the refusal; then the engine layer and A1 run on that version ([SP_DSH_DEC_04](./desktop-shell.sp.md#SP_DSH_DEC_04)).
+- Clients of the local network — todo `TD_20261229_100700_network-clients`; mobile builds — todo `TD_20261229_094600_mobile-builds`; both return at the acceptance or on the developer's request.
+- The stateless protocol revision `2026-07-28` — the backlog item of [PL_MCP](./mcp-server.plan.md), now for the core's protocol layer — return when: an agent host the bridge serves stops speaking the initialize-based revisions.
+- Native texts of the core in the user's language — return when: a user asks for it; until then they are English ([SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01)).
+- Tauri 3 — return when: a stable release exists.
+
+## Design Decisions  {#PL_DSH_DEC}
+
+### DEC_01 — What serves the MCP protocol in the core?  {#PL_DSH_DEC_01}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-12-29
+> **Decision owner:** agent (PlanAuthor)
+> **Level:** plan
+
+**Question:** The present server uses the JavaScript SDK for message dispatch and its own HTTP handling. Does the core use the Rust SDK (`rmcp`) or its own dispatch?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — own JSON-RPC dispatch on the HTTP library | Every status, header and text of [SP_MCP_02_01](./mcp-server.sp.md#SP_MCP_02_01) is code of this plan; the served surface is seven methods; a later protocol revision is written by hand |
+| B — `rmcp` with sessions off and plain JSON answers | The SDK follows the protocol's revisions; its transport decides statuses, headers and error texts, and each difference from the specified endpoint needs a wrapper or a change of SP_MCP that agent hosts see |
+
+**Decision:** A.
+**Rationale:** The endpoint is a single-answer POST without sessions and streams, about 450 lines in the present server, and the end-to-end suite compares statuses and texts. The specification promises agents the same behaviour from both servers; with A that promise is held by code the plan owns. The protocol layer is one module, so B stays possible behind it.
+**Rejected because:** B — equality with the specified endpoint would be reached by working against the SDK's transport, and its gain, new revisions for free, serves a backlog item.
+
+### DEC_02 — How does the tool catalogue reach the core?  {#PL_DSH_DEC_02}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-12-29
+> **Decision owner:** agent (PlanAuthor)
+> **Level:** plan
+
+**Question:** Until the acceptance two servers serve one catalogue of 15 tools with their schemas and descriptions. Where is its one source?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — descriptors and schemas are dumped from the present catalogue into JSON files the core builds in; a test fails when the files are stale | One source at every moment: the JavaScript catalogue until Phase 12, the JSON files after it; the tool logic is still written twice until then |
+| B — the catalogue is written again in Rust by hand | Two sources for half the project's life; a description changed in one place is found only by a comparison test |
+
+**Decision:** A.
+**Rationale:** The descriptions and schemas are data, and the agent skill is checked against them; a generated copy cannot drift without a failing test.
+**Rejected because:** B — it invites the drift the comparison would then have to catch.
+
+## Changelog
+
+| Date | Change |
+|------|--------|
+| 2026-12-29 | Initial version |
+| 2026-12-29 | Design review, round 1: the test handle and the split of the MCP suite by shell (Phases 5, 7); the close prompt, help windows and the remembered window size (Phase 4); the link limit measured in Phase 4; wider docs sync (Phases 2, 9, 12) |
+| 2026-12-29 | Design review, round 2: the handle is complete and the launcher also runs as the application wrapper of the bridge scenarios (Phase 5); the scripted answers start in Phase 4; the page writes the endpoint's log lines, the suite's table names everything that differs by shell (Phase 7); verification of the new rows (Phases 4, 6, 9); steps of A4 and A8 by hand (Phase 11) |
+| 2026-12-29 | Design review, round 3: the handle gives a path to a file dialog and tells that one was asked; a launch takes a prepared home and may skip the wait for the endpoint; the launcher starts the program on a session bus of its own (Phase 5); the record of answered dialogs (Phases 4, 6); the page writes the endpoint's log lines from the status (Phase 7); the runtime line of the About page (Phase 3) |
+| 2026-12-29 | Design review, round 4: the registry removes the unfinished record files too (Phase 7); the launcher keeps the address of its session bus and the NW.js scenarios stop reading the page's file inputs (Phase 5); the no-bus behaviour of the plugin is checked in Phase 4 |

@@ -220,6 +220,47 @@ _Avoid_: global model, shared model
 A named model that one circuit brought with it (by its file, a paste, an import) because its definition differs from the session model of that name, or the session has none. Only that circuit sees it, and there it hides the session model.
 _Avoid_: local model, document model
 
+### Desktop shell
+
+**Native core**
+The small program of the desktop application that owns the windows and does what a page cannot: files by path, the log file, links from outside, the MCP endpoints ([C_DSH](./desktop-shell.concept.md#C_DSH_02_01)).
+_Avoid_: backend, host, main process
+
+**Shell operation**
+A named request of the page to the native core, answered later with a result or a refusal; the page has no other way to the machine ([C_DSH](./desktop-shell.concept.md#C_DSH_03_01)).
+_Avoid_: command, native call
+
+**Agent relay**
+The path that carries one Agent API call from the MCP server in the native core into the page of a window, and its answer back.
+_Avoid_: bridge (the MCP bridge is another thing), proxy
+
+**Shell provider**
+The one of three answers behind the shell seam that a page uses for its whole life: `core` (the native core), `nwjs` (the NW.js runtime, until the acceptance) or `none` (a plain browser) ([SP_DSH](./desktop-shell.sp.md#SP_DSH_01_01)).
+_Avoid_: backend, platform, runtime adapter
+
+**Window start step**
+Code the native core runs in a window before any script of the page; it writes the moved items of the old profile into the page's storage ([SP_DSH](./desktop-shell.sp.md#SP_DSH_02_08)).
+_Avoid_: init script, preload
+
+**Application window**
+A window the native core created for the application's own page; start arguments and agent endpoints belong to application windows only ([SP_DSH](./desktop-shell.sp.md#SP_DSH_02_04)).
+_Avoid_: main window
+
+**Help window**
+A window of the native core that a link of the page opened on a built-in file other than the application's page; it has no endpoint and gets no core events ([SP_DSH](./desktop-shell.sp.md#SP_DSH_02_04)).
+_Avoid_: popup, child window
+
+**Acceptance list**
+The checks the new desktop shell passes on Linux x64 before the NW.js variant is removed ([C_DSH](./desktop-shell.concept.md#C_DSH_03_08)).
+
+**Core server**
+The one part of the native core that listens on the network; it holds the MCP endpoint of every window, and everything the application offers over the network is offered by it ([C_DSH](./desktop-shell.concept.md#C_DSH_03_10)).
+_Avoid_: backend, web server, second server
+
+**Network client**
+A browser on another device of the local network that reaches the core server; planned, not built by the migration. A page it takes from the core is a web variant with no shell operations ([C_DSH](./desktop-shell.concept.md#C_DSH_03_10)).
+_Avoid_: mobile client (an application built for a mobile device is another thing), remote window
+
 ## Flagged ambiguities
 
 - **Node vs net** — the simulator's "node" is a solver row; agent-facing text says "net" for the electrical set of posts and "post" for a connection point. Existing simulator concepts keep "node".

@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_FBR](./browser-file-bridge.concept.md)
 > **Depends on specs:** [SP_IOF](./io-framework.sp.md), [SP_PLT](./platform-bridge.sp.md), [SP_DOC](./document-model.sp.md), [SP_IEU](./import-export-ui.sp.md)
-> **Used by specs:** [SP_MEN](./menus-actions.sp.md), [SP_EDI](./canvas-editor.sp.md)
+> **Used by specs:** [SP_MEN](./menus-actions.sp.md), [SP_EDI](./canvas-editor.sp.md), [SP_DSH](./desktop-shell.sp.md)
 > **Plan:** [browser-file-bridge.plan.md](./browser-file-bridge.plan.md)
 
 ## 01. Data Structures  {#SP_FBR_01}

@@ -102,6 +102,7 @@
 | C_DRT | Dialog Routing — Active Dialog Router | active | Single-slot active-dialog registry and factory for 19 dialog classes | [concept](dialog-routing.concept.md) · [spec](dialog-routing.sp.md) · [plan](dialog-routing.plan.md) |
 | C_FBR | Browser File Bridge | active | LoadFile/SRAMLoadFile adapters turning `<input type=file>` events into Java strings | [concept](browser-file-bridge.concept.md) · [spec](browser-file-bridge.sp.md) · [plan](browser-file-bridge.plan.md) |
 | C_APE | App Entrypoint — GWT Bootstrap | active | `circuitjs1` GWT EntryPoint: install exception hook, load locale, construct CirSim | [concept](app-entrypoint.concept.md) · [spec](app-entrypoint.sp.md) · [plan](app-entrypoint.plan.md) |
+| C_DSH | Desktop Shell | draft | The desktop application on Tauri 2: the page in the system's engine plus a native core for files, windows, links and the MCP server; one core server; move of user data; acceptance that removes NW.js; the seam for clients of the local network | [concept](desktop-shell.concept.md) · [spec](desktop-shell.sp.md) · [plan](desktop-shell.plan.md) |
 
 ### Agent automation (E_AGT)
 
@@ -140,6 +141,7 @@
 - [desktop-runtime.spike.md](desktop-runtime.spike.md) — concluded 2026-12-23: should NW.js be replaced; verdict: no, update it from 0.64.1-mod1 (Chromium 101) to the current official build; Electron is the fallback with named triggers; Tauri does not fit (no Node for the MCP server, WebKitGTK on Linux)
 - [element-definition-format.spike.md](element-definition-format.spike.md) — concluded 2026-12-24: elements and their logic as importable data; verdict: feasible in steps — interface (pins, parameters, dialog, saving, symbol) first, then Verilog-A-like equations with derived matrix entries; twelve prototype definitions matched the native elements; SPICE and a Verilog-A subset for exchange; feeds epic E_EAD (scripts and a visual editor were added by the developer against the spike's recommendation)
 - [desktop-shell.spike.md](desktop-shell.spike.md) — concluded 2026-12-24: a lighter desktop shell than NW.js; verdict: no ready-made shell reaches a few MB with a Chromium-grade engine; the present package can lose a third by trimming and xz; a helper plus the installed Chromium-family browser as an application window is worth a prototype; follow-up of desktop-runtime.spike.md
+- [tauri-migration.spike.md](tauri-migration.spike.md) — concluded 2026-12-29: feasibility of the migration to Tauri 2; verdict: feasible — the unchanged built page runs in a Tauri 2 window at the speed of the bare engine, the package is 4.66 MiB against 211 MB, an HTTP server in the Rust process serves the page to the local network and reaches the page of any window; a network client has no shell operations and asks the core over HTTP; feeds C_DSH (core server, §3.10 and DEC_09)
 
 ## Adoption notes
 

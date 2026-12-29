@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_AGA](./agent-api.concept.md)
 > **Depends on:** [SP_DOC](./document-model.sp.md), [SP_UND](./commands-undo.sp.md), [SP_SIM](./simulator-engine.sp.md), [SP_IOF](./io-framework.sp.md), [SP_EIC](./edit-info-contract.sp.md), [SP_FBR](./browser-file-bridge.sp.md) (existing mechanisms this spec changes or consumes)
-> **Used by:** [SP_MCP](./mcp-server.sp.md), [SP_AGS](./agent-skill.sp.md), [SP_SLV](./linear-solver.sp.md), [SP_EDF](./element-definitions.sp.md), [SP_EBL](./behaviour-language.sp.md), [SP_DED](./definition-editor.sp.md), [SP_MXC](./model-exchange.sp.md)
+> **Used by:** [SP_MCP](./mcp-server.sp.md), [SP_AGS](./agent-skill.sp.md), [SP_SLV](./linear-solver.sp.md), [SP_EDF](./element-definitions.sp.md), [SP_EBL](./behaviour-language.sp.md), [SP_DED](./definition-editor.sp.md), [SP_MXC](./model-exchange.sp.md), [SP_DSH](./desktop-shell.sp.md)
 > **Plan:** [agent-api.plan.md](./agent-api.plan.md)
 >
 > This document defines the data structures, operations, validation rules, lifecycles and verification criteria of the Agent API. The API is the transport-free surface through which agents build, edit, inspect, run, measure, debug and checkpoint circuits in any open document. Read it to implement the API, or to map MCP tools onto it. It is split into structures (§01), operations (§02), rules including the per-document routing changes to existing mechanisms (§03), lifecycles (§04), checks (§05) and rollback (§06).

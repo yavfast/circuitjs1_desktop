@@ -1,4 +1,4 @@
-updated: 2026-12-24
+updated: 2026-12-29
 domain: gwt
 skills:
   - file: jsni-patterns.md
@@ -13,6 +13,6 @@ skills:
     updated: 2026-12-25
   - file: desktop-shell.md
     skill: desktop-shell
-    topics: [nw-js, desktop-shell, packaging, package-size, locales, pak-info, app-mode, installed-browser, loopback-helper, system-webview, xvfb]
+    topics: [nw-js, desktop-shell, packaging, package-size, locales, pak-info, app-mode, installed-browser, loopback-helper, system-webview, webkitgtk, frame-rate, xvfb, tauri, core-server, local-network, nwjs-profile, local-storage, profile-move, single-instance, session-bus]
     source: research
-    updated: 2026-12-24
+    updated: 2026-12-29

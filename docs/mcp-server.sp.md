@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_MCP](./mcp-server.concept.md)
 > **Depends on:** [SP_AGA](./agent-api.sp.md), [SP_USR](./user-preferences.sp.md)
-> **Used by:** [SP_MCB](./mcp-bridge.sp.md), [SP_AGS](./agent-skill.sp.md), [SP_SLV](./linear-solver.sp.md)
+> **Used by:** [SP_MCB](./mcp-bridge.sp.md), [SP_AGS](./agent-skill.sp.md), [SP_SLV](./linear-solver.sp.md), [SP_DSH](./desktop-shell.sp.md)
 > **Plan:** [mcp-server.plan.md](./mcp-server.plan.md)
 >
 > This specification defines the in-app MCP endpoint: its HTTP behaviour, preferences, instance records, the tool and resource catalogue mapped onto [SP_AGA](./agent-api.sp.md) contracts, result shaping, and the user-visible server info. Read it to implement the server, to add a tool, or to write the bridge against it. The protocol layer is resolved as the SDK 1.x core with a custom HTTP transport ([C_MCP_DEC_03](./mcp-server.concept.md#C_MCP_DEC_03)); this spec fixes the behaviour that layer must satisfy.
@@ -306,7 +306,7 @@ The package manifest's Chromium arguments gain `--disable-background-timer-throt
 |------|-------|-------------------|
 | All ports busy | 20 ports taken | status `failed`; app usable; info dialog shows the reason |
 | Browser build | Opened in a browser | status `disabled`; no listen attempt |
-| Crash record | Stale record with dead pid | Deleted by the next starting instance |
+| Crash record | Stale record with dead pid | Deleted by the next starting instance, together with the unfinished record files (`<pid>-<startedAtMs>.json.tmp`) of dead processes |
 | Huge result | `circuit_get` with `limit=500`, `detail=full` on a big circuit | Concise retry or truncation with `nextOffset` |
 
 ## 06. Reversibility  {#SP_MCP_06}
@@ -401,3 +401,4 @@ Minimum safe state: `mcpServerEnabled = false` disables the endpoint without cod
 | 2026-12-26 | `toolsVersion` 1.5: `circuit_edit` `wire`, `move` with `rewire`, `removed`, `no_route` (task_20261226_180000_routed-wires) |
 | 2026-12-26 | `toolsVersion` 1.6: `circuit_file` `example`, `circuit_edit` `detail`, probes inside a subcircuit, pins by labels (task_20261226_190000_agent-friction-rest) |
 | 2026-12-27 | `toolsVersion` 1.7: `circuit_run` `cycles` (task_20261227_085000_led-converter) |
+| 2026-12-29 | §05: the unfinished record files of dead processes are deleted with the dead records, as the server does (task_20261229_090000_tauri-shell) |

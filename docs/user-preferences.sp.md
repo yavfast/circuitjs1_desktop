@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_USR](./user-preferences.concept.md)
 > **Depends on specs:** SP_UTL, SP_PLT, SP_RND
-> **Used by specs:** [SP_MEN](./menus-actions.sp.md), [SP_EDI](./canvas-editor.sp.md), [SP_UND](./commands-undo.sp.md), [SP_SCP](./scope-visualization.sp.md), [SP_EIC](./edit-info-contract.sp.md), [SP_MCP](./mcp-server.sp.md)
+> **Used by specs:** [SP_MEN](./menus-actions.sp.md), [SP_EDI](./canvas-editor.sp.md), [SP_UND](./commands-undo.sp.md), [SP_SCP](./scope-visualization.sp.md), [SP_EIC](./edit-info-contract.sp.md), [SP_MCP](./mcp-server.sp.md), [SP_DSH](./desktop-shell.sp.md)
 > **Plan:** [user-preferences.plan.md](./user-preferences.plan.md)
 
 ## 01. Data Structures  {#SP_USR_01}

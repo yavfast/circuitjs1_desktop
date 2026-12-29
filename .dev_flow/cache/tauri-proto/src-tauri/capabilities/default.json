@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "every window of the prototype",
+  "windows": ["*"],
+  "permissions": ["core:default"]
+}

@@ -1,4 +1,4 @@
-updated: 2026-12-24
+updated: 2026-12-29
 
 entries:
   - id: schematic-drawing-guidelines
@@ -79,3 +79,27 @@ entries:
       - written by main from a sketch of the developer (2026-12-28)
       - https://www.youtube.com/watch?v=67JRnCEL8ks
       - https://datasheet.octopart.com/HSMS-2820-TR1G-Avago-datasheet-10429945.pdf
+  - id: tauri-proto
+    path: tauri-proto/README.md
+    description: Sources and results of the scratch Tauri 2 application of 2026-12-29 — the unchanged built page in a window, an axum server in the core's process serving the page to the local network and relaying requests to the page; the probe result in the Tauri window and the report of a network client; behind docs/tauri-migration.spike.md
+    topics: [desktop-shell, tauri, axum, local-network, relay, prototype, package-size]
+    fetched: 2026-12-29
+    trust: project
+    sources:
+      - written by main in the research session of docs/tauri-migration.spike.md (2026-12-29)
+  - id: old-profile-trial
+    path: old-profile-trial/README.md
+    description: Trial read of the page storage of a real NW.js 0.123.0 profile (2026-12-29) — a script that records what the NW.js page sees on a profile copy, two direct readers of the store, the comparison; the store's layout and the origin of the application; the evidence behind SP_DSH DEC_01 and the source of fixtures for the profile-move test
+    topics: [desktop-shell, nwjs, profile, local-storage, migration, tauri]
+    fetched: 2026-12-29
+    trust: project
+    sources:
+      - written by main in the specification session of docs/desktop-shell.sp.md (2026-12-29)
+  - id: engine-speed-probe
+    path: engine-speed-probe/README.md
+    description: Frame rate and solver speed of the built page in WebKitGTK against Chromium on one machine (2026-12-29) — loopback server, the probe script injected into the page, a minimal WebKitGTK host, the two result files; the measurement behind C_DSH DEC_04 and the starting point of acceptance check A1
+    topics: [desktop-shell, webkitgtk, chromium, canvas, frame-rate, tauri, benchmark]
+    fetched: 2026-12-29
+    trust: project
+    sources:
+      - written by main in the concept session of docs/desktop-shell.concept.md (2026-12-29)

@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_PLT](./platform-bridge.concept.md)
 > **Depends on specs:** — (Layer 0)
-> **Used by specs:** ActionManager, MenuManager, CircuitRenderer, CircuitEditor, UndoManager, CircuitLoader, JsonCircuitImporter specs (populated at Layer 3)
+> **Used by specs:** ActionManager, MenuManager, CircuitRenderer, CircuitEditor, UndoManager, CircuitLoader, JsonCircuitImporter specs (populated at Layer 3), [SP_DSH](./desktop-shell.sp.md)
 > **Plan:** [platform-bridge.plan.md](./platform-bridge.plan.md)
 >
 > URL opening + browser/NW.js probing (`PlatformUtils`) and CSS-on-Widget
