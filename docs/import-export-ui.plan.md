@@ -53,7 +53,7 @@ Delivered: near-clone of Text dialog with 500×400 TextArea and `dumpCircuit("js
 
 ### Phase 3 — ExportAsUrlDialog [DONE]
 
-Delivered: LZString compression JSNI, `?ctz=<compressed>` URL template, optional short-URL relay via GWT `RequestBuilder` (gated by `circuitjs1.shortRelaySupported`), 2000-char warning label.
+Delivered: LZString compression JSNI, `?ctz=<compressed>` URL template, optional short-URL relay (removed 2026-12-28), 2000-char warning label.
 
 ### Phase 4 — ExportAsLocalFileDialog [DONE — deleted 2026-10-01, BL-C08]
 
@@ -91,7 +91,7 @@ Items deferred from current cycle (from `dialog-export.md` §Issues and `dialog-
 - **Inconsistent filename prefixes (export #6).** `"circuit-"` vs `"circuitjs-"`; `setLastFileName` memoisation skips only the latter.
 - **No error handling on Re-Import / short-URL (export #7).** Null guard silent; short-URL error overwrites user's TextArea.
 - *(resolved 2026-10-01: class deleted)* **`ExportAsLocalFileDialog` always produces text (export #8).** No format picker; no io-framework registry plumb-through.
-- **URL shortening SPOF (export #9).** `shortrelay.php` is a relative URL; 404s silently on self-host / desktop build.
+- *(resolved 2026-12-28: removed)* **URL shortening SPOF (export #9).** `shortrelay.php` is a relative URL; 404s silently on self-host / desktop build.
 - **`closeOnEnter` inconsistency (export #10).** Set false in Text/JSON/URL; not in Image/LocalFile — LocalFile filename TextBox closes on Enter.
 - **Dropbox chooser size-gate bug (import #1).** `var xhr` is scoped inside the `<100000` guard but `xhr.open/send` run outside; large files silently fail via closure-scope JS accident.
 - **Synchronous XHR (import #2).** Deprecated; may be disabled.

@@ -48,18 +48,7 @@ public class LoadFile extends FileUpload implements ChangeHandler {
      * @param path the file's path, or null when unknown
      */
     public void doLoad(String s, String t, String path) {
-        // Check if we should create a new tab
-        boolean createNewTab = true;
-        if (sim.getActiveDocument().simulator.elmList.isEmpty() && 
-            !sim.getActiveDocument().circuitInfo.isModified() &&
-            (sim.getActiveDocument().circuitInfo.fileName == null || sim.getActiveDocument().circuitInfo.fileName.isEmpty())) {
-            createNewTab = false;
-        }
-
-        if (createNewTab) {
-            CircuitDocument newDoc = sim.documentManager.createDocument();
-            sim.documentManager.setActiveDocument(newDoc);
-        }
+        sim.documentManager.documentForNewCircuit();
 
         ImportReport report = new ImportReport().userLoad();
         sim.getActiveDocument().circuitLoader.readCircuit(s, null, 0, report);

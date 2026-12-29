@@ -3,7 +3,7 @@
 > **Code:** C_APE
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-28
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** C_APC (simulator-core, pending — `CirSim`), [C_UTL](./util-locale-log.concept.md), C_DIN (dialog-info: UncaughtExceptionDialog), [C_USR](./user-preferences.concept.md)
@@ -37,7 +37,6 @@ Bootstrap is single-purpose orchestration. Every non-orchestration concern belon
 ```
 circuitjs1 implements GWT EntryPoint
   public static final String  versionString      = "3.1.3js"
-  public static final boolean shortRelaySupported = false
   static CirSim mysim                              -- bootstrap-local; rarely read
 
   onModuleLoad()
@@ -109,7 +108,7 @@ Browser load
 ### 3.2. Edge Cases  {#C_APE_03_02}
 
 - **Silent locale-fetch failure.** `onError` and the outer `RequestException` catch only `GWT.log`; they never call `loadSimulator`, so a transport error leaves the page blank forever and `oncircuitjsloaded` never fires.
-- **`QueryParameters` crashes on bare flags** (`?foo&lang=fr`) — surfaces as `UncaughtExceptionDialog` because the handler is already installed.
+- **Bare flags** (`?foo&lang=fr`) are skipped by `QueryParameters`: a name without a value counts as absent.
 - **Stray `"` inside a value** breaks `processLocale`'s shape guard and silently skips that translation.
 - **`static CirSim mysim` vs `CirSim.sim`** — two parallel static references; downstream reads `CirSim.sim`, so `mysim` is effectively dead weight after bootstrap.
 
@@ -127,7 +126,6 @@ Browser load
 
 - `onModuleLoad()` — GWT-mandated entry point.
 - `public static final String versionString` — displayed in About dialog and exported into `.circuitjs.txt` headers.
-- `public static final boolean shortRelaySupported` — compile-time flag.
 - `public loadSimulator(HashMap<String,String>)` — public only because the anonymous `RequestCallback` inner class needs reach; not a stable API.
 - No outputs on `window.*` directly.
 
@@ -136,3 +134,4 @@ Browser load
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-28 | Links that open a circuit: `QueryParameters` skips bare flags. |

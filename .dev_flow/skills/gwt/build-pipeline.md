@@ -70,8 +70,6 @@ bugs only surface during `buildgwt`, not during IDE/javac.
 - Release version lives in `circuitjs1.java:39` (`versionString =
   "3.1.3js"`); bump on release (the value ends up inside exported
   `.circuitjs.txt` files).
-- `shortRelaySupported = false` (`circuitjs1.java:43`) — compile-time
-  flag for URL-shortened circuit sharing, disabled in this fork.
 - The locale catalog is **fetched at runtime** (`circuitjs1.java:110-134`)
   from `GWT.getModuleBaseURL() + "locale_<lang>.txt"`, not baked into the
   compile. Translations live under `war/circuitjs1/`.

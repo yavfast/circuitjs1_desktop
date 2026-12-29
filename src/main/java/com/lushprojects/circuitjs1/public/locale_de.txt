@@ -767,7 +767,6 @@
 "Export as URL..."="Als URL exportieren..."
 "URL for this circuit is..."="Der URL für die Schaltung ist:"
 "To save this URL select it all (eg click in text and type control-A) and copy to your clipboard (eg control-C) before pasting to a suitable place."="Kompletten URL auswählen (Strg+A) und für weitere Verwendung in die Zwischenablage kopieren (Strg+C)."
-"Create short URL"="Kurz-URL erstellen"
 "Save As..."="Als lokale Datei exportieren..."
 "Click on the link below to save your circuit"="Auf den folgenden Link klicken, um die Schaltung zu speichern:"
 "Export as Text..."="Als Text exportieren"

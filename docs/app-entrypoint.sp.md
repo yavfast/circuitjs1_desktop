@@ -3,7 +3,7 @@
 > **Code:** SP_APE
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-28
 >
 > **Concept:** [C_APE](./app-entrypoint.concept.md)
 > **Depends on specs:** SP_APC, SP_UTL, SP_DIN, [SP_USR](./user-preferences.sp.md)
@@ -17,7 +17,6 @@
 | Field | Type | Visibility | Value | Description |
 |-------|------|------------|-------|-------------|
 | versionString | String | public static final | `"3.1.3js"` | version displayed in About + baked into exports |
-| shortRelaySupported | boolean | public static final | `false` | whether hosting server provides `shortrelay.php` |
 | mysim | CirSim | package static | — | bootstrap-local simulator ref (dead weight after init) |
 
 No instance state.
@@ -27,7 +26,7 @@ No instance state.
 | Method | Location | Direction | Purpose |
 |--------|----------|-----------|---------|
 | `language()` | circuitjs1.java:72–83 | JS → Java | `navigator.languages[0]` / `.language` / `.userLanguage`, fallback `"en-US"` for Electron |
-| `QueryParameters.getQueryString()` | QueryParameters.java:54–57 | JS → Java | reads `$wnd.location.search` |
+| `QueryParameters.getQueryString()`, `pageAddress()`, `isPageRevisited()` | QueryParameters.java | JS → Java | reads the query and the address of the page, and whether it was reloaded or reached with Back or Forward ([SP_DOC_02_09](./document-model.sp.md#SP_DOC_02_09)) |
 
 ## 02. Contracts  {#SP_APE_02}
 
@@ -138,7 +137,7 @@ No instance state.
 
 | Case | Input | Expected |
 |------|-------|----------|
-| `?foo&lang=fr` | — | QueryParameters AIOOB; surfaced via UncaughtExceptionDialog |
+| `?foo&lang=fr` | — | `foo` is skipped; `lang` is read |
 | Electron, navigator.languages empty | — | language() returns "en-US"; fast-path |
 | locale line with stray `"` | — | shape guard fails; skipped with console log |
 | bare exception inside CirSim.init | — | UncaughtExceptionDialog shown |
@@ -148,3 +147,4 @@ No instance state.
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-28 | Links that open a circuit: `QueryParameters`: bare flags skipped; `pageAddress`, `isPageRevisited`. |

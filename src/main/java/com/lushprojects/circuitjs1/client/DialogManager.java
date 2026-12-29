@@ -187,7 +187,8 @@ public class DialogManager extends BaseCirSimDelegate {
     }
 
     void showExportAsUrlDialog(String dump) {
-        activeDialog = new ExportAsUrlDialog(dump);
+        activeDialog = new ExportAsUrlDialog(dump, DesktopOpen.linkAddress(),
+                DesktopOpen.isDesktop() ? DesktopOpen.MAX_LINK_LENGTH : 0);
         activeDialog.show();
     }
 

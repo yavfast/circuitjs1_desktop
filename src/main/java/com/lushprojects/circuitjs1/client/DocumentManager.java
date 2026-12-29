@@ -61,6 +61,27 @@ public class DocumentManager {
         return document;
     }
 
+    /**
+     * [SP_DOC_02_09] The document for a circuit the user opens: the active one while it is blank,
+     * else a new one, which becomes active.
+     */
+    CircuitDocument documentForNewCircuit() {
+        if (isActiveBlank()) {
+            return activeDocument;
+        }
+        CircuitDocument document = createDocument();
+        setActiveDocument(document);
+        return document;
+    }
+
+    /** @return whether the active document has no elements, changes or file name and waits for no example */
+    boolean isActiveBlank() {
+        CircuitInfo info = activeDocument.circuitInfo;
+        return activeDocument.simulator.elmList.isEmpty() && !info.isModified()
+                && !activeDocument.circuitLoader.isLoading()
+                && (info.fileName == null || info.fileName.isEmpty());
+    }
+
     public void closeDocument(CircuitDocument document) {
         if (document == null || !documents.contains(document)) {
             return;

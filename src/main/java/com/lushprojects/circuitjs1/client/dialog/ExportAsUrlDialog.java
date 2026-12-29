@@ -19,82 +19,35 @@
 
 package com.lushprojects.circuitjs1.client.dialog;
 
-import com.google.gwt.core.client.GWT;
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
-import com.google.gwt.http.client.Request;
-import com.google.gwt.http.client.RequestBuilder;
-import com.google.gwt.http.client.RequestCallback;
-import com.google.gwt.http.client.RequestException;
-import com.google.gwt.http.client.Response;
-import com.google.gwt.http.client.URL;
 import com.google.gwt.user.client.ui.Button;
 import com.google.gwt.user.client.ui.HasHorizontalAlignment;
 import com.google.gwt.user.client.ui.HorizontalPanel;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.TextArea;
 import com.google.gwt.user.client.ui.VerticalPanel;
-import com.lushprojects.circuitjs1.client.circuitjs1;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 public class ExportAsUrlDialog extends Dialog {
 
     VerticalPanel vp;
-    Button shortButton;
     static TextArea textArea;
-    String requrl;
-
-    public boolean shortIsSupported() {
-        return circuitjs1.shortRelaySupported;
-    }
-
-//	static public final native boolean bitlyIsSupported() 
-//	/*-{
-//		return !!($wnd.bitlytoken !==undefined && $wnd.bitlytoken !==null);
-//	}-*/;
-//	
-
-
-    static public void createShort(String urlin) {
-        String url;
-        url = "shortrelay.php" + "?v=" + urlin;
-        textArea.setText("Waiting for short URL for web service...");
-        RequestBuilder requestBuilder = new RequestBuilder(RequestBuilder.GET, url);
-        try {
-            requestBuilder.sendRequest(null, new RequestCallback() {
-                public void onError(Request request, Throwable exception) {
-                    GWT.log("File Error Response", exception);
-                }
-
-                public void onResponseReceived(Request request, Response response) {
-                    // processing goes here
-                    if (response.getStatusCode() == Response.SC_OK) {
-                        String text = response.getText();
-                        textArea.setText(text);
-                        // end or processing
-                    } else {
-                        String text = "Shortner error:" + response.getStatusText();
-                        textArea.setText(text);
-                        GWT.log(text);
-                    }
-                }
-            });
-        } catch (RequestException e) {
-            GWT.log("failed file reading", e);
-        }
-    }
 
     native String compress(String dump) /*-{
 	    return $wnd.LZString.compressToEncodedURIComponent(dump);
 	}-*/;
 
-    public ExportAsUrlDialog(String dump) {
+    /**
+     * [SP_IEU_02_01] A link that opens the circuit in this program.
+     *
+     * @param address   what the link starts with, up to its query
+     * @param maxLength the longest link the program takes, or 0 when only browsers set a limit
+     */
+    public ExportAsUrlDialog(String dump, String address, int maxLength) {
         super();
         closeOnEnter = false;
-        String start = "https://www.falstad.com/circuit/circuitjs.html";
-        String query = "?ctz=" + compress(dump);
-        dump = start + query;
-        requrl = URL.encodeQueryString(query);
+        String link = address + "?ctz=" + compress(dump);
         Button okButton, copyButton;
 
         Label la1;
@@ -102,14 +55,20 @@ public class ExportAsUrlDialog extends Dialog {
         setWidget(vp);
         setText(Locale.LS("Export as URL"));
         vp.add(new Label(Locale.LS("URL for this circuit is...")));
-        if (dump.length() > 2000) {
-            vp.add(la1 = new Label(Locale.LS("Warning: this URL is longer than 2000 characters and may not work in some browsers."), true));
+        String warning = null;
+        if (maxLength == 0 && link.length() > 2000) {
+            warning = "Warning: this URL is longer than 2000 characters and may not work in some browsers.";
+        } else if (maxLength > 0 && link.length() > maxLength) {
+            warning = "Warning: this link is too long, the program will not open it. Save the circuit to a file.";
+        }
+        if (warning != null) {
+            vp.add(la1 = new Label(Locale.LS(warning), true));
             la1.setWidth("300px");
         }
         vp.add(textArea = new TextArea());
         textArea.setWidth("400px");
         textArea.setHeight("300px");
-        textArea.setText(dump);
+        textArea.setText(link);
 //		tb.setMaxLength(s.length());
 //		tb.setVisibleLength(s.length());
 //		vp.add(la2 = new Label(CirSim.LS("To save this URL select it all (eg click in text and type control-A) and copy to your clipboard (eg control-C) before pasting to a suitable place."), true));
@@ -122,17 +81,6 @@ public class ExportAsUrlDialog extends Dialog {
         hp.add(okButton = new Button(Locale.LS("OK")));
         hp.add(copyButton = new Button(Locale.LS("Copy to Clipboard")));
         vp.add(hp);
-        if (shortIsSupported()) {
-            hp.setHorizontalAlignment(HasHorizontalAlignment.ALIGN_RIGHT);
-
-            hp.add(shortButton = new Button(Locale.LS("Create short URL")));
-            shortButton.addClickHandler(new ClickHandler() {
-                public void onClick(ClickEvent event) {
-                    shortButton.setVisible(false);
-                    createShort(requrl);
-                }
-            });
-        }
         okButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
                 closeDialog();

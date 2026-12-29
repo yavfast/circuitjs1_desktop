@@ -6,11 +6,11 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | transistor_charge | mosfet_dynamics | model_manager | spice_export | look_inside | scope_inside | wire_joins | routed_wires | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_friction | agent_cycles | jfet_gate | agent_inside | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | transistor_charge | mosfet_dynamics | model_manager | spice_export | look_inside | scope_inside | wire_joins | routed_wires | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | start_link | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_friction | agent_cycles | jfet_gate | agent_inside | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but start_link, text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
@@ -80,6 +80,7 @@ function killChildren() {
 }
 // The browser profile of a run (about 30 MB) is not an artifact: it goes when the run ends, however it ends
 let runProfile = null;
+let nwEnv = null; // the environment of NW.js, for a second start
 let nwTemp = null; // sockets and shared memory of NW.js: a short path, a socket allows about 100 characters
 function removeProfile() {
   if (nwTemp) fs.rmSync(nwTemp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -119,6 +120,7 @@ async function startNw(cdpPort, profile) {
   const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share'), DISPLAY: display,
     DBUS_SESSION_BUS_ADDRESS: 'disabled:', XDG_RUNTIME_DIR: nwTemp, TMPDIR: nwTemp };
   delete env.WAYLAND_DISPLAY;
+  nwEnv = env;
   const nw = await (await import('nw')).findpath();
   startChild(nw, [`--remote-debugging-port=${cdpPort}`, `--user-data-dir=${path.join(profile, 'nw')}`, SITE_DIR], 'nw', env);
 }
@@ -17241,6 +17243,173 @@ async function scenarioModelTiers(s) {
   report('SHM.model_tiers', failed.length === 0, { checks: Object.keys(out.checks).length, failed, details: path.join(OUT_DIR, 'model_tiers.json') });
 }
 
+// ---------------------------------------------------------------- start_link
+// start_link: a link or a file opens its circuit beside the saved tabs (SP_DOC_02_09, SP_PLT_02_08);
+// names from a circuit are text in menus (SP_MEN_02_07). Not in the default run (it reloads the page).
+// In the browser: links in the address of the page. With NW=1: arguments of a second start, two
+// windows, and the item that takes over the circuitjs1:// links (SP_PLT_02_09) in the scratch HOME.
+async function scenarioStartLink(s) {
+  const out = { checks: {}, notes: {} };
+  const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
+  const exMark = s.exceptions.length;
+  const R = (n) => `$ 1 0.000005 10 50 5 50 5e-11\nR 96 96 48 96 0 0 40 5 0 0 0.5\nr 96 96 208 96 0 ${n}\ng 208 96 208 128 0 0\n`;
+  const pack = (text) => s.eval(`LZString.compressToEncodedURIComponent(${JSON.stringify(text)})`);
+  const ready = async () => {
+    await sleep(300);
+    await waitFor(() => s.eval(`typeof CircuitJS1 !== 'undefined' && typeof CircuitJS1.getElementCount === 'function'`), LOAD_TIMEOUT_MS, 'page');
+    await s.eval(`(${pageHelpers.toString()})()`);
+    await waitFor(() => s.call('ready'), 20000, 'app ready');
+  };
+  // the open tabs, and the resistor of the active one
+  const look = async () => {
+    const docs = (await s.call('agentCall', 'listDocuments', {})).data.documents;
+    const m = /^r \S+ \S+ \S+ \S+ \S+ (\S+)/m.exec(await s.call('exportText'));
+    return { tabs: docs.length, active: docs.findIndex((d) => d.active), ohms: m && +m[1], title: (docs.find((d) => d.active) || {}).title, running: await s.eval('CircuitJS1.isRunning()') };
+  };
+  const is = (l, tabs, ohms) => l.tabs === tabs && l.ohms === ohms;
+  const newAlerts = (mark) => s.dialogs.slice(mark).filter((d) => d.type === 'alert').map((d) => d.message);
+  // opens the top menus one by one until one has the item, and clicks it
+  const menu = async (pattern) => s.eval(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const items = () => Array.from(document.querySelectorAll('.gwt-MenuItem')).filter((m) => m.offsetWidth > 0);
+    for (const top of Array.from(document.querySelectorAll('.gwt-MenuBar-horizontal > table .gwt-MenuItem'))) {
+      top.click(); await wait(150);
+      const hit = ${pattern.toString()}; const item = items().find((m) => hit.test(m.textContent));
+      if (item) { item.click(); await wait(400); return item.textContent; }
+    } return null; })()`);
+  await resetApp(s);
+  const A = await pack(R(1001)), B = await pack(R(1002)), C = await pack(R(1003));
+  // the name of a subcircuit that would run a script if a menu took it for HTML
+  const evil = R(1009).replace('\n', '\n. <img\\ssrc=x\\sonerror=window.__mark=1> 0 2 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s2 0\\\\s1000\n');
+
+  if (!NW) {
+    const page = s.baseUrl + '/circuitjs.html';
+    const go = async (query) => { await s.cdp.send('Page.navigate', { url: page + query }); await ready(); };
+    // the page would save its tabs again when it is left
+    const forget = async () => { await s.cdp.send('Page.navigate', { url: s.baseUrl + '/icon.png' }); await sleep(300); await s.eval(`localStorage.removeItem('circuitjs_tabs_session')`); };
+    await forget(); await go('?ctz=' + A);
+    let l = await look(); ck('blankProfile', is(l, 1, 1001) && !l.running, l);
+    await go('?ctz=' + B + '&running=true');
+    l = await look(); ck('besideSavedTabs', is(l, 2, 1002) && l.active === 1 && l.running, l);
+    await s.cdp.send('Page.reload', {}); await ready();
+    l = await look(); ck('reloadOpensOnce', is(l, 2, 1002), l);
+    await go('?startCircuit=lrc.txt'); await sleep(1500); // the tabs are saved a second after a change
+    l = await look(); ck('exampleBesideTabs', l.tabs === 3 && (await s.call('count')) > 3, l);
+    let mark = s.dialogs.length; await go('?ctz=x');
+    l = await look(); ck('damagedLink', l.tabs === 3 && newAlerts(mark).length === 1, { l, a: newAlerts(mark) });
+    mark = s.dialogs.length; await go('?ctz=%');
+    l = await look(); ck('brokenEscape', l.tabs === 3 && newAlerts(mark).length === 1, { l, a: newAlerts(mark) });
+    await go(''); await sleep(1300);
+    l = await look(); ck('noLink', l.tabs === 3, l);
+    await forget(); mark = s.dialogs.length; await go('?ctz=x'); await sleep(700);
+    l = await look(); ck('damagedLinkDefault', l.tabs === 1 && (await s.call('count')) > 0 && newAlerts(mark).length === 1, l);
+    // an example that arrives late goes into the tab it was asked for, not into the active one
+    await forget();
+    const slow = (await s.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (m, url, ...r) { this.late = /circuits\\/lrc/.test(url); return open.call(this, m, url, ...r); };
+      XMLHttpRequest.prototype.send = function (...a) { if (this.late) setTimeout(() => send.apply(this, a), 3000); else send.apply(this, a); }; }` })).identifier;
+    await go('?startCircuit=lrc.txt');
+    const early = await s.call('count');
+    // a file opened meanwhile gets a tab of its own
+    await s.eval(`{ const file = new DataTransfer(); file.items.add(new File([${JSON.stringify(R(1004))}], 'mine.txt'));
+      const input = document.querySelector('input[type=file]'); input.files = file.files; input.dispatchEvent(new Event('change', { bubbles: true })); } true`); await sleep(3500);
+    const docs = JSON.parse(await s.eval(`JSON.stringify(JSON.parse(CircuitJS1Agent.call('listDocuments', '{}')).data.documents)`));
+    l = await look(); ck('lateExample', early === 0 && is(l, 2, 1004) && docs[0].elementCount > 3 && (await s.eval('document.title')).includes('mine.txt'), { early, l, docs, window: await s.eval('document.title') });
+    // what the user has begun in the waiting tab stays
+    await forget(); await go('?startCircuit=lrc.txt&startLabel=Late');
+    const waits = (await look()).title;
+    const drawn = await s.call('agentCall', 'applyEdits', { edits: [{ op: 'add', element: { type: 'Resistor', start: { x: 4, y: 4 }, end: { x: 8, y: 4 }, properties: { resistance: 1005 } } }] }); await sleep(3500);
+    l = await look(); ck('lateExampleKeepsWork', waits === 'Late' && is(l, 1, 1005) && l.title !== 'Late', { waits, l, drawn });
+    await s.cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: slow });
+    await go('?ctz=' + (await pack(evil)));
+  } else {
+    const nw = await (await import('nw')).findpath();
+    // what the user's shell does while the program runs
+    const second = async (...args) => { const mark = s.dialogs.length;
+      const child = spawn(nw, [`--user-data-dir=${path.join(runProfile, 'nw')}`, SITE_DIR, ...args], { env: nwEnv, stdio: 'ignore' });
+      await new Promise((r) => { child.on('exit', r); setTimeout(() => { child.kill(); r(); }, 15000); });
+      await sleep(700); return { ...(await look()), alerts: newAlerts(mark) }; };
+    const n = (await look()).tabs;
+    let l = await second(`circuitjs1://open?ctz=${A}&running=true`); const first = l.tabs;
+    ck('link', first - n <= 1 && l.ohms === 1001 && l.running && !l.alerts.length, l);
+    l = await second(`http://localhost:8000/circuitjs.html?ctz=${B}`); ck('localPage', is(l, first + 1, 1002) && !l.running, l);
+    l = await second(`https://www.falstad.com/circuit/circuitjs.html?ctz=${C}`); ck('otherSite', is(l, first + 1, 1002) && !l.alerts.length, l);
+    const file = path.join(runProfile, 'home', 'a b "c" 100%.txt'); fs.writeFileSync(file, R(1003));
+    l = await second(file); ck('file', is(l, first + 2, 1003) && l.title === path.basename(file), l);
+    l = await second('file://' + encodeURI(file)); ck('fileAddress', is(l, first + 3, 1003), l);
+    l = await second(path.join(runProfile, 'none.txt')); ck('missingFile', l.tabs === first + 3 && l.alerts.length === 1, l);
+    l = await second('circuitjs1://open?ctz=x'); ck('damagedLink', l.tabs === first + 3 && l.alerts.length === 1, l);
+    l = await second('circuitjs1://open?ctz=%'); ck('brokenEscape', l.tabs === first + 3 && l.alerts.length === 1, l);
+    // a blank tab that runs takes the circuit; without "running" it stops
+    await s.eval(`CircuitJS1Agent.call('createDocument', JSON.stringify({ activate: true })); CircuitJS1.setSimRunning(true); true`);
+    l = await second(`circuitjs1://open?ctz=${A}`); ck('stoppedInBlankTab', is(l, first + 4, 1001) && !l.running, l);
+    // the item of the menu Options
+    const script = path.resolve(SITE_DIR, 'scripts/open-link.sh');
+    const tooLong = 'circuitjs1://open?ctz=' + 'A'.repeat(100000);
+    const passed = spawnSync('sh', [script, 'printf', '%s\n', 'a b', tooLong], { encoding: 'utf8' }).stdout;
+    ck('longLinkReplaced', passed === 'a b\ncircuitjs1://too-long\n', passed.slice(0, 200));
+    l = await second('circuitjs1://too-long'); ck('longLink', l.tabs === first + 4 && l.alerts.length === 1, l);
+    const entry = path.join(nwEnv.XDG_DATA_HOME, 'applications/circuitjs1-desktop.desktop');
+    const mark = s.dialogs.length;
+    out.item = await menu(/circuitjs1:\/\//); await sleep(1500);
+    const text = fs.existsSync(entry) ? fs.readFileSync(entry, 'utf8') : '';
+    const handler = spawnSync('xdg-mime', ['query', 'default', 'x-scheme-handler/circuitjs1'], { env: nwEnv, encoding: 'utf8' }).stdout.trim();
+    ck('handlerOn', text.includes(script) && handler === 'circuitjs1-desktop.desktop', { text, handler, a: newAlerts(mark) });
+    ck('entryValid', spawnSync('desktop-file-validate', [entry], { encoding: 'utf8' }).stdout === '', spawnSync('desktop-file-validate', [entry], { encoding: 'utf8' }).stdout);
+    // the generated entry as xdg-open starts it outside a desktop environment, with a stand-in for the program
+    const stub = path.join(runProfile, 'stub.sh'); fs.writeFileSync(stub, `#!/bin/sh\nprintf '%s\\n' "$@" > '${stub}.out'\n`, { mode: 0o755 });
+    fs.writeFileSync(entry, text.replace(/^(Exec=sh \S+ )\S+/m, `$1${stub}`));
+    const plain = Object.fromEntries(Object.entries(nwEnv).filter(([k]) => !/^(XDG_CURRENT_DESKTOP|XDG_SESSION_DESKTOP|DESKTOP_SESSION|KDE_|GNOME_|BROWSER$)/.test(k)));
+    const opened = spawnSync('xdg-open', ['circuitjs1://open?ctz=a+b$(id)'], { env: plain, encoding: 'utf8', timeout: 10000 });
+    const got = await waitFor(async () => fs.existsSync(stub + '.out') && fs.readFileSync(stub + '.out', 'utf8'), 5000, 'entry').catch(() => null);
+    ck('entryStarts', !!got && got.trim().split('\n').pop() === 'circuitjs1://open?ctz=a+b$(id)', { got, err: opened.stderr });
+    fs.writeFileSync(entry, text);
+    await menu(/circuitjs1:\/\//); await sleep(300);
+    ck('handlerOff', !fs.existsSync(entry));
+    // two windows: one of them answers
+    await s.eval(`CircuitJS1.setSimRunning(false); nw.Window.open('circuitjs.html?newWindow=true', { new_instance: true }); true`);
+    const other = await waitFor(async () => (await (await fetch(`http://127.0.0.1:${s.cdpPort}/json/list`)).json()).find((t) => t.type === 'page' && /newWindow/.test(t.url)), 20000, 'second window');
+    const cdp2 = new CDP(other.webSocketDebuggerUrl); await cdp2.open(); const s2 = new Session(cdp2, s.baseUrl); await cdp2.send('Runtime.enable'); await cdp2.send('Page.enable');
+    await waitFor(() => s2.eval(`!!(window.CircuitJS1 && window.CircuitJS1Agent && CircuitJS1.getElementCount() >= 0)`), 30000, 'second app'); await sleep(1000);
+    const tabs2 = () => s2.eval(`JSON.parse(CircuitJS1Agent.call('listDocuments', '{}')).data.documents.length`);
+    const before = [(await look()).tabs, await tabs2()];
+    l = await second(`circuitjs1://open?ctz=${C}`);
+    ck('oneWindowAnswers', l.tabs === before[0] + 1 && (await tabs2()) === before[1], { before, l, other: await tabs2() });
+    await s2.eval(`nw.Window.get().close(true); true`).catch(() => {}); cdp2.close(); await sleep(500);
+    await second(`circuitjs1://open?ctz=${await pack(evil)}`);
+    // the first start of a new profile, with a link: the default circuit does not come over it
+    const port3 = await freePort();
+    const child3 = startChild(nw, [`--remote-debugging-port=${port3}`, `--user-data-dir=${path.join(runProfile, 'nw3')}`, SITE_DIR, `circuitjs1://open?ctz=${A}`], 'nw3', nwEnv);
+    const page3 = await waitFor(async () => (await (await fetch(`http://127.0.0.1:${port3}/json/list`)).json()).find((t) => t.type === 'page' && /circuitjs\.html/.test(t.url)), 30000, 'first start');
+    const cdp3 = new CDP(page3.webSocketDebuggerUrl); await cdp3.open(); const s3 = new Session(cdp3, s.baseUrl); await cdp3.send('Runtime.enable'); await cdp3.send('Page.enable');
+    // a second link while the page of the first one loads
+    const child4 = spawn(nw, [`--user-data-dir=${path.join(runProfile, 'nw3')}`, SITE_DIR, `circuitjs1://open?ctz=${B}`], { env: nwEnv, stdio: 'ignore' });
+    await waitFor(() => s3.eval(`!!(window.CircuitJS1Agent && CircuitJS1.getElementCount() > 0)`), 30000, 'first start circuit'); await sleep(1500);
+    const docs3 = JSON.parse(await s3.eval(`JSON.stringify(JSON.parse(CircuitJS1Agent.call('listDocuments', '{}')).data.documents)`));
+    const texts3 = [await s3.eval('CircuitJS1.exportCircuit()')];
+    if (docs3.length > 1) { await s3.eval(`CircuitJS1Agent.call('activateDocument', JSON.stringify({ doc: ${JSON.stringify(docs3[0].doc)} })); true`); await sleep(300); texts3.unshift(await s3.eval('CircuitJS1.exportCircuit()')); }
+    ck('firstStartWithLink', /^r .* 1001$/m.test(texts3[0]), { docs3, texts3 });
+    ck('linkWhileStarting', docs3.length === 2 && /^r .* 1002$/m.test(texts3[1] || ''), { docs3, texts3 });
+    cdp3.close(); child3.kill(); child4.kill();
+  }
+
+  // the dialog gives a link to this program that holds this circuit
+  await menu(/Export As Link|Експорт у [Пп]осилання/);
+  const link = await s.eval(`(Array.from(document.querySelectorAll('.gwt-DialogBox textarea')).find((t) => t.offsetWidth) || {}).value || ''`);
+  const held = await s.eval(`LZString.decompressFromEncodedURIComponent(${JSON.stringify(link)}.split('?ctz=')[1] || '')`);
+  ck('exportedLink', link.startsWith((NW ? 'circuitjs1://open' : s.baseUrl + '/circuitjs.html') + '?ctz=') && /^r .* 1009$/m.test(held || ''), { link: link.slice(0, 80), held });
+  await s.call('closeDialogs'); await s.key('Escape');
+  await s.eval('window.__mark = 0');
+  // the submenu with the subcircuits of the circuit
+  await menu(/^\W*(Subcircuits|Користувацькі блоки схем)\W*$/); await sleep(300);
+  const names = await s.eval(`Array.from(document.querySelectorAll('.gwt-MenuItem')).map((m) => m.textContent).filter((t) => t.includes('onerror'))`);
+  ck('namesAreText', (await s.eval('window.__mark')) === 0 && names.some((n) => n.includes('<img src=x onerror=')), { mark: await s.eval('window.__mark'), names });
+  await s.key('Escape'); await s.key('Escape');
+  ck('noPageExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark).map((e) => e.slice(0, 600)));
+  const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
+  fs.writeFileSync(path.join(OUT_DIR, 'start_link.json'), JSON.stringify(out, null, 2));
+  report('PLT.start_link', failed.length === 0, { checks: Object.keys(out.checks).length, failed, notes: failed.length ? out.notes : undefined });
+}
+
 async function main() {
   const wanted = process.argv.slice(2);
   const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'text_shapes', 'transistor_charge', 'mosfet_dynamics', 'model_manager', 'spice_export', 'look_inside', 'scope_inside', 'wire_joins', 'routed_wires', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_friction', 'agent_cycles', 'jfet_gate', 'agent_inside', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
@@ -17293,7 +17462,7 @@ async function main() {
     log(JSON.stringify({ expr, value, error, console: s.consoleSince(mark).map((c) => c.text.slice(0, 400)), exceptions: s.exceptions.slice(exMark).map((e) => e.slice(0, 800)) }, null, 2));
     results.push({ name: 'eval', pass: !error, summary: {} });
   };
-  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_cycles: scenarioAgentCycles, jfet_gate: scenarioJfetGate, agent_inside: scenarioAgentInside, agent_friction: scenarioAgentFriction, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, text_shapes: scenarioTextShapes, transistor_charge: scenarioTransistorCharge, mosfet_dynamics: scenarioMosfetDynamics, model_manager: scenarioModelManager, spice_export: scenarioSpiceExport, look_inside: scenarioLookInside, scope_inside: scenarioScopeInside, wire_joins: scenarioWireJoins, routed_wires: scenarioRoutedWires, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
+  const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_cycles: scenarioAgentCycles, jfet_gate: scenarioJfetGate, agent_inside: scenarioAgentInside, agent_friction: scenarioAgentFriction, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, text_shapes: scenarioTextShapes, transistor_charge: scenarioTransistorCharge, mosfet_dynamics: scenarioMosfetDynamics, model_manager: scenarioModelManager, spice_export: scenarioSpiceExport, look_inside: scenarioLookInside, scope_inside: scenarioScopeInside, wire_joins: scenarioWireJoins, routed_wires: scenarioRoutedWires, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, start_link: scenarioStartLink, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }

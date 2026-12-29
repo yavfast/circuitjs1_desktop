@@ -26,6 +26,14 @@ You can download this program for Windows (x32, x64), Linux (x32, x64) and Mac O
 
 > If you have problems with this application, you can try to use [this offline application of the main developer](http://www.falstad.com/circuit/offline/) based on Electron.
 
+## Opening a circuit by a link or a file
+
+File → "Export As Link..." gives a link that holds the whole circuit. In the web version it is an address of the page (`circuitjs.html?ctz=...`), in the desktop application a `circuitjs1://open?ctz=...` link. A circuit opened by a link gets a tab of its own beside the saved ones; `&running=true` starts the simulation.
+
+* **Links in the desktop application** (Linux): tick Options → "Open circuitjs1:// Links in This Program" once, then the browser and other programs open such links in it. Untick it to give the links back.
+* **From the command line:** the program takes a `circuitjs1://` link, an address of the web version on this computer with `ctz`, or the full path of a circuit file. If it is running already, the circuit opens in that window.
+* A link longer than 30000 characters is not passed to the program: save the circuit to a file instead.
+
 ## MCP server (AI agents)
 
 Every running desktop instance is also an [MCP](https://modelcontextprotocol.io) server, so AI agents such as Claude Code can build, edit, simulate, measure and debug circuits in the open documents through 14 `circuit_*` tools. The tools map onto the Agent API (`window.CircuitJS1Agent`, see [docs/JS_API.md](docs/JS_API.md) and [docs/agent-api.sp.md](docs/agent-api.sp.md)); the server itself is specified in [docs/mcp-server.sp.md](docs/mcp-server.sp.md).

@@ -2,6 +2,7 @@ package com.lushprojects.circuitjs1.client.ui.tabs;
 
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
+import com.google.gwt.safehtml.shared.SafeHtmlUtils;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.Label;
@@ -64,13 +65,14 @@ public class TabBarPanel extends Composite implements DocumentManager.DocumentMa
         MenuBar menu = new MenuBar(true);
 
         for (CircuitDocument doc : documentManager.getDocuments()) {
-            String title = documentManager.getTabTitle(doc);
+            // [SP_MEN_02_07] a file name or a title is text
+            String title = SafeHtmlUtils.htmlEscape(documentManager.getTabTitle(doc));
             if (doc == documentManager.getActiveDocument()) {
                 title = "<b>" + title + "</b>";
             }
 
             final CircuitDocument targetDoc = doc;
-            MenuItem item = new MenuItem(com.google.gwt.safehtml.shared.SafeHtmlUtils.fromTrustedString(title),
+            MenuItem item = new MenuItem(SafeHtmlUtils.fromTrustedString(title),
                     new Command() {
                         @Override
                         public void execute() {

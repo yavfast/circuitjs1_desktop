@@ -3,7 +3,7 @@
 > **Code:** SP_FBR
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-28
 >
 > **Concept:** [C_FBR](./browser-file-bridge.concept.md)
 > **Depends on specs:** [SP_IOF](./io-framework.sp.md), [SP_PLT](./platform-bridge.sp.md), [SP_DOC](./document-model.sp.md), [SP_IEU](./import-export-ui.sp.md)
@@ -47,12 +47,7 @@ Produced payload grammar: `"0: <b0> <b1> … <bN-1>"` — single line, decimal v
 ### 02_02. LoadFile.doLoad (Java instance)  {#SP_FBR_02_02}
 
     FUNCTION doLoad(s, t):
-        doc = documentManager.getActiveDocument()
-        IF doc.elmList.isEmpty() AND !doc.circuitInfo.isModified() AND doc.fileName == null:
-            reuse doc
-        ELSE:
-            doc = documentManager.createDocument()
-            documentManager.setActiveDocument(doc)
+        doc = documentManager.documentForNewCircuit()   -- the active blank one, else a new tab (SP_DOC_02_09)
         doc.circuitLoader.readCircuit(s)
         doc.undoManager.resetAndSeedFromCurrentCircuit()
         sim.enableUndoRedo()
@@ -178,3 +173,4 @@ Rules:
 | 2026-12-23 | §02_05 Save and Save As write to the file; §05_01 rows. |
 | 2026-12-24 | §02_05: the session keeps the modified state of a document without a file too. |
 | 2026-12-24 | Size cap of a circuit file 2 MB; a file in a read-only format (Falstad XML) is opened without its path ([SP_IOF_02_07](./io-framework.sp.md#SP_IOF_02_07)). |
+| 2026-12-28 | Links that open a circuit: §02_02 uses `documentForNewCircuit`. |

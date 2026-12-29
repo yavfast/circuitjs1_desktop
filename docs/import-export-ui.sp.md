@@ -3,7 +3,7 @@
 > **Code:** SP_IEU
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-26
+> **Updated:** 2026-12-28
 >
 > **Concept:** [C_IEU](./import-export-ui.concept.md)
 > **Depends on specs:** [SP_EIC](./edit-info-contract.sp.md), [SP_IOF](./io-framework.sp.md), [SP_UTL](./util-locale-log.sp.md)
@@ -24,7 +24,7 @@
 |--------|------------------|-------------------|---------------------|--------------|------------|
 | `ExportAsTextDialog` | Legacy Falstad text | TextArea 400×300 + OK + Copy + Re-Import | `TextCircuitExporter` via `ActionManager.dumpCircuit()` | `copyToClipboard()` | `ExportAsTextDialog.java:38-89` |
 | `ExportAsJsonDialog` | JSON | TextArea 500×400 + OK + Copy + Re-Import | `JsonCircuitExporter` via `ActionManager.dumpCircuit("json")` | `copyToClipboard()` | `ExportAsJsonDialog.java:42-94` |
-| `ExportAsUrlDialog` | `https://www.falstad.com/circuit/circuitjs.html?ctz=<LZ>` | TextArea 400×300 + OK + Copy + optional Short URL | `ActionManager.dumpCircuit()` + `LZString.compressToEncodedURIComponent` | `copyToClipboard()`, `compress(String)`, `shortrelay.php` via GWT `RequestBuilder` | `ExportAsUrlDialog.java:91-150` |
+| `ExportAsUrlDialog` | `circuitjs1://open?ctz=<LZ>` or `<own page>?ctz=<LZ>` | TextArea 400×300 + OK + Copy | `ActionManager.dumpCircuit()` + `LZString.compressToEncodedURIComponent` | `copyToClipboard()`, `compress(String)` | `ExportAsUrlDialog.java:91-150` |
 | `ExportAsImageDialog` | PNG (`CAC_IMAGE`) or SVG (`CAC_SVG`) | Anchor Download="circuit-yyyyMMdd-HHmm.{png,svg}" | `CircuitRenderer.getCircuitAsCanvas(type)` (PNG) / `getCircuitAsSVG()` (SVG) | `b64encode(String)` (Unicode-safe btoa) | `ExportAsImageDialog.java:44-75` |
 | `ExportAsSpiceDialog` | SPICE netlist ([SP_IOF_02_09](./io-framework.sp.md#SP_IOF_02_09)) | what is left out and simplified (12 names each, then `...`) + read-only TextArea 500×400 + Save File + Copy to Clipboard + Close | `ActionManager.getSpiceNetlist(document)` | `copySelection()` | `ExportAsSpiceDialog.java` |
 
@@ -54,8 +54,7 @@ The data and the picture of one scope are saved from its own menu, without a dia
 - `ActionManager.importCircuitFromText` flag bits (`CircuitConst`): `RC_RETAIN = 1`, `RC_SUBCIRCUITS = 4`. Combined = 5 (merge subcircuits only into live document; a definition that cannot be built is left out, [SP_ELB_02_06](./element-base.sp.md#SP_ELB_02_06)).
 - Image filename prefix: `"circuit-"`; timestamp `yyyyMMdd-HHmm`.
 - Local-file prefix: `"circuitjs-"`; timestamp `yyyyMMdd-HHmmss`.
-- URL template: `https://www.falstad.com/circuit/circuitjs.html?ctz=<compressed>` (2000-char UX limit).
-- Short-URL relay: `shortrelay.php` (relative URL; 404s on self-host / desktop build).
+- Link: `circuitjs1://open?ctz=<compressed>` in the desktop application ([SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08)), the address of the page with `?ctz=<compressed>` in the web version.
 - Dropbox chooser size gate: `files[0].bytes < 100000` (~100 KB).
 
 ## 02. Contracts  {#SP_IEU_02}
@@ -75,9 +74,10 @@ hp = HorizontalPanel(topSpace); vp.add(hp)
 hp.add(OK → closeDialog)
 hp.add(Copy → focus+selectAll+copyToClipboard+clearSelection)
 IF text|json: hp.add(Re-Import → pushUndo+closeDialog+readCircuit(ta.getText())+allowSave(false))
-IF url AND shortRelaySupported: hp.add(Short URL → RequestBuilder GET shortrelay.php?v=<url>)
 center()
 ```
+
+**Link target.** One link, for the program that made it: the desktop application gives `circuitjs1://open?ctz=…`, the web version the address of its own page with `?ctz=…`. A link to falstad.com is not offered: its circuit format and ours have diverged, and a circuit could show other values there without a word. The warning about the length: over 2000 characters in the web version, over 30000 in the application.
 
 ### 02_02. Export (image)  {#SP_IEU_02_02}
 
@@ -206,7 +206,7 @@ idle ──menu action──▶ dialog open ──user paste/chooser──▶ pa
 ```
 idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with payload
                                                  │
-                                                 ├─ text/json/url: TextArea + Copy + [Re-Import|Short URL]
+                                                 ├─ text/json/url: TextArea + Copy + [Re-Import]
                                                  ├─ image: Anchor with Download (user clicks)
                                                  └─ localfile: programmatic click → browser download
                                                  │
@@ -223,6 +223,7 @@ idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with
 | Text round-trip | Export text → Re-Import | current circuit | identical circuit after re-import |
 | JSON round-trip | Export JSON → Re-Import | current circuit | identical circuit (auto-detect → JSON importer) |
 | URL export | typical circuit | — | `?ctz=` URL with < 2000 chars; compression lossless |
+| URL export | desktop application; web version | — | `circuitjs1://open?ctz=`; the page's own address with `?ctz=`; each opens the same circuit |
 | PNG export | any | CAC_IMAGE | `data:image/png;base64,...` anchor with Download attribute |
 | Images hold all | chip, labels, texts, very large circuit; print of a tall one | — | nothing at the edge, no empty image, one page (live scenario `export_bounds`) |
 | SVG export | any | CAC_SVG (canvas2svg loaded) | base64 SVG anchor; filename `circuit-yyyyMMdd-HHmm.svg` |
@@ -246,7 +247,6 @@ idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with
 
 | Scenario | Preconditions | Steps | Expected |
 |----------|---------------|-------|----------|
-| Share via URL shortener | `circuitjs1.shortRelaySupported=true` | export URL → click Short URL | `shortrelay.php?v=<url>` GET; response replaces TextArea |
 | SVG export | canvas2svg not loaded | click SVG menu → `CirSim.doExportAsSVG` | lazy-loads canvas2svg.js, then opens dialog |
 | Import JSON via Text dialog | paste JSON blob starting `{` | OK | `CircuitFormatRegistry.detectFormatOrDefault` returns JSON; parsed as JSON |
 | LocalFile re-download | open twice | second open | `URL.revokeObjectURL` cleans previous Blob |
@@ -256,7 +256,6 @@ idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with
 | Case | Input | Expected |
 |------|-------|----------|
 | Dropbox >100 KB | large file via chooser | silent failure (size-gate scope bug) |
-| Short URL 404 | self-host without shortrelay.php | error text replaces URL in TextArea |
 | Enter in LocalFile filename TextBox | typed filename | dialog closes prematurely (closeOnEnter not disabled — bug) |
 | Two loadFile rows same dialog | hypothetical | `document.getElementById("EditDialogLoadFileElement")` returns first; second inert |
 | Dropbox dialog opened | from commented bootstrap only | menu dead — unreachable in stock build |
@@ -277,3 +276,4 @@ idle ──menu action──▶ dumpCircuit(formatId) ──▶ dialog open with
 | 2026-10-01 | `ExportAsLocalFileDialog` rows removed (class deleted, BL-C08). |
 | 2026-12-24 | §02_07 added: what an image, a print and the centred window show. |
 | 2026-12-26 | §01_01: `ExportAsSpiceDialog` (task_20261226_033709_spice-export) |
+| 2026-12-28 | §02_01: the link leads to this program (`circuitjs1://` or the own page); falstad.com and the short URL are gone. |

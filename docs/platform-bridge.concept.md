@@ -3,7 +3,7 @@
 > **Code:** C_PLT
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-28
 > **Author:** onboard
 >
 > **Depends on:** none (Layer 0 leaf)
@@ -121,6 +121,25 @@ needed; until then the build scripts carry nothing for them.
 - **One place per version.** The compiler version is named in `pom.xml` only,
   the runtime version in `package.json` only.
 
+### 3.5. Links and Files from Outside  {#C_PLT_03_05}
+
+A circuit opens in the desktop application from a link, as it does in a
+browser, and from a file named on the command line.
+
+- **One address, two targets.** `circuitjs1://open?ctz=…` carries the circuit
+  in the same form as the web address `circuitjs.html?ctz=…`.
+- **A link opens a circuit and nothing else.** It names no file and no
+  command: any web page can offer one, and a page of the application can reach
+  the files of the user. For the same reason text of a circuit is never shown
+  as HTML ([SP_MEN_02_07](./menus-actions.sp.md#SP_MEN_02_07)).
+- **The user decides.** The program takes over the links of its scheme only
+  when the user switches that on, and gives them back when it is switched off.
+- **One window answers.** A second start hands its arguments to the running
+  program; the circuit opens there once, in a tab of its own.
+- **A long link must not end the program.** NW.js kills the running program
+  when a second start brings more than about 32 KB of arguments (measured with
+  0.123.0), so longer links are stopped before the start.
+
 ## 4. Integration Points  {#C_PLT_04}
 
 ### 4.1. Dependencies  {#C_PLT_04_01}
@@ -145,3 +164,4 @@ needed; until then the build scripts carry nothing for them.
 | 2026-10-01 | `PlatformUtils` deleted (dead code, BL-A01); concept now covers `GWTUtils` only. |
 | 2026-12-23 | §3.3: desktop runtime — official NW.js, one version for development, tests and releases. |
 | 2026-12-24 | §3.4: two build variants, web and Linux x64 desktop; other targets leave the build scripts. |
+| 2026-12-28 | §3.5: links `circuitjs1://` and files from the command line. |

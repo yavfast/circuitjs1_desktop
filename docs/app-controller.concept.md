@@ -3,7 +3,7 @@
 > **Code:** C_APC
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-28
 > **Author:** onboard
 >
 > **Depends on:** [C_SIM](./simulator-engine.concept.md), [C_DOC](./document-model.concept.md), [C_TAB](./ui-tabs.concept.md), [C_LUW](./legacy-ui-wrappers.concept.md), [C_USR](./user-preferences.concept.md), [C_EDI](./canvas-editor.concept.md), [C_MEN](./menus-actions.concept.md), [C_AGA](./agent-api.concept.md), [C_MCP](./mcp-server.concept.md)
@@ -57,12 +57,14 @@ onModuleLoad ──► circuitjs1.loadSimulator()
   new CirSim()  (BaseCirSim ctor: managers, initial document)
   CirSim.init()
   ├─ build GWT UI (canvas, toolbar, menus, tab bar)
-  ├─ documentManager.restoreSession()  ──► tabs (else the start-up circuit)
+  ├─ documentManager.restoreSession()  ──► tabs
+  ├─ openStartCircuit()                 ──► the circuit of the page's address in a tab beside them; without either, the default circuit
   ├─ setupJSInterface()                  ──► $wnd.CircuitJS1 + $wnd.CircuitJS1Agent
   ├─ AgentJsBridge.startMcpServer(this)  ──► in-app MCP server (C_MCP)
   ├─ resetAction(); setSimRunning(circuitInfo.running)
   ├─ markStartupCompleted()              ──► agent contracts stop answering not_ready
-  └─ callLoadedHook()                    ──► $wnd.oncircuitjsloaded($wnd.CircuitJS1)
+  ├─ callLoadedHook()                    ──► $wnd.oncircuitjsloaded($wnd.CircuitJS1)
+  └─ DesktopOpen.start(this)             ──► links and files of the command line (C_PLT §3.5)
 
 per animation frame (GWT Timer owned by CircuitDocument.SimulationLoop)
   └─ SimulationLoop.update()
@@ -167,3 +169,4 @@ JavaScript (on `$wnd.CircuitJS1Agent`, [C_AGA](./agent-api.concept.md)): `call(o
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-02 | PL_AGA Phase 10 propagate: `$wnd.CircuitJS1Agent` export, MCP server start/stop and `mcpServerStatus`; init order ends with `markStartupCompleted` → `callLoadedHook`; analyze/timestep hooks skipped for a background bound document; scripted run/reset/step cancel an agent run; `getNodeVoltage` per document; `clearCircuit` seals and resets IDs; `DocumentScope` exception and `refreshSessionWidgets`; MCP Server menu item; stale line numbers dropped. |
 | 2026-12-23 | §3.3 Run for a set time: user command over a run engine shared with agent runs. |
+| 2026-12-28 | Links that open a circuit: start-up: the circuit of the address beside the restored tabs, `DesktopOpen.start`. |

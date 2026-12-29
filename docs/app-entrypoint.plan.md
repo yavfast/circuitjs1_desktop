@@ -40,7 +40,7 @@ Bring the application from a blank HTML shell to a fully initialised `CirSim` wi
 From `.dev_flow/onboard/analysis/layer3__app-entry.md` §Issues:
 
 - **Silent locale-fetch failures.** `onError` / `RequestException` paths never call `loadSimulator`; page stays blank, `oncircuitjsloaded` never fires. Fix: fall back to empty map and continue.
-- **`QueryParameters` crashes on bare flags** (`?foo&lang=fr`) — surfaces `UncaughtExceptionDialog` to user.
+- ~~`QueryParameters` crashes on bare flags~~ — fixed 2026-12-28: a name without a value is skipped.
 - **`QueryParameters.getBooleanValue` uses `==` for String comparison** — latent bug for other callers.
 - **`loadSimulator` is `public` without being API.** Only reason: inner-class visibility.
 - **`static CirSim mysim` vs `CirSim.sim`** — two parallel statics; `mysim` is dead weight after boot.

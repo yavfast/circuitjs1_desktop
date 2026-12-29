@@ -69,6 +69,8 @@ import com.lushprojects.circuitjs1.client.dialog.SlidersDialog;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.ExtVoltageElm;
 import com.lushprojects.circuitjs1.client.element.LabeledNodeElm;
+import com.lushprojects.circuitjs1.client.io.CircuitContentTest;
+import com.lushprojects.circuitjs1.client.io.ImportReport;
 import com.lushprojects.circuitjs1.client.run.UserRun;
 import com.lushprojects.circuitjs1.client.ui.tabs.TabBarPanel;
 import com.lushprojects.circuitjs1.client.util.Locale;
@@ -349,30 +351,12 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
 
         boolean sessionRestored = documentManager.restoreSession();
 
-        if (!sessionRestored) {
-            CircuitLoader circuitLoader = getActiveDocument().circuitLoader;
-            if (circuitInfo.startCircuitText != null) {
-                CircuitLoader.loadSetupList(this, false);
-                circuitLoader.readCircuit(circuitInfo.startCircuitText);
-                setUnsavedChanges(false);
-            } else {
-                if (getActiveDocument().simulator.stopMessage == null && circuitInfo.startCircuitLink != null) {
-                    circuitLoader.readCircuit("");
-                    CircuitLoader.loadSetupList(this, false);
-                    // ImportFromDropboxDialog.setSim(this);
-                    // ImportFromDropboxDialog.doImportDropboxLink(startCircuitLink, false);
-                } else {
-                    circuitLoader.readCircuit("");
-                    if (getActiveDocument().simulator.stopMessage == null && circuitInfo.startCircuit != null) {
-                        CircuitLoader.loadSetupList(this, false);
-                        circuitLoader.readSetupFile(circuitInfo.startCircuit, circuitInfo.startLabel);
-                    } else
-                        CircuitLoader.loadSetupList(this, true);
-                }
-            }
-        } else {
-            CircuitLoader.loadSetupList(this, false);
-        }
+        // [SP_DOC_02_09] after a reload the session already holds the circuit of the link
+        boolean linkOpened = !(sessionRestored && QueryParameters.isPageRevisited()) && openStartCircuit(circuitInfo);
+        // the address was read into the first document, the circuit may be in another tab
+        getActiveDocument().circuitInfo.hideInfoBox = circuitInfo.hideInfoBox;
+        boolean openDefault = !sessionRestored && !linkOpened && circuitInfo.startCircuitLink == null;
+        CircuitLoader.loadSetupList(this, openDefault);
 
         if (circuitInfo.mouseModeReq != null)
             actionManager.menuPerformed("main", circuitInfo.mouseModeReq);
@@ -409,6 +393,47 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         // hook fires after it, so a host calling CircuitJS1Agent from the hook is served.
         markStartupCompleted();
         callLoadedHook();
+        DesktopOpen.start(this);
+    }
+
+    /** [SP_DOC_02_09] Opens the circuit the page's address names, if any. @return whether it did */
+    private boolean openStartCircuit(CircuitInfo circuitInfo) {
+        if (circuitInfo.startCircuitText != null) {
+            boolean opened = openLinkCircuit(circuitInfo.startCircuitText);
+            if (opened) {
+                // a reload within the delay of the session's own save must not lose the tab
+                documentManager.saveSession();
+            }
+            return opened;
+        }
+        if (circuitInfo.startCircuit != null) {
+            documentManager.documentForNewCircuit().circuitLoader.readSetupFile(circuitInfo.startCircuit,
+                    circuitInfo.startLabel);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * [SP_DOC_02_09] Opens the circuit a link carries in a tab of its own, or tells the user that
+     * the link holds none.
+     *
+     * @param text the circuit in any format the program reads; null or empty when the link is damaged
+     * @return whether a circuit was opened
+     */
+    boolean openLinkCircuit(String text) {
+        CircuitContentTest.Result content = CircuitContentTest.test(text);
+        // lines this version does not know are left to the importer, as when a file is opened
+        if (!content.isCircuit() && content.elementLines == 0 && content.optionsLines == 0) {
+            Window.alert(Locale.LS("This link holds no circuit, or it is damaged."));
+            return false;
+        }
+        CircuitDocument document = documentManager.documentForNewCircuit();
+        document.circuitLoader.readCircuit(text, null, 0, new ImportReport().userLoad());
+        document.undoManager.resetAndSeedFromCurrentCircuit();
+        enableUndoRedo();
+        setUnsavedChanges(false);
+        return true;
     }
 
     void setColors(String positiveColor, String negativeColor, String neutralColor, String selectColor,

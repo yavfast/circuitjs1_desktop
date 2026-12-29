@@ -411,6 +411,18 @@
 
     <script src="js/sys.js"></script>
 
+    <!-- [SP_PLT_02_08] A second start of the desktop program may come while this page still loads: -->
+    <!-- its command line waits here until DesktopOpen takes it. -->
+    <script>
+        if (window.nw && nw.App && typeof nw.App.on === 'function') {
+            window.CircuitJS1SecondStarts = { lines: [], arrived: function () {} };
+            nw.App.on('open', function (commandLine) {
+                CircuitJS1SecondStarts.lines.push(commandLine);
+                CircuitJS1SecondStarts.arrived();
+            });
+        }
+    </script>
+
     <!-- Remote Debug Agent - loads dynamically when ?remote-debug=<channel-id> is in URL -->
     <script>
         (function () {

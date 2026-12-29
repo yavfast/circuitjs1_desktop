@@ -3,7 +3,7 @@
 > **Code:** SP_PLT
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-28
 >
 > **Concept:** [C_PLT](./platform-bridge.concept.md)
 > **Depends on specs:** — (Layer 0)
@@ -12,7 +12,7 @@
 >
 > URL opening + browser/NW.js probing (`PlatformUtils`) and CSS-on-Widget
 > helpers (`GWTUtils`); desktop runtime and packaging (§02_06); build variants
-> and compiler settings (§02_07).
+> and compiler settings (§02_07); links and files from outside (§02_08, §02_09).
 >
 > Backing analysis: [.dev_flow/onboard/analysis/root-utils.md](../.dev_flow/onboard/analysis/root-utils.md)
 
@@ -123,6 +123,59 @@ The module produces one script for all browsers (`collapse-all-properties`) and 
 
 **Errors.** A failed Maven run ends the npm script with a non-zero exit code, and packaging does not start.
 
+### 02_08. Links and files given to the program  {#SP_PLT_02_08}
+
+> Implements: [C_PLT_03_05](./platform-bridge.concept.md#C_PLT_03_05). Code: `DesktopOpen`, `LoadFile`, `DocumentManager`.
+
+**Link.** `circuitjs1://open?<parameters>`; the scheme and `open` in any letter case, a slash before `?` is accepted (browsers add it).
+
+| Parameter | Meaning |
+|-----------|---------|
+| `ctz` | the circuit, `LZString.compressToEncodedURIComponent` of any format the program reads |
+| `running` | `true` starts the simulation of the circuit; otherwise it is stopped |
+
+Other parameters are ignored. The circuit opens as [SP_DOC_02_09](./document-model.sp.md#SP_DOC_02_09) says.
+
+**Local web address.** The address of our own web version on this computer (`http(s)://` with the host `localhost`, `127.0.0.1` or `[::1]`, or `file://`) with `ctz` in its query is read as the link above, with the same parameters. The program takes the circuit out of the address and sends no request. An address of another site is ignored: its circuit format may differ.
+
+**File.** An absolute path or a `file://` address of an existing regular file. It opens as with File → Open ([SP_FBR_02_02](./browser-file-bridge.sp.md#SP_FBR_02_02)), with its path, so Save writes to it; the size limit is the same, 2 MB. A relative path is ignored: the running program does not know the folder of the second start.
+
+**Where the arguments come from.**
+
+    FUNCTION DesktopOpen.start(sim):                  // the last step of start-up, desktop only
+        IF not the page of a new window AND the page was not reloaded:
+            openAll(nw.App.argv)
+        request the lock "circuitjs1-open" and keep it while the window lives
+        FOR each command line of a second start (kept by the page since it began to load):
+            IF this window holds the lock: openAll(split(commandLine) without its first item), ELSE drop it
+
+    FUNCTION openAll(arguments):
+        FOR a in arguments that are not switches ("-…"):
+            link or local web address → open the circuit; absolute path or file:// address → open the file; a folder or anything else → ignored
+        IF something was opened or refused with a message: show and focus the window
+
+- NW.js 0.123.0 reports a second start to **every** window, as an array with one string: the whole command line, items with spaces in double quotes, `"` as `\"`. The lock (Web Locks) lets one window answer; when it closes, the next one takes over.
+- A second start that comes before the page of the first one begins to load is lost without a message: no window hears it yet. Measured on a loaded machine: second starts 50 to 1200 ms after the first one were lost, one given while the page was loading was opened. So of two files opened at once in a file manager while the program is not running, only one may open.
+- Every window sees the arguments of the first start, so File → New Window opens `circuitjs.html?newWindow=true`, and such a page does not read them.
+- `split` is a pure function with unit tests.
+
+**Errors.** One message per link or file: a link without a readable circuit; a link that is too long (`circuitjs1://too-long`, §02_09); a file that does not exist, cannot be read or is too large.
+
+### 02_09. Taking over the links of the scheme  {#SP_PLT_02_09}
+
+> Implements: [C_PLT_03_05](./platform-bridge.concept.md#C_PLT_03_05). Code: `LinkHandler`, `war/scripts/open-link.sh`.
+
+Options → **Open circuitjs1:// Links in This Program** (a check item; Linux desktop only, absent elsewhere). It is on when the handler file exists and names this copy of the program.
+
+- **On:** writes `$XDG_DATA_HOME/applications/circuitjs1-desktop.desktop` (default `~/.local/share`), then runs `xdg-mime default circuitjs1-desktop.desktop x-scheme-handler/circuitjs1`. An error is shown and the file is removed again.
+- **Off:** removes that file. Nothing else is touched.
+
+The entry has `MimeType=x-scheme-handler/circuitjs1;` only: circuits have no file type of their own, and the program must not become the default for every text file. It appears in the menu and under "Open with", so a `.txt` circuit opens from a file manager.
+
+`Exec` runs `sh <package>/scripts/open-link.sh <program> [<application folder>] %u`, all paths absolute; a path with a character the Desktop Entry Specification reserves is in quotes. The script starts the program with its last argument, except that a link longer than 30000 characters is replaced by `circuitjs1://too-long`: NW.js 0.123.0 took 31.5 KB, and with 40 KB the running program was killed. The application folder is given only when the program is not the packaged one.
+
+`gio open` and `kde-open` start the entry when the path of the program has spaces; `xdg-open` outside a desktop environment does not: it does not read the quotes of `Exec` (measured 2026-12-28). There the program must lie in a folder without spaces or `$`, `%`.
+
 ## 03. Validation Rules  {#SP_PLT_03}
 
 - `openURL`: null/empty URL → false, no side effects.
@@ -149,6 +202,15 @@ N/A — stateless utilities.
 | build | `npm run buildgwt`, then the live tests | — | the results equal those of the run before the compiler change |
 | build | a Java error in the sources | — | exit code is not 0; `npm run build` does not package |
 | development mode | `npm run devmode` | — | `http://127.0.0.1:8888/circuitjs.html` is served and the page loads the module |
+| link | program not running / running with other tabs | `circuitjs1://open?ctz=…` | one new tab with the circuit; the other tabs stay |
+| link | two windows are open | same | one of them opens it, once; after that one is closed, the other does |
+| link | `running=true` / absent | same | the new tab runs / is stopped |
+| link | damaged, or without a circuit | `circuitjs1://open?ctz=x` | a message; no tab |
+| link | longer than 30000 characters | through `open-link.sh` | a message; the running program goes on |
+| local web address | as an argument | `http://localhost:8000/circuitjs.html?ctz=…` | the circuit opens; no request is sent |
+| file | path with spaces and quotes; `file://` address | first and second start | a tab linked to the file |
+| arguments | page reloaded; File → New Window | started with a link | not opened again |
+| take over the links | on, `xdg-open circuitjs1://…`, off | — | the circuit opens; the entry is gone after "off" |
 | setStyles | odd pairs | `"color"` alone | IllegalArgumentException |
 
 ### 05_02. Invariant Checks  {#SP_PLT_05_02}
@@ -179,3 +241,4 @@ N/A — stateless utilities.
 | 2026-10-01 | `PlatformUtils` contracts removed (dead code, BL-A01). |
 | 2026-12-23 | §02_06: desktop runtime and packaging (NW.js 0.123.0, official build). |
 | 2026-12-24 | §02_07: build variants (web, Linux x64 desktop), GWT 2.13.1, Maven run without WAR and install, compiler settings; §02_06: Linux x64 is the only desktop target. |
+| 2026-12-28 | §02_08, §02_09: links `circuitjs1://` and files given to the program; taking over the scheme. |

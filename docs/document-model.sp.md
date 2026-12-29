@@ -3,7 +3,7 @@
 > **Code:** SP_DOC
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-28
 >
 > **Concept:** [C_DOC](./document-model.concept.md)
 > **Depends on specs:** [SP_SIM](./simulator-engine.sp.md), [SP_ELB](./element-base.sp.md), [SP_IOF](./io-framework.sp.md), [SP_NET](./netlist-graph.sp.md)
@@ -218,6 +218,32 @@ Processing:
 
 Nested scopes save and restore what was bound when they were entered. An exception from `op` propagates after the bind is undone.
 
+### 02_09. The circuit of a link  {#SP_DOC_02_09}
+
+Used by the page address (`ctz`, `cct`, `startCircuit`) and by the links of the desktop application ([SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08)).
+
+    FUNCTION documentForNewCircuit():               // also the rule of LoadFile.doLoad
+        IF the active document has no elements, no changes, no file name and waits for no example: return it
+        doc = createDocument(); setActiveDocument(doc); return doc
+
+    FUNCTION openLinkCircuit(text):
+        IF text is empty or not a circuit (CircuitContentTest): message; return false
+        doc = documentForNewCircuit()
+        readCircuit(text) as a user's load; undo history starts at the loaded circuit; not modified
+        return true
+
+Start-up:
+    restored = restoreSession()
+    IF the address names a circuit AND NOT (restored AND the page was reloaded or reached with Back/Forward):
+        ctz, cct → openLinkCircuit; startCircuit → documentForNewCircuit + readSetupFile
+        saveSession()                                // a reload within the 1 s debounce keeps the tab
+    ELSE IF NOT restored: the default circuit, when the list of examples has arrived and the active document is still blank
+
+- An example is read into the document it was asked for, bound through `DocumentScope`, also when another tab is active by the time it arrives; when that tab is closed or already has elements, the answer is dropped. The session is saved when it arrives; a reload before that does not ask for the example again.
+- `running` applies to the document that is active after start-up, so to the circuit of the link.
+- The other parameters of the address (colours, `editable`, …) work as before.
+- A `ctz` that cannot be decompressed, or has a broken `%` escape, is a message, not an empty page; the restored tabs or the default circuit stay.
+
 ## 03. Validation Rules  {#SP_DOC_03}
 
 - Constructor visibility: `CircuitDocument` ctor package-private.
@@ -274,6 +300,10 @@ Tab selection: `[inactive] --setActiveDocument--> [active]`; `[inactive] --Docum
 |----------|-------|----------|
 | Session round-trip | open 3 tabs, reload page | 3 tabs restored, active preserved |
 | Unsaved circuit | change a circuit that has no file, restart | content restored, still modified |
+| Link beside saved tabs | 2 tabs saved, open `?ctz=…` | 3 tabs, the link's circuit active |
+| Two links one after another | open `?ctz=A`, then `?ctz=B` in one profile | A stays in its tab, B is active |
+| Reload of a link page | reload | same tabs, no second copy |
+| Damaged link | `?ctz=x` with and without saved tabs | a message; the saved tabs or the default circuit |
 | Text load | paste dump | createCe factories fire, elements appear |
 | JSON load | load .json | JsonCircuitImporter path, no createCe |
 
@@ -298,3 +328,4 @@ Tab selection: `[inactive] --setActiveDocument--> [active]`; `[inactive] --Docum
 | 2026-12-23 | §02_04: `restoreSession` sets the window title. |
 | 2026-12-24 | §02_04, §05_03: the session keeps the modified state of every document. |
 | 2026-12-25 | §01_01 `symbolFlags`; `DocumentScope` keeps no MOSFET flags. |
+| 2026-12-28 | §02_09: the circuit of a link opens beside the restored tabs. |

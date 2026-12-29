@@ -3,7 +3,7 @@
 > **Code:** C_IEU
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-26
+> **Updated:** 2026-12-28
 > **Author:** onboard-doc-gen
 >
 > **Depends on:** [C_EIC](./edit-info-contract.concept.md), [C_IOF](./io-framework.concept.md), [C_UTL](./util-locale-log.concept.md)
@@ -38,7 +38,7 @@ Dialogs in this concept contain **zero serialisation logic**. Payloads (text dum
 dialog/
   ExportAsTextDialog        — TextArea + Copy + Re-Import
   ExportAsJsonDialog        — TextArea + Copy + Re-Import  (near-duplicate of Text)
-  ExportAsUrlDialog         — TextArea + Copy + optional shortrelay.php
+  ExportAsUrlDialog         — TextArea + Copy
   ExportAsSpiceDialog       — what is left out + TextArea + Save File + Copy
   ExportAsImageDialog       — PNG (Canvas.toDataUrl) or SVG (base64 via canvas2svg)
   ImportFromTextDialog      — TextArea paste → ActionManager.importCircuitFromText
@@ -57,7 +57,7 @@ ActionManager.doExportAs{Text,Json,Url}
   → DialogManager.showExportAs*Dialog(dump)
   → new ExportAs*Dialog(dump)
     → setWidget(VerticalPanel with TextArea)
-    → buttons: OK / Copy (execCommand('copy')) / Re-Import (Text,Json only) / Short URL (Url only)
+    → buttons: OK / Copy (execCommand('copy')) / Re-Import (Text,Json only)
     → Re-Import: pushUndo + circuitLoader.readCircuit(s) + closeDialog + allowSave(false)
 ```
 
@@ -122,7 +122,7 @@ center()
 
 **LocalFile Blob flow:** `getBlobUrl(data)` JSNI wraps `new Blob([data], {type:'text/plain'})`, produces `URL.createObjectURL`, revokes any previous Blob (stashed on `$doc.exportBlob`). Anchor.setAttribute("Download", fname). JSNI `click(elem)` triggers programmatic download.
 
-**URL compression:** `compress(s)` JSNI = `$wnd.LZString.compressToEncodedURIComponent(s)`; result appended to `https://www.falstad.com/circuit/circuitjs.html?ctz=`. 2000-char warning label inlined.
+**URL compression:** `compress(s)` JSNI = `$wnd.LZString.compressToEncodedURIComponent(s)`; the result is the `ctz` of a link to this program: `circuitjs1://open?ctz=…` in the desktop application, the page's own address in the web version. Links to falstad.com were dropped, because the circuit formats have diverged (developer's decision, 2026-12-28).
 
 **Dropbox size gate bug** (documented): the `if (files[0].bytes < 100000)` wraps only the `var xhr` declaration, but `xhr.open/send` sit outside the guard — large files NPE silently. See issues.
 
@@ -164,3 +164,4 @@ center()
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-01 | `ExportAsLocalFileDialog` deleted (dead code, BL-C08). |
 | 2026-12-26 | `ExportAsSpiceDialog` (task_20261226_033709_spice-export) |
+| 2026-12-28 | §3.1: a link leads to this program, not to falstad.com. |

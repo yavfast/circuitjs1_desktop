@@ -3,7 +3,7 @@
 > **Code:** SP_MEN
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-28
 >
 > **Concept:** [C_MEN](./menus-actions.concept.md)
 > **Depends on specs:** SP_UTL, SP_DRT, SP_IOF, SP_DOC, [SP_EDI](./canvas-editor.sp.md)
@@ -119,6 +119,10 @@ Rules for an example:
 - **An empty field** shows the last eight commands chosen here (storage key `recentCommands`, ids of commands divided by line breaks, the same in every language), then every element and mode.
 - **Keys:** Up, Down, Page Up and Page Down move the choice while the field keeps the focus; Enter, OK or a click chooses; Escape closes. The command runs after the dialog has closed, because it may open a dialog of its own.
 
+### 02_07. Names from a circuit are text  {#SP_MEN_02_07}
+
+Names that come from a circuit or a file (subcircuits, scope labels, file names) are escaped before they enter the HTML of a menu item, the list of tabs included. `CheckboxMenuItem` escapes its name itself. In the desktop application a script in the page can reach the files of the user, so a circuit from outside must not be able to bring one.
+
 ## 03. Validation Rules  {#SP_MEN_03}
 
 - Menu + item values must be interned string literals (enforced by convention; breaks silently otherwise).
@@ -146,6 +150,7 @@ Rules for an example:
 | search | "diode", "діод" | — | "Add Diode" is the first row |
 | search | Enter on a row | — | what a click on the menu item does |
 | onPreviewNativeEvent | F3, Ctrl+Alt+K, Space, 0 given to an element | no dialog | enters ADD_ELM; 0 does not zoom |
+| names are text | a subcircuit named `<img src=x onerror=…>`, every menu opened | the name is shown as written; nothing runs |
 
 ### 05_02. Invariants  {#SP_MEN_05_02}
 
@@ -174,3 +179,4 @@ Rules for an example:
 | 2026-12-25 | §02_02: F1–F12, Home and combinations with Ctrl, Alt or Meta as shortcuts; other alphabets; keys of switches |
 | 2026-12-25 | §02_05: when an example follows Falstad's program and what is renewed with it; 24 examples updated |
 | 2026-12-26 | §02_06 search over the menu (task_20261226_015816_command-palette). |
+| 2026-12-28 | §02_07: names from a circuit are text, not HTML. |

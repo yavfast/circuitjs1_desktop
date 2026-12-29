@@ -3,7 +3,7 @@
 > **Code:** C_DOC
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-28
 > **Author:** onboard
 >
 > **Depends on:** [C_SIM](./simulator-engine.concept.md), [C_ELB](./element-base.concept.md), [C_IOF](./io-framework.concept.md), [C_NET](./netlist-graph.concept.md)
@@ -137,6 +137,8 @@ Load circuit
 
 **Session persistence.** `saveSession` serialises each document as `{title, fileName?, filePath?, lastFileName?, displayTitle?, data, active?}` under `localStorage["circuitjs_tabs_session"]`. `data` comes from `dumpDocument`, which dumps a non-active document inside a `DocumentScope` (silent field swap, PL_AGA_DEC_01) with its own options, transform and hint applied to the session widgets the exporters read; the visible tab, its loop, sliders and widgets are left alone. `restoreSession` on startup reuses the initial blank doc for the first entry and `createDocument + setActiveDocument + readCircuit` for the rest, then restores the file identity and `displayTitle`. A JSON failure is logged to the console and `restoreSession` returns false (start-up then loads its default circuit).
 
+**The circuit of a link.** An address can carry a circuit. It opens in a tab of its own beside the restored ones and becomes the active tab: a link the user followed must never be dropped in silence, and it must not replace what was open. A reload of the page does not open it again, because the session already holds that tab.
+
 **Closed-tab history.** Push the dump onto a `Stack<String>` on close;
 pop + `createDocument + setActiveDocument + readCircuit` on
 `restoreLastClosedTab`. Undo stack is **reset** on restore (not
@@ -199,3 +201,4 @@ requires editing both this file **and** `io.json.CircuitElementFactory`.
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-10-02 | PL_AGA Phase 10 propagate: busy documents not stepped by their loop, `runAfterNextFrame`, agent run state (`setAgentBusy`/`cancelAgentRun`/stop trigger); new owned fields (document number, display title, agent state, voltage range, hint); `DocumentScope` silent bind replaces the temporary active-doc switch in close/session save; ctor sets time-step defaults; restore uses `syncTimeStepBar` and `applyViewState`; `discardDocument`; hooks and console routing while a background doc is bound. |
+| 2026-12-28 | §3.1: the circuit of a link opens beside the restored tabs. |

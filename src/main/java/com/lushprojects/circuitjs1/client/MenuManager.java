@@ -60,6 +60,7 @@ public class MenuManager extends BaseCirSimDelegate {
     public CheckboxMenuItem noEditCheckItem;
     public CheckboxMenuItem mouseWheelEditCheckItem;
     public CheckboxMenuItem wiresFollowCheckItem;
+    CheckboxMenuItem openLinksCheckItem;
     public CheckboxMenuItem toolbarCheckItem;
     public CheckboxMenuItem mouseModeCheckItem;
 
@@ -376,6 +377,12 @@ public class MenuManager extends BaseCirSimDelegate {
                 }));
         wiresFollowCheckItem.setState(OptionsManager.getBoolOptionFromStorage("wiresFollow", false));
 
+        if (LinkHandler.isSupported()) {
+            m.addItem(openLinksCheckItem = new CheckboxMenuItem(cirSim, Locale.LS("Open circuitjs1:// Links in This Program"),
+                    this::switchLinkHandler));
+            openLinksCheckItem.setState(LinkHandler.isOn());
+        }
+
         m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Shortcuts..."), new MyCommand("options", "shortcuts")));
         m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Models..."), new MyCommand("options", "subcircuits")));
         m.addItem(optionsItem = new CheckboxAlignedMenuItem(Locale.LS("Other Options..."),
@@ -389,6 +396,22 @@ public class MenuManager extends BaseCirSimDelegate {
         cirSim.mcpServerStatus.addListener(() -> mcpServerItem.setAlignedText(mcpServerItemText(cirSim.mcpServerStatus)));
         if (CirSim.isElectron())
             m.addItem(new CheckboxAlignedMenuItem(Locale.LS("Toggle Dev Tools"), new MyCommand("options", "devtools")));
+    }
+
+    /** [SP_PLT_02_09] The item has changed its state already; it goes back when the switch fails. */
+    private void switchLinkHandler() {
+        if (openLinksCheckItem.getState()) {
+            LinkHandler.turnOn(this::linkHandlerSwitched);
+        } else {
+            linkHandlerSwitched(LinkHandler.turnOff());
+        }
+    }
+
+    private void linkHandlerSwitched(String error) {
+        openLinksCheckItem.setState(LinkHandler.isOn());
+        if (error != null) {
+            Window.alert(Locale.LS("The links could not be switched:") + "\n" + error);
+        }
     }
 
     /** [SP_MCP_02_04] "MCP Server...", followed by "(off)" when the server is disabled. */
@@ -699,7 +722,7 @@ public class MenuManager extends BaseCirSimDelegate {
             s = Locale.LS("Scope") + " " + Integer.toString(i + 1);
             l = scopeManager.scopes[i].getScopeLabelOrText();
             if (l != "")
-                s += " (" + SafeHtmlUtils.htmlEscape(l) + ")";
+                s += " (" + l + ")";
             selectScopeMenuItems.add(new MenuItem(s, new MyCommand("elm", "addToScope" + Integer.toString(i))));
         }
         CircuitSimulator simulator = simulator();
@@ -709,7 +732,7 @@ public class MenuManager extends BaseCirSimDelegate {
             s = Locale.LS("Undocked Scope") + " " + Integer.toString(j + 1);
             l = simulator.getNthScopeElm(j).elmScope.getScopeLabelOrText();
             if (l != "")
-                s += " (" + SafeHtmlUtils.htmlEscape(l) + ")";
+                s += " (" + l + ")";
             selectScopeMenuItems.add(new MenuItem(s,
                     new MyCommand("elm", "addToScope" + Integer.toString(scopeManager.scopeCount + j))));
         }

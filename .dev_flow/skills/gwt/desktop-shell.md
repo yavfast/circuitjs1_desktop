@@ -3,7 +3,7 @@ skill: desktop-shell
 domain: gwt
 topics: [nw-js, desktop-shell, packaging, package-size, locales, pak-info, app-mode, installed-browser, loopback-helper, system-webview, xvfb]
 source: research
-updated: 2026-12-24
+updated: 2026-12-28
 verified: local probes 2026-12-24 (NW.js 0.123.0 normal, Chromium 158, Linux x64, Xvfb); desk research of docs/desktop-shell.spike.md
 ---
 
@@ -39,7 +39,9 @@ The desktop build is the compiled page inside NW.js. Two questions return whenev
 9. **Browser features appear in an `--app` window.** A "translate this page" bubble opened over an English page on a Ukrainian system.
 10. **`PathFileAdapter` is synchronous.** `stat`, `read` and `write` return at once and have five callers. A synchronous request from the page to a loopback server works in Chromium 158, so a helper can serve them without reworking the callers.
 11. **Settings belong to an origin.** `localStorage` under NW.js sits on a `chrome-extension://` origin; a page served from `http://127.0.0.1:<port>` starts empty, and a different port is a different store.
-12. **The system webview is not Chromium on Linux and macOS.** Reports of late 2026 still show WebKitGTK slower than Chromium with a silent fall back to software drawing; no canvas comparison for this application exists. On Windows the system webview (WebView2) is Chromium.
+12. **A second start kills the running program when its arguments are long.** Measured with NW.js 0.123.0: 31.5 KB arrive, with 40 KB the running program gets SIGKILL and its unsaved work is gone. Links go through `war/scripts/open-link.sh`, which replaces an argument over 30000 characters.
+13. **A second start tells every window.** The event `open` of `nw.App` fires in each window with an array of one string, the whole command line (items with spaces in double quotes, `"` as `\"`), and every window, also a later one, sees the arguments of the first start in `nw.App.argv`. A Web Lock picks the window that answers (`DesktopOpen`).
+14. **The system webview is not Chromium on Linux and macOS.** Reports of late 2026 still show WebKitGTK slower than Chromium with a silent fall back to software drawing; no canvas comparison for this application exists. On Windows the system webview (WebView2) is Chromium.
 
 ## References
 

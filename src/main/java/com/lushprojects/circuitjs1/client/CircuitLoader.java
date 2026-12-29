@@ -20,6 +20,8 @@ public class CircuitLoader extends BaseCirSimDelegate implements CircuitConst {
     // Title of the last requested setup circuit (from setuplist menu).
     // Used to set the document/window title after async load completes.
     private String pendingSetupTitle;
+    // A setup circuit was requested for this document and has not arrived yet.
+    private boolean loading;
 
     protected CircuitLoader(BaseCirSim cirSim, CircuitDocument circuitDocument) {
         super(cirSim, circuitDocument);
@@ -167,12 +169,18 @@ public class CircuitLoader extends BaseCirSimDelegate implements CircuitConst {
                     if (first && circuitInfo.startCircuit == null) {
                         circuitInfo.startCircuit = file;
                         circuitInfo.startLabel = title;
-                        if (openDefault && cirSim.getActiveDocument().simulator.stopMessage == null)
+                        // [SP_DOC_02_09] a link or a file may have been opened while the list was loading
+                        if (openDefault && cirSim.documentManager.isActiveBlank()
+                                && cirSim.getActiveDocument().simulator.stopMessage == null)
                             cirSim.getActiveDocument().circuitLoader.readSetupFile(circuitInfo.startCircuit, circuitInfo.startLabel);
                     }
                 }
             }
         }
+    }
+
+    boolean isLoading() {
+        return loading;
     }
 
     void readSetupFile(String str, String title) {
@@ -190,22 +198,42 @@ public class CircuitLoader extends BaseCirSimDelegate implements CircuitConst {
     void loadFileFromURL(String url) {
         RequestBuilder requestBuilder = new RequestBuilder(RequestBuilder.GET, url);
 
+        loading = true;
         try {
             requestBuilder.sendRequest(null, new RequestCallback() {
                 public void onError(Request request, Throwable exception) {
+                    loading = false;
                     Window.alert(Locale.LS("Can't load circuit!"));
                     GWT.log("File Error Response", exception);
                 }
 
                 public void onResponseReceived(Request request, Response response) {
+                    loading = false;
                     if (response.getStatusCode() == Response.SC_OK || response.getStatusCode() == 0) {
-                        String text = response.getText();
-                        readCircuit(text, CircuitConst.RC_KEEP_TITLE);
                         CirSim cirSim = (CirSim) CircuitLoader.this.cirSim;
-                        cirSim.allowSave(false);
-                        circuitInfo().filePath = null;
-                        circuitInfo().fileName = pendingSetupTitle;
-                        cirSim.setUnsavedChanges(false);
+                        CircuitDocument document = getActiveDocument();
+                        if (!cirSim.documentManager.isOpen(document)) {
+                            return; // the tab was closed while the circuit was loading
+                        }
+                        if (!document.simulator.elmList.isEmpty()) {
+                            // the user has begun a circuit of their own here
+                            if (pendingSetupTitle != null && pendingSetupTitle.equals(circuitInfo().fileName)) {
+                                circuitInfo().fileName = null;
+                                DocumentScope.run(cirSim, document,
+                                        () -> cirSim.setUnsavedChanges(circuitInfo().isModified()));
+                            }
+                            return;
+                        }
+                        // the user may be in another tab by now
+                        DocumentScope.run(cirSim, document, () -> {
+                            readCircuit(response.getText(), CircuitConst.RC_KEEP_TITLE);
+                            cirSim.allowSave(false);
+                            circuitInfo().filePath = null;
+                            circuitInfo().fileName = pendingSetupTitle;
+                            cirSim.setUnsavedChanges(false);
+                        });
+                        // [SP_DOC_02_09] a reload within the delay of the session's own save
+                        cirSim.documentManager.saveSession();
                     } else {
                         Window.alert(Locale.LS("Can't load circuit!"));
                         GWT.log("Bad file server response:" + response.getStatusText());
@@ -213,6 +241,7 @@ public class CircuitLoader extends BaseCirSimDelegate implements CircuitConst {
                 }
             });
         } catch (RequestException e) {
+            loading = false;
             GWT.log("failed file reading", e);
         }
 

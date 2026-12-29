@@ -157,6 +157,9 @@ public class CircuitInfo extends BaseCirSimDelegate {
             String ctz = qp.getValue("ctz");
             if (ctz != null) {
                 startCircuitText = cirSim.decompress(ctz);
+                if (startCircuitText == null) {
+                    startCircuitText = ""; // damaged: the user is told
+                }
             }
             startCircuit = qp.getValue("startCircuit");
             startLabel = qp.getValue("startLabel");

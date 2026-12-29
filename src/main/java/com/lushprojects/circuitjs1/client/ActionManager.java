@@ -261,7 +261,7 @@ public class ActionManager extends BaseCirSimDelegate {
         if (item == "newwindow") {
             // Window.open(Document.get().getURL(), "_blank", "");
             // Maybe this can help with lags:
-            CirSim.executeJS("nw.Window.open('circuitjs.html', {new_instance: true, mixed_context: false});");
+            CirSim.executeJS("nw.Window.open('circuitjs.html?" + DesktopOpen.NEW_WINDOW + "=true', {new_instance: true, mixed_context: false});");
         }
         if (item == "newtab") {
             CircuitDocument newDoc = cirSim.documentManager.createDocument();

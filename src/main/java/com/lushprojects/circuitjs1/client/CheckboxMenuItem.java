@@ -81,13 +81,15 @@ public class CheckboxMenuItem extends MenuItem implements Command {
 	
 	public void setState(boolean newstate) {
 		on = newstate;
+		// [SP_MEN_02_07] the name may come from a circuit
+		String text = SafeHtmlUtils.htmlEscape(name);
 		String s;
         if (on)
  //       	super.setHTML("&#10004;&nbsp;"+name);
-        	s = checkBoxHtml+"&#10004;</div>"+name;
+        	s = checkBoxHtml+"&#10004;</div>"+text;
         else
 //        	super.setHTML("&emsp;&nbsp;"+name);
-        	s = checkBoxHtml+"&nbsp;</div>"+name;
+        	s = checkBoxHtml+"&nbsp;</div>"+text;
         String key = KeyNames.displayText(shortcut);
         if (!key.isEmpty())
         	if (key.length()==1) {

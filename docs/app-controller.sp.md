@@ -3,7 +3,7 @@
 > **Code:** SP_APC
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-28
 >
 > **Concept:** [C_APC](./app-controller.concept.md)
 > **Depends on specs:** [SP_SIM](./simulator-engine.sp.md), [SP_DOC](./document-model.sp.md), [SP_TAB](./ui-tabs.sp.md), [SP_LUW](./legacy-ui-wrappers.sp.md), [SP_USR](./user-preferences.sp.md), [SP_EDI](./canvas-editor.sp.md), [SP_MEN](./menus-actions.sp.md)
@@ -243,12 +243,12 @@ Bootstrap:
 
     [pre-boot] --onModuleLoad--> [managers-built]
     [managers-built] --buildUI--> [ui-ready]
-    [ui-ready] --restoreSession--> [tabs-loaded]
+    [ui-ready] --restoreSession, then the circuit of the page's address (SP_DOC_02_09)--> [tabs-loaded]
     [tabs-loaded] --setupJSInterface (+ CircuitJS1Agent)--> [js-ready]
     [js-ready] --AgentJsBridge.startMcpServer--> [mcp-started]
     [mcp-started] --resetAction + setSimRunning(circuitInfo.running)--> [reset]
     [reset] --markStartupCompleted--> [ready]      // agent contracts stop answering not_ready
-    [ready] --callLoadedHook (oncircuitjsloaded)--> [live]
+    [ready] --callLoadedHook (oncircuitjsloaded), DesktopOpen.start (SP_PLT_02_08)--> [live]
 
 Shutdown: File → Exit → `stopMcpServer()` → close the window (the server also stops on window unload).
 
@@ -380,3 +380,4 @@ Runs keep no saved data. Reverting the "Run for" commit removes the button, dial
 | 2026-10-02 | PL_AGA Phase 10 propagate: §01_01 `timeStepBar`, `mcpServerStatus`; §01_02 fresh object, `scriptSetSimRunning`, per-document `getNodeVoltage`, window-level `oncircuitjsloaded`; new §01_03 `CircuitJS1Agent`; §02_01 pseudo-code ends with `AgentJsBridge.install`; §02_02/§02_03 `cancelAgentRun` first; §02_05 `callLoadedHook` and background-bind hook skip; new §02_06 `clearCircuit`; §03 unknown label reads 0; §04 bootstrap with MCP start and readiness, shutdown; §05 checks. |
 | 2026-12-23 | "Run for" (C_APC §3.3): §01_04–01_05, §02_07–02_09, user-run state, §05 rows, §06 Rollback, §07 decisions. |
 | 2026-12-23 | §02_09: the progress line without the elapsed time (it ran past the window edge). |
+| 2026-12-28 | Links that open a circuit: §04 bootstrap: the circuit of the address beside the restored tabs, `DesktopOpen.start`. |
