@@ -1,0 +1,90 @@
+PASS SP_MCP_01_02 Instance record: one 0600 record in a 0700 directory, listening logged {"checks":4,"notes":{"runtime":{"shell":"core","engine":"WebKitGTK","engineVersion":"2.54.5","softwareRenderer":"llvmpipe (LLVM 23.1.5, 256 bits)","version":"1.3.2"}}}
+PASS SP_MCP_02_01 Endpoint: initialize revisions, discover fallback, error codes, equal ids, paths {"checks":13}
+PASS SP_MCP_01_01 Default listening address 127.0.0.1: status/record host and URLs loopback only; the port refuses connections on the LAN IPv4 addresses {"checks":4,"notes":{"lan":["192.168.1.100"]}}
+PASS SP_MCP_05_01 Origin rule: foreign web page -> 403 {"checks":1}
+PASS SP_MCP_05_01 Origin rule: no origin -> 200 {"checks":1}
+PASS SP_MCP_03_01 Origin rule: "null" -> 403; localhost, 127.0.0.1, [::1] origins -> 200 {"checks":4}
+PASS SP_MCP_05_01 Endpoint: GET -> 405 {"checks":1}
+PASS SP_MCP_05_01 Endpoint: unsupported revision header -> 400 with JSON-RPC error body {"checks":1}
+PASS SP_MCP_05_01 Endpoint: arbitrary Mcp-Session-Id -> processed normally {"checks":1}
+PASS SP_MCP_05_01 Endpoint: notification -> 202, empty body {"checks":1}
+PASS SP_MCP_05_01 Resources: unknown URI -> -32002 {"checks":1}
+PASS SP_MCP_02_05 Shutdown: File -> Exit removes the record and releases the port {"checks":1}
+PASS SP_MCP_02_01 Hostile input: non-strict requests -> -32600 within 3 s; invalid notification -> 202 {"checks":7}
+PASS SP_MCP_03_03 Hostile input: bad params -> -32602 naming the field {"checks":4}
+PASS SP_MCP_02_01 Hostile input: notifications/cancelled dropped, 30 concurrent requests answered {"checks":1}
+PASS SP_MCP_02_01 Hostile input: body over 16 MB -> 413 and connection closed (declared, streamed) {"checks":3}
+PASS SP_MCP_05_01 Start-up: port busy -> server on 7312; record says 7312 {"checks":2}
+PASS SP_MCP_05_04 All ports busy: status failed (logged), no record, app usable, info dialog shows the reason {"checks":6}
+PASS SP_MCP_05_02 One record per live instance: two windows -> two records, distinct ports; close one -> one {"checks":4}
+PASS SP_MCP_02_05 Shutdown: close(true) removes the record {"checks":1}
+PASS SP_MCP_05_04 Crash record: stale record of a dead pid deleted by the next starting instance {"checks":3}
+PASS SP_MCP_02_02 SDK client: handshake 2025-11-25, 15 tools with output schemas, 4 resources {"checks":3}
+PASS SP_MCP_05_01 circuit_edit: domain error -> isError, issues[0].code = unknown_property {"checks":1}
+PASS SP_MCP_05_01 circuit_edit: schema error -> JSON-RPC -32602, no Agent API call {"checks":2}
+PASS SP_MCP_05_01 circuit_render: png -> image content part; text part carries "<image>" {"checks":2}
+PASS SP_MCP_05_01 Resources: circuitjs://catalogue/Resistor -> TypeInfo JSON {"checks":2}
+PASS SP_MCP_02_03 Resources: unknown URI/type, path outside the index -> -32002; agent-format, documents {"checks":5}
+PASS SP_MCP_05_01 Resources: circuit round trip documents/d1/circuit -> circuit_import d2 -> d2 equals d1 {"checks":2}
+PASS SP_MCP_05_01 Tool: file rule -> circuit_file save /etc/x.conf -> isError file_not_allowed; save/open .json {"checks":5}
+PASS SP_MCP_05_01 Resources: templates -> the three templates of 02_03 {"checks":2}
+PASS SP_MCP_05_01 Resources: examples index, then one listed path -> the example text {"checks":1}
+PASS SP_MCP_05_01 Sizing: circuit_get full/500 on alu74181 -> text <= 60 000, note names reduced arguments, nextOffset {"checks":3,"notes":{"get":{"chars":59362,"note":"[result reduced to fit the 60000-character limit: called with detail=\"concise\" instead of \"full\", limit=250 instead of 500; continue at offset 250]","nextOffset":250,"calls":[{"detail":"full","limit":500},{"detail":"concise","l
+PASS SP_MCP_05_04 Huge result: concise retry with nextOffset; a non-reducible export -> result_too_large {"checks":2}
+PASS SP_MCP_05_02 Tools add no circuit logic: structuredContent = the effective Agent API result {"checks":1,"notes":{"results":48}}
+PASS SP_MCP_05_02 isError <=> ok = false over every tool result {"checks":1,"notes":{"results":48}}
+PASS SP_MCP_05_02 Text part <= 60 000 chars: alu74181 get/connectivity, run with 16 probes at sum maxPoints 2000 {"checks":6,"notes":{"run16":{"chars":41798,"points":1984,"perProbe":[124],"steps":3920}}}
+PASS SP_MCP_05_01 circuit_layout: the SP_AGA T8 fixture -> one text_overlap [C1, W1]; not isError; read-only, idempotent {"checks":2}
+PASS SP_MCP_05_01 Sizing: circuit_layout includeBoxes on 2000 resistors -> text <= 60 000, note names includeBoxes: false, issues present {"checks":4}
+PASS SP_MCP_02_02 All 15 tools called (import, edit, render svg, read, run, layout, checkpoint, history, documents, sim) {"checks":12}
+PASS SP_MCP_05_03 Long run while reading: circuit_get answers during a 5 s circuit_run {"checks":2,"notes":{"timing":{"readsMs":[26,36,31],"runEndMs":5039,"wallMs":5001}}}
+PASS SP_MCP_05_01 Info dialog: listening -> status, instance ID, URLs and command line shown {"checks":8}
+PASS SP_MCP_05_01 Info dialog: counter -> 3 tool calls show 3 (live while open), 4 after reopening {"checks":3}
+PASS SP_MCP_02_04 Info dialog: Copy is pressed (the clipboard is read by hand, acceptance A5); Close and Escape close it {"checks":4}
+PASS SP_MCP_02_04 Info dialog: invalid port/host rejected with a message, nothing stored {"checks":6}
+PASS SP_MCP_05_01 Info dialog: disable -> untick Enabled, Save, restart -> disabled; no port bound; no instance record {"checks":10}
+PASS SP_MCP_02_04 Info dialog: re-enable on 0.0.0.0:7400 (Enter saves), restart -> 127.0.0.1 URL then the LAN URLs (record and dialog); a LAN URL answers {"checks":6}
+PASS SP_FBR_05_01 doSave: file opened by the picker, edited -> that file is written (toolbar, Ctrl+S), no download {"checks":8}
+PASS SP_FBR_05_01 doSaveAs: dialog unanswered -> still modified; path chosen -> written, the next Save goes there; .json stays JSON {"checks":7}
+PASS SP_FBR_05_01 doSave: file changed by another program -> question; declined nothing changes, accepted written {"checks":4}
+PASS SP_FBR_05_01 doLoad: prose, an unknown element, a lost connection, not UTF-8, cut JSON -> message, not linked, Save asks for a path, file untouched {"checks":10}
+PASS SP_FBR_05_01 restoreSession: unsaved edit, restart -> still linked and modified, also in the window title {"checks":3}
+PASS SP_FBR_05_01 doSave: read-only directory -> message with the reason, still modified, file untouched {"checks":4}
+PASS SP_AGA_05_01 saveFile: json -> file loads back via openFile with identical element IDs {"checks":7}
+PASS SP_AGA_05_01 saveFile: not allowed (…/notes.md) -> file_not_allowed {"checks":1}
+PASS SP_AGA_05_01 saveFile: overwrite foreign (…/a.txt) -> file_not_allowed; file untouched {"checks":1}
+PASS SP_AGA_05_01 saveFile: overwrite prose text (…/notes.txt) -> file_not_allowed; file untouched {"checks":1}
+PASS SP_AGA_05_01 openFile: missing -> file_not_found (also missing directory, dangling link) {"checks":3}
+PASS SP_AGA_03_09 saveFile: overwrite rules, symlinks, write errors, no staging file left, no_path, format, seal {"checks":16}
+PASS SP_AGA_03_09 openFile: rejections without disclosure, no document or closed-tab entry; BOM file opens {"checks":10}
+PASS SP_AGA_03_03 openFile: unknown model names (text, JSON) open with one value_adjusted per element; nothing registered {"checks":4}
+PASS SP_AGA_02_14 openFile: into a background handle (visible tab unchanged), rejected into handle, activate {"checks":4}
+PASS SP_AGA_02_14 saveFile: a fresh save reports its bytes (a staging name that exists is a test of the core) {"checks":1}
+PASS SP_AGA_02_14 Busy policy during a run: saveFile served, openFile into it busy, into new served {"checks":4}
+PASS SP_AGA_05_02 R1 no disturbance: background sequence with the openFile step, every sample unchanged {"checks":9,"notes":{"timing":{"rateRatio":0.982,"slices":73,"maxSliceMs":35,"steps":125379}}}
+PASS SP_AGA_05_02 R2 target as if active: the sequence with the openFile step on background X and active Y {"checks":7}
+PASS SP_MCB_05_01 Stdio mode, no app: handshake ok, only the 3 bridge tools, target tools -> "No CircuitJS1 instance" {"checks":3}
+PASS SP_MCB_05_01 bridge_select unknown / unreachable / both given (-32602); bridge_launch without an app {"checks":4}
+PASS SP_MCB_05_01 bridge_launch with file: app started, target set, a new active document holds the file, list_changed {"checks":4,"notes":{"launchMs":2001}}
+PASS SP_MCB_05_01 Stdio mode with the app: its 15 tools (unchanged) followed by the 3 bridge tools {"checks":4}
+PASS SP_MCP_05_03 Bridge forwarding: any tool via the bridge = direct result {"checks":11}
+PASS SP_MCB_05_02 Invariants: forwarding transparent; tools (stdio and CLI) minus bridge_* = the target tools/list {"checks":12}
+PASS SP_MCB_05_01 CLI: call valid 0 / domain error 1 / bad JSON 2, tools without app 3, instances 2 live + 1 stale, read catalogue, launch with file {"checks":8,"notes":{"cliLaunchMs":3084}}
+PASS SP_MCB_05_03 Eval harness: call circuit_connectivity -> exit 0, JSON parsed {"checks":1}
+PASS SP_MCB_05_04 Edges: stale records only, explicit URL unreachable (no fallback), arguments from stdin = inline {"checks":4}
+PASS SP_MCB_05_03 Two windows: bridge_instances -> select each -> circuit_documents of the selected instance {"checks":8}
+PASS SP_MCB_05_03 App closed mid-session: "Instance gone", the next call re-resolves {"checks":5}
+PASS SP_MCB_02_01 Stdio mode: stdout carries the protocol only, diagnostics on stderr {"checks":2}
+SKIP SP_MCP_05_01 Runtime settings: hidden window -> wallMs at most 1.5 times the visible run (SP_DSH_02_07, acceptance A8) {"reason":"MANUAL: run by the developer, record `observed` + date in tests/mcp/README.md"}
+SKIP SP_MCP_05_03 Private-network agent: LAN URL from the info dialog, circuit_types, no token {"reason":"MANUAL: run by the developer, record `observed` + date in tests/mcp/README.md"}
+SKIP SP_MCB_05_01 Stdio mode: Claude Desktop config with circuitjs-mcp -> app tools + 3 bridge tools {"reason":"MANUAL: run by the developer, record `observed` + date in mcp/bridge/README.md"}
+SKIP SP_MCP_05_04 Browser build: status disabled, no listen attempt {"reason":"covered by tests/live scenario mcp_browser (npm run test:live -- mcp_browser)"}
+SKIP SP_MCP_02_01 Hostile input (slow): incomplete headers and body closed by the server {"reason":"not selected (group slow: npm run test:mcp -- slow)"}
+SKIP SP_MCP_05_03 Long run while reading (slow): circuit_run budgetMs 120000 answers, reads served meanwhile {"reason":"not selected (group slow: npm run test:mcp -- slow)"}
+SKIP SP_MCB_05_04 Bridge CLI (slow): circuit_run budgetMs 120000 completes within the 130 s default timeout {"reason":"not selected (group slow: npm run test:mcp -- slow)"}
+SKIP SP_MCP_05_01 Endpoint: MCP Inspector CLI -> tools/list 15, resources/list 4, templates 3 {"reason":"not selected (group clients: npm run test:mcp -- clients)"}
+SKIP SP_MCP_05_01 Endpoint: Claude Code connects (claude -p, temporary --mcp-config) -> connected, 15 tools {"reason":"not selected (group clients: npm run test:mcp -- clients)"}
+SKIP SP_MCP_05_01 Endpoint: Claude Code calls circuit_types through the server {"reason":"not selected (group clients: npm run test:mcp -- clients)"}
+SKIP SP_MCB_05_01 Bridge: Claude Code over stdio (temporary --mcp-config) -> connected, 15 app tools + 3 bridge tools {"reason":"not selected (group clients: npm run test:mcp -- clients)"}
+SKIP SP_MCB_05_01 Bridge: Claude Code calls circuit_types through the bridge {"reason":"not selected (group clients: npm run test:mcp -- clients)"}
+SUMMARY {"pass":77,"fail":0,"skip":12,"details":"/tmp/circuitjs-mcp-e2e/results.json"}

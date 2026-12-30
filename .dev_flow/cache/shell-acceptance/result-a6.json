@@ -1,0 +1,109 @@
+{
+ "checks": {
+  "nwjs.fourCircuitsOpen": true,
+  "nwjs.storeWritten": true,
+  "nwjs.profileHoldsSettingsAndSession": true,
+  "core.moveIsDone": true,
+  "core.everyOldKeyIsThere": true,
+  "core.settingsAreEqual": true,
+  "core.theOpenCircuitsAreThere": true,
+  "core.theOldProfileIsUnchanged": true,
+  "core.theMoveRunsOnce": true,
+  "core.theOldProfileIsUnchangedAfterTwoStarts": true,
+  "nwjs.opensItsCircuitsAgain": true
+ },
+ "oldKeys": [
+  "SlidersDialog.collapsed (1)",
+  "circuitjs_tabs_session (1839)"
+ ],
+ "tableFiles": [],
+ "move": {
+  "reason": null,
+  "skipped": [],
+  "announce": true,
+  "oldFolder": "<scratch>/a6/home/.config/CircuitSimulator",
+  "state": "done",
+  "written": 2,
+  "leftOut": []
+ },
+ "docsBefore": [
+  {
+   "title": "Коливальний контур LRC",
+   "text": "9d6e5e8b9240fbdb",
+   "chars": 446
+  },
+  {
+   "title": "LRC Circuit",
+   "text": "9d6e5e8b9240fbdb",
+   "chars": 446
+  },
+  {
+   "title": "Square Wave Generator",
+   "text": "dd04e674d49ba185",
+   "chars": 520
+  },
+  {
+   "title": "acceptance A6 — схема",
+   "text": "6b774bae16966a51",
+   "chars": 47
+  }
+ ],
+ "docsAfter": [
+  {
+   "title": "Коливальний контур LRC",
+   "text": "9d6e5e8b9240fbdb",
+   "chars": 446
+  },
+  {
+   "title": "LRC Circuit",
+   "text": "9d6e5e8b9240fbdb",
+   "chars": 446
+  },
+  {
+   "title": "Square Wave Generator",
+   "text": "dd04e674d49ba185",
+   "chars": 520
+  },
+  {
+   "title": "acceptance A6 — схема",
+   "text": "6b774bae16966a51",
+   "chars": 47
+  }
+ ],
+ "docsNwjsAgain": [
+  {
+   "title": "Коливальний контур LRC",
+   "text": "9d6e5e8b9240fbdb",
+   "chars": 446
+  },
+  {
+   "title": "LRC Circuit",
+   "text": "9d6e5e8b9240fbdb",
+   "chars": 446
+  },
+  {
+   "title": "Square Wave Generator",
+   "text": "dd04e674d49ba185",
+   "chars": 520
+  },
+  {
+   "title": "acceptance A6 — схема",
+   "text": "6b774bae16966a51",
+   "chars": 47
+  }
+ ],
+ "profileFiles": 215,
+ "moveLog": [
+  "2026-12-30T10:41:52.113Z INFO [755015] the old profile was read: 2 item(s) to move, 0 that did not decode",
+  "2026-12-30T10:41:52.113Z INFO [755015] the window w1 gets the move of the old profile: 2 item(s)",
+  "2026-12-30T10:41:52.443Z INFO [755015] the old profile is moved: 2 item(s) written, 0 left out, 0 that did not decode"
+ ],
+ "newKeys": [
+  "SlidersDialog.collapsed (1)",
+  "circuitjs_tabs_session (1839)",
+  "shellSoftwareDrawNoticeShown (4)",
+  "shell.profileMoved (58)"
+ ],
+ "differs": [],
+ "left": 0
+}

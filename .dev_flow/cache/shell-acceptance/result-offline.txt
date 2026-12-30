@@ -1,0 +1,48 @@
+engine
+  ok   engine.providerCore
+  ok   engine.appInfo
+  ok   engine.noScriptError
+  ok   engine.circuitDrawn
+  ok   engine.simulationAdvances
+  ok   engine.noticeShownOnce
+  ok   engine.noticeCloses
+  ok   engine.noNoticeAtTheSecondStart
+  ok   engine.quitEnds
+  ok   engine.completed
+window
+  ok   window.frameCarriesThePageTitle
+  ok   window.setTitle
+  ok   window.refusals
+  ok   window.pageAlert
+  ok   window.navigationCancelled
+  ok   window.secondWindow
+  ok   window.helpWindow
+  ok   window.otherNewWindowsRefused
+  ok   window.helpWindowIsNoPage
+  ok   window.completed
+files
+  ok   files.writeReadStat
+  ok   files.refusals
+  ok   files.openByTheDialog
+  ok   files.saveWritesTheLinkedFile
+  ok   files.saveAsWritesTheChosenFile
+  ok   files.cancelledSaveChangesNothing
+  ok   files.missingFileIsTold
+  ok   files.pageLogIsWritten
+  ok   files.logOperations
+  ok   files.logDirectoryFallback
+  ok   files.nativeOpenDialog
+  ok   files.nativeSaveDialog
+  ok   files.completed
+starts
+  ok   starts.secondStartLink
+  ok   starts.secondStartFileOpens
+  ok   starts.otherArgumentsLeftOut
+  ok   starts.link30000Opens
+  ok   starts.link30001ArrivesAndIsRefused
+  ok   starts.link120000ArrivesAndIsRefused
+  ok   starts.firstStartLink
+  ok   starts.completed
+  ok   user.untouched
+  ok   layer.fileOperationsEnded
+43 pass, 0 fail; results: <scratch>/offline-out/results.json

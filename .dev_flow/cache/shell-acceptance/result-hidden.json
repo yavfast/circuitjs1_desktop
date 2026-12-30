@@ -1,0 +1,30 @@
+{
+ "scenario": "hidden",
+ "checks": {
+  "engineKnowsTheWindowIsHidden": {
+   "ok": true,
+   "info": "true"
+  },
+  "hiddenRunWithinOneAndAHalf": {
+   "ok": true,
+   "info": "{\"visible\":[220,200,164],\"hidden\":[125,125,123]}"
+  },
+  "completed": {
+   "ok": true
+  }
+ },
+ "runsMs": {
+  "visible": [
+   220,
+   200,
+   164
+  ],
+  "hidden": [
+   125,
+   125,
+   123
+  ],
+  "visibleTicks": 101,
+  "hiddenTicks": 101
+ }
+}

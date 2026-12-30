@@ -112,3 +112,11 @@ entries:
     trust: project
     sources:
       - written by main in PL_DSH Phase 4 (2026-12-29)
+  - id: shell-acceptance
+    path: shell-acceptance/README.md
+    description: "Acceptance runs of the Tauri shell on the packaged program: the script of A6 (old profile written by the packaged NW.js application), the rows of the MCP suite against both shells, of the shell layer and of the offline start"
+    topics: [desktop-shell, tauri, acceptance, old-profile, mcp-suite, offline]
+    fetched: 2026-12-30
+    trust: project
+    sources:
+      - written by main in PL_DSH Phase 11 (2026-12-30)

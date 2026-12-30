@@ -1,0 +1,99 @@
+engine
+  ok   engine.providerCore
+  ok   engine.appInfo
+  ok   engine.noScriptError
+  ok   engine.circuitDrawn
+  ok   engine.simulationAdvances
+  ok   engine.noticeShownOnce
+  ok   engine.noticeCloses
+  ok   engine.noNoticeAtTheSecondStart
+  ok   engine.quitEnds
+  ok   engine.completed
+window
+  ok   window.frameCarriesThePageTitle
+  ok   window.setTitle
+  ok   window.refusals
+  ok   window.pageAlert
+  ok   window.navigationCancelled
+  ok   window.secondWindow
+  ok   window.helpWindow
+  ok   window.otherNewWindowsRefused
+  ok   window.helpWindowIsNoPage
+  ok   window.completed
+hidden
+  ok   hidden.engineKnowsTheWindowIsHidden
+  ok   hidden.hiddenRunWithinOneAndAHalf
+  ok   hidden.completed
+close
+  ok   close.helpWindowClosesAtOnce
+  ok   close.unmodifiedWindowCloses
+  ok   close.modified
+  ok   close.pagePrompt
+  ok   close.cancelKeepsTheWindow
+  ok   close.discardEndsTheProgram
+  ok   close.sizeRemembered
+  ok   close.completed
+question
+  ok   question.waitKeepsTheWindow
+  ok   question.closeEndsTheProgram
+  ok   question.nativeQuestionShown
+  ok   question.closingTheQuestionIsWait
+  ok   question.firstButtonCloses
+  ok   question.completed
+starts
+  ok   starts.secondStartLink
+  ok   starts.secondStartFileOpens
+  ok   starts.otherArgumentsLeftOut
+  ok   starts.link30000Opens
+  ok   starts.link30001ArrivesAndIsRefused
+  ok   starts.link120000ArrivesAndIsRefused
+  ok   starts.firstStartLink
+  ok   starts.completed
+files
+  ok   files.writeReadStat
+  ok   files.refusals
+  ok   files.openByTheDialog
+  ok   files.saveWritesTheLinkedFile
+  ok   files.saveAsWritesTheChosenFile
+  ok   files.cancelledSaveChangesNothing
+  ok   files.missingFileIsTold
+  ok   files.pageLogIsWritten
+  ok   files.logOperations
+  ok   files.logDirectoryFallback
+  ok   files.nativeOpenDialog
+  ok   files.nativeSaveDialog
+  ok   files.completed
+links
+  ok   links.openExternal
+  ok   links.handlerOn
+  ok   links.handlerOff
+  ok   links.failedRegistrationRemovesTheFile
+  ok   links.completed
+profile
+  ok   profile.moveIsDone
+  ok   profile.everyOldItemIsStored
+  ok   profile.markHoldsTheOutcome
+  ok   profile.secondReportRefused
+  ok   profile.badReportIsInvalid
+  ok   profile.nothingToTell
+  ok   profile.stateFileSaysDone
+  ok   profile.oldStoreUnchanged
+  ok   profile.noScratchCopyLeft
+  ok   profile.reportedFromTheMark
+  ok   profile.dataAfterTheMoveIsKept
+  ok   profile.oldStoreUnchangedAgain
+  ok   profile.doneIsNotMovedAgain
+  ok   profile.failedTryIsTold
+  ok   profile.drawingNoticeFollows
+  ok   profile.oldValueReplaces
+  ok   profile.stateKeepsTheTries
+  ok   profile.shortestEnter
+  ok   profile.leftOutAreNamed
+  ok   profile.roomIsFreeAndTheMarkIsSet
+  ok   profile.leftOutAreTold
+  ok   profile.stateNamesTheLeftOut
+  ok   profile.fullOldStoreUnchanged
+  ok   profile.completed
+  ok   user.untouched
+  ok   layer.fileOperationsEnded
+89 pass, 0 fail; results: <scratch>/layer-out/results.json

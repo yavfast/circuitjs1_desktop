@@ -391,20 +391,22 @@ For the acceptance, from the review: the menu entries of the packages and of the
 
 | # | Result | Date |
 |---|--------|------|
-| A1 Speed | — | — |
-| A2 Files | — | — |
-| A3 MCP | — | — |
-| A4 Windows and starts | — | — |
-| A5 By hand | — | — |
-| A6 Old profile | — | — |
-| A7 Offline and size | — | — |
-| A8 Hidden window | — | — |
+| A1 Speed | open — the developer's desktop: the probe needs the real display with its GPU | — |
+| A2 Files | the shell-layer part passes on the packaged program: Open, Save and Save As with scripted answers, a cancelled Save, a missing file, a log file in the log directory (scenario `files`, 13 checks); the question before a file changed outside is overwritten is a row of the A3 suite (Save by an agent, [SP_FBR_05_01](./browser-file-bridge.sp.md#SP_FBR_05_01)) and passes there. Open — by hand: once through the native dialogs | 2026-12-30 |
+| A3 MCP | **pass** — against the packaged program 77 rows pass, 0 fail, 12 skipped (8 not selected — 3 of them bridge rows: the slow CLI row and two of Claude Code over stdio; 3 manual; 1 covered by the live suite), the other bridge rows included; against NW.js (the SDK flavour, which the suite needs) the same day the same 77, 0, 12. The rows of the two runs differ in what [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11) lists — the titles of the staging-name, Copy and hidden-window rows with their check counts, and the runtime note — and in measured notes: timings, and the size of one `circuit_get` text (59362 against 59341 characters: the `end` point of 35 `Text` elements, a text's width as each engine measures it — a difference [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11) does not list: the developer accepts it with the list or it goes into that section) | 2026-12-30 |
+| A4 Windows and starts | the shell-layer part passes on the packaged program: a second window, a second start with a link, with a file and with a too-long link (one message), the prompt at a close with unsaved changes, the native question, a help window by a link (scenarios `window`, `starts`, `close`, `question`). Open — by hand on the developer's desktop: the size that comes back after the program ends and starts; a link pressed in the desktop while the handler is switched on | 2026-12-30 |
+| A5 By hand | open — the developer: an external link, printing, copy and paste between two windows, Copy in the MCP info dialog, sound | — |
+| A6 Old profile | **pass with a limit** — for a profile the packaged NW.js application of `out/linux-x64/` wrote by itself (four open circuits, two keys, a log-only store): the first start of the packaged program moved both keys, each equal to what an independent reader found in the old store (`differs` empty in the result); the four circuits are open with the same titles and text; the 215 files of the old profile have the same digests after two starts of the new program; the NW.js application then opened its four circuits again (11 checks). Not in that profile: a setting changed by hand and a stored model — the NW.js package has no debugging port, and its MCP tools change neither | 2026-12-30 |
+| A7 Offline and size | **pass** — in a namespace with loopback only and no route the packaged program loads its page, simulates, opens windows, files and start arguments (43 checks of the shell layer). Sizes: deb 6.07 MiB, rpm 6.07 MiB, plain archive 5.84 MiB (the NW.js package: 211 MB as an archive) | 2026-12-30 |
+| A8 Hidden window | the shell-layer part passes on the packaged program: with the window unmapped, so that the engine knows it is hidden, three agent runs took 125, 125 and 123 ms against 220, 200 and 164 ms shown — the ratio of the medians is 0.63, the bound 1.5; timer ticks 101 and 101. Open — by hand on the developer's desktop: minimised, covered, another workspace | 2026-12-30 |
 
 Notes:
 - A1, A5 and the native dialogs of A2 need the real display and the developer's eyes and ears; the others run through the shell layer, except two steps done by hand on the developer's desktop: the size that comes back (A4) and the other workspace (A8) — a virtual display has no window manager that keeps either.
 - A circuit of A1 below the bound is written into the table with its measurements; the developer decides on it with the list.
 - A6 uses a scratch copy of a profile written by the packaged NW.js application, never the developer's own.
 - The phase ends with the developer's decision on the list; Phase 12 does not start without it ([C_DSH_DEC_02](./desktop-shell.concept.md#C_DSH_DEC_02)).
+- 2026-12-30, the part run without the developer: every run used the program unpacked from the archive of `out/linux-x64-core/` — the same bytes as the release build — on a virtual display; the commands, the script of A6 and the rows of each run are kept in `.dev_flow/cache/shell-acceptance/`. The scenario `program` of the shell layer is not part of it: a release program does not read the engine-version variable that scenario needs.
+- Still open besides the rows marked so: the fractional display scale of [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) (a real display), and A6 with a profile that holds settings and models of a user — a scratch copy of a real profile on the developer's word.
 
 ### Phase 12 — The removal of NW.js [TODO]  {#PL_DSH_P12}
 
@@ -570,3 +572,4 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-30 | Review of Phase 9, round 2: the Result names the runs after the last fix |
 | 2026-12-30 | Phase 10 done: `package:core` and `build:core`, the bundle settings and icons, the start script of the archive with its test, the build's check of the page; the three sizes recorded; the todo stale-embedded-page closed as not reproduced |
 | 2026-12-30 | Review of Phase 10: the three files replace those of the run before only together; `build:core:debug`; the Result names the runs after the fixes and what the acceptance has to look at |
+| 2026-12-30 | Phase 11: the acceptance rows the agent runs alone recorded — A3 and A7 pass on the packaged program, A6 passes for a profile without user-set settings and models; the shell-layer parts of A2, A4, A8 pass; A1, A5 and the steps by hand are open for the developer |
