@@ -9,6 +9,7 @@ pub mod engine;
 pub mod logs;
 pub mod mcp;
 pub mod native_dialog;
+pub mod profile;
 pub mod shell;
 pub mod start_args;
 
@@ -74,6 +75,8 @@ pub fn run() {
                 engine_version: engine_version.clone(),
                 log_directory: log_directory.as_deref().map(logs::directory_text).unwrap_or_default(),
             });
+            // [SP_DSH_02_08] the old profile is read before the first window, which moves it
+            state.profile.begin(&state_directory, app.path().config_dir().ok().as_deref());
             window::open_application_window(&handle, &state)?;
             window::on_arguments(&handle, &state, &arguments, false);
             Ok(())

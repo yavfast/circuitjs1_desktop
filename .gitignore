@@ -25,6 +25,8 @@ out/
 .venv
 
 *.log
+# the write-ahead logs of the fixture stores are store data (src-tauri/tests/fixtures/README.md)
+!src-tauri/tests/fixtures/**/*.log
 __pycache__/
 
 # Generated in-app MCP server bundle (mcp/server/build.js)

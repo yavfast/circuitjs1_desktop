@@ -86,7 +86,7 @@ Answer of `app.hello`.
 | windowLabel | string | the name of this window, unique within the run of the program |
 | engine | {name: string, version: string, softwareRenderer: string or null} | the engine that draws the page; `softwareRenderer` is the name of the system's renderer when it draws in software ([§02_09](#SP_DSH_02_09)), and null when it does not, when the core could not find out, and under `nwjs` |
 | logDirectory | string | the directory log files are written to, with a trailing separator |
-| profileMove | {state, written: int, leftOut: string[], skipped: string[], reason: string or null, oldFolder: string or null, announce: bool} | the outcome of [§02_08](#SP_DSH_02_08), the same for every window of a run except `announce`; `state` as in [§04_04](#SP_DSH_04_04), `leftOut` and `skipped` as bounded in [§01_08](#SP_DSH_01_08); `oldFolder` is the folder of the old profile the core read or tried to read (`<config home>/CircuitSimulator`), for the messages of §02_08, and null when none was found. `announce` is true in the first `app.hello` answer of a run in which the state changed, and false in every other answer. Under `nwjs`: `none-found`, 0, [], [], null, null, false |
+| profileMove | {state, written: int, leftOut: string[], skipped: string[], reason: string or null, oldFolder: string or null, announce: bool} | the outcome of [§02_08](#SP_DSH_02_08), the same for every window of a run except `announce`; `state` as in [§04_04](#SP_DSH_04_04), `leftOut` and `skipped` as bounded in [§01_08](#SP_DSH_01_08); `oldFolder` is the folder of the old profile the core read or tried to read (`<config home>/CircuitSimulator`), for the messages of §02_08, and null when none was found. `announce` is true in every answer to one application window — the first that says `app.hello` after the record of the move changed in this run — until the page of that window loads again, and false in every other answer: a page says `app.hello` more than once in a load, and each of its callers reads the same. Under `nwjs`: `none-found`, 0, [], [], null, null, false |
 
 ### 01_05. Core event  {#SP_DSH_01_05}
 
@@ -142,7 +142,7 @@ One JSON file `shell-state.json` in the state directory of the core: a directory
 | profileMove.leftOut | string[] | [] | the keys the new store had no room for ([§02_08](#SP_DSH_02_08)); bounded as `skipped` is |
 | profileMove.skipped | string[] | [] | the keys that did not decode in the read: at most 100 entries of at most 200 characters each; a longer list is cut, and its last entry tells how many were left out |
 
-The file is written whole through a staging file and a rename, with user-only permissions. An absent or unparsable file counts as the defaults; an unparsable one is kept beside under another name and replaced.
+The file is written whole through a staging file and a rename, with user-only permissions. An absent or unparsable file counts as the defaults; an unparsable one — a file that holds no JSON, or no record of the move with a state of [§04_04](#SP_DSH_04_04) — is kept beside as `shell-state.json.damaged`, where a later one replaces it, and the next write makes the state file anew.
 
 ### 01_09. Constants  {#SP_DSH_01_09}
 
@@ -156,7 +156,7 @@ The file is written whole through a staging file and a rename, with user-only pe
 | `ENGINE_FLOOR` | WebKitGTK 2.54 on Linux | [§02_09](#SP_DSH_02_09) |
 | `OLD_STORE` | `<config home>/CircuitSimulator/Default/Local Storage/leveldb` | [§02_08](#SP_DSH_02_08); the config home is `$XDG_CONFIG_HOME`, else `~/.config` |
 | `OLD_ORIGIN` | `chrome-extension://pgijdldanopkibmbacmkoonnhnemghoi` | [§02_08](#SP_DSH_02_08): the address the NW.js application loads its page from |
-| `MOVE_STORE_MAX` | 64 MB | [§02_08](#SP_DSH_02_08): the size of the old store's directory |
+| `MOVE_STORE_MAX` | 64 MiB (67 108 864 bytes) | [§02_08](#SP_DSH_02_08): the size of the old store's directory — the plain files directly in it |
 | `NEW_STORE_SIZE` | about 5 MiB for all items together (WebKitGTK 2.54.5, measured) | [§02_08](#SP_DSH_02_08): the engine's own bound of the page's storage, not a setting of the core. An item of ASCII text cost one byte per character and one of Cyrillic text two (measured: 5.24 million characters of the first or 2.62 million of the second filled the store); characters between the two and items that mix them were not measured |
 | `MOVE_TRIES` | 3 | [§02_08](#SP_DSH_02_08) |
 | `MOVE_MARK` | the key `shell.profileMoved` of the page's storage; its value holds the time, `written` and `leftOut`, the list bounded as in [§01_08](#SP_DSH_01_08) | [§02_08](#SP_DSH_02_08) |
@@ -401,9 +401,11 @@ One program runs per user session. A second start passes its arguments to the ru
     START SCRIPT OF EVERY APPLICATION WINDOW (before any script of the page):
         remove MOVE_PROBE from the page's storage                   # left by a run that ended inside the step
 
-    WINDOW START STEP (the first application window of a run that has items, and each reload of it until the report was accepted; after the line above):
+    WINDOW START STEP (the first application window of a run that has items, at each load of its page; after the line above):
         IF the page's storage holds MOVE_MARK:
             written, leftOut ← what the mark holds                  # a run ended between the mark and the report
+        ELSE IF this window holds the note of a move:               # the mark was cleared in this run
+            END, with no write and no report
         ELSE:
             written ← 0; leftOut ← []
             FOR (key, value) IN items, the shortest value first:    # what does not fit is the largest (C_DSH DEC_10)
@@ -413,6 +415,7 @@ One program runs per user session. A second start passes its arguments to the ru
                 remove the item written last; written −= 1; leftOut.add(its key)
             remove MOVE_PROBE
             store MOVE_MARK ← {the present time, written, leftOut}  # refused → the step ends here, without a report
+        keep the note of a move for the life of this window         # outside the storage the mark is in
         profile.moveDone(written, leftOut)                          # accepted once per run
 
     ON profile.moveDone: state ← done with written, leftOut, the skipped keys of the read, at
@@ -424,8 +427,11 @@ One program runs per user session. A second start passes its arguments to the ru
 - When the storage refuses `MOVE_MARK` itself — nothing of the move is left to take back, and what a run without the move stored fills the store — the step ends without a report, and the next start tries again, as after any start in which the step did not report. These tries have no bound and no message: the case needs a store filled to its last bytes by a run without the move.
 - The core keeps the list of keys that did not decode from the read until the report, and writes it into the state with the report.
 - A scratch directory left by a run that ended in the middle of a read is removed at the next start of the core, before anything else of the move.
-- **What the user is told.** `AppInfo.profileMove` carries the outcome. The page shows one message when `announce` is true and the state is `failed` (naming the reason, and that the move is tried at the next start and then replaces what this run stores under the same names), `abandoned` (naming the reason and the folder of the old profile), or `done` with a non-empty `leftOut` or `skipped` (naming the keys of each list apart: those the new store had no room for, with the folder of the old profile where they remain, and those that could not be read). `announce` makes it one message per run, in one window, and only in the run that changed the state. Nothing is shown for `done` with both lists empty and for `none-found`.
+- **What the user is told.** `AppInfo.profileMove` carries the outcome. The page shows one message when `announce` is true and the state is `failed` (naming the reason, and that the move is tried at the next start and then replaces what this run stores under the same names), `abandoned` (naming the reason and the folder of the old profile), or `done` with a non-empty `leftOut` or `skipped` (naming the keys of each list apart: those the new store had no room for, with the folder of the old profile where they remain, and those that could not be read; the dialog names the first ten keys of a list and the number of the rest, the warning line of the page's log and the state file of the core hold each list as bounded in [§01_08](#SP_DSH_01_08)). `announce` makes it one message per run, in one window, and only in the run that changed the state. Nothing is shown for `done` with both lists empty and for `none-found`.
 - The session storage of the old page is not moved: it does not outlive a run.
+- **Details of the read.** The copy holds the plain files directly in `OLD_STORE`; a link is not followed. It lies in `old-store-copy` inside the state directory. The copy is read apart from the start of the program: a reader that stops on a damaged store fails the try, not the program. A system that names no config home has no old profile (`none-found`). An entry that does not decode is named by its key when the key decodes, else by its place among the page's entries (`entry <n>`).
+- **Details of the step.** The core orders the items — by the length of the value in UTF-16 units, equal lengths by key — and the script writes them in that order; `MOVE_MARK` and `MOVE_PROBE` in an old store are no items. The items travel inside the start script of the window, which the engine keeps for the reloads of that window; the core keeps no copy once the script is made. A mark that holds no outcome still stops the writing and is reported as nothing written. The window that made the move, or found it made and reported it, keeps a note of it for its own life, apart from the storage the mark is in (its session storage, under the name of the mark): when the mark is gone at a reload — the page's data was cleared in this run — that window writes nothing and reports nothing, so what the user stores after a clearing is not written over.
+- **The message** is a dialog of the page and a warning line of its log; when the notice of drawing without a GPU ([§02_09](#SP_DSH_02_09)) is due at the same start, it follows once the message is closed. The reason of a failed try is the core's own English text ([DEC_08](#SP_DSH_DEC_08)); the rest is in the page's language.
 
 ### 02_09. The engine check and drawing without a GPU  {#SP_DSH_02_09}
 
@@ -522,7 +528,7 @@ The arguments of `agent.attach` satisfy the constraints of [SP_MCP_01_01](./mcp-
 - The old profile is read through a copy and is never opened, locked, changed or removed.
 - Only entries of `OLD_ORIGIN` are read; entries of other origins and the store's own bookkeeping entries are ignored.
 - An entry that does not decode is skipped and named; it does not fail the move.
-- The core state file is the only memory of the move in the core; `MOVE_MARK` is the only one in the page.
+- The core state file is the only memory of the move in the core; `MOVE_MARK` is the only one in the page — beside the note of the window that moved, which lives no longer than that window.
 
 ## 04. State Transitions  {#SP_DSH_04}
 
@@ -624,6 +630,7 @@ A help window ([§02_04](#SP_DSH_02_04)) has none of these states: it is never `
 | start step | retry after a failed run | a new store that holds keys a run without the move wrote; then a second report in the same run | the old values replace them and `MOVE_MARK` is set; `not_allowed` | — |
 | start step | the old profile does not fit | items that together pass `NEW_STORE_SIZE`, on a prepared scratch home | the shortest are written, `MOVE_ROOM` is free, `MOVE_MARK` is set; the keys left out are in `leftOut` and in the message | keep |
 | start step | a run ended between the mark and the report | a store that holds `MOVE_MARK` with its lists while the state is `pending` | the step writes nothing and reports the `written` and `leftOut` of the mark | — |
+| start step | the mark is cleared in the run of the move | the page's storage emptied, a value stored, the page loaded again in the same window | nothing is written and nothing reported; another start, with no note, moves | — |
 | `readOldProfile` | three stores | a log-only store; a large log; a store with a table file, a rewritten and a removed key | every key and value equal to what the old page saw | keep |
 | engine check | older engine | a reported version below the floor | the message; no window; non-zero exit | keep |
 | a hidden window | the engine knows the window is hidden | the window of the program unmapped on the virtual display of the shell layer; after one run that is not counted, three agent runs of about a second with the window visible and three with it unmapped | the median of the hidden runs is at most 1.5 times the median of the visible ones ([§02_07](#SP_DSH_02_07)) | keep |
@@ -902,3 +909,6 @@ The read of the largest store took 0.03 s; the digest of the source directory wa
 | 2026-12-30 | Review of PL_DSH Phase 7: §02_07 details of the endpoint under `core` — the status after a reload, an attach for a closed window, a listener without its owner, several `Origin` headers |
 | 2026-12-30 | PL_DSH Phase 8: §02_07 a path outside the file rule of agents is answered by the core with the page's result; §02_04 what a new window opens with; §02_11 reading the page after file work, recording Agent API calls, the launcher as the application wrapper, the second differing expectation, the three lists |
 | 2026-12-30 | Review of PL_DSH Phase 8: §02_07 the path of a file action is judged before every other argument, the document and the state of the window; §02_11 the limit of the handle's wait and what it does not wait for |
+| 2026-12-30 | PL_DSH Phase 9: §01_04 `announce` is given to one application window until its page loads again; §01_08 the name of a set-aside state file and what counts as unparsable; §01_09 `MOVE_STORE_MAX` in bytes; §02_08 details of the read, of the step and of the message |
+| 2026-12-30 | Review of PL_DSH Phase 9: §02_08 the window that made the move keeps a note for its own life and does not write again when the mark is gone |
+| 2026-12-30 | Review of PL_DSH Phase 9, round 2: §02_08 the note of the window in the algorithm of the step, set also by a window that reported from the mark; the dialog names ten keys of a list; §03_05; §05_01 row "the mark is cleared in the run of the move" |

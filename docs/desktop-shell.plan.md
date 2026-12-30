@@ -78,7 +78,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 - [x] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
 - [x] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
 - [x] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
-- [ ] [Phase 9 — The move of the old profile](#PL_DSH_P9)
+- [x] [Phase 9 — The move of the old profile](#PL_DSH_P9)
 - [ ] [Phase 10 — Build variants and packages](#PL_DSH_P10)
 - [ ] [Phase 11 — The acceptance](#PL_DSH_P11)
 - [ ] [Phase 12 — The removal of NW.js](#PL_DSH_P12)
@@ -327,11 +327,11 @@ Notes:
 
 **Result (2026-12-30):** `npm run test:core` 108 pass with no compiler warning — the 92 plan cases and the 15 shape cases equal the JavaScript server's; `npm run test:mcp-unit` 30 pass, `npm run test:shell-unit` 19 pass. The MCP suite, default group, one run each after the last change: under NW.js 77 rows pass, 0 fail; against the core (`MCP_SHELL=core`) 77 rows pass, 0 fail — the bridge scenarios started the core; under each shell 12 rows are skipped (8 not selected, 3 manual, 1 covered by the live suite). `npm run test:shell`: 68 checks pass. After the last build of the page and of the debug program: `endpoint` under NW.js 12 rows, `endpoint tools` against the core 30 rows. After the fixes of the review (the titles of two rows said by shell, the dump in every build of the page, a file operation that never ends fails a run, the wrapper known by its command line): the suite against the core once more — 77 rows pass, 0 fail, no file operation left pending; under NW.js `dialog files` — 14 rows; the shell layer in one run — its 68 checks pass, and the new check `layer.fileOperationsEnded` passes in a rerun of `files` once the scenario that leaves a native dialog open on purpose is excepted. Not run against the core: the groups `slow` and `clients`; the three manual rows; a path chosen in a native file dialog.
 
-### Phase 9 — The move of the old profile [TODO]  {#PL_DSH_P9}
+### Phase 9 — The move of the old profile [DONE]  {#PL_DSH_P9}
 
 **Depends on:** Phases 4, 5; Phase 1 for the start-script result
 **Implements:** [SP_DSH_01_08](./desktop-shell.sp.md#SP_DSH_01_08), [SP_DSH_02_08](./desktop-shell.sp.md#SP_DSH_02_08), [SP_DSH_03_05](./desktop-shell.sp.md#SP_DSH_03_05), [SP_DSH_04_04](./desktop-shell.sp.md#SP_DSH_04_04)
-**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `readOldProfile` (three stores, `cargo test`) and start step (a scenario of the shell layer on a prepared scratch home: the old values replace, the second report is refused; an old profile that does not fit leaves `MOVE_ROOM` free, sets `MOVE_MARK` and names the keys left out, and a store that already holds the mark is reported from it); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) the old profile is unchanged (`cargo test`), the move runs once; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) the old store is in use, the new store refuses an item, the state file is damaged (`cargo test`)
+**Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `readOldProfile` (three stores, `cargo test`) and start step (a scenario of the shell layer on a prepared scratch home: the old values replace, the second report is refused; an old profile that does not fit leaves `MOVE_ROOM` free, sets `MOVE_MARK` and names the keys left out, and a store that already holds the mark is reported from it); [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) the old profile is unchanged (`cargo test`), the move runs once; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) the new store refuses an item, the state file is damaged (`cargo test`); the row "the old store is in use" is not run in this phase (Result)
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
@@ -340,12 +340,23 @@ Notes:
 | Start step | `src-tauri/src/profile/start_step.rs`, `src-tauri/js/start-step.js` | the line of every application window that removes `MOVE_PROBE`; the script of the first window with the items — the order, the room check, the mark with its lists, the report from a mark that exists; `profile.moveDone` |
 | Message | `CirSim` at its start, the locale files | reads `AppInfo.profileMove` from the adapter and shows the text of the outcome when `announce` is true |
 | Fixtures | `src-tauri/tests/fixtures/old-store-*/` | three small stores written by the NW.js application on a scratch profile with the script of the trial (`.dev_flow/cache/old-profile-trial/`): a log only, a log with removed and rewritten keys, a store with a table file; at most 500 KB together. The store of the scenario "the old profile does not fit" is no fixture: the test writes it at its start with the library the reader uses |
+| Move | `src-tauri/src/profile/mod.rs` | the move of one run: the read at the start, the step handed to the first application window, the report accepted once, `AppInfo.profileMove` and which window tells the user |
+| Fixture maker | `src-tauri/tests/fixtures/make-old-stores.mjs`, `README.md` | starts the NW.js application three times on a new scratch profile and keeps each store with what its page saw; 490 458 bytes together |
+| Store writer | `src-tauri/examples/write_old_store.rs` | writes a store of given items with the reader's library — the old profile that does not fit |
+| Test of the step | `tests/shell/start-step.test.mjs` | the start script against a stand-in of the page's storage with a bound in bytes: the order, the replacing, the room, the mark, the report from a mark, no report without a mark, the bound of the list (`npm run test:shell-unit`) |
+| Scenario | `tests/shell/harness.mjs` (`profile`) | six starts of the core on prepared scratch homes: a move, a start after the state file was lost, a start after `done`, a failed try with its message, the retry that replaces, an old profile that does not fit |
 
 Notes:
 - The fixtures hold synthetic keys only; no file of a real profile enters the repository.
 - The start step reports by itself: Phase 1 showed the call to the core answered from a start script before the document had loaded. It writes the shortest values first, puts a key the storage refuses (`QuotaExceededError`) into `leftOut`, then frees `MOVE_ROOM` by taking back the items written last, and only then sets `MOVE_MARK`, which holds the outcome (C_DSH DEC_10).
 - Docs sync of the phase: SP_USR names the key `shell.profileMoved`.
 - When a table file cannot be made under the size budget, the third store is written by the reader's own library and the trial script stays the check against a real one.
+- Done as planned, with the table file made by the NW.js application: text that packs well, more of it than the store's write buffer of 4 MB, goes into a table of about 200 KB once the next write comes.
+- Found by the scenario: the page says `app.hello` more than once in a load (the script of the title, then the Java adapter, which keeps its answer for the log and the start notices), and the first answer alone carried `announce` — the message was never shown. The core now gives `announce` to one application window in each of its answers until its page loads again ([SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04)).
+- The page shows the message before the notice of drawing without a GPU, one after the other (`DialogManager.showNotice` with what follows); new texts are in the Ukrainian and Russian locale files only, as those of Phase 4.
+- The todo `page-storage-quota` (what the page does when its storage refuses a write) stays a candidate: the step leaves `MOVE_ROOM` free, so the move does not bring the page to that refusal.
+
+**Result (2026-12-30):** `npm run test:core` 124 pass with no compiler warning (16 new tests of `profile/`, the three stores of the NW.js application among them); `npm run test:shell-unit` 32 pass (13 of the start step); `npm run test:shell` in one run, after the last fix of the review, 93 checks pass — 26 of them the scenario `profile`; `MCP_SHELL=core node tests/mcp/e2e.mjs` 77 rows pass before the review fixes and `endpoint dialog` 15 rows after them; under NW.js `endpoint settings dialog` 18 rows; live `start_link`, `agent_echo` pass. Not reached by any check: a real profile of a user; an old store in use by a running NW.js application (the row of SP_DSH_05_04 — a copy torn by a write may read as an older store, and the move is then done without the newest items); a store over 64 MiB; a system without a config home; the `abandoned` message in a window; a reload of the first window between the items and the report; a storage that refuses the mark in a real engine. Seen once while checking: after `npm run buildgwt` and `npm run test:core` the debug build of the core kept the page of the build before (the page did not start; a build after `touch src-tauri/build.rs` held the new one) — the cause is not found, Phase 10 checks the page inside a package.
 
 ### Phase 10 — Build variants and packages [TODO]  {#PL_DSH_P10}
 
@@ -542,3 +553,6 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-30 | Review of Phase 7: the Result names the runs after the fixes |
 | 2026-12-30 | Phase 8 done: the 15 tools, the shaping, the resources and the file rule of agents in the core, held against cases recorded from the JavaScript server; the MCP suite, the bridge scenarios included, runs against either shell |
 | 2026-12-30 | Review of Phase 8: the dump runs in every build of the page; the Result names the runs after the fixes |
+| 2026-12-30 | Phase 9 done: the state file, the reader of the old store with three stores written by the NW.js application, the window start step with its test, the page's message, the scenario `profile` of the shell layer |
+| 2026-12-30 | Review of Phase 9: the Result paragraph with what no check reached; the Verify line no longer names the old store in use |
+| 2026-12-30 | Review of Phase 9, round 2: the Result names the runs after the last fix |

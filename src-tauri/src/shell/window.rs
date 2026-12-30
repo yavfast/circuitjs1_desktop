@@ -25,6 +25,7 @@ use crate::{
     engine, logs,
     mcp::endpoint::Endpoints,
     native_dialog,
+    profile::Move,
     start_args::{self, OpenRequest, Targets},
 };
 
@@ -92,6 +93,8 @@ pub struct Facts {
 pub struct Shell {
     /// [SP_DSH_02_07] the agent endpoints of the windows; they keep a lock of their own
     pub endpoints: Endpoints,
+    /// [SP_DSH_02_08] the move of the old profile; it keeps a lock of its own
+    pub profile: Move,
     inner: Mutex<Inner>,
     facts: OnceLock<Facts>,
     /// [SP_DSH_02_09] the software renderer of the system, read at the first window
@@ -101,7 +104,7 @@ pub struct Shell {
 
 impl Shell {
     pub fn new(answers: Option<TestAnswers>) -> Shell {
-        Shell { endpoints: Endpoints::default(), inner: Mutex::new(Inner::default()), facts: OnceLock::new(), software_renderer: OnceLock::new(), answers }
+        Shell { endpoints: Endpoints::default(), profile: Move::default(), inner: Mutex::new(Inner::default()), facts: OnceLock::new(), software_renderer: OnceLock::new(), answers }
     }
 
     pub fn set_facts(&self, facts: Facts) {
@@ -241,7 +244,9 @@ pub fn open_application_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Re
         (label, inner.applications_made == 1)
     };
     let address = if first { APPLICATION_PAGE } else { NEW_WINDOW_ADDRESS };
-    match build(app, shell, &label, Kind::Application, address) {
+    // [SP_DSH_02_08] the start script: the first window of a run moves the old profile
+    let start_script = shell.profile.start_script(&label, first);
+    match build(app, shell, &label, Kind::Application, address, Some(start_script)) {
         Ok(_) => Ok(label),
         Err(e) => {
             window_gone(app, shell, &label);
@@ -262,13 +267,20 @@ fn open_help_window(app: &AppHandle, shell: &Arc<Shell>, address: &str) {
         inner.windows.insert(label.clone(), Window { kind: Kind::Help, ready: false, kept: Vec::new(), close: CloseFlow::default(), file_dialog: false, question: false });
         label
     };
-    if let Err(e) = build(app, shell, &label, Kind::Help, address) {
+    if let Err(e) = build(app, shell, &label, Kind::Help, address, None) {
         logs::warn(&format!("the help window {label} was not opened: {e}"));
         window_gone(app, shell, &label);
     }
 }
 
-fn build(app: &AppHandle, shell: &Arc<Shell>, label: &str, kind: Kind, address: &str) -> tauri::Result<WebviewWindow> {
+fn build(
+    app: &AppHandle,
+    shell: &Arc<Shell>,
+    label: &str,
+    kind: Kind,
+    address: &str,
+    start_script: Option<String>,
+) -> tauri::Result<WebviewWindow> {
     let size = if kind == Kind::Application { DEFAULT_SIZE } else { HELP_SIZE };
     let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(PathBuf::from(address)))
         .title(&shell.facts().name)
@@ -290,6 +302,10 @@ fn build(app: &AppHandle, shell: &Arc<Shell>, label: &str, kind: Kind, address: 
                 NewWindowResponse::Deny
             }
         });
+    if let Some(script) = start_script {
+        // the engine runs it in the window's own document, before any script of the page
+        builder = builder.initialization_script(script);
+    }
     if kind == Kind::Application {
         builder = builder.min_inner_size(SMALLEST_SIZE.0, SMALLEST_SIZE.1).on_page_load({
             let shell = shell.clone();
@@ -447,6 +463,7 @@ fn page_loading(shell: &Shell, label: &str) {
         window.ready = false;
         window.close.page_loading();
     }
+    shell.profile.page_loads(label);
     // [SP_DSH_04_03] the page that attached the endpoint is unloaded: the endpoint stops, and the
     // page that loads attaches again
     shell.endpoints.stop_and_wait(label, false);
@@ -458,16 +475,19 @@ fn page_loading(shell: &Shell, label: &str) {
 /// page ready and sends what was kept for it as one `open` event; a help window gets AppInfo
 /// and nothing more ([SP_DSH_03_01]).
 pub fn hello(app: &AppHandle, shell: &Shell, label: &str) -> Value {
-    let kept = {
+    let (kept, is_application) = {
         let mut inner = shell.lock();
         match inner.windows.get_mut(label) {
             Some(w) if w.kind == Kind::Application && !w.ready => {
                 w.ready = true;
-                std::mem::take(&mut w.kept)
+                (std::mem::take(&mut w.kept), true)
             }
-            _ => Vec::new(),
+            Some(w) => (Vec::new(), w.kind == Kind::Application),
+            None => (Vec::new(), false),
         }
     };
+    // [SP_DSH_02_08] one application window of a run is told that the move changed its state
+    let profile_move = shell.profile.info(is_application.then_some(label));
     if !kept.is_empty() {
         send_open(app, label, &kept);
     }
@@ -483,11 +503,7 @@ pub fn hello(app: &AppHandle, shell: &Shell, label: &str) -> Value {
             "softwareRenderer": shell.software_renderer.get().cloned().flatten()
         },
         "logDirectory": facts.log_directory,
-        // the move of the old profile comes with SP_DSH_02_08; until then there is none
-        "profileMove": {
-            "state": "none-found", "written": 0, "leftOut": [], "skipped": [],
-            "reason": null, "oldFolder": null, "announce": false
-        }
+        "profileMove": profile_move
     })
 }
 

@@ -72,8 +72,13 @@ public class DialogManager extends BaseCirSimDelegate {
 
     /** A message of the page with an OK button; it takes the place of the open dialog. */
     void showNotice(String title, String message) {
+        showNotice(title, message, null);
+    }
+
+    /** {@link #showNotice(String, String)}; {@code after} runs once the message is closed, however it is. */
+    void showNotice(String title, String message, Runnable after) {
         closeDialog();
-        PromptDialog notice = new PromptDialog(title, message, Locale.LS("OK"), null, null, null);
+        PromptDialog notice = new PromptDialog(title, message, Locale.LS("OK"), after, null, null);
         activeDialog = notice;
         notice.show();
     }

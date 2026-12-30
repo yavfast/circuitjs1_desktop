@@ -95,6 +95,8 @@ public final class ShellBridge {
         public final String softwareRenderer;
         /** The directory of the log files with a trailing separator; "" when there is none. */
         public final String logDirectory;
+        /** [SP_DSH_02_08] The outcome of the move of the old profile; never null. */
+        public final ProfileMove profileMove;
 
         AppInfo(JSONObject o) {
             provider = string(o, "provider");
@@ -108,6 +110,50 @@ public final class ShellBridge {
             softwareRenderer = e == null ? null : string(e, "softwareRenderer");
             String dir = string(o, "logDirectory");
             logDirectory = dir == null ? "" : dir;
+            JSONValue move = o.get("profileMove");
+            profileMove = new ProfileMove(move == null ? null : move.isObject());
+        }
+    }
+
+    /** [SP_DSH_01_04] {@code AppInfo.profileMove}: what became of the old profile's data. */
+    public static final class ProfileMove {
+        public static final String DONE = "done";
+        public static final String FAILED = "failed";
+        public static final String ABANDONED = "abandoned";
+
+        /** {@code pending}, {@code done}, {@code none-found}, {@code failed} or {@code abandoned}. */
+        public final String state;
+        /** The keys the new store had no room for; they remain in the old profile. */
+        public final List<String> leftOut = new ArrayList<String>();
+        /** The keys that could not be read from the old profile. */
+        public final List<String> skipped = new ArrayList<String>();
+        /** The reason of the last failed try, or null. */
+        public final String reason;
+        /** The folder of the old profile, or null when there is none. */
+        public final String oldFolder;
+        /** Whether this window is the one that tells the user of the outcome. */
+        public final boolean announce;
+
+        ProfileMove(JSONObject o) {
+            state = o == null ? "none-found" : string(o, "state");
+            reason = o == null ? null : string(o, "reason");
+            oldFolder = o == null ? null : string(o, "oldFolder");
+            JSONValue told = o == null ? null : o.get("announce");
+            announce = told != null && told.isBoolean() != null && told.isBoolean().booleanValue();
+            if (o != null) {
+                texts(o.get("leftOut"), leftOut);
+                texts(o.get("skipped"), skipped);
+            }
+        }
+
+        private static void texts(JSONValue value, List<String> into) {
+            JSONArray list = value == null ? null : value.isArray();
+            for (int i = 0; list != null && i < list.size(); i++) {
+                JSONString text = list.get(i) == null ? null : list.get(i).isString();
+                if (text != null) {
+                    into.add(text.stringValue());
+                }
+            }
         }
     }
 

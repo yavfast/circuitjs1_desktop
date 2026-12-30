@@ -4,7 +4,7 @@ Two kinds of tests live here ([docs/desktop-shell.sp.md](../../docs/desktop-shel
 
 | What | Command | Needs |
 |---|---|---|
-| The seam of the page, `war/js/shell.js`, with a stand-in for each shell (`*.test.mjs`) | `npm run test:shell-unit` | node 22 or later |
+| The seam of the page, `war/js/shell.js`, with a stand-in for each shell, and the start script of the core's windows, `src-tauri/js/start-step.js`, with a stand-in for the page's storage (`*.test.mjs`) | `npm run test:shell-unit` | node 22 or later |
 | The engine and shell layers: the Tauri core in a window (`harness.mjs`) | `npm run test:shell` | the list below |
 
 ## The engine and shell layers
@@ -32,6 +32,7 @@ Do not pipe the output of a script that starts the core by hand under `dbus-run-
 | Scenario | What it checks |
 |---|---|
 | `engine` | the page loads with no script error, a circuit is drawn, a simulation advances; the software-drawing notice is shown once per profile |
+| `profile` | the move of the old profile on prepared scratch homes (`<OUT_DIR>/homes/`): every item the old page saw is stored and the mark set; a start after the state file was lost reports from the mark and keeps later data; after `done` the old profile is not looked for; a failed try is told and its retry replaces; an old profile that does not fit leaves the room free and names the keys left out. Needs `cargo` (it builds `examples/write_old_store.rs`) |
 | `window` | the frame's title, what the seam refuses, the navigation guard, the page's own alert, a second window, a help window, refused new windows |
 | `hidden` | an agent run in a hidden window takes at most 1.5 times a run in the shown window (SP_DSH_05_01) |
 | `close` | close requests: a help window, an unmodified window, the page's prompt with Cancel and Discard; the remembered size |

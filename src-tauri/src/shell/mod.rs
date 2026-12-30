@@ -225,6 +225,7 @@ pub async fn shell(
         }
         "agent.status" => Ok(shell.endpoints.status(&label)),
         "agent.answer" => shell.endpoints.relay.answer(&label, &args).map(|()| json!({})),
+        "profile.moveDone" => shell.profile.done(&label, &args).map(|()| json!({})),
         _ => Err(ShellError::unavailable(format!("this build of the core does not serve {op} yet"))),
     }
 }

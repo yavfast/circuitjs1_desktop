@@ -392,7 +392,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         resetAction();
         setSimRunning(circuitInfo.running);
         toolbar.updateRunStopButton();
-        checkDrawing();
+        showStartNotices();
 
         // [SP_AGA_02] Readiness: agent contracts answer not_ready until this point. The loaded
         // hook fires after it, so a host calling CircuitJS1Agent from the hook is served.
@@ -708,19 +708,92 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
     }
 
     /**
-     * [SP_DSH_02_09] "Drawing without a GPU": a warning in the log at every start, and one
-     * message per profile.
+     * What the shell has for the user at a start, one message after the other: the outcome of
+     * the move of the old profile ([SP_DSH_02_08]), then drawing without a GPU ([SP_DSH_02_09]).
      */
-    private void checkDrawing() {
+    private void showStartNotices() {
         ShellBridge.hello((info, error) -> {
-            if (info != null && info.softwareRenderer != null) {
-                noticeSoftwareDrawing(info.softwareRenderer);
+            if (info == null) {
+                return;
             }
+            final boolean software = info.softwareRenderer != null;
+            if (software) {
+                logManager.logWarning("Drawing is not accelerated on this system (renderer: " + info.softwareRenderer + ")");
+            }
+            Runnable drawing = () -> {
+                if (software) {
+                    noticeSoftwareDrawing();
+                }
+            };
+            String moved = profileMoveMessage(info.profileMove, NAMES_SHOWN);
+            if (moved == null) {
+                drawing.run();
+                return;
+            }
+            logManager.logWarning(profileMoveMessage(info.profileMove, Integer.MAX_VALUE));
+            dialogManager.showNotice(Locale.LS("Data of the Previous Version"), moved, drawing);
         });
     }
 
-    private void noticeSoftwareDrawing(String renderer) {
-        logManager.logWarning("Drawing is not accelerated on this system (renderer: " + renderer + ")");
+    /**
+     * [SP_DSH_02_08] "What the user is told": the one message of the run that changed the
+     * state of the move, with at most {@code namesShown} keys of a list, or null when there is
+     * nothing to tell. The reason comes from the
+     * core in its own language ([SP_DSH_DEC_08]).
+     */
+    static String profileMoveMessage(ShellBridge.ProfileMove move, int namesShown) {
+        if (!move.announce) {
+            return null;
+        }
+        String folder = move.oldFolder == null ? "" : " " + move.oldFolder;
+        String reason = move.reason == null ? "" : ": " + move.reason;
+        if (ShellBridge.ProfileMove.FAILED.equals(move.state)) {
+            return Locale.LS("The settings and circuits of the previous version could not be moved") + reason
+                    + ". " + Locale.LS("The move is tried again at the next start; it then replaces what is stored from now on under the same names.");
+        }
+        if (ShellBridge.ProfileMove.ABANDONED.equals(move.state)) {
+            return Locale.LS("The settings and circuits of the previous version could not be moved") + reason
+                    + ". " + Locale.LS("They remain in the folder") + folder;
+        }
+        if (!ShellBridge.ProfileMove.DONE.equals(move.state) || (move.leftOut.isEmpty() && move.skipped.isEmpty())) {
+            return null;
+        }
+        StringBuilder text = new StringBuilder(Locale.LS("The settings and circuits of the previous version were moved."));
+        if (!move.leftOut.isEmpty()) {
+            text.append(' ').append(Locale.LS("There was no room for these items; they remain in the folder")).append(folder)
+                    .append(": ").append(joined(move.leftOut, namesShown)).append('.');
+        }
+        if (!move.skipped.isEmpty()) {
+            text.append(' ').append(Locale.LS("These items could not be read")).append(": ").append(joined(move.skipped, namesShown)).append('.');
+        }
+        return text.toString();
+    }
+
+    /**
+     * The names the dialog shows of a list. The warning line of the page's log and the state
+     * file of the core hold the list as the core gives it (at most a hundred entries).
+     */
+    private static final int NAMES_SHOWN = 10;
+
+    private static String joined(java.util.List<String> names, int shown) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < names.size() && i < shown; i++) {
+            if (i > 0) {
+                text.append(", ");
+            }
+            text.append(names.get(i));
+        }
+        if (names.size() > shown) {
+            text.append(", … +").append(names.size() - shown);
+        }
+        return text.toString();
+    }
+
+    /**
+     * [SP_DSH_02_09] "Drawing without a GPU": one message per profile; the warning of every
+     * start is written to the log by {@link #showStartNotices}.
+     */
+    private void noticeSoftwareDrawing() {
         if ("true".equals(OptionsManager.getOptionFromStorage(SOFTWARE_DRAW_NOTICE_SHOWN, "false"))) {
             return;
         }
@@ -729,7 +802,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
                 Locale.LS("Drawing is not accelerated on this system; the simulator will work, but slowly"));
     }
 
-    /** [SP_USR] the preference that remembers the message of {@link #checkDrawing} */
+    /** [SP_USR] the preference that remembers the message of {@link #noticeSoftwareDrawing} */
     private static final String SOFTWARE_DRAW_NOTICE_SHOWN = "shellSoftwareDrawNoticeShown";
 
     /** [SP_DSH_02_04] The page writes its title; the shell gives the same text to the window's frame. */
