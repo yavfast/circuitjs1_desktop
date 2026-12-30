@@ -383,7 +383,7 @@ Notes:
 
 For the acceptance, from the review: the menu entries of the packages and of the archive carry no link type and take no argument, and the handler of the links is written by the program when the user switches it on ([SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05)) — a link pressed before that finds no program (A4). A user of the archive sees the entries without the icon until the icon is installed (todo `archive-icon`).
 
-### Phase 11 — The acceptance [TODO]  {#PL_DSH_P11}
+### Phase 11 — The acceptance [DONE]  {#PL_DSH_P11}
 
 **Depends on:** Phase 10
 **Implements:** [C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08)
@@ -406,6 +406,7 @@ Notes:
 - A6 uses a scratch copy of a profile written by the packaged NW.js application, never the developer's own.
 - The phase ends with the developer's decision on the list; Phase 12 does not start without it ([C_DSH_DEC_02](./desktop-shell.concept.md#C_DSH_DEC_02)).
 - 2026-12-30, the part run without the developer: every run used the program unpacked from the archive of `out/linux-x64-core/` — the same bytes as the release build — on a virtual display; the commands, the script of A6 and the rows of each run are kept in `.dev_flow/cache/shell-acceptance/`. The scenario `program` of the shell layer is not part of it: a release program does not read the engine-version variable that scenario needs.
+- 2026-12-30, the developer's decision: the list is accepted as it stands, and Phase 12 starts ([C_DSH_DEC_02](./desktop-shell.concept.md#C_DSH_DEC_02)). The rows and steps marked open — A1, A5, the steps by hand of A2, A4 and A8, the fractional display scale, A6 with a user's own profile — were not run before the decision and stay the developer's to run on the desktop; the difference in a text's width of A3 is accepted with the list and is written into [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11).
 - Still open besides the rows marked so: the fractional display scale of [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) (a real display), and A6 with a profile that holds settings and models of a user — a scratch copy of a real profile on the developer's word.
 
 ### Phase 12 — The removal of NW.js [TODO]  {#PL_DSH_P12}
