@@ -286,3 +286,31 @@ A static check that diffs, per class chain, the keys `put` in `getJsonProperties
 
 ### Rationale
 Export and import of one property are two halves of one contract written in two methods; nothing ties them together, and an element-count roundtrip does not notice the loss. Lens proposal was `must`; kept at `should` (never an auto-`must`) pending independent review. Relates to RULE_ARCH_009 (type name ↔ factory key), RULE_ERR_003 (importer skip-and-log).
+
+---
+
+## Rule: NoShellLockAcrossCalls
+
+**Category:** architecture
+**Severity:** should
+**Applies to:** `src-tauri/src/shell/**`
+
+### Description
+The lock of `Shell.inner` is taken to read or change the shell's own tables and released before any call into Tauri, the toolkit, a dialog, the file system or a callback: a function decides under the lock, returns what to do (as `close_flow` returns an `Action`), and acts after the guard is dropped. No function that holds the guard calls another that takes it.
+
+### Rationale
+Tauri and the toolkit call back into the shell (window events, page load, focus) on the same thread; a guard held across such a call deadlocks the program or, across a slow call, freezes every window. Named by the review of PL_DSH Phase 4 as the property it checked by hand.
+
+---
+
+## Rule: EndedFlowLeavesTerminalState
+
+**Category:** architecture
+**Severity:** should
+**Applies to:** state machines of the core (`shell/close_flow.rs`, the endpoint and profile-move states of later phases) and flags that mark a begun thing (a window's shown dialog): such a flag is ended by a guard whose drop clears it, not by a line that a failure skips
+
+### Description
+When a flow decides its last action — close the window, refuse, end — its state changes to a terminal one in the same step, before the action runs, so that an event arriving later (a second request, a late reply, a failed action) meets a state that ignores it. A state is never left as "pending" while its last action is on the way.
+
+### Rationale
+Review of PL_DSH Phase 4: a close decided by the flow left the request pending until the window was destroyed; a reply or a second request in that gap would have acted on a window that was already going. The specification's state tables (SP_DSH §04) are written in these terms.

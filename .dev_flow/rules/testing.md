@@ -135,6 +135,20 @@ PL_SLV (2026-10-05) replaced the engine's matrix storage behind the stamping pri
 
 ---
 
+## Rule: CoreTestsForCoreChanges
+
+**Category:** testing
+**Severity:** should
+**Applies to:** changes to `src-tauri/**`, the provider `core` of `war/js/shell.js`, `tests/shell/**`
+
+### Description
+Run `npm run test:core` (the Rust tests) for every change of `src-tauri/`. For a change that a window can show — an operation, a window or start behaviour, the provider `core` — rebuild the debug program (`npx tauri build --debug --no-bundle --ci`; after `npm run buildgwt` when the page changed) and run the touched scenarios of `node tests/shell/harness.mjs <names>` on its virtual display; all scenarios once after the last fix of a phase. A number written into a document is one run's own number.
+
+### Rationale
+The core is outside the reach of the page's suites: `npm run test:live` drives headless Chromium and `npm run test:mcp` drives NW.js until the suite gains the core's launcher (PL_DSH Phase 7). Three defects of Phase 4 (the dialog plugin replacing `alert`, the masked renderer name, a stale embedded page) were found only in a window.
+
+---
+
 ## Future: AutomatedTests
 
 A JUnit 5 harness exists since PL_SLV (`npm run test:unit` = `mvn -q test`; `src/test/java`, plain JVM, GWT-free code only; the solver kernel in `client/solver/` is covered). Further candidates already friendly to unit testing (the rest of BL-A11):

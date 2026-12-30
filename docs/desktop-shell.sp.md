@@ -188,7 +188,7 @@ The file is written whole through a staging file and a rename, with user-only pe
 | `files.stat` | path: string | FileInfo | `invalid`, `not_found`, `not_regular`, `io_error` |
 | `files.read` | path: string; maxBytes: int, 1..`FILE_READ_MAX` | FileContent | those of `files.stat`; `too_large` when the file is larger than `maxBytes` |
 | `files.write` | path: string; text: string; expectedRealPath: string or null | WriteResult | `invalid`, `not_regular`, `changed`, `io_error` |
-| `files.chooseOpen` | — | PathChoice | `busy` |
+| `files.chooseOpen` | — | PathChoice | `busy`; `unavailable` under `nwjs` |
 | `files.chooseSave` | suggestedName: string | PathChoice | `busy` |
 
 > **Criticality:** critical — for `files.write`, as [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05).
@@ -206,6 +206,13 @@ The file is written whole through a staging file and a rename, with user-only pe
 - A write never creates a parent directory; a symbolic link keeps pointing at the replaced file.
 - The staging name is `.<name of the target>.<a part that differs per call>.tmp`, made by the provider that writes. A file of that name that already exists is not this call's: the write is refused with `io_error` naming `EEXIST`, and that file is left in place.
 - The dialogs are the native ones of the system, attached to the calling window. `files.chooseSave` asks before an existing file is replaced, as the native dialog does. In a test they take scripted answers ([§02_11](#SP_DSH_02_11)).
+- **Open File of the page.** Under a provider that has `files.chooseOpen` the page's Open File asks it for a path and reads the file with `files.read`, with the size limit and the messages of a file given to a start ([SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08)); the document is linked to the file as [SP_FBR_02_02](./browser-file-bridge.sp.md#SP_FBR_02_02) says. The provider `nwjs` answers `unavailable`, and the page's file input serves as before: that engine puts the path on the chosen file, the engine of the provider `core` does not. With no shell the file input serves and the document has no path.
+- **One dialog per window.** A file dialog asked while the window shows a native dialog — the other file dialog, or the question of the close flow — is refused with `busy`. The question of the close flow is shown also over a file dialog.
+- `size` of a result counts bytes. `suggestedName` is used as one file name: its last component, without control characters, at most 255 characters.
+- **A link to a missing file.** `files.write` to a path that is a symbolic link whose target does not exist is refused with `io_error` naming `ENOENT`; nothing is created at the link's target.
+- **A path that is not Unicode text.** A path travels through the seam as text. A file whose real path is not Unicode — reachable only through a link — is answered by `files.stat` and `files.read` with replacement characters in `realPath`; `files.write` to it is refused with `changed`, because that text cannot tell it from another such file. A path of that kind chosen in a native dialog is refused with `io_error` naming `EILSEQ`: no file is opened or written under another name.
+- **Permission bits that cannot be set.** On a file system that keeps no permission bits — it refuses the set as not supported or not permitted, or gives every file the same bits — `files.write` goes on and the replaced file has the bits that place gives; any other failure of the set refuses the write with `io_error`, the staging file removed. A refusal of `files.chooseOpen` other than `busy` and `unavailable` is told to the user by Open File.
+- `files.read` looks at the file it opened, not at the path a second time: a path that came to name something else than a regular file is refused with `not_regular`.
 - Which paths and which content are allowed is the caller's rule — the user's Save, the agent's file actions — with the bound of [§03_02](#SP_DSH_03_02).
 - Whether a path is absolute and what its last component is are pure functions of the page; they are not operations.
 - **File contracts of the Agent API.** A file operation answers later, so the contracts `openFile` and `saveFile` of [SP_AGA](./agent-api.sp.md) complete asynchronously under every provider, as `run` and `render` do. Their arguments, results and issue codes do not change; a synchronous call of one is refused as a synchronous call of `run` is. The "Timing" rule of [SP_AGA_02](./agent-api.sp.md#SP_AGA_02) names them from the change that makes the seam.
@@ -222,7 +229,9 @@ The file is written whole through a staging file and a rename, with user-only pe
 | `log.write` | fileName: string; text: string | {path: string} | `invalid`, `too_large`, `io_error` |
 
 - The log directory is `<system temporary directory>/circuit/logs/`; when it cannot be created, `logs/` in the state directory of the core. The core creates it at its start, for the user only, and reports it in `AppInfo.logDirectory`; when `circuit` or `logs` exists there and belongs to another user it is not used, and the fallback serves. Under `nwjs` the directory and its fallback stay those of [SP_LOG](./session-logging.sp.md).
-- `log.append` adds the text to the end of the file, creating it; `log.write` replaces the file whole.
+- `log.append` adds the text to the end of the file, creating it; `log.write` replaces the file whole. A text is measured in characters as the page counts them.
+- The core's own log file and its renamed copy ([below](#SP_DSH_02_03)) are not names a page may write: `invalid`.
+- A log file is never written through a symbolic link at its place: `log.append` and `log.write` are refused with `io_error` then, as the core's own log is not opened through one (on Linux and macOS; Windows has its builds in the backlog).
 - A failed `log.append` never raises a message to the user and is not logged through the log file. A failed `log.write` is told to the user by the page: Save Logs is the user's own action.
 - No operation lists or reads log files: no caller needs one.
 
@@ -275,9 +284,9 @@ The file is written whole through a staging file and a rename, with user-only pe
 | `links.handlerState` | — | {supported: bool, on: bool} | — |
 | `links.setHandler` | on: bool | {on: bool} | `unavailable` when not supported; `io_error` with the system reason |
 
-- `links.openExternal` opens the address in the user's default program for it.
-- The handler operations keep the contract of [SP_PLT_02_09](./platform-bridge.sp.md#SP_PLT_02_09): the same handler file, the same registration, `supported` on Linux only, `on` when the file exists and names this copy of the program. Under the provider `core` the entry starts the program directly with the link as its argument; the length check moves into the core ([§02_06](#SP_DSH_02_06)).
-- `links.setHandler(true)` that fails removes the file it wrote.
+- `links.openExternal` opens the address in the user's default program for it. Under the provider `core` the system's own tool for that (`xdg-open` on Linux) is started with the address as its one argument — no command line is composed — and is not waited for; when it cannot be started the answer is `io_error`, and an end with a failure goes to the core's log.
+- The handler operations keep the contract of [SP_PLT_02_09](./platform-bridge.sp.md#SP_PLT_02_09): the same handler file, the same registration, `supported` on Linux only, `on` when the file exists and names this copy of the program. Under the provider `core` the entry starts the program directly with the link as its argument; the length check moves into the core ([§02_06](#SP_DSH_02_06)). Its icon is named, not given as a path: the packages install it under the program's name. The registration command is ended when it runs longer than 15 seconds; its own words are part of the reason.
+- `links.setHandler(true)` that fails removes the file it wrote. The entry has one fixed name, shared by every copy of the program of one user: `links.setHandler(true)` replaces an entry another copy wrote, a failed one leaves none, and `links.setHandler(false)` removes the entry whoever wrote it — as under `nwjs`.
 
 ### 02_06. Start arguments and a second start  {#SP_DSH_02_06}
 
@@ -500,7 +509,7 @@ The arguments of `agent.attach` satisfy the constraints of [SP_MCP_01_01](./mcp-
 
 - The forms of a link, a local web address and a file argument are those of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08). The core classifies; the page reads the circuit and applies the size limits.
 - A link over `LINK_MAX` never reaches the page as text.
-- `links.openExternal` takes `http`, `https` and `mailto` addresses of at most 2000 characters.
+- `links.openExternal` takes `http`, `https` and `mailto` addresses of at most 2000 characters, without control characters; a text with no scheme or over the length is `invalid`, another scheme `not_allowed`.
 
 ### 03_05. The old store  {#SP_DSH_03_05}
 
@@ -585,6 +594,8 @@ A help window ([§02_04](#SP_DSH_02_04)) has none of these states: it is never `
 | `files.write` | the staging name exists | a file of the staging name stands in the directory | `io_error` naming `EEXIST`; that file and the target are as they were | keep |
 | `files.write` | a directory that refuses | a target in a read-only directory | `io_error` whose message starts with `EACCES`; no staging file stays | keep |
 | `files.chooseSave` | cancel | the user cancels | PathChoice with null; the document is unchanged | — |
+| `files.chooseOpen` | Open File of the page | the dialog gives the path of a circuit file; then an edit and Save | a new document linked to the file; Save replaces that file and asks for no name | — |
+| a file dialog | a second one | a file dialog is asked while the window shows one | `busy`; the first dialog goes on | — |
 | `log.append` | bad name | `../x.log` | `invalid`; no file outside the log directory | keep |
 | `window.open` | — | File → New Window | a second window with its own documents; the first keeps its state | — |
 | `window.close` | — | File → Exit | the window closes at once | — |
@@ -879,3 +890,5 @@ The read of the largest store took 0.03 s; the digest of the source directory wa
 | 2026-12-29 | PL_DSH Phase 4: DEC_09 — the core, not the page, finds out that drawing is not accelerated (§01_04 `engine.softwareRenderer`, §02_09); the seam keeps at most 100 events of a type (§01_05); the core's own log file (§02_03); a help window's title, and the page's `alert` and `confirm` stay the engine's (§02_04); a build after a change of the page (§02_10); what the automation interface reaches and the engine version of a debug build (§02_11); the link limit measured (§05_04) |
 | 2026-12-29 | Review of Phase 4: §02_09 "Missing engine" names what refuses an engine too old to load; §05_04 the link limit — the core, not the page, takes a link over `LINK_MAX` out |
 | 2026-12-29 | Review of Phase 4, round 2: §02_09 "Missing engine" says what a user of the plain archive gets from an engine too old to load — the loader's own error; the start script checks presence only | Claude |
+| 2026-12-29 | PL_DSH Phase 6: §02_02 Open File of the page asks `files.chooseOpen` (the provider `nwjs` answers `unavailable` and its file input serves), one dialog per window, sizes in bytes; §02_03 the core's own log is not a name of a page; §02_05 how the provider `core` opens an address and writes the handler entry; §03_04 an address without control characters; §05_01 two rows | Claude |
+| 2026-12-29 | Review of PL_DSH Phase 6: §02_02 a link to a missing file, a path that is not Unicode text (`changed` for a write, `EILSEQ` for a chosen path), permission bits that cannot be set, `files.read` looks at the opened file, `suggestedName` of at most 255 characters; §02_03 a log file is never written through a link; §02_05 the handler entry has one name shared by every copy | Claude |

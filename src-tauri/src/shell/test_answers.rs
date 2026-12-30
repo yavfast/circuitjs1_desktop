@@ -17,6 +17,9 @@ pub const VARIABLE: &str = "CIRCUITJS_SHELL_TEST_ANSWERS";
 
 /// The native question of the close flow, as the record names it.
 pub const CLOSE_QUESTION: &str = "closeQuestion";
+/// The two file dialogs, as the record names them.
+pub const CHOOSE_OPEN: &str = "chooseOpen";
+pub const CHOOSE_SAVE: &str = "chooseSave";
 
 pub struct TestAnswers {
     file: PathBuf,

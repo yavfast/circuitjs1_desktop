@@ -110,6 +110,7 @@ Rules:
 - Save does not ask before overwriting the document's own file; Save As relies on the native dialog's question.
 - A missing file at `filePath` is created again; a missing directory is a failure.
 - `fileStamp` (length and hash of the file's text) is set on open and save and kept in the session. A missing stamp, a file over 10 MB or one that cannot be read counts as different.
+- Under a shell that has the file dialog ([SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02), "Open File of the page") `LoadFile.open` asks it for a path and reads the file through the shell — `LoadFile.openPath`, which also opens a file given to a start; the file input (`LoadFile.click`) serves a browser and a shell without the dialog.
 - `LoadFile.doLoad` links the document only when it holds all of the file: nothing was left out (an element, a wire, a scope, a setting, a model name), the text is UTF-8, and it is a circuit or blank. Otherwise it shows a message and leaves `filePath` null. An agent's `openFile` that left something out keeps the link without a stamp, so the user's Save asks. The path is taken before the asynchronous read.
 - Import from Text, Re-Import in the export dialogs and the scripted import and clear end the link. After Re-Import the document is modified.
 - The session keeps the modified state of every document. A restored linked document is also modified when its file differs from the stamp.
@@ -178,3 +179,4 @@ Rules:
 | 2026-12-24 | Size cap of a circuit file 2 MB; a file in a read-only format (Falstad XML) is opened without its path ([SP_IOF_02_07](./io-framework.sp.md#SP_IOF_02_07)). |
 | 2026-12-28 | Links that open a circuit: §02_02 uses `documentForNewCircuit`. |
 | 2026-12-29 | §02_05: Save writes through the shell seam of [SP_DSH](./desktop-shell.sp.md) and waits for its answer; the rules of a Save that waits — PL_DSH Phase 2 |
+| 2026-12-29 | Open File under a shell that has the file dialog: `LoadFile.open` and `LoadFile.openPath` — PL_DSH Phase 6 |

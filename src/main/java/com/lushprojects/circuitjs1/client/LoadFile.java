@@ -27,6 +27,7 @@ import com.lushprojects.circuitjs1.client.io.CircuitContentTest;
 import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
 import com.lushprojects.circuitjs1.client.io.ImportReport;
 import com.lushprojects.circuitjs1.client.util.Locale;
+import com.lushprojects.circuitjs1.client.util.PathNames;
 
 public class LoadFile extends FileUpload implements ChangeHandler {
 
@@ -40,6 +41,65 @@ public class LoadFile extends FileUpload implements ChangeHandler {
 
     public static void doLoadCallback(String s, String t, String path) {
         sLoadFile.doLoad(s, t, path);
+    }
+
+    /** [SP_PLT_02_08] the largest circuit file opened by its path. */
+    private static final int MAX_FILE_BYTES = 2000000;
+
+    /** How the opening of a file named by its path ended. */
+    interface PathOpened {
+        /** @param wasFolder the path names no regular file: nothing was opened and nothing was said */
+        void done(boolean wasFolder);
+    }
+
+    /**
+     * [SP_PLT_02_08] Opens the circuit file at an absolute path through the shell: its text
+     * becomes a new document linked to the file. A file that is too large or cannot be read is
+     * told to the user.
+     */
+    static void openPath(final String path, final PathOpened after) {
+        ShellBridge.read(path, MAX_FILE_BYTES, (file, error) -> {
+            if (error != null && error.is(ShellBridge.NOT_REGULAR)) {
+                after.done(true);
+                return;
+            }
+            if (error == null) {
+                doLoadCallback(file.text, PathNames.baseName(file.path), file.path);
+            } else if (error.is(ShellBridge.TOO_LARGE)) {
+                Window.alert(Locale.LS("File too large!") + "\n" + path);
+            } else {
+                Window.alert(Locale.LS("Can't open the file:") + "\n" + path);
+            }
+            after.done(false);
+        });
+    }
+
+    /**
+     * [SP_DSH_02_02] Open File. A shell that has the native dialog gives the file's path, and
+     * the file is read through the shell; the file input serves a browser, and a shell without
+     * the dialog — its engine puts the path on the chosen file. Call it from a user action.
+     */
+    public void open() {
+        if (!ShellBridge.isAvailable()) {
+            click();
+            return;
+        }
+        ShellBridge.chooseOpen((path, error) -> {
+            if (error != null) {
+                if (error.is(ShellBridge.UNAVAILABLE)) {
+                    click();
+                } else if (!error.is(ShellBridge.BUSY)) {
+                    // BUSY is silent: the window already shows a dialog, the user answers that
+                    // one. Any other refusal follows the user's own choice and is told.
+                    sim.logManager.logWarning("Open File: the shell did not give a file: " + error.code + " " + error.message);
+                    Window.alert(Locale.LS("Can't open the file:") + "\n" + error.message);
+                }
+                return;
+            }
+            if (path != null) {
+                openPath(path, wasFolder -> { });
+            }
+        });
     }
 
     /**

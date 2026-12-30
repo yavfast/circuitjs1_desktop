@@ -5,6 +5,9 @@
 //! window that called it ([SP_DSH_03_01]).
 
 pub mod close_flow;
+pub mod files;
+pub mod links;
+pub mod log;
 pub mod test_answers;
 pub mod window;
 
@@ -14,6 +17,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, State, WebviewWindow};
 
+use crate::native_dialog::{self, FileDialog};
+use test_answers::{CHOOSE_OPEN, CHOOSE_SAVE};
 use window::{Kind, Shell};
 
 /// [SP_DSH_01_02] The refusal of an operation.
@@ -34,6 +39,26 @@ impl ShellError {
 
     pub fn invalid(message: impl Into<String>) -> ShellError {
         ShellError { code: "invalid", message: message.into() }
+    }
+
+    pub fn not_found(message: impl Into<String>) -> ShellError {
+        ShellError { code: "not_found", message: message.into() }
+    }
+
+    pub fn not_regular(message: impl Into<String>) -> ShellError {
+        ShellError { code: "not_regular", message: message.into() }
+    }
+
+    pub fn too_large(message: impl Into<String>) -> ShellError {
+        ShellError { code: "too_large", message: message.into() }
+    }
+
+    pub fn changed(message: impl Into<String>) -> ShellError {
+        ShellError { code: "changed", message: message.into() }
+    }
+
+    pub fn busy(message: impl Into<String>) -> ShellError {
+        ShellError { code: "busy", message: message.into() }
     }
 
     pub fn io_error(message: impl Into<String>) -> ShellError {
@@ -83,6 +108,74 @@ fn text_argument<'a>(args: &'a Value, name: &str) -> Result<&'a str, ShellError>
     args.get(name).and_then(Value::as_str).ok_or_else(|| ShellError::invalid(format!("{name} must be a string")))
 }
 
+/// A text that may be absent or null: `expectedRealPath` of `files.write`.
+fn optional_text<'a>(args: &'a Value, name: &str) -> Result<Option<&'a str>, ShellError> {
+    match args.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text)),
+        Some(_) => Err(ShellError::invalid(format!("{name} must be a string or null"))),
+    }
+}
+
+/// [SP_DSH_02_02] [SP_DSH_02_03] [SP_DSH_02_05] The operations that work with the file system
+/// or start a program. They wait, so the command runs them off the threads that serve pages.
+fn system_operation(op: &str, args: &Value, log_directory: &str) -> Result<Value, ShellError> {
+    match op {
+        "files.stat" => files::stat(text_argument(args, "path")?),
+        "files.read" => files::read(text_argument(args, "path")?, files::max_bytes(args.get("maxBytes"))?),
+        "files.write" => {
+            let (Some(path), Some(text)) = (args.get("path").and_then(Value::as_str), args.get("text").and_then(Value::as_str)) else {
+                return Err(ShellError::invalid("a path that is absolute and a text are needed"));
+            };
+            files::write(path, text, optional_text(args, "expectedRealPath")?)
+        }
+        "log.append" | "log.write" => {
+            let (Some(name), Some(text)) = (args.get("fileName").and_then(Value::as_str), args.get("text").and_then(Value::as_str)) else {
+                return Err(ShellError::invalid("a log file name and a text are needed"));
+            };
+            if op == "log.append" {
+                log::append(log_directory, name, text)
+            } else {
+                log::write(log_directory, name, text)
+            }
+        }
+        "links.openExternal" => links::open_external(text_argument(args, "url")?),
+        "links.handlerState" => Ok(links::handler_state(links::this_entry().as_ref())),
+        "links.setHandler" => {
+            let on = args.get("on").and_then(Value::as_bool).ok_or_else(|| ShellError::invalid("on is true or false"))?;
+            links::set_handler(links::this_entry().as_ref(), on, links::register_with_the_system)
+        }
+        _ => Err(ShellError::unavailable(format!("the shell has no operation {op}"))),
+    }
+}
+
+/// [SP_DSH_02_02] `files.chooseOpen`, `files.chooseSave`: the native dialog attached to the
+/// calling window, or a scripted answer in a test ([SP_DSH_02_11]). One dialog per window.
+fn choose_file(app: &AppHandle, shell: &Shell, window: &WebviewWindow, op: &str, args: &Value) -> Result<Value, ShellError> {
+    let (dialog, name) = if op == "files.chooseSave" {
+        let suggested_name = files::suggested_name(text_argument(args, "suggestedName")?);
+        (FileDialog::Save { suggested_name }, CHOOSE_SAVE)
+    } else {
+        (FileDialog::Open, CHOOSE_OPEN)
+    };
+    let label = window.label();
+    let Some(_shown) = shell.file_dialog_begins(label) else {
+        return Err(ShellError::busy("the window already shows a native dialog"));
+    };
+    let chosen = match shell.answers() {
+        // a scripted path is returned as given, without the replace question
+        Some(answers) => Some(answers.take(name, "cancel")).filter(|answer| answer != "cancel"),
+        // a path that is not Unicode has no exact text: a lossy one would name another file
+        None => match native_dialog::choose_file(app, Some(window.clone()), dialog) {
+            Some(path) => Some(path.into_os_string().into_string().map_err(|_| {
+                ShellError::io_error("EILSEQ: the chosen path is not Unicode text; the program cannot name this file")
+            })?),
+            None => None,
+        },
+    };
+    Ok(files::choice(chosen))
+}
+
 /// The one command of the page ([SP_DSH_02_01]). It runs off the main thread: an operation may
 /// open a window or wait for a dialog.
 #[tauri::command]
@@ -116,8 +209,25 @@ pub async fn shell(
             window::close_now(&app, &label);
             Ok(json!({}))
         }
+        "files.chooseOpen" | "files.chooseSave" => {
+            let (app, shell) = (app.clone(), shell.clone());
+            waited(move || choose_file(&app, &shell, &window, &op, &args)).await
+        }
+        "files.stat" | "files.read" | "files.write" | "log.append" | "log.write" | "links.openExternal"
+        | "links.handlerState" | "links.setHandler" => {
+            let shell = shell.clone();
+            waited(move || system_operation(&op, &args, shell.log_directory())).await
+        }
         _ => Err(ShellError::unavailable(format!("this build of the core does not serve {op} yet"))),
     }
+}
+
+/// Runs an operation that waits — for the file system, a program or a dialog — on a thread
+/// meant for waiting, and gives its answer.
+async fn waited(operation: impl FnOnce() -> Result<Value, ShellError> + Send + 'static) -> Result<Value, ShellError> {
+    tauri::async_runtime::spawn_blocking(operation)
+        .await
+        .unwrap_or_else(|e| Err(ShellError::io_error(format!("EIO: the operation did not complete: {e}"))))
 }
 
 #[cfg(test)]

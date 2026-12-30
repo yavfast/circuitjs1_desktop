@@ -19,8 +19,6 @@ final class DesktopOpen {
     /** [SP_DSH_01_09] {@code LINK_MAX}: a longer link is not passed to the program. */
     static final int MAX_LINK_LENGTH = 30000;
 
-    private static final int MAX_FILE_BYTES = 2000000;
-
     private final CirSim sim;
 
     private DesktopOpen(CirSim sim) {
@@ -90,19 +88,6 @@ final class DesktopOpen {
             named.done(false);
             return;
         }
-        ShellBridge.read(path, MAX_FILE_BYTES, (file, error) -> {
-            if (error != null && error.is(ShellBridge.NOT_REGULAR)) {
-                named.done(false); // a folder
-                return;
-            }
-            if (error == null) {
-                LoadFile.doLoadCallback(file.text, PathNames.baseName(file.path), file.path);
-            } else if (error.is(ShellBridge.TOO_LARGE)) {
-                Window.alert(Locale.LS("File too large!") + "\n" + path);
-            } else {
-                Window.alert(Locale.LS("Can't open the file:") + "\n" + path);
-            }
-            named.done(true);
-        });
+        LoadFile.openPath(path, wasFolder -> named.done(!wasFolder));
     }
 }

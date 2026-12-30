@@ -332,6 +332,16 @@ public final class ShellBridge {
     }
 
     /**
+     * [SP_DSH_02_02] {@code files.chooseOpen}: the native dialog that picks an existing file.
+     * The result is the chosen absolute path, or null when the dialog was cancelled. A shell
+     * without the dialog answers {@link #UNAVAILABLE}; one whose window already shows a native
+     * dialog answers {@link #BUSY}.
+     */
+    public static void chooseOpen(final Callback<String> callback) {
+        call("files.chooseOpen", new JSONObject(), (result, error) -> callback.done(error != null ? null : string(new JSONObject(result), "path"), error));
+    }
+
+    /**
      * [SP_DSH_02_02] {@code files.chooseSave}: the native save dialog. The result is the chosen
      * absolute path, or null when the dialog was cancelled. Call it from a user action.
      */

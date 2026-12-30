@@ -35,8 +35,8 @@ Until the acceptance every phase leaves the NW.js variant building and passing i
 | Reader of the old store | `rusty-leveldb` 4.x | The library of the trial of [SP_DSH_DEC_01](./desktop-shell.sp.md#SP_DSH_DEC_01): pure Rust, every key equal, 0.03 s |
 | One program | `tauri-plugin-single-instance` | The documented way to receive a second start's arguments in the running program. On Linux it finds the running program by a name on the session bus made from the identifier; with no session bus it starts normally — checked in Phase 4 with version 2.5.5: two starts are two programs |
 | Native dialogs | The dialog library `rfd` — the one the shell's dialog plugin is built on — called from Rust | [DEC_03](#PL_DSH_DEC_03): the plugin's start script replaces the page's `alert` and `confirm` |
+| Opening an address | The system's own tool (`xdg-open`), started by the core with the address as its one argument | [DEC_05](#PL_DSH_DEC_05): no plugin of the shell, so no start script of a plugin in the pages |
 | Window size | `tauri-plugin-window-state`, for the first application window | [SP_DSH_02_04](./desktop-shell.sp.md#SP_DSH_02_04): the behaviour of the present application, kept |
-| External links | `tauri-plugin-opener`, called from Rust only, behind the scheme check of the core | As above |
 | Link handler | The handler file written by the core; registration by `xdg-mime` | The contract of [SP_PLT_02_09](./platform-bridge.sp.md#SP_PLT_02_09) unchanged |
 | Pace of a hidden window | The engine feature `HiddenPageDOMTimerThrottling` switched off on the settings of each window, through the feature list of the engine's library (its C functions; the Rust binding of the shell's version leaves them out) | [SP_DSH_DEC_06](./desktop-shell.sp.md#SP_DSH_DEC_06), measured in [Phase 1](#PL_DSH_P1). Linux only; the engines of Windows and macOS are measured with those builds |
 | Engine version | The version the shell reports for the system engine | [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09); no direct binding to the engine's library |
@@ -75,7 +75,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 - [x] [Phase 3 — The shell seam: windows, starts, links](#PL_DSH_P3)
 - [x] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
 - [x] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
-- [ ] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
+- [x] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
 - [ ] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
 - [ ] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
 - [ ] [Phase 9 — The move of the old profile](#PL_DSH_P9)
@@ -239,24 +239,35 @@ Notes:
 
 **Result (2026-12-29, debug build, WebKitGTK 2.54.5, virtual display):** `npm run test:shell` — one run of the seven scenarios, after the fixes of the review: 50 checks pass, none fails, in 92 s (engine 10, window 10, hidden 3, close 8, question 6, starts 8, program 4, and the user's own files untouched); the hidden-window row: medians 458 ms shown and 267 ms hidden for a run of 100 ms of simulated time. `npm run test:mcp` against NW.js after the move to the handle — the default group, 89 rows: 77 pass, 0 fail, 12 skipped (8 of the groups not selected, 3 manual rows, 1 covered by the live suite). The bridge scenario ran here for the first time in this task: its rows had been skipped in the runs of Phases 2 and 3, because the bridge's own dependencies (`npm install` in `mcp/bridge/`) were not installed; with them the scenario passes (12 rows), start with a file and two windows included.
 
-### Phase 6 — The core: file, log and link operations [TODO]  {#PL_DSH_P6}
+### Phase 6 — The core: file, log and link operations [DONE]  {#PL_DSH_P6}
 
 **Depends on:** Phase 4; Phase 5 for the checks
-**Implements:** [SP_DSH_01_03](./desktop-shell.sp.md#SP_DSH_01_03), [SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02), [SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03), [SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05), [SP_DSH_03_02](./desktop-shell.sp.md#SP_DSH_03_02)
+**Implements:** [SP_DSH_01_03](./desktop-shell.sp.md#SP_DSH_01_03), [SP_DSH_02_02](./desktop-shell.sp.md#SP_DSH_02_02), [SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03), [SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05), [SP_DSH_03_02](./desktop-shell.sp.md#SP_DSH_03_02), [SP_DSH_03_04](./desktop-shell.sp.md#SP_DSH_03_04); the error codes of [SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02) these operations give; the scripted answers of the file dialogs of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11)
 **Verify:** [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) rows `files.read` (both), `files.write` (all four), `files.chooseSave`, `log.append`, `links.openExternal`, `links.setHandler`; [SP_DSH_05_02](./desktop-shell.sp.md#SP_DSH_05_02) "a refused operation changes nothing"; [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) "the log directory cannot be made" — the `keep` rows as `cargo test` in a scratch directory, the others once through the shell layer
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
 | Files | `src-tauri/src/shell/files.rs` | stat, read with the limit, write through a staging file and a rename, the two dialogs with the `busy` state of a window |
-| Log | `src-tauri/src/shell/log.rs` | the log directory with its fallback, the name rule, append and write; the core's own log lines |
+| Log | `src-tauri/src/shell/log.rs` | the name rule, append and write of a page's log files, never through a link; the log directory with its fallback and the core's own log lines stay in `src-tauri/src/logs.rs` (Phase 4) |
 | Scripted answers | `src-tauri/src/shell/test_answers.rs` | the two file dialogs take their answers from the file of Phase 4 and add their lines to its record |
 | Error names | `src-tauri/src/shell/files.rs` | the name of a system error number in the message of `io_error` ([SP_DSH_01_02](./desktop-shell.sp.md#SP_DSH_01_02)); the provider `nwjs` already gives it |
-| Links | `src-tauri/src/shell/links.rs` | the scheme check and the opener; the handler file, its registration and its removal on failure |
+| Links | `src-tauri/src/shell/links.rs` | the scheme check and the opener — the system's tool, started directly ([DEC_05](#PL_DSH_DEC_05)); the handler file, its registration and its removal on failure |
+| File dialogs | `src-tauri/src/native_dialog.rs`, `src-tauri/src/shell/window.rs` | the two file dialogs with `rfd`, made on the main thread and waited for off it; the `busy` state of a window, which the close question shares |
+| Dispatch | `src-tauri/src/shell/mod.rs` | the operations that wait — for the file system, a program, a dialog — run on a thread meant for waiting |
+| Open File of the page | `client/LoadFile.java`, `client/ShellBridge.java`, `client/DesktopOpen.java`, `client/ActionManager.java` | Open File asks `files.chooseOpen` and reads the file through the shell; the file input serves a browser and the provider `nwjs`; a file given to a start is opened by the same code |
+| Scenarios | `tests/shell/harness.mjs` | `files`, `links`; `starts` expects a file given to a start to open |
 
 Notes:
 - The staging file is created with the standard library (exclusive create, permission bits, flush to disk, rename); no crate is added for it.
 - The two file dialogs are shown with `rfd`, as the close question is ([DEC_03](#PL_DSH_DEC_03)). Before `tauri-plugin-opener` is added its start script is read: it is used only when it leaves the page's links alone, or with that part switched off; else the core opens an address with the system's tool itself.
 - `files.write` is critical: the `changed` case is tested by replacing the target with a link between the check and the write, and the staging-name case by giving the function the name source.
+- Found while reading the code, and added to the phase: the page's Open File took the path from its file input, which only the engine of NW.js fills. Under the core a document would have opened unlinked, and every Save would have asked for a name. Open File now asks `files.chooseOpen`; a provider without it (`nwjs`) answers `unavailable` and the file input serves.
+- `tauri-plugin-opener` was not added ([DEC_05](#PL_DSH_DEC_05)).
+- The handler entry names its icon (`circuitjs1-desktop`) and the program by the path of the running copy; Phase 10 installs the icon under that name. A copy that runs from an AppImage would write a path that does not last — the backlog item of AppImage carries it.
+- Before the phase: six rules for the Rust core were written from the candidates of the reviews of Phases 4 and 5 (RULE_ERR_007, RULE_ARCH_011, RULE_ARCH_012, RULE_STYLE_011, RULE_STYLE_012, RULE_TEST_009).
+- In a test the system's tools are stood in for by two scripts put first on the search path: no browser starts and no handler is registered on the machine.
+
+**Result (2026-12-29, after the fixes of the two review rounds).** `npm run test:core`: 52 tests pass. `npm run test:shell`, all nine scenarios in one run on the virtual display — 68 checks pass, 0 fail (`files` 13, `links` 5, `starts` 8). Under NW.js: `node tests/mcp/e2e.mjs user_save bridge files` — 29 pass, 0 fail before the review (Open File falls back to the file input there), `user_save` again after its fixes — 6 pass; `node tests/live/harness.mjs start_link agent_files` pass. Not reached by a test: a real browser opened by `links.openExternal`, a real registration with `xdg-mime`, the link-handler item of the menu and an external link of the About page under the core (the page of a frame is the first window's, but no scenario opens About), the replace question of the native save dialog — they stand in the acceptance list ([SP_DSH_05_03](./desktop-shell.sp.md#SP_DSH_05_03) A2, A5). Also not reached by a test, each a path the review's fixes added: a registration command that fills its error output or leaves a descendant holding it, a file system that refuses to set permission bits (a network place mounted by the file manager), a path that is not Unicode chosen in a native dialog, a failure between the begin and the end of a dialog, a window destroyed while its file dialog is open.
 
 ### Phase 7 — The MCP endpoint, the registry and the relay [TODO]  {#PL_DSH_P7}
 
@@ -279,6 +290,7 @@ Notes:
 - The phase ends with the catalogue of one tool (`circuit_documents`), enough to prove the path end to end.
 - From Phase 5: the launcher of the core, run as a program, becomes the application wrapper of the bridge scenarios, and a parameter of the run chooses the shell; `openWindow`, `pages` and `closeWindow` of the core's handle go through the windows' endpoints from here on; the scenario's page action that asks for the Open dialog (the toolbar's Open) is first exercised under the core here.
 - From the review of Phase 5: `ev` of the core's handle evaluates a script the way the debugging protocol does (the value of its last expression statement) and a call may name the time its script takes, so the suite's scenarios need no second form. Still different between the launchers, to be made one before the suite runs against the core: the NW.js launcher builds an Agent call with `call` for most operations, the core's with `callAsync` for all (`agentExpr` of `tests/shell/handle.mjs`); and the NW.js launcher leaves a test start on the developer's session bus and runtime directory, which the core's launcher replaces.
+- From Phase 6: `chooseFile('open', …)` of the core's handle has its page action now — Open File asks `files.chooseOpen` — and is used by the scenario `files` of the shell layer; the user-save scenario of the suite needs no other form under the core.
 
 ### Phase 8 — The tool catalogue and the resources [TODO]  {#PL_DSH_P8}
 
@@ -466,6 +478,18 @@ Items deferred from the current implementation cycle (each with a return trigger
 **Rejected because:** B adds a build step and a process and gives nothing the layer uses on Linux.
 
 
+### DEC_05 — What opens an address in the user's default program?  {#PL_DSH_DEC_05}
+
+**Status:** resolved (agent) · **Owner:** agent (Implementer) · **Level:** plan
+
+**Question:** `links.openExternal` hands an address to the user's default program. The plan named `tauri-plugin-opener`, on the condition that its start script leaves the page's links alone.
+
+**Decision:** A — the core starts the system's own tool for it (`xdg-open` on Linux) with the address as its one argument, and does not wait for it.
+
+**Rationale:** on Linux the plugin does the same through a library; without it no start script of a plugin runs in the pages — the dialog plugin showed what such a script can change ([DEC_03](#PL_DSH_DEC_03)) — and the core has one dependency fewer. The address is checked before ([SP_DSH_03_04](./desktop-shell.sp.md#SP_DSH_03_04)) and never passes through a command line. A test stands in for the tool by a script on the search path.
+
+**Rejected:** B — `tauri-plugin-opener` with its link handling switched off: a start script in every page for one call of the core; it returns with the Windows and macOS builds, where the system's tool differs, if a direct call there proves worse.
+
 ## Changelog
 
 | Date | Change |
@@ -485,3 +509,5 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-29 | Review of Phase 4: the wording of the link-limit result (the core takes a link over the limit out) |
 | 2026-12-29 | Phase 5 done: `tests/shell/` (WebDriver client, handle, launcher of the core, seven scenarios, `npm run test:shell`); the MCP suite under NW.js asks the handle only; DEC_04 — the layer drives `WebKitWebDriver` directly; the wrapper mode of the launcher and the suite's run against the core move to Phase 7 |
 | 2026-12-29 | Review of Phase 5: the client's `ev` takes a script and a time, an alert that cannot be asked about is an error, weak and time-bound checks of the shell layer made exact, a test start has a runtime directory of its own; the Result names one run of all seven scenarios |
+| 2026-12-29 | Phase 6 done: the core serves the file, log and link operations (`shell/files.rs`, `log.rs`, `links.rs`, the two file dialogs, the `busy` state); Open File of the page asks `files.chooseOpen`; DEC_05 — an address is opened with the system's tool, no opener plugin; scenarios `files` and `links` of the shell layer | Claude |
+| 2026-12-29 | Review of Phase 6: the stale row of `tauri-plugin-opener` removed from the technology table; the Log row says what `shell/log.rs` holds; `Implements:` of Phase 6 completed; the Result names the run after the fixes and what the fixes left untested | Claude |

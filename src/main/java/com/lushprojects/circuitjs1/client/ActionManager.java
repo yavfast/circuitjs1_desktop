@@ -257,7 +257,7 @@ public class ActionManager extends BaseCirSimDelegate {
             dialogManager.showModDialog();
         if (item == "importfromlocalfile") {
             circuitEditor().pushUndo();
-            cirSim.loadFileInput.click();
+            cirSim.loadFileInput.open();
         }
         if (item == "newwindow") {
             // [SP_DSH_02_04] another window of the program

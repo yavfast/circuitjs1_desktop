@@ -185,6 +185,18 @@ rules:
     severity: should
     file: architecture.md
     summary: Every key an element writes in getJsonProperties() must be read back in applyJsonProperties() (same class or owning superclass) with the ctor default and setEditValue clamps; the base apply is a no-op, so export-only keys silently reset on JSON import. [PL_AUDIT_20260930_173830]
+  - id: RULE_ARCH_011
+    title: Shell lock is not held across a call out
+    category: architecture
+    severity: should
+    file: architecture.md
+    summary: "The lock of Shell.inner is taken to read or change the shell's own tables and released before any call into Tauri, the toolkit, a dialog, the file system or a callback: a function decides under the lock, returns what to do (as close_flow returns an Action), and acts after the guard is dropped. No function that holds the guard calls another that takes it. (src-tauri/src/shell/**)"
+  - id: RULE_ARCH_012
+    title: A flow that decided its end leaves a terminal state
+    category: architecture
+    severity: should
+    file: architecture.md
+    summary: "When a flow decides its last action — close the window, refuse, end — its state changes to a terminal one in the same step, before the action runs, so that an event arriving later (a second request, a late reply, a failed action) meets a state that ignores it. (state machines of the core — shell/close_flow.rs, the endpoint and profile-move states of later phases — and flags that mark a begun thing, such as a window's shown dialog: such a flag is ended by a guard, not by a line that a failure skips)"
 
   # error-handling
   - id: RULE_ERR_001
@@ -223,6 +235,12 @@ rules:
     severity: should
     file: error-handling.md
     summary: Empty catch blocks in parsers are an anti-pattern; log skipped tokens/lines with reason.
+  - id: RULE_ERR_007
+    title: Core never panics on input from outside
+    category: error-handling
+    severity: should
+    file: error-handling.md
+    summary: "Text that comes from outside the program — start arguments, environment variables, file contents and names, the arguments of a shell operation, the answers of the system — is never read with a call that can panic: no std::env::args (use args_os), no unwrap, expect, slice index or integer cast that trusts it. (src-tauri/src/**)"
 
   # style
   - id: RULE_STYLE_001
@@ -286,6 +304,18 @@ rules:
     severity: should
     file: style.md
     summary: Save-format numbers (text dump, undo, clipboard, JSON) must parse back exactly — use dumpValue / getJsonUnitText, never display formatters. [PL_AUDIT_20260930_173830]
+  - id: RULE_STYLE_011
+    title: SAFETY comment on every unsafe block
+    category: style
+    severity: should
+    file: style.md
+    summary: "Every unsafe block and unsafe fn carries a // SAFETY: comment right above it that says why the call is sound here: whose pointer it is, how long it lives, which thread calls. (src-tauri/src/**)"
+  - id: RULE_STYLE_012
+    title: A doc comment stays on its own item
+    category: style
+    severity: prefer
+    file: style.md
+    summary: "A function, constant or type inserted next to a documented one goes above that item's doc comment or below the item — never between a doc comment and the item it describes. (src-tauri/src/**)"
 
   # testing
   - id: RULE_TEST_001
@@ -336,3 +366,9 @@ rules:
     severity: should
     file: testing.md
     summary: After npm run buildgwt, run the live solver_corpus compare (dense path bit-identical over the example fixture) and npm run test:unit for changes to client/solver/**, CircuitMath, the stamping primitives, stampCircuit, stepLoop or the node analysis; solver_paths for the sparse path; agent_equiv before/after for behaviour-neutral analysis changes. [PL_SLV]
+  - id: RULE_TEST_009
+    title: Core tests and shell-layer scenarios for core changes
+    category: testing
+    severity: should
+    file: testing.md
+    summary: "For every change of src-tauri/: npm run test:core (the Rust tests), then the rebuilt debug program and the shell-layer scenarios the change touches (node tests/shell/harness.mjs <names>), and all scenarios in one run after the last fix of a phase. (changes to src-tauri/**, the provider core of war/js/shell.js, tests/shell/**)"

@@ -253,3 +253,31 @@ return formatNumber(v, 4, false);                                  // 4 decimals
 
 ### Rationale
 Until 2026-09-30 the text writer rounded every value to 4 decimals / 6 digits and lost the sign of values in (-1, 0); JSON used the display formatter. Every save, undo step and paste silently changed circuits. `npm run test:live textfid` / `roundtrip` detect a regression (PL_AUDIT_20260930_173830).
+
+---
+
+## Rule: SafetyCommentOnUnsafe
+
+**Category:** style
+**Severity:** should
+**Applies to:** `src-tauri/src/**`
+
+### Description
+Every `unsafe` block and `unsafe fn` carries a `// SAFETY:` comment right above it that says why the call is sound here: whose pointer it is, how long it lives, which thread calls. Foreign functions are declared in one `extern` block per library, next to their one caller.
+
+### Rationale
+The core calls the engine's and the system's C functions directly where the bindings give none (`webkit_settings_set_feature_enabled`, `epoxy_glGetString`, `geteuid`); the reason each call is sound is not visible in the call and is lost with the session that wrote it.
+
+---
+
+## Rule: DocCommentStaysOnItsItem
+
+**Category:** style
+**Severity:** prefer
+**Applies to:** `src-tauri/src/**`
+
+### Description
+A function, constant or type inserted next to a documented one goes above that item's doc comment or below the item — never between a doc comment and the item it describes. After an insertion, read the doc comment of the neighbour.
+
+### Rationale
+Review of PL_DSH Phase 4, round 2: a helper inserted under the doc comment of `classify` took that comment for itself; the compiler accepts it and the generated documentation is wrong.

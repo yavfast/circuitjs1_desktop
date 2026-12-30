@@ -61,6 +61,11 @@ struct Window {
     /// OpenRequests kept until the page is ready
     kept: Vec<OpenRequest>,
     close: CloseFlow,
+    /// [SP_DSH_01_02] `busy`: the window shows a file dialog
+    file_dialog: bool,
+    /// [SP_DSH_01_02] `busy`: the window shows the question of the close flow; it may stand
+    /// over a file dialog, so the two are told apart
+    question: bool,
 }
 
 #[derive(Default)]
@@ -114,6 +119,51 @@ impl Shell {
 
     pub fn kind_of(&self, label: &str) -> Option<Kind> {
         self.lock().windows.get(label).map(|w| w.kind)
+    }
+
+    /// [SP_DSH_02_03] The log directory as AppInfo reports it; empty when none could be made.
+    pub fn log_directory(&self) -> &str {
+        &self.facts().log_directory
+    }
+
+    /// A file dialog of the window begins: none when the window already shows a native dialog —
+    /// a file dialog or the question of the close flow ([SP_DSH_01_02] `busy`) — or is gone.
+    /// The state ends when the answer is dropped.
+    pub fn file_dialog_begins(&self, label: &str) -> Option<DialogShown<'_>> {
+        match self.lock().windows.get_mut(label) {
+            Some(window) if !window.file_dialog && !window.question => window.file_dialog = true,
+            _ => return None,
+        }
+        Some(DialogShown { shell: self, label: label.to_string(), question: false })
+    }
+
+    /// The question of the close flow is shown, also over a file dialog of the window: a window
+    /// that does not answer must stay closable. The state ends when the answer is dropped.
+    pub fn question_begins(&self, label: &str) -> DialogShown<'_> {
+        if let Some(window) = self.lock().windows.get_mut(label) {
+            window.question = true;
+        }
+        DialogShown { shell: self, label: label.to_string(), question: true }
+    }
+}
+
+/// A native dialog a window shows. Dropping it ends the window's busy state for that dialog, so
+/// a failure between the begin and the end leaves no window busy for ever ([RULE_ARCH_012]).
+pub struct DialogShown<'a> {
+    shell: &'a Shell,
+    label: String,
+    question: bool,
+}
+
+impl Drop for DialogShown<'_> {
+    fn drop(&mut self) {
+        if let Some(window) = self.shell.lock().windows.get_mut(&self.label) {
+            if self.question {
+                window.question = false;
+            } else {
+                window.file_dialog = false;
+            }
+        }
     }
 }
 
@@ -171,7 +221,7 @@ pub fn open_application_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Re
         inner.applications_made += 1;
         let label = format!("w{}", inner.applications_made);
         let kept = if inner.targets.is_empty() { std::mem::take(&mut inner.waiting) } else { Vec::new() };
-        inner.windows.insert(label.clone(), Window { kind: Kind::Application, ready: false, kept, close: CloseFlow::default() });
+        inner.windows.insert(label.clone(), Window { kind: Kind::Application, ready: false, kept, close: CloseFlow::default(), file_dialog: false, question: false });
         inner.targets.created(&label);
         (label, inner.applications_made == 1)
     };
@@ -194,7 +244,7 @@ fn open_help_window(app: &AppHandle, shell: &Arc<Shell>, address: &str) {
         }
         inner.helps_made += 1;
         let label = format!("h{}", inner.helps_made);
-        inner.windows.insert(label.clone(), Window { kind: Kind::Help, ready: false, kept: Vec::new(), close: CloseFlow::default() });
+        inner.windows.insert(label.clone(), Window { kind: Kind::Help, ready: false, kept: Vec::new(), close: CloseFlow::default(), file_dialog: false, question: false });
         label
     };
     if let Err(e) = build(app, shell, &label, Kind::Help, address) {
@@ -339,6 +389,7 @@ fn ask_to_close(app: &AppHandle, shell: &Shell, label: &str) -> bool {
     }
     let parent = app.get_webview_window(label);
     let title = shell.facts().name.clone();
+    let _shown = shell.question_begins(label);
     native_dialog::ask(app, parent, title, "The window does not answer. Close it?".to_string(), "Close", "Wait")
 }
 

@@ -36,8 +36,10 @@ Do not pipe the output of a script that starts the core by hand under `dbus-run-
 | `hidden` | an agent run in a hidden window takes at most 1.5 times a run in the shown window (SP_DSH_05_01) |
 | `close` | close requests: a help window, an unmodified window, the page's prompt with Cancel and Discard; the remembered size |
 | `question` | a page that does not answer a close request: scripted answers `wait` and `close`, then the native question itself |
-| `starts` | second starts with a link, a file, other arguments; the link limit; a first start with a link |
+| `starts` | second starts with a link, a file (it opens, linked), other arguments; the link limit; a first start with a link |
 | `program` | an engine below the floor is refused; with no session bus every start is a program; two starts at once are one program |
+| `files` | the core's file operations and their refusals; Open File, Save and Save As of the page through the two file dialogs (scripted answers); the page's log file, the log operations, the fallback of the log directory; the native file dialogs themselves and `busy` |
+| `links` | an address opened with the system's tool and the refused ones; the handler of the application's links on, off, and a failed registration — `xdg-open` and `xdg-mime` are stood in for by scripts on the search path |
 
 The last check, `user.untouched`, compares a digest of the developer's own profile of the program, registry and link handler file before and after the run.
 

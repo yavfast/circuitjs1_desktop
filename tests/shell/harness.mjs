@@ -8,8 +8,12 @@
 //   hidden    SP_DSH_05_01 "a hidden window — the engine knows the window is hidden"
 //   close     close requests: help window, unmodified window, the page's prompt, the size remembered
 //   question  a page that does not answer a close request: scripted answers, then the native question
-//   starts    second starts with a link, a file, other arguments; the link limit; a first start with a link
+//   starts    second starts with a link, a file (it opens), other arguments; the link limit; a first start with a link
 //   program   an engine below the floor; no session bus; two starts at once
+//   files     the core's file and log operations: read, write, refusals; Open File, Save and Save As
+//             of the page through the two dialogs (scripted answers); the log directory and its fallback
+//   links     an address opened with the system's tool, the handler of the application's links
+//             (the tools are stood in for)
 //
 // Each scenario runs against the debug build (CORE_BIN names another program). Results:
 // <OUT_DIR>/results.json; the exit code is 1 when a check fails, 2 when the layer cannot run.
@@ -65,6 +69,14 @@ async function alerts(h) {
 }
 const logLines = (home) => coreLog(home).split('\n').filter(Boolean).map((l) => l.replace(/^\S+ /, ''));
 const activeDoc = async (h) => (await h.A('listDocuments')).data.documents.find((d) => d.active);
+/** The file the active document is linked to, or null. */
+const filePath = async (h) => JSON.parse(await h.ev(`CircuitJS1Agent.debugDocState(${JSON.stringify((await activeDoc(h)).doc)})`)).ui.filePath;
+/** A click on a toolbar button of the page, by the class of its icon. */
+const button = (h, cls, n = 0) => h.ev(`document.querySelectorAll('.cirjsicon-${cls}')[${n}].dispatchEvent(new MouseEvent('click', { bubbles: true })), true`);
+/** An operation of the seam, as the page asks it: the result, or {refused: code, message}. */
+async function seam(h, op, args) {
+  try { return await h.ev(`CircuitShell.call(${JSON.stringify(op)}, ${JSON.stringify(args || {})})`); } catch (e) { return { refused: e.code || 'error', message: e.message }; }
+}
 const PROMPT = 'There are unsaved changes. Close the window and lose them?';
 const NOTICE = 'Drawing is not accelerated on this system; the simulator will work, but slowly';
 const hasText = (dialogs, key) => dialogs.some((d) => localeTexts(key).some((t) => d.includes(t)));
@@ -281,17 +293,19 @@ async function scenStarts(T) {
     let code = await second([link]);
     let now = await until(async () => { const l = await look(h); return l.tabs === before.tabs + 1 ? l : null; }, 5000);
     T.ck('secondStartLink', code === 0 && now && now.ohms === 1001, { code, now });
-    // a file, and arguments of other kinds (the file itself opens once the core serves files — PL_DSH Phase 6)
+    // a file: read through the core and opened as a document linked to it; arguments of other kinds are left out
     const file = path.join(h.dir, 'c1002.txt');
     fs.writeFileSync(file, circuitOf(1002));
+    let was = await look(h);
     code = await second([file]);
-    await alertOpens(h);
-    T.note('fileStartAlerts', await alerts(h));
-    T.ck('secondStartFileArrives', code === 0 && gave().includes(`[${file.length}]: 1 to open`), gave());
-    code = await second(['file://' + file, '--flag', 'relative.txt']);
-    await alertOpens(h);
-    await alerts(h);
-    T.ck('otherArgumentsLeftOut', code === 0 && /lengths \[\d+, 6, 12\]: 1 to open/.test(gave()), gave());
+    now = await until(async () => { const l = await look(h); return l.tabs === was.tabs + 1 ? l : null; }, 5000);
+    T.ck('secondStartFileOpens', code === 0 && now && now.ohms === 1002 && (await filePath(h)) === file && gave().includes(`[${file.length}]: 1 to open`), { code, now, gave: gave(), said: await alerts(h) });
+    const file2 = path.join(h.dir, 'c1004.txt');
+    fs.writeFileSync(file2, circuitOf(1004));
+    was = await look(h);
+    code = await second(['file://' + file2, '--flag', 'relative.txt']);
+    now = await until(async () => { const l = await look(h); return l.tabs === was.tabs + 1 ? l : null; }, 5000);
+    T.ck('otherArgumentsLeftOut', code === 0 && now && now.ohms === 1004 && /lengths \[\d+, 6, 12\]: 1 to open/.test(gave()), { code, now, gave: gave(), said: await alerts(h) });
     // SP_DSH_05_04 the link limit: a link of LINK_MAX opens, longer ones arrive whole and the page refuses them
     const tooLong = localeTexts('This link is too long for the program. Save the circuit to a file and open the file.');
     for (const n of [30000, 30001, 120000]) {
@@ -357,7 +371,167 @@ async function scenProgram(T) {
   } finally { for (const stop of stops) await stop(); }
 }
 
-const SCENARIOS = { engine: scenEngine, window: scenWindow, hidden: scenHidden, close: scenClose, question: scenQuestion, starts: scenStarts, program: scenProgram };
+// SP_DSH_02_02, 02_03: the core's file and log operations, through the page
+async function scenFiles(T) {
+  let h = await launchCore('files');
+  try {
+    const FIX = path.join(h.dir, 'fixtures');
+    fs.mkdirSync(FIX, { recursive: true });
+    const P = (n) => path.join(FIX, n);
+    const read = (n) => fs.readFileSync(P(n), 'utf8');
+    const resistors = (t) => t.split('\n').filter((l) => /^r /.test(l)).length;
+    const key = async (k, mods) => { await h.pressKey(k, mods); await sleep(200); };
+
+    // the operations as the seam gives them
+    const wrote = await seam(h, 'files.write', { path: P('new.txt'), text: 'перший', expectedRealPath: null });
+    const got = await seam(h, 'files.read', { path: P('sub/../new.txt'), maxBytes: 2000000 });
+    const info = await seam(h, 'files.stat', { path: P('new.txt') });
+    T.ck('writeReadStat', wrote.size === 12 && wrote.realPath === P('new.txt') && got.text === 'перший' && got.path === P('new.txt') && got.size === 12 && info.size === 12
+      && (fs.statSync(P('new.txt')).mode & 0o777) === 0o600, { wrote, got, info, mode: (fs.statSync(P('new.txt')).mode & 0o777).toString(8) });
+    const r = {
+      missing: (await seam(h, 'files.read', { path: P('none.txt'), maxBytes: 10 })).refused,
+      folder: (await seam(h, 'files.read', { path: FIX, maxBytes: 10 })).refused,
+      large: (await seam(h, 'files.read', { path: P('new.txt'), maxBytes: 5 })).refused,
+      relative: (await seam(h, 'files.stat', { path: 'new.txt' })).refused,
+      limit: (await seam(h, 'files.read', { path: P('new.txt'), maxBytes: 10485761 })).refused,
+      changed: (await seam(h, 'files.write', { path: P('new.txt'), text: 'x', expectedRealPath: null })).refused,
+      noDir: await seam(h, 'files.write', { path: P('no-dir/x.txt'), text: 'x', expectedRealPath: null }),
+    };
+    T.ck('refusals', r.missing === 'not_found' && r.folder === 'not_regular' && r.large === 'too_large' && r.relative === 'invalid' && r.limit === 'invalid'
+      && r.changed === 'changed' && r.noDir.refused === 'io_error' && /^ENOENT: /.test(r.noDir.message) && read('new.txt') === 'перший' && fs.readdirSync(FIX).join() === 'new.txt', { ...r, dir: fs.readdirSync(FIX) });
+
+    // Open File of the page: the native dialog gives the path (a scripted answer here), the core reads the file
+    fs.writeFileSync(P('a.txt'), circuitOf(1003));
+    let was = await look(h);
+    const asked = await h.chooseFile('open', P('a.txt'), () => button(h, 'folder'));
+    let now = await until(async () => { const l = await look(h); return l.tabs === was.tabs + 1 ? l : null; }, 5000);
+    T.ck('openByTheDialog', !asked.error && now && now.ohms === 1003 && (await filePath(h)) === P('a.txt') && (await activeDoc(h)).modified === false, { asked, now, record: h.own.dialogRecord() });
+    // an edit, then Save of the user: the linked file is replaced through the core
+    const before = await h.ev('CircuitJS1.getElementCount()');
+    await key('a', { ctrl: true }); await key('d', { ctrl: true });
+    const edited = (await h.ev('CircuitJS1.getElementCount()')) > before && (await activeDoc(h)).modified === true;
+    await h.watchFileDialog('save');
+    await key('s', { ctrl: true });
+    const saved = await until(() => resistors(read('a.txt')) === 2, 5000);
+    T.ck('saveWritesTheLinkedFile', edited && saved && (await until(async () => (await activeDoc(h)).modified === false, 3000)) && !(await h.fileDialogAsked('save'))
+      && fs.readdirSync(FIX).sort().join() === 'a.txt,new.txt', { edited, text: read('a.txt'), dir: fs.readdirSync(FIX), said: await alerts(h) });
+    // Save As: the save dialog gives another path
+    const as = await h.chooseFile('save', P('b.txt'), () => button(h, 'floppy', 1));
+    const savedAs = await until(() => fs.existsSync(P('b.txt')) && resistors(read('b.txt')) === 2, 5000);
+    T.ck('saveAsWritesTheChosenFile', !as.error && savedAs && (await filePath(h)) === P('b.txt'), { as, dir: fs.readdirSync(FIX), path: await filePath(h), said: await alerts(h) });
+    // a cancelled save dialog changes nothing (with no scripted line left the answer is cancel)
+    await key('a', { ctrl: true }); await key('d', { ctrl: true });
+    await h.watchFileDialog('save');
+    await button(h, 'floppy', 1);
+    const cancelled = await until(() => h.fileDialogAsked('save'), 5000);
+    await sleep(500);
+    T.ck('cancelledSaveChangesNothing', cancelled && (await filePath(h)) === P('b.txt') && (await activeDoc(h)).modified === true && resistors(read('b.txt')) === 2
+      && fs.readdirSync(FIX).sort().join() === 'a.txt,b.txt,new.txt' && h.own.dialogRecord().slice(-1)[0].answer === 'cancel', { cancelled, dir: fs.readdirSync(FIX), record: h.own.dialogRecord(), said: await alerts(h) });
+    // a file that cannot be opened is told to the user
+    await h.chooseFile('open', P('gone.txt'), () => button(h, 'folder'));
+    const told = (await alertOpens(h)) ? await alerts(h) : [];
+    T.ck('missingFileIsTold', told.length === 1 && localeTexts("Can't open the file:").some((t) => told[0].startsWith(t)) && told[0].endsWith(P('gone.txt')), told);
+
+    // the log directory: the page's own log file is there, written through log.append
+    const logs = h.own.info.logDirectory;
+    const pageLog = await until(() => fs.readdirSync(logs).find((n) => n !== 'shell-core.log' && fs.statSync(path.join(logs, n)).size > 0), 8000);
+    T.ck('pageLogIsWritten', logs === path.join(placesOf(h.home).tmp, 'circuit/logs') + '/' && !!pageLog, { logs, files: fs.readdirSync(logs) });
+    const l = {
+      one: await seam(h, 'log.append', { fileName: 'shell-layer.log', text: 'one\n' }),
+      two: await seam(h, 'log.append', { fileName: 'shell-layer.log', text: 'два\n' }),
+      bad: (await seam(h, 'log.append', { fileName: '../x.log', text: 't' })).refused,
+      own: (await seam(h, 'log.write', { fileName: 'shell-core.log', text: 't' })).refused,
+      long: (await h.ev("CircuitShell.call('log.append', { fileName: 'shell-layer.log', text: new Array(1048578).join('x') }).then(function () { return 'answered'; }, function (e) { return e.code; })")),
+    };
+    const appended = fs.readFileSync(path.join(logs, 'shell-layer.log'), 'utf8');
+    const whole = await seam(h, 'log.write', { fileName: 'shell-layer.log', text: 'whole' });
+    T.ck('logOperations', appended === 'one\nдва\n' && l.bad === 'invalid' && l.own === 'invalid' && l.long === 'too_large' && whole.path === logs + 'shell-layer.log'
+      && fs.readFileSync(whole.path, 'utf8') === 'whole' && !fs.existsSync(path.join(logs, '../x.log')), { ...l, appended, whole });
+    await h.kill();
+
+    // SP_DSH_05_04 the log directory cannot be made: the fallback serves and the program starts
+    // a prepared home, outside the directory a launch clears
+    const home = path.join(OUT_DIR, 'run', 'files_nolog_home');
+    rmrf(home);
+    fs.mkdirSync(placesOf(home).tmp, { recursive: true });
+    fs.writeFileSync(path.join(placesOf(home).tmp, 'circuit'), 'not a directory');
+    h = await launchCore('files_nolog', { home });
+    const fallback = h.own.info.logDirectory;
+    const there = await seam(h, 'log.append', { fileName: 'shell-layer.log', text: 'kept\n' });
+    T.ck('logDirectoryFallback', fallback === path.join(placesOf(home).data, 'org.circuitjs1.desktop', 'logs') + '/' && !there.refused
+      && fs.readFileSync(path.join(fallback, 'shell-layer.log'), 'utf8') === 'kept\n' && fs.existsSync(path.join(fallback, 'shell-core.log')) && (await look(h)).tabs >= 1, { fallback, there });
+    await h.kill();
+
+    // the native dialogs themselves: shown as a window of their own, one per window of the program
+    h = await launchCore('files_native', { answers: false });
+    const frame = h.own.frame;
+    const others = () => frames(true).filter((f) => f.id !== frame);
+    const ask = (op, args) => h.ev(`(function () { window.__choice = null; CircuitShell.call(${JSON.stringify(op)}, ${JSON.stringify(args)}).then(function (r) { window.__choice = r; }, function (e) { window.__choice = { refused: e.code }; }); return 1; })()`);
+    const choice = () => until(() => h.ev('window.__choice'), 5000);
+    await ask('files.chooseOpen', {});
+    const open = await until(() => others()[0], 8000);
+    const second = await seam(h, 'files.chooseSave', { suggestedName: 'x.txt' });
+    if (open) closeFrame(open.id);
+    const closed = await choice();
+    T.ck('nativeOpenDialog', !!open && second.refused === 'busy' && closed && closed.path === null && !closed.refused, { open, second, closed, frames: frames(true) });
+    await until(() => others().length === 0, 4000);
+    await ask('files.chooseSave', { suggestedName: 'circuit.txt' });
+    const save = await until(() => others()[0], 8000);
+    if (save) keyToFrame(save.id, 'Escape');
+    const escaped = await choice();
+    T.ck('nativeSaveDialog', !!save && escaped && escaped.path === null && !escaped.refused, { save, escaped, frames: frames(true) });
+  } finally { await h.kill(); }
+}
+
+// SP_DSH_02_05: an address opened with the system's tool; the handler of the application's links
+async function scenLinks(T) {
+  // the system's tools are stood in for: no browser is started and no handler is registered
+  const tools = path.join(OUT_DIR, 'run', 'links-tools');
+  rmrf(tools);
+  fs.mkdirSync(tools, { recursive: true });
+  const opened = path.join(tools, 'opened'), registered = path.join(tools, 'registered'), fail = path.join(tools, 'fail');
+  fs.writeFileSync(path.join(tools, 'xdg-open'), `#!/bin/sh\nprintf '%s\\n' "$@" >> ${JSON.stringify(opened)}\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(tools, 'xdg-mime'), `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(registered)}\nif [ -e ${JSON.stringify(fail)} ]; then echo 'no desktop database here' >&2; exit 3; fi\n`, { mode: 0o755 });
+  const lines = (f) => { try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean); } catch (e) { return []; } };
+  const h = await launchCore('links', { env: { PATH: tools + path.delimiter + process.env.PATH } });
+  try {
+    const address = 'https://example.com/a?b=c&d=%20e#f';
+    const ok = await seam(h, 'links.openExternal', { url: address });
+    const arrived = await until(() => lines(opened).length > 0, 4000);
+    const r = {
+      file: (await seam(h, 'links.openExternal', { url: 'file:///etc/passwd' })).refused,
+      own: (await seam(h, 'links.openExternal', { url: 'circuitjs1://open?ctz=x' })).refused,
+      bare: (await seam(h, 'links.openExternal', { url: 'example.com' })).refused,
+      long: (await seam(h, 'links.openExternal', { url: 'https://example.com/' + 'a'.repeat(1981) })).refused,
+      none: (await seam(h, 'links.openExternal', {})).refused,
+      control: (await seam(h, 'links.openExternal', { url: 'https://example.com/\nx' })).refused,
+    };
+    // a second allowed address after the refused ones: when it has arrived, a refused one
+    // that was opened all the same would stand before it in the list
+    const second = 'mailto:someone@example.com';
+    const ok2 = await seam(h, 'links.openExternal', { url: second });
+    const arrived2 = await until(() => lines(opened).length > 1, 4000);
+    T.ck('openExternal', !ok.refused && arrived && !ok2.refused && arrived2 && lines(opened).join('|') === address + '|' + second && r.control === 'invalid' && r.file === 'not_allowed' && r.own === 'not_allowed' && r.bare === 'invalid' && r.long === 'invalid' && r.none === 'invalid',
+      { ok, opened: lines(opened), ...r });
+
+    const entry = path.join(placesOf(h.home).data, 'applications', 'circuitjs1-desktop.desktop');
+    const state = () => seam(h, 'links.handlerState');
+    const s0 = await state();
+    const on = await seam(h, 'links.setHandler', { on: true });
+    const text = fs.existsSync(entry) ? fs.readFileSync(entry, 'utf8') : '';
+    const s1 = await state();
+    T.ck('handlerOn', s0.supported === true && s0.on === false && on.on === true && text.includes(`\nExec=${CORE_BIN} %u\n`) && text.includes('\nMimeType=x-scheme-handler/circuitjs1;\n') && s1.on === true
+      && lines(registered).join('|') === 'default circuitjs1-desktop.desktop x-scheme-handler/circuitjs1', { s0, on, text, s1, registered: lines(registered) });
+    const off = await seam(h, 'links.setHandler', { on: false });
+    const s2 = await state();
+    T.ck('handlerOff', off.on === false && !fs.existsSync(entry) && s2.on === false && (await seam(h, 'links.setHandler', { on: 'yes' })).refused === 'invalid', { off, s2 });
+    fs.writeFileSync(fail, '');
+    const failed = await seam(h, 'links.setHandler', { on: true });
+    T.ck('failedRegistrationRemovesTheFile', failed.refused === 'io_error' && /xdg-mime ended with/.test(failed.message) && failed.message.includes('no desktop database here') && !fs.existsSync(entry) && (await state()).on === false, failed);
+  } finally { await h.kill(); }
+}
+
+const SCENARIOS = { engine: scenEngine, window: scenWindow, hidden: scenHidden, close: scenClose, question: scenQuestion, starts: scenStarts, program: scenProgram, files: scenFiles, links: scenLinks };
 
 // ---------------------------------------------------------------- the user's own things stay untouched
 /**

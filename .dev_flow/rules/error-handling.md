@@ -179,3 +179,17 @@ catch (NumberFormatException e) {
 
 ### Rationale
 Silent swallowing produces round-trip regressions that are invisible until a user reports a missing element; a logged skip is both traceable and recoverable (grep the log, reproduce).
+
+---
+
+## Rule: CoreNeverPanicsOnOutsideInput
+
+**Category:** error-handling
+**Severity:** should
+**Applies to:** `src-tauri/src/**`
+
+### Description
+Text that comes from outside the program — start arguments, environment variables, file contents and names, the arguments of a shell operation, the answers of the system — is never read with a call that can panic: no `std::env::args` (use `args_os`), no `unwrap`, `expect`, slice index or integer cast that trusts it. A failure becomes a `ShellError` for the page or a line of the core's log. `unwrap` and `expect` stay for facts the program itself established (a value set before the first window) and for tests.
+
+### Rationale
+Review of PL_DSH Phase 4 (2026-12-29): a file name that was not Unicode, given to a start, ended the program inside `std::env::args`. The core has no uncaught-exception handler like the page (RULE_ERR_004): a panic on the main thread closes every window with the user's unsaved circuits.

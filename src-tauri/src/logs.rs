@@ -11,7 +11,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const CORE_LOG: &str = "shell-core.log";
+pub const CORE_LOG: &str = "shell-core.log";
 /// a core log over this size starts anew; the earlier one is kept beside it
 const CORE_LOG_MAX: u64 = 1_048_576;
 
