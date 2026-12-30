@@ -11,7 +11,7 @@ import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { openSession, driverUp } from './webdriver.mjs';
+import { openSession, attachSession, driverUp } from './webdriver.mjs';
 import { makeHandle, agentExpr, FILE_DIALOGS, localeTexts as textsOf } from './handle.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -65,6 +65,8 @@ export function rmrf(dir) {
 
 // ---------------------------------------------------------------- display
 let DISPLAY = null;
+/** Uses a display that runs already (the wrapper mode: the display of the suite that started it). */
+export function useDisplay(display) { DISPLAY = display; }
 /** Starts the virtual display of the run (once): the scenarios hide, resize and close frames on it. */
 export async function ensureDisplay() {
   if (DISPLAY) return DISPLAY;
@@ -193,14 +195,18 @@ const VISIBLE_DIALOGS = "Array.from(document.querySelectorAll('.gwt-DialogBox'))
  * page answers. Options: `home` (a prepared home), `again` (an earlier handle: its home),
  * `waitServer` (default true: waits until the page's endpoint left its start state), `args` (start
  * arguments), `env`, `answers` (default true: native dialogs take scripted answers; false: they are
- * shown), `keepNotice` (default false: the software-drawing notice of a fresh profile is closed).
+ * shown), `keepNotice` (default false: the software-drawing notice of a fresh profile is closed),
+ * `runDir` (the run directory, default `<OUT_DIR>/run/<name>`), `ownGroup` (default true: the driver,
+ * the bus and the program form a process group of their own, ended by the handle's `kill`; false:
+ * they stay in the group of this process, for the wrapper mode, where the starter ends the group).
  */
-export async function launchCore(name, { home, again, waitServer = true, args = [], env = {}, answers = true, keepNotice = false } = {}) {
+export async function launchCore(name, { home, again, waitServer = true, args = [], env = {}, answers = true, keepNotice = false, runDir, ownGroup = true } = {}) {
   await ensureDisplay();
-  const dir = path.join(OUT_DIR, 'run', name);
+  const dir = runDir || path.join(OUT_DIR, 'run', name);
   rmrf(dir);
   fs.mkdirSync(dir, { recursive: true });
   home = again ? again.home : (home || path.join(dir, 'home'));
+  const profileExisted = fs.existsSync(path.join(placesOf(home).data, 'org.circuitjs1.desktop'));
   fs.mkdirSync(home, { recursive: true });
   const answersFile = path.join(dir, 'answers');
   const busFile = path.join(dir, 'bus');
@@ -211,13 +217,13 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
   const outputs = [fs.openSync(path.join(dir, 'driver.log'), 'w'), fs.openSync(path.join(dir, 'driver.err'), 'w')];
   const group = spawn('dbus-run-session', ['--', 'sh', '-c', 'printf %s "$DBUS_SESSION_BUS_ADDRESS" > "$1"; exec WebKitWebDriver --port="$2"', 'sh', busFile, String(port)],
     { env: envOf(home, { TAURI_WEBVIEW_AUTOMATION: 'true', ...(answers ? { [ANSWERS_VARIABLE]: answersFile } : {}), ...env }),
-      stdio: ['ignore', ...outputs], detached: true, cwd: dir });
+      stdio: ['ignore', ...outputs], detached: ownGroup, cwd: dir });
   outputs.forEach((fd) => fs.closeSync(fd)); // the child has its own copies
-  liveGroups.add(group.pid);
+  if (ownGroup) liveGroups.add(group.pid);
   const waitExit = (ms) => gone(home, ms);
   let session = null;
   const kill = async () => {
-    await stopGroup(group.pid);
+    if (ownGroup) await stopGroup(group.pid); else group.kill('SIGTERM');
     // a program of this home that left the group would outlive it unseen
     for (const pid of corePids(home)) { try { process.kill(pid, 'SIGKILL'); } catch (e) {} }
     await gone(home, 3000);
@@ -238,11 +244,54 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
     info = await ev("CircuitShell.call('app.hello', {})");
     frame = (frames().find((f) => !before.has(f.id)) || {}).id;
     if (!frame) throw new Error(`the first window has no frame on the display (${name})`);
-    if (!keepNotice && info.engine && info.engine.softwareRenderer) await closeNotice(ev, !!again);
+    if (!keepNotice && info.engine && info.engine.softwareRenderer) await closeNotice(ev, !!again || profileExisted);
     if (waitServer) {
       for (let i = 0; i < 60; i++) { const s = await status(); if (s.state !== 'starting' && s.state !== 'stopped') break; await sleep(250); }
     }
   } catch (e) { await kill(); throw e; }
+  return coreHandle({ name, dir, home, session, info, frame, answersFile, busFile, kill, waitExit });
+}
+
+// The page's file operations still on their way: file work of the page is asynchronous under the
+// core, where under NW.js it ends inside the action that began it. Only `files.*` is counted — a
+// line for the log or a title is no part of what a scenario reads next, and during a simulation
+// run their answers come late. The counter is kept by a wrapper of the seam's `call`; a page
+// loaded anew gets it at the next look.
+const SEAM_PENDING = '(function () { var S = window.CircuitShell; if (!S) return 0; if (S.__pending === undefined) { S.__pending = 0; var call = S.call;'
+  + " S.call = function (op) { var p = call.apply(S, arguments); if (String(op).indexOf('files.') === 0) { S.__pending++; var end = function () { S.__pending--; }; p.then(end, end); } return p; }; }"
+  + ' return S.__pending; })()';
+const SETTLE_LIMIT_MS = 5000;
+/**
+ * The scripts after which the page still had a file operation pending when the limit passed, as
+ * `<handle name>: <start of the script>`. A run that ends with an entry here has failed: an
+ * operation of the seam that never answers is the defect this wait would otherwise hide.
+ */
+export const settleLimits = [];
+/**
+ * A script of the page that gives the value of `expr` once the file operations the script began
+ * have ended — in the one request that runs it: a page busy with a simulation answers a request
+ * slowly, so a second request per script would change what a scenario sees in time. The script
+ * answers `{v, late}`; `late` says the limit passed with an operation still pending. Only an
+ * operation already begun when the script's value is known is waited for: one the page begins
+ * later (after the answer of a dialog, in a deferred command) is the scenario's own to wait for.
+ */
+const settled = (expr) => '(function () { ' + SEAM_PENDING + '; return Promise.resolve((0, eval)(' + JSON.stringify(String(expr)) + ')).then(function (v) {'
+  + ' return new Promise(function (done) { var t0 = Date.now(); (function look() { var S = window.CircuitShell;'
+  + ' if (!S || !S.__pending) done({ v: v, late: false }); else if (Date.now() - t0 > ' + SETTLE_LIMIT_MS + ') done({ v: v, late: true }); else setTimeout(look, 10); })(); }); }); })()';
+
+/** The handle of a running program over a session of its first window's page. */
+async function coreHandle({ name, dir, home, session, info, frame, answersFile, busFile, kill, waitExit }) {
+  await session.ev(SEAM_PENDING);
+  // a script of a scenario returns once the file operations it began have ended: what the scenario
+  // reads next is the state after the action, as under NW.js. An operation that waits for a person
+  // (a native dialog with no scripted answer) is not waited for longer than the limit.
+  const ev = async (expr, t) => {
+    const r = await session.ev(settled(expr), t);
+    if (r && r.late) settleLimits.push(`${name}: ${String(expr).slice(0, 80)}`);
+    return r && r.v !== undefined ? r.v : null;
+  };
+  const settle = () => ev('0').catch(() => { /* the page is gone: nothing is pending */ });
+  const status = async () => session.ev("CircuitShell.call('agent.status')");
 
   const recordLines = () => {
     let text = '';
@@ -259,8 +308,8 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
     ev,
     A: async (op, a) => JSON.parse(await ev(agentExpr(op, a), 240000)),
     status,
-    pressKey: async (key, mods) => { focusFrame(frame); await session.pressKey(key, mods); },
-    click: async (px, py) => { focusFrame(frame); await session.click(px, py); },
+    pressKey: async (key, mods) => { focusFrame(frame); await session.pressKey(key, mods); await settle(); },
+    click: async (px, py) => { focusFrame(frame); await session.click(px, py); await settle(); },
     openWindow: async () => {
       const had = new Set(frames().map((f) => f.id));
       const r = await ev("CircuitShell.call('window.open', {})");
@@ -301,6 +350,24 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
     },
     watchFileDialog: async (kind) => { marks[kind] = recordLines().length; },
     fileDialogAsked: async (kind) => recordLines().slice(marks[kind] || 0).some((l) => l.dialog === FILE_DIALOGS[kind]),
+    // the relay at the seam: a call comes as the core's `agent-call` event and goes back as `agent.answer`.
+    // The page's own handler runs first and answers a synchronous contract at once, so the answer may be
+    // seen before the call: the two are joined by the call's id.
+    recordAgentCalls: async () => session.ev(`(() => { const S = window.CircuitShell; if (S.__rec) return 'already'; S.__rec = [];
+      const asked = new Map(); const answered = new Map();
+      const join = (id) => {
+        if (!asked.has(id) || !answered.has(id)) return;
+        S.__rec.push({ op: asked.get(id).op, args: asked.get(id).args, res: answered.get(id) });
+        asked.delete(id); answered.delete(id);
+      };
+      S.on('agent-call', (c) => { asked.set(c.callId, { op: c.method, args: c.args }); join(c.callId); });
+      const call = S.call;
+      S.call = function (op, args) {
+        if (op === 'agent.answer' && args) { answered.set(args.callId, args.result !== undefined ? args.result : { error: args.error }); join(args.callId); }
+        return call.apply(S, arguments);
+      };
+      return 'ok'; })()`),
+    agentCalls: async () => JSON.parse(await session.ev(`JSON.stringify(window.CircuitShell.__rec.splice(0))`)),
     answerDialogs,
     quit: async () => {
       // the user's way: the first window is closed; a program that other windows keep alive is ended
@@ -324,6 +391,76 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
     /** Presses the button of a visible dialog that carries one of the texts; the number of buttons found. */
     pressDialog: (texts) => ev('(function () { var b = [];' + VISIBLE_DIALOGS + ".forEach(function (d) { Array.from(d.querySelectorAll('button, .gwt-Button')).forEach(function (x) { if (" + JSON.stringify(texts) + '.indexOf(x.innerText.trim()) >= 0) b.push(x); }); }); if (b.length) b[0].click(); return b.length; })()'),
   });
+}
+
+// ---------------------------------------------------------------- the launcher as a program
+const WRAPPER_FILE = /^wrapper-(\d+)\.json$/;
+function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+
+/**
+ * The script a bridge scenario gives as "the application": it starts this file as a program, which
+ * starts the core the way launchCore does — a session bus of its own, the scratch `home`, the
+ * display of the suite — and lives as long as the program. The script registers its process group
+ * in `<dir>/groups`, as the wrapper of the other shell does.
+ */
+export function coreWrapper(dir, home) {
+  const file = path.join(dir, 'CircuitSimulator.sh');
+  const q = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
+  fs.writeFileSync(file, ['#!/bin/sh',
+    `echo $$ >>${q(path.join(dir, 'groups'))}`,
+    `exec env CORE_BIN=${q(CORE_BIN)} SITE_DIR=${q(SITE_DIR)} OUT_DIR=${q(OUT_DIR)} ${q(process.execPath)} ${q(fileURLToPath(import.meta.url))} wrapper ${q(dir)} ${q(home)} ${q(DISPLAY)} "$@" >>${q(dir)}/wrapper-$$.log 2>&1`, ''].join('\n'), { mode: 0o755 });
+  return file;
+}
+
+/**
+ * The handle of the program a wrapper of `dir` started and still runs (the newest one), over the
+ * WebDriver session that wrapper opened; null when none runs. Its `kill` ends the wrapper's group.
+ */
+export async function attachCore(dir) {
+  const wrappers = () => fs.readdirSync(dir).map((n) => WRAPPER_FILE.exec(n)).filter((m) => m && pidAlive(+m[1])).map((m) => +m[1]);
+  // a wrapper writes its file once the page of its program answers: a start still on its way is waited for
+  const starting = () => fs.readdirSync(dir).some((n) => { const m = /^wrapper-(\d+)\.log$/.exec(n); return m && pidAlive(+m[1]) && !fs.existsSync(path.join(dir, `wrapper-${m[1]}.json`)); });
+  for (let i = 0; i < 120 && starting(); i++) await sleep(250);
+  // a pid of a file name may be another process by now: the wrapper is known by its command line
+  const ofThisDir = (pid) => { try { return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').some((a) => a && path.resolve(a) === path.resolve(dir)); } catch (e) { return false; } };
+  const age = (pid) => { try { return fs.statSync(path.join(dir, `wrapper-${pid}.json`)).mtimeMs; } catch (e) { return 0; } };
+  for (const pid of wrappers().filter(ofThisDir).sort((a, b) => age(b) - age(a))) {
+    let w = null;
+    try { w = JSON.parse(fs.readFileSync(path.join(dir, `wrapper-${pid}.json`), 'utf8')); } catch (e) { continue; }
+    if (!corePids(w.home).length) continue;
+    let session = null, info = null;
+    try { session = await attachSession(w.driver, w.session); info = await session.ev("CircuitShell.call('app.hello', {})"); } catch (e) { continue; }
+    const kill = async () => { signalGroup(pid, 'SIGTERM'); if (!(await gone(w.home, 5000))) signalGroup(pid, 'SIGKILL'); await gone(w.home, 3000); };
+    return coreHandle({ ...w, session, info, kill, waitExit: (ms) => gone(w.home, ms) });
+  }
+  return null;
+}
+
+function leadsItsGroup() {
+  try { const st = fs.readFileSync('/proc/self/stat', 'utf8'); return parseInt(st.slice(st.lastIndexOf(')') + 2).split(' ')[2], 10) === process.pid; } catch (e) { return false; }
+}
+
+async function wrapperMain([dir, home, display, ...args]) {
+  useDisplay(display);
+  // started detached, this process leads a group the starter ends as one: the driver, the bus and
+  // the program stay in it. Started any other way they get a group of their own, ended from here.
+  const shared = leadsItsGroup();
+  try { await runWrapped(dir, home, args, shared); } finally {
+    await stopAll();
+    if (shared) signalGroup(process.pid, 'SIGTERM'); // the driver and the services of the bus go with the program
+  }
+}
+
+async function runWrapped(dir, home, args, shared) {
+  const handle = await launchCore(path.basename(dir) + '-wrapper', { home, args, waitServer: false, runDir: path.join(dir, `wrapper-${process.pid}`), ownGroup: !shared });
+  fs.writeFileSync(path.join(dir, `wrapper-${process.pid}.json`), JSON.stringify({
+    pid: process.pid, driver: handle.own.session.base, session: handle.own.session.id, name: handle.name, dir: handle.dir, home,
+    frame: handle.own.frame, answersFile: handle.own.answersFile, busFile: handle.own.busFile }));
+  while (corePids(home).length) await sleep(250);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === 'wrapper') {
+  wrapperMain(process.argv.slice(3)).then(() => process.exit(0), (e) => { console.error(String(e && e.stack || e)); process.exit(1); });
 }
 
 /** Closes the software-drawing notice of a fresh profile (SP_DSH_02_09): a dialog of the page with one button. */

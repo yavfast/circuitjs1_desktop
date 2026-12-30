@@ -12,7 +12,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
 
-use super::{PROTOCOL_REVISIONS, TOOLS_VERSION};
+use super::catalogue::built_in;
+use super::PROTOCOL_REVISIONS;
 
 const RECORD_SUFFIX: &str = ".json";
 const TEMP_SUFFIX: &str = ".json.tmp";
@@ -271,7 +272,7 @@ pub fn record(pid: u32, started_at_ms: u64, time: &str, port: u16, host: &str, u
         "startedAt": time,
         "title": title,
         "protocolRevisions": PROTOCOL_REVISIONS,
-        "toolsVersion": TOOLS_VERSION,
+        "toolsVersion": built_in().tools_version,
     })
 }
 

@@ -120,8 +120,12 @@ function runMaven(args) {
 
 // [PL_MCP_P1] The in-app MCP server bundle (war/scripts/mcp-server.js, generated) is built before
 // every GWT build and devmode, so the Maven resource copy and the devmode server ship it.
-function buildMcpServer() {
+// [PL_DSH_P8] The catalogue files of the native core (src-tauri/catalogue/) are written from the
+// same sources in the same step, so the two servers cannot drift apart between builds.
+async function buildMcpServer() {
     require('../mcp/server/build.js').buildMcpServer();
+    const written = await require('../mcp/server/tools/dump-catalogue.js').writeCatalogue();
+    if (written.length) console.log(`MCP catalogue of the native core: wrote ${written.join(', ')}`);
 }
 
 async function findNw() {
@@ -138,7 +142,7 @@ function startDetached(command, args) {
 
 // [SP_PLT_02_07] gwt:devmode serves war/ on port 8888; the NW.js SDK opens it once it answers.
 async function runDevmode() {
-    buildMcpServer();
+    await buildMcpServer();
     const nwPath = await findNw();
     const interval = setInterval(() => {
         fetch("http://127.0.0.1:8888")
@@ -189,7 +193,7 @@ async function runCore() {
 // so the old output is deleted first.
 async function buildGWT() {
     removeDir(SITE_DIR);
-    buildMcpServer();
+    await buildMcpServer();
     await runMaven(['prepare-package', '-DskipTests']);
     console.log("Web application is ready in " + SITE_DIR);
 }

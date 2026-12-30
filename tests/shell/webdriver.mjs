@@ -16,19 +16,30 @@ export async function driverUp(base, tries = 100) {
   }
 }
 
+async function request(base, method, p, body, timeoutMs) {
+  const r = await fetch(base + p, { method, signal: AbortSignal.timeout(timeoutMs), headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json();
+  if (j.value && j.value.error) { const e = new Error(j.value.error + ': ' + j.value.message); e.wd = j.value.error; throw e; }
+  return j.value;
+}
+
 /**
  * Opens a session. `capabilities` is the `alwaysMatch` object. The session's calls throw an Error
  * whose `wd` holds the protocol's error code.
  */
 export async function openSession(base, capabilities, { scriptTimeoutMs = 60000 } = {}) {
-  const rq = async (method, p, body, timeoutMs = scriptTimeoutMs + 10000) => {
-    const r = await fetch(base + p, { method, signal: AbortSignal.timeout(timeoutMs), headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-    const j = await r.json();
-    if (j.value && j.value.error) { const e = new Error(j.value.error + ': ' + j.value.message); e.wd = j.value.error; throw e; }
-    return j.value;
-  };
-  const v = await rq('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
-  const S = '/session/' + v.sessionId;
+  const v = await request(base, 'POST', '/session', { capabilities: { alwaysMatch: capabilities } }, scriptTimeoutMs + 10000);
+  return attachSession(base, v.sessionId, { scriptTimeoutMs });
+}
+
+/**
+ * The calls of a session that is open already, by its id: the driver serves a session to any client
+ * that names it, so the process that started the program and a test beside it can share one. Two
+ * clients of one session are not to send scripts with different time limits at once.
+ */
+export async function attachSession(base, sessionId, { scriptTimeoutMs = 60000 } = {}) {
+  const rq = (method, p, body, timeoutMs = scriptTimeoutMs + 10000) => request(base, method, p, body, timeoutMs);
+  const S = '/session/' + sessionId;
   await rq('POST', S + '/timeouts', { script: scriptTimeoutMs });
   // the driver ends a script after the session's script timeout: a call that names a time sets it first
   let scriptTimeout = scriptTimeoutMs;
@@ -41,7 +52,8 @@ export async function openSession(base, capabilities, { scriptTimeoutMs = 60000 
     return [...held.map((value) => ({ type: 'keyDown', value })), { type: 'keyDown', value: k }, { type: 'keyUp', value: k }, ...held.slice().reverse().map((value) => ({ type: 'keyUp', value }))];
   };
   return {
-    id: v.sessionId,
+    id: sessionId,
+    base,
     /**
      * The value of a script of the page — of its last expression statement, as the debugging protocol
      * of the other shell gives it, so `a(); b()` and `(function () { ... })()` both work. A promise is

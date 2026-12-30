@@ -77,7 +77,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 - [x] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
 - [x] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
 - [x] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
-- [ ] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
+- [x] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
 - [ ] [Phase 9 — The move of the old profile](#PL_DSH_P9)
 - [ ] [Phase 10 — Build variants and packages](#PL_DSH_P10)
 - [ ] [Phase 11 — The acceptance](#PL_DSH_P11)
@@ -298,7 +298,7 @@ Notes:
 
 **Result (2026-12-30, after the fixes of the review):** `npm run test:core` — 92 tests pass; `npm run test:shell-unit` — 19 (one new: the status of the in-page server has the shape of the contract). Against the core (`MCP_SHELL=core node tests/mcp/e2e.mjs endpoint hostile portbusy allbusy instances stale`): 20 rows pass and one fails as named above — the row that counts 15 tools; among the passing: the instance record with mode 0600 in a directory 0700, both revisions, the Origin rule, the 16 MB limit, the next port when the base port is taken, the failed state with its log line and dialog row when the range is taken, two windows with two records and one pid, a stale record removed, File → Exit removes the record and frees the port. Under NW.js after the page change: the default group of `node tests/mcp/e2e.mjs` — 77 rows pass, none fails, 12 are skipped (8 not selected, 3 manual, 1 covered by the live suite). The slow scenario against the core (`hostile_slow`): incomplete headers closed after 10 s, an incomplete body after 60 s. The live scenarios `mcp_browser` and `mcp_dialog` pass in the browser build. Not run in this phase: an address other than loopback under the core, and a page that throws inside a relayed call in a real window (the relay's failure path is a `cargo test`).
 
-### Phase 8 — The tool catalogue and the resources [TODO]  {#PL_DSH_P8}
+### Phase 8 — The tool catalogue and the resources [DONE]  {#PL_DSH_P8}
 
 **Depends on:** Phase 7
 **Implements:** "What stays" of [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) — [SP_MCP_02_02](./mcp-server.sp.md#SP_MCP_02_02), [SP_MCP_02_03](./mcp-server.sp.md#SP_MCP_02_03), [SP_MCP_03](./mcp-server.sp.md#SP_MCP_03), tool descriptors and results; the file rule of agents enforced by the core
@@ -306,17 +306,26 @@ Notes:
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
-| Dump | `mcp/server/tools/dump-catalogue.js` (new), `npm run build:mcp` | writes `src-tauri/catalogue/tools.json` and `resources.json` from the present catalogue; a unit test of `mcp/server/test/` fails when the committed files differ from a fresh dump |
+| Dump | `mcp/server/tools/dump-catalogue.js` (new), `npm run build:mcp` | writes `src-tauri/catalogue/tools.json` (with the tools version and the instructions text) and `resources.json` from the present catalogue, and two files of recorded cases the core's tests are held against: `plan-cases.json` (92 tool calls with the Agent API call each becomes, or its refusal) and `shape-cases.json` (15 whole calls against a stand-in for the Agent API, with the size and a digest of each result); a unit test of `mcp/server/test/` fails when the committed files differ from a fresh dump. Every build of the page (`scripts/dev_n_build.js`: `buildgwt`, `devmode`, `build`) runs the dump with the bundle, and a file whose text would not change is left untouched, so cargo does not build the core again for it |
 | Catalogue | `src-tauri/src/mcp/catalogue.rs` | the built-in descriptors, the instructions text, the agent-format document |
 | Validation | `src-tauri/src/mcp/validate.rs` | the schema subset the server enforces: types, required fields, enumerations, unknown arguments ([SP_MCP_03_02](./mcp-server.sp.md#SP_MCP_03_02)) |
 | Tools | `src-tauri/src/mcp/tools.rs` | the 15 tools: action routing, argument mapping, the relay call |
 | Shaping | `src-tauri/src/mcp/shaping.rs` | text sizing, hint rewriting, the reduction notes, the image content of a render |
 | Resources | `src-tauri/src/mcp/resources.rs` | fixed resources and templates |
-| File rule | `src-tauri/src/mcp/tools.rs` | [SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09) checked before the relay for the tools that name a file |
+| File rule | `src-tauri/src/mcp/tools.rs` | [SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09) checked before the relay for the tools that name a file; a path outside it is answered with the page's own result text |
+| Launcher as a program | `tests/shell/launch.mjs`, `tests/shell/webdriver.mjs` | `coreWrapper` writes the script a bridge scenario gives as the application; run as a program the launcher starts the core, writes the address and the id of its WebDriver session and lives as long as the program; `attachCore` gives the handle of that program over the session (`attachSession`) |
+| Suite | `tests/mcp/e2e.mjs` | every scenario runs against either shell: the one-shell expectations and the second differing one stand in `SHELL_FACTS`, the forms of the bridge scenarios in `BRIDGE_SHELL`; the recorder of Agent API calls is two calls of the handle; the three lists are compared with the catalogue files |
 
 Notes:
 - The tools are carried over one group at a time, each closed by its scenarios of the suite; the suite is the measure of equality, texts included.
 - Unit tests of the JavaScript server are not ported one for one: the `keep` rows of the specification and the suite cover the behaviour.
+- Done as planned, with one change of method: the argument mapping and the shaping were ported whole and held against cases recorded from the JavaScript server (the two extra files of the dump), not one group at a time; the first build passed all of them, and the suite then confirmed it.
+- The handle of the core gives the value of a script once the file operations the page began have ended: file work of the page is asynchronous under the core, and seven rows of the user-save scenario read the page before it was done. Only `files.*` is counted, and the wait is part of the script's own request — a second request per script made the busy-policy row miss the 1.5 s of its run, and a count of every shell operation held a script until the run's log lines were answered.
+- The bridge rows passed in the first run of this phase without proving anything: their wrapper still started NW.js. The wrapper is chosen by shell now, and the log line of a run names the program.
+- Found by the two-window rows: a second window opens with the documents its profile last stored, so the rows tell the instances apart by a document made after both run (SP_DSH_02_11); what a new window should open with is a question of the application, filed as a todo.
+- For Phase 12: the catalogue files and `mcp/server/agent-format.md` (included by `catalogue.rs` from its present place) become the sources; `plan-cases.json` and `shape-cases.json` stay as fixtures of the core's tests once the dump that wrote them is gone; `SHELL_FACTS` and `BRIDGE_SHELL` lose their `nwjs` side.
+
+**Result (2026-12-30):** `npm run test:core` 108 pass with no compiler warning — the 92 plan cases and the 15 shape cases equal the JavaScript server's; `npm run test:mcp-unit` 30 pass, `npm run test:shell-unit` 19 pass. The MCP suite, default group, one run each after the last change: under NW.js 77 rows pass, 0 fail; against the core (`MCP_SHELL=core`) 77 rows pass, 0 fail — the bridge scenarios started the core; under each shell 12 rows are skipped (8 not selected, 3 manual, 1 covered by the live suite). `npm run test:shell`: 68 checks pass. After the last build of the page and of the debug program: `endpoint` under NW.js 12 rows, `endpoint tools` against the core 30 rows. After the fixes of the review (the titles of two rows said by shell, the dump in every build of the page, a file operation that never ends fails a run, the wrapper known by its command line): the suite against the core once more — 77 rows pass, 0 fail, no file operation left pending; under NW.js `dialog files` — 14 rows; the shell layer in one run — its 68 checks pass, and the new check `layer.fileOperationsEnded` passes in a rerun of `files` once the scenario that leaves a native dialog open on purpose is excepted. Not run against the core: the groups `slow` and `clients`; the three manual rows; a path chosen in a native file dialog.
 
 ### Phase 9 — The move of the old profile [TODO]  {#PL_DSH_P9}
 
@@ -531,3 +540,5 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-29 | Review of Phase 6: the stale row of `tauri-plugin-opener` removed from the technology table; the Log row says what `shell/log.rs` holds; `Implements:` of Phase 6 completed; the Result names the run after the fixes and what the fixes left untested | Claude |
 | 2026-12-30 | Phase 7 done: the endpoint, the registry and the relay in the core (`src-tauri/src/mcp/`), one tool; the page asks for its endpoint through the seam and answers relayed calls; the suite takes its shell from `MCP_SHELL`; DEC_06 — `hyper` directly, not `axum`; the wrapper mode of the launcher, the one-shell expectations and the 15-tool row move to Phase 8 |
 | 2026-12-30 | Review of Phase 7: the Result names the runs after the fixes |
+| 2026-12-30 | Phase 8 done: the 15 tools, the shaping, the resources and the file rule of agents in the core, held against cases recorded from the JavaScript server; the MCP suite, the bridge scenarios included, runs against either shell |
+| 2026-12-30 | Review of Phase 8: the dump runs in every build of the page; the Result names the runs after the fixes |

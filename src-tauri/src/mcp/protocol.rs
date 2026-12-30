@@ -52,6 +52,18 @@ pub trait Catalogue: Send + Sync + 'static {
     fn list(&self) -> Value;
     /// One call: the tool result, or the error of a request that names no tool or bad arguments.
     fn call(&self, name: String, arguments: Value) -> Answer;
+    /// The descriptors `resources/list` gives.
+    fn resources(&self) -> Value {
+        json!([])
+    }
+    /// The descriptors `resources/templates/list` gives.
+    fn templates(&self) -> Value {
+        json!([])
+    }
+    /// One read: the contents of the resource, or the error of a URI that names none.
+    fn read(&self, uri: String) -> Answer {
+        Box::pin(async move { Err(RpcError { code: RESOURCE_NOT_FOUND, message: format!("Resource not found: {}", clip(&uri, 200)) }) })
+    }
 }
 
 pub fn error_response(id: &Value, code: i64, message: &str) -> Value {
@@ -258,12 +270,11 @@ impl Protocol {
                 self.tool_calls.fetch_add(1, Ordering::SeqCst);
                 answer
             }
-            // the resources come with the tool catalogue ([PL_DSH] Phase 8)
-            "resources/list" => Ok(json!({ "resources": [] })),
-            "resources/templates/list" => Ok(json!({ "resourceTemplates": [] })),
+            "resources/list" => Ok(json!({ "resources": self.catalogue.resources() })),
+            "resources/templates/list" => Ok(json!({ "resourceTemplates": self.catalogue.templates() })),
             "resources/read" => {
-                let uri = param("uri").and_then(Value::as_str).unwrap_or_default();
-                Err(RpcError { code: RESOURCE_NOT_FOUND, message: format!("Resource not found: {}", clip(uri, 200)) })
+                let uri = param("uri").and_then(Value::as_str).unwrap_or_default().to_string();
+                self.catalogue.read(uri).await
             }
             _ => Err(RpcError { code: METHOD_NOT_FOUND, message: "Method not found".to_string() }),
         }

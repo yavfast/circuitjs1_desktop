@@ -1,0 +1,55 @@
+{
+ "resources": [
+  {
+   "uri": "circuitjs://catalogue",
+   "name": "catalogue",
+   "title": "Element catalogue",
+   "description": "Index of every element type: {types: [{type, aliases, pins, geometry, summary}]}.",
+   "mimeType": "application/json"
+  },
+  {
+   "uri": "circuitjs://documents",
+   "name": "documents",
+   "title": "Open documents",
+   "description": "The open documents (tabs): {documents: [{doc, title, active, modified, running, busy, elementCount, filePath}]}.",
+   "mimeType": "application/json"
+  },
+  {
+   "uri": "circuitjs://examples",
+   "name": "examples",
+   "title": "Example circuits",
+   "description": "The example circuits bundled with the app: [{path, title, menu}]; read one at circuitjs://examples/{path}.",
+   "mimeType": "application/json"
+  },
+  {
+   "uri": "circuitjs://docs/agent-format",
+   "name": "agent-format",
+   "title": "Agent format",
+   "description": "How agents describe circuits: grid-cell coordinates, ElementSpec, edit ops, nets, runs, issue codes, file rules.",
+   "mimeType": "text/markdown"
+  }
+ ],
+ "templates": [
+  {
+   "uriTemplate": "circuitjs://catalogue/{type}",
+   "name": "type",
+   "title": "Element type",
+   "description": "TypeInfo of one element type or alias: pins, geometry, default size in grid cells, property keys.",
+   "mimeType": "application/json"
+  },
+  {
+   "uriTemplate": "circuitjs://documents/{doc}/circuit",
+   "name": "circuit",
+   "title": "Document circuit",
+   "description": "The whole circuit of document {doc} at full detail, {elements, simulation, scopes, models?, modelsTruncated?}; importable unchanged through circuit_import.",
+   "mimeType": "application/json"
+  },
+  {
+   "uriTemplate": "circuitjs://examples/{path}",
+   "name": "example",
+   "title": "Example circuit",
+   "description": "The text (legacy format) of one bundled example circuit; paths from circuitjs://examples.",
+   "mimeType": "text/plain"
+  }
+ ]
+}

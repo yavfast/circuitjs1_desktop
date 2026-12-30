@@ -4,19 +4,21 @@
 //!
 //! The modules port `mcp/server/src/` (the in-page server of the NW.js shell): `http` ← http.js,
 //! `protocol` ← protocol.js with the SDK's dispatch, `registry` ← registry.js, `validate` ←
-//! validate.js, `relay` ← agent.js, `endpoint` ← index.js.
+//! validate.js, `relay` ← agent.js, `endpoint` ← index.js, `tools` ← tools.js, `shaping` ←
+//! shaping.js, `resources` ← resources.js; `catalogue` holds the descriptors written from that
+//! server's catalogue.
 
+pub mod catalogue;
 pub mod endpoint;
 pub mod http;
 pub mod protocol;
 pub mod registry;
 pub mod relay;
+pub mod resources;
+pub mod shaping;
 pub mod text;
 pub mod tools;
 pub mod validate;
-
-/// [SP_MCP_06_01] Version of the tool and resource contract (`TOOLS_VERSION` of index.js).
-pub const TOOLS_VERSION: &str = "1.7";
 
 /// [SP_MCP_02_01] Served initialize-based revisions, newest first.
 pub const PROTOCOL_REVISIONS: [&str; 2] = ["2025-11-25", "2025-06-18"];
@@ -24,17 +26,11 @@ pub const PROTOCOL_REVISIONS: [&str; 2] = ["2025-11-25", "2025-06-18"];
 /// A request without the `MCP-Protocol-Version` header is treated as this revision.
 pub const DEFAULT_HEADER_REVISION: &str = "2025-06-18";
 
-/// [SP_MCP_02_01] Server instructions: one paragraph for the agent host (`INSTRUCTIONS` of index.js).
-pub fn instructions() -> String {
-    format!(
-        "CircuitJS1 circuit simulator (one running app window). Coordinates are grid cells \
-         (1 cell = 16 px, on a half-cell lattice); build a circuit with circuit_import or circuit_edit, \
-         then verify it in this loop: read the connectivity report, run the simulation (circuit_run), \
-         measure (circuit_read or the run probes) and fix what the issues name; before reporting a \
-         drawing, call circuit_layout (texts crossed or overlapping) and look at the render. Tools act on the \
-         active document unless `doc` names another. The agent skill for this server is \
-         circuitjs-circuits; toolsVersion {TOOLS_VERSION}."
-    )
+/// A checksum the tests and the script that recorded their expected values both compute: FNV-1a
+/// over the UTF-16 units of a text.
+#[cfg(test)]
+pub(crate) fn sum(text: &str) -> u32 {
+    text.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193))
 }
 
 /// Cuts client-supplied text echoed in a message (object keys, tool names, URIs) to `max`

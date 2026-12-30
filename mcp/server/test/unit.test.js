@@ -554,6 +554,17 @@ test('the bundle contains the tool table and the agent-format text', { skip: !fs
   assert.ok(!/require\(\s*["'](node:)?crypto["']\s*\)/.test(text));
 });
 
+// [PL_DSH] Phase 8: the native core serves the catalogue from these files
+test('the catalogue files of the native core equal a fresh dump (npm run build:mcp)', async () => {
+  const { dump, OUT_DIR } = require('../tools/dump-catalogue.js');
+  const files = await dump();
+  for (const name of Object.keys(files)) {
+    const file = path.join(OUT_DIR, name);
+    assert.ok(fs.existsSync(file), `${name} is missing: run npm run build:mcp`);
+    assert.equal(fs.readFileSync(file, 'utf8'), files[name], `${name} is stale: run npm run build:mcp`);
+  }
+});
+
 test('registry cleanup touches only regular files named <pid>-<ms>.json[.tmp] whose content matches', (t) => {
   const os = require('node:os');
   const registry = require('../src/registry.js');

@@ -37,6 +37,7 @@ Tool-design conventions recommended by the spike (prior art: circuitjs-mcp, SPIC
 - Return measurements and stats plus decimated series (`maxPoints` default 200, Σ ≤ 2000 per run — SP_AGA_03_07), never raw scope buffers.
 - Rejected operations as `isError: true` results with fix hints; issues found by successful operations in normal results; protocol errors only for bad requests.
 - 15 grouped `circuit_*` tools (SP_MCP_02_02) with `outputSchema` + `structuredContent` + annotations; catalogue, documents, examples and the agent-format doc as resources.
+- **The catalogue has two servers until NW.js is removed (PL_DSH Phase 8).** The JavaScript server (`mcp/server/src/`) is the source; `npm run build:mcp` also dumps it into `src-tauri/catalogue/` (descriptors, resources, recorded cases), which the Tauri core is built with (`src-tauri/src/mcp/tools.rs`, `shaping.rs`, `resources.rs`). After a change of a tool, a schema, a hint text or a resource: build the page (`npm run buildgwt` — it writes the catalogue files too; `npm run build:mcp` does it alone), port the change to the Rust side, run `npm run test:mcp-unit` and `npm run test:core`. A path outside the file rule (SP_AGA_03_09) is refused by the core itself with the page's text (`file_refusal` in `tools.rs`) — a change of that text in `FileOps` is made there too.
 - Agent skill: SKILL.md workflow checklist (build → lint → simulate → measure → fix) with one-level reference files; `name` ≤64 chars without "claude"/"anthropic"; ≥3 evals.
 
 ## Pitfalls

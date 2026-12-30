@@ -299,7 +299,7 @@ function stop() {
   return status();
 }
 
-const api = { start, stop, status, TOOLS_VERSION, PROTOCOL_REVISIONS: PROTOCOL_REVISIONS.slice() };
+const api = { start, stop, status, TOOLS_VERSION, INSTRUCTIONS, PROTOCOL_REVISIONS: PROTOCOL_REVISIONS.slice() };
 if (typeof window !== 'undefined') {
   window.CircuitJS1Mcp = api;
 }

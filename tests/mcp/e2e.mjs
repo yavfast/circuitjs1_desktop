@@ -20,6 +20,7 @@ import net from 'node:net';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { isDeepStrictEqual } from 'node:util';
 import { makeHandle, localeTexts, agentExpr } from '../shell/handle.mjs';
 import * as coreLayer from '../shell/launch.mjs';
 
@@ -45,6 +46,23 @@ const SHELL = process.env.MCP_SHELL === 'core' ? 'core' : 'nwjs';
 const SHELL_FACTS = {
   // the pid rule: a second window is a second process under NW.js, the same program under the core
   pidsOfTwoWindows: { nwjs: 2, core: 1 }[SHELL],
+  // a path outside the file rule of agents: the page refuses it under NW.js; the core refuses it
+  // before the page is asked, with the page's answer (SP_DSH_02_07)
+  fileRuleHeldBy: { nwjs: 'page', core: 'core' }[SHELL],
+  // expectations of one shell only (SP_DSH_02_11):
+  // the clipboard after Copy is read under NW.js; under the core it is checked by hand (acceptance A5)
+  clipboardIsRead: { nwjs: true, core: false }[SHELL],
+  // the staging name of a write is made by the page under NW.js, where a test can pin it; under the
+  // core it is made by the core and the refusal of an existing name is a test of the core
+  stagingNameMadeByPage: { nwjs: true, core: false }[SHELL],
+  // what the rows of the two expectations above prove, said in their titles: a row never passes
+  // under a title that names a check it did not make
+  copyRowTitle: { nwjs: 'Info dialog: Copy puts the command line on the clipboard; Close and Escape close it',
+    core: 'Info dialog: Copy is pressed (the clipboard is read by hand, acceptance A5); Close and Escape close it' }[SHELL],
+  stagingRowTitle: { nwjs: 'saveFile: a foreign staging name (EEXIST) refused and left; fresh save reports its bytes',
+    core: 'saveFile: a fresh save reports its bytes (a staging name that exists is a test of the core)' }[SHELL],
+  // the manual hidden-window row: its bound
+  hiddenRunBound: { nwjs: 'wallMs within 25 % of the visible run', core: 'wallMs at most 1.5 times the visible run (SP_DSH_02_07, acceptance A8)' }[SHELL],
 };
 const BASE = 7311; // default mcpServerPort
 const RANGE = 20; // default mcpServerPortRange
@@ -390,6 +408,10 @@ async function launchNw(name, { home, again, env = {}, waitServer = true } = {})
       if (text !== undefined) await cdp.ev(`nw.Clipboard.get().set(${JSON.stringify(text)}, 'text'), true`);
       return cdp.ev(`nw.Clipboard.get().get('text')`);
     },
+    // the in-page server looks the entry up per call: a wrapper around it sees every call it makes
+    recordAgentCalls: async () => cdp.ev(`(() => { const A = window.CircuitJS1Agent; if (A.__rec) return 'already'; const orig = A.callAsync; A.__rec = [];
+      A.callAsync = function (op, args, cb) { return orig.call(A, op, args, function (r) { A.__rec.push({ op, args: JSON.parse(args), res: r }); cb(r); }); }; return 'ok'; })()`),
+    agentCalls: async () => JSON.parse(await cdp.ev(`JSON.stringify(CircuitJS1Agent.__rec.splice(0))`)).map((r) => ({ op: r.op, args: r.args, res: JSON.parse(r.res) })),
   }, { profile: udd });
 }
 
@@ -813,18 +835,16 @@ async function scenStale(R) {
   } finally { await nw.kill(); }
 }
 
-// SP_MCP_05_01 tool/resource/sizing rows and the SP_MCP_05_02 invariants. A page recorder wraps
-// CircuitJS1Agent.callAsync (the server looks the method up per call), so each tool result can be
-// compared with the OperationResult of the Agent API call the server actually made.
-const RECORDER = `(() => { const A = window.CircuitJS1Agent; if (A.__rec) return 'already'; const orig = A.callAsync; A.__rec = [];
-  A.callAsync = function (op, args, cb) { return orig.call(A, op, args, function (r) { A.__rec.push({ op, args: JSON.parse(args), res: r }); cb(r); }); }; return 'ok'; })()`;
+// SP_MCP_05_01 tool/resource/sizing rows and the SP_MCP_05_02 invariants. The handle records the
+// calls of the Agent API that the endpoint makes, so each tool result can be compared with the
+// OperationResult of the call the server actually made.
 const textOf = (r) => r.content[0].text;
 const noteOf = (r) => (textOf(r).startsWith('[') ? textOf(r).split('\n')[0] : '');
 
 async function scenTools(R) {
   const nw = await launchApp('tools');
   const all = [];
-  const recorded = async () => JSON.parse(await nw.ev(`JSON.stringify(CircuitJS1Agent.__rec.splice(0))`)).map((r) => ({ op: r.op, args: r.args, res: JSON.parse(r.res) }));
+  const recorded = () => nw.agentCalls();
   let c = null;
   const tool = async (name, args) => {
     let r = null; let err = null;
@@ -837,7 +857,7 @@ async function scenTools(R) {
   try {
     const st = await nw.status();
     const url = st.urls[0];
-    await nw.ev(RECORDER);
+    await nw.recordAgentCalls();
     c = await sdkClient(url, 'e2e-tools');
     const S = R.sdk;
     S.ck('handshake', c.getServerVersion().name === 'circuitjs1' && c.transportRef.protocolVersion === '2025-11-25', { v: c.getServerVersion(), rev: c.transportRef.protocolVersion });
@@ -849,6 +869,13 @@ async function scenTools(R) {
     S.done();
     const tpl = await c.listResourceTemplates();
     R.templates.ck('threeTemplates', tpl.resourceTemplates.map((t) => t.uriTemplate).join() === 'circuitjs://catalogue/{type},circuitjs://documents/{doc}/circuit,circuitjs://examples/{path}', tpl);
+    // under every shell the three lists are those of the catalogue files the core is built with
+    // (npm run build:mcp), so the two servers answer them alike
+    const catalogue = (n) => JSON.parse(fs.readFileSync(path.join(PROJECT, 'src-tauri/catalogue', n), 'utf8'));
+    const listed = async (method) => (await mcpPost(url, { jsonrpc: '2.0', id: 1, method })).json.result;
+    const lists = [[(await listed('tools/list')).tools, catalogue('tools.json').tools], [(await listed('resources/list')).resources, catalogue('resources.json').resources],
+      [(await listed('resources/templates/list')).resourceTemplates, catalogue('resources.json').templates]];
+    R.templates.ck('listsEqualTheCatalogueFiles', lists.every(([got, kept]) => isDeepStrictEqual(got, kept)), lists.map(([got, kept]) => [got && got.length, kept.length]));
     R.templates.done();
 
     const K = R.coverage;
@@ -1028,10 +1055,15 @@ async function scenTools(R) {
     // invariants over every tool result of this scenario
     const bad = { logic: [], isError: [], text: [] };
     for (const a of all) {
-      const eff = a.rec[a.rec.length - 1];
+      const sc = a.r.structuredContent;
+      let eff = a.rec[a.rec.length - 1];
+      if (!eff && SHELL_FACTS.fileRuleHeldBy === 'core' && a.name === 'circuit_file' && sc.issues && sc.issues[0] && sc.issues[0].code === 'file_not_allowed') {
+        // the core answered a path outside the file rule itself: its answer is the page's to the same call
+        const { action, ...rest } = a.args;
+        eff = { res: await nw.A(action === 'open' ? 'openFile' : 'saveFile', rest) };
+      }
       if (!eff) { bad.logic.push(a.name + ': no agent call'); continue; }
       let expected = shaping.toolNames(eff.res); // [SP_MCP_01_04] hints name the tools
-      const sc = a.r.structuredContent;
       const serverReject = sc.issues && sc.issues[0] && sc.issues[0].code === 'result_too_large';
       if (a.name === 'circuit_render' && expected.ok && expected.data.format === 'png') expected = { ...expected, data: { ...expected.data, content: '<image>' } };
       if (!serverReject && !same(sc, expected)) bad.logic.push(a.name + ' ' + JSON.stringify(a.args).slice(0, 80));
@@ -1116,12 +1148,14 @@ async function scenDialog(R) {
     C.ck('counter3Live', dlgRow(d, 3) === '3', dlgRow(d, 3));
     // Copy: a real press (a user gesture), then the system clipboard
     const P = R.copyClose;
-    await nw.clipboardText('before');
+    if (SHELL_FACTS.clipboardIsRead) await nw.clipboardText('before');
     const rect = await nw.ev(`__M3.buttonRect(${JSON.stringify(T.copy)})`);
     await nw.click(rect.x, rect.y);
     await sleep(400);
-    const clip = await nw.clipboardText();
-    P.ck('copyToClipboard', clip === cmd, clip);
+    if (SHELL_FACTS.clipboardIsRead) {
+      const clip = await nw.clipboardText();
+      P.ck('copyToClipboard', clip === cmd, clip);
+    }
     P.ck('closeButton', await nw.ev(`__M3.click(${JSON.stringify(T.close)})`));
     await sleep(200);
     P.ck('closed', (await readDlg(nw)) === null);
@@ -1516,13 +1550,15 @@ async function scenFiles(R) {
 
     // a staging name that already exists (EEXIST from 'wx') is not ours: refused and left in place
     const SG = R.staging;
-    fs.writeFileSync(P('.e.txt.rs0.tmp'), 'not ours\n');
-    const ee = JSON.parse(await nw.ev(`(() => { const ws = [window, ...Array.from(document.querySelectorAll('iframe')).map((f) => { try { return f.contentWindow; } catch (e) { return null; } }).filter(Boolean)];
-      const saved = ws.map((w) => [w.Date.now, w.Math.random]); ws.forEach((w) => { w.Date.now = () => 1000; w.Math.random = () => 0; });
-      return new Promise((resolve) => CircuitJS1Agent.callAsync('saveFile', JSON.stringify({ doc: ${JSON.stringify(X)}, path: ${JSON.stringify(P('e.txt'))} }), resolve))
-        .finally(() => { ws.forEach((w, i) => { w.Date.now = saved[i][0]; w.Math.random = saved[i][1]; }); }); })()`));
-    SG.ck('eexistRefusedLeftInPlace', code0(ee) === 'file_error' && /EEXIST/.test(ee.issues[0].message) && fs.readFileSync(P('.e.txt.rs0.tmp'), 'utf8') === 'not ours\n' && !fs.existsSync(P('e.txt')), ee);
-    fs.unlinkSync(P('.e.txt.rs0.tmp'));
+    if (SHELL_FACTS.stagingNameMadeByPage) {
+      fs.writeFileSync(P('.e.txt.rs0.tmp'), 'not ours\n');
+      const ee = JSON.parse(await nw.ev(`(() => { const ws = [window, ...Array.from(document.querySelectorAll('iframe')).map((f) => { try { return f.contentWindow; } catch (e) { return null; } }).filter(Boolean)];
+        const saved = ws.map((w) => [w.Date.now, w.Math.random]); ws.forEach((w) => { w.Date.now = () => 1000; w.Math.random = () => 0; });
+        return new Promise((resolve) => CircuitJS1Agent.callAsync('saveFile', JSON.stringify({ doc: ${JSON.stringify(X)}, path: ${JSON.stringify(P('e.txt'))} }), resolve))
+          .finally(() => { ws.forEach((w, i) => { w.Date.now = saved[i][0]; w.Math.random = saved[i][1]; }); }); })()`));
+      SG.ck('eexistRefusedLeftInPlace', code0(ee) === 'file_error' && /EEXIST/.test(ee.issues[0].message) && fs.readFileSync(P('.e.txt.rs0.tmp'), 'utf8') === 'not ours\n' && !fs.existsSync(P('e.txt')), ee);
+      fs.unlinkSync(P('.e.txt.rs0.tmp'));
+    }
     const fr = await A('saveFile', { doc: X, path: P('fresh.txt') });
     SG.ck('freshSaveBytes', fr.ok && fr.data.bytes === fs.statSync(P('fresh.txt')).size, fr);
     SG.done();
@@ -1806,6 +1842,7 @@ async function stopInstance(dir, rec) {
 /** Ends every registered group of `dir`, then drops the records they left behind. */
 async function stopInstances(dir, home) {
   for (const g of wrapperGroups(dir)) await stopGroup(g);
+  BRIDGE_SHELL.leftovers(home);
   for (const r of records(home)) { if (r.rec && !pidAlive(r.rec.pid)) fs.rmSync(path.join(instDir(home), r.name), { force: true }); }
 }
 function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
@@ -1814,14 +1851,38 @@ function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { 
  * "Driving"): the executable the bridge launches, a second live instance beside the first, the end
  * of one instance while the other stays.
  */
+const startDetached = (app) => { spawn(app, [], { detached: true, stdio: 'ignore' }).unref(); };
+/** The handle of the program the core's wrapper of `dir` runs. */
+async function wrappedCore(dir) {
+  const h = await coreLayer.attachCore(dir);
+  if (!h) throw new Error(`no program started by the wrapper of ${dir} runs`);
+  return h;
+}
 const BRIDGE_SHELL = {
-  wrapper: appWrapper,
-  start: (app) => { spawn(app, [], { detached: true, stdio: 'ignore' }).unref(); },
-  // under NW.js a second start of the wrapper, on a profile of its own
-  secondInstance: (app) => BRIDGE_SHELL.start(app),
-  // under NW.js the process group of the instance is ended
-  endInstance: stopInstance,
-};
+  nwjs: {
+    wrapper: appWrapper,
+    start: startDetached,
+    // a second start of the wrapper, on a profile of its own
+    secondInstance: async (app) => startDetached(app),
+    // the process group of the instance is ended
+    endInstance: stopInstance,
+    leftovers: () => {},
+  },
+  core: {
+    // the core's launcher run as a program: one program per home, started under its own session bus
+    wrapper: (dir, home) => { GROUP_DIRS.add(dir); return coreLayer.coreWrapper(dir, home); },
+    start: startDetached,
+    // a second window of the running program
+    secondInstance: async (app, dir) => { await (await wrappedCore(dir)).openWindow(); },
+    // the window of the instance is closed without the page's prompt; the program goes on with the other
+    endInstance: async (dir, rec, home) => {
+      await (await wrappedCore(dir)).closeWindow(rec, true);
+      for (let i = 0; i < 100 && records(home).some((x) => x.rec && x.rec.instanceId === rec.instanceId); i++) await sleep(100);
+    },
+    // a program that left its wrapper's group
+    leftovers: (home) => { for (const pid of coreLayer.corePids(home)) { try { process.kill(pid, 'SIGKILL'); } catch (e) {} } },
+  },
+}[SHELL];
 // harness exit (also abortRun and signals): end the registered groups too
 process.on('exit', () => { for (const d of GROUP_DIRS) for (const g of wrapperGroups(d)) signalGroup(g, 'SIGKILL'); });
 
@@ -1868,7 +1929,6 @@ async function scenBridge(R) {
   const app = BRIDGE_SHELL.wrapper(dir, home);
   const lrc = path.join(SITE_DIR, 'circuitjs1/circuits/lrc.txt');
   const docsOf = async (raw) => { const r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'list' } }); return (r.structuredContent && r.structuredContent.data && r.structuredContent.data.documents) || []; };
-  const hasLrc = (docs) => docs.some((d) => /lrc\.txt$/.test(d.filePath || ''));
   const b = await startBridge({ args: ['--app', app, '--registry', instDir(home)] });
   const raw = b.raw;
   let direct = null;
@@ -1989,7 +2049,7 @@ async function scenBridge(R) {
     R.edges.done();
 
     // --- two windows: a second live instance beside the first
-    BRIDGE_SHELL.secondInstance(app);
+    await BRIDGE_SHELL.secondInstance(app, dir);
     for (let i = 0; i < 120 && records(home).filter((x) => x.rec).length < 2; i++) await sleep(500);
     fs.writeFileSync(path.join(instDir(home), `${deadRec.instanceId}.json`), JSON.stringify(deadRec));
     r = await bridgeCli(['instances'], { home });
@@ -2003,12 +2063,18 @@ async function scenBridge(R) {
     R.twoWindows.ck('unknownListsBothLive', r.isError && toolText(r) === `Unknown instance x. Live instances: ${ids}`, { text: toolText(r), ids });
     r = await bridgeCli(['tools', '--url', 'http://127.0.0.1:9/mcp'], { home });
     R.twoWindows.ck('unreachableListsBothLive', r.code === 3 && r.err.trim().endsWith(`. Live instances: ${ids}`), { err: r.err, ids });
+    // a document made in the older instance once the newer one runs tells the two apart under every
+    // shell: a second window of one program opens with the documents its profile last stored
+    const MARK = 'only in the older instance';
+    const hasMark = (docs) => docs.some((d) => d.title === MARK);
+    r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'create', title: MARK, activate: false } });
+    R.twoWindows.ck('markMadeInOlder', !r.isError && hasMark(await docsOf(raw)), r);
     const n0 = b.notes.tools;
     r = await raw('tools/call', { name: 'bridge_select', arguments: { instanceId: second && second.instanceId } });
     R.twoWindows.ck('selectNewer', !r.isError && r.structuredContent.target.instanceId === (second && second.instanceId), r);
-    R.twoWindows.ck('newerHasNoLrc', !hasLrc(await docsOf(raw)));
+    R.twoWindows.ck('newerLacksTheMark', !hasMark(await docsOf(raw)));
     r = await raw('tools/call', { name: 'bridge_select', arguments: { instanceId: first.instanceId } });
-    R.twoWindows.ck('selectOlderDocuments', !r.isError && hasLrc(await docsOf(raw)));
+    R.twoWindows.ck('selectOlderDocuments', !r.isError && hasMark(await docsOf(raw)));
     await until(() => b.notes.tools >= n0 + 2, 3000).catch(() => {});
     R.twoWindows.ck('listChangedPerSwitch', b.notes.tools >= n0 + 2, b.notes);
     R.twoWindows.done();
@@ -2016,7 +2082,7 @@ async function scenBridge(R) {
     // --- app closed mid-session
     await direct.close().catch(() => {}); direct = null;
     // the target first (the other window keeps the registry non-empty for the re-resolution check below)
-    await BRIDGE_SHELL.endInstance(dir, records(home).find((x) => x.rec && x.rec.instanceId === first.instanceId).rec);
+    await BRIDGE_SHELL.endInstance(dir, records(home).find((x) => x.rec && x.rec.instanceId === first.instanceId).rec, home);
     r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'list' } });
     R.closed.ck('instanceGone', r.isError && toolText(r) === `Instance gone: ${first.url}`, r);
     r = await raw('tools/call', { name: 'circuit_documents', arguments: { action: 'list' } });
@@ -2174,7 +2240,7 @@ const SCENARIOS = [
   { name: 'dialog', group: 'default', run: scenDialog, rows: {
     listening: ['SP_MCP_05_01', 'Info dialog: listening -> status, instance ID, URLs and command line shown'],
     counter: ['SP_MCP_05_01', 'Info dialog: counter -> 3 tool calls show 3 (live while open), 4 after reopening'],
-    copyClose: ['SP_MCP_02_04', 'Info dialog: Copy puts the command line on the clipboard; Close and Escape close it'],
+    copyClose: ['SP_MCP_02_04', SHELL_FACTS.copyRowTitle],
   } },
   { name: 'settings', group: 'default', run: scenSettings, rows: {
     reject: ['SP_MCP_02_04', 'Info dialog: invalid port/host rejected with a message, nothing stored'],
@@ -2199,7 +2265,7 @@ const SCENARIOS = [
     openRules: ['SP_AGA_03_09', 'openFile: rejections without disclosure, no document or closed-tab entry; BOM file opens'],
     openModels: ['SP_AGA_03_03', 'openFile: unknown model names (text, JSON) open with one value_adjusted per element; nothing registered'],
     openInto: ['SP_AGA_02_14', 'openFile: into a background handle (visible tab unchanged), rejected into handle, activate'],
-    staging: ['SP_AGA_02_14', 'saveFile: a foreign staging name (EEXIST) refused and left; fresh save reports its bytes'],
+    staging: ['SP_AGA_02_14', SHELL_FACTS.stagingRowTitle],
     busy: ['SP_AGA_02_14', 'Busy policy during a run: saveFile served, openFile into it busy, into new served'],
   } },
   { name: 'bg_files', group: 'default', run: scenBgFiles, rows: {
@@ -2221,7 +2287,7 @@ const SCENARIOS = [
     stdioClean: ['SP_MCB_02_01', 'Stdio mode: stdout carries the protocol only, diagnostics on stderr'],
   } },
   { name: 'manual', group: 'default', always: true, run: scenManual, rows: {
-    hidden: ['SP_MCP_05_01', 'Runtime settings: hidden window -> wallMs within 25 % of the visible run'],
+    hidden: ['SP_MCP_05_01', 'Runtime settings: hidden window -> ' + SHELL_FACTS.hiddenRunBound],
     lan: ['SP_MCP_05_03', 'Private-network agent: LAN URL from the info dialog, circuit_types, no token'],
     desktop: ['SP_MCB_05_01', 'Stdio mode: Claude Desktop config with circuitjs-mcp -> app tools + 3 bridge tools'],
     browser: ['SP_MCP_05_04', 'Browser build: status disabled, no listen attempt'],
@@ -2253,8 +2319,11 @@ const plan = []; // {sc, rows, selected}
 function summarize() {
   const count = (st) => results.filter((r) => r.status === st).length;
   try { fs.writeFileSync(path.join(OUT_DIR, 'results.json'), JSON.stringify(results, null, 2)); } catch (e) {}
-  log(`SUMMARY ${JSON.stringify({ pass: count('PASS'), fail: count('FAIL'), skip: count('SKIP'), details: path.join(OUT_DIR, 'results.json') })}`);
-  return count('FAIL');
+  // a file operation of the page that never ended (the core's handle gave up waiting) fails the run
+  const unended = coreLayer.settleLimits;
+  for (const u of unended) log(`FAIL file operations of the page still pending after the handle's limit: ${u}`);
+  log(`SUMMARY ${JSON.stringify({ pass: count('PASS'), fail: count('FAIL'), skip: count('SKIP'), ...(unended.length ? { unendedFileOperations: unended.length } : {}), details: path.join(OUT_DIR, 'results.json') })}`);
+  return count('FAIL') + unended.length;
 }
 // a harness error outside a scenario's own error handling (an unhandled rejection, an exception
 // in a timer): print it, finish every pending row as FAIL, print the summary and exit 2

@@ -29,6 +29,10 @@
 //   fileDialogAsked(kind)          whether a dialog of the kind was asked since the watch began
 //   answerDialogs(lines)           the core only: lines for the scripted answers (the native close question)
 //   clipboardText(text)            NW.js only: the clipboard's text; with an argument, sets it first
+//   recordAgentCalls()             starts recording the calls of the page's Agent API that the window's endpoint makes
+//                                  (under NW.js around the entry the in-page server calls, under the core at the
+//                                  seam: the core's `agent-call` events and the page's `agent.answer`)
+//   agentCalls()                   the calls recorded since the last asking, in order: [{op, args, res}]
 //   quit()                         ends the application the user's way (storage written); true when it ended by itself
 //   kill()                         ends it at once
 //   waitExit(ms)                   true once the application's processes are gone
@@ -40,7 +44,7 @@ import path from 'node:path';
 
 export const HANDLE_DATA = ['shell', 'name', 'dir', 'home', 'pid', 'runtime'];
 export const HANDLE_CALLS = ['ev', 'A', 'status', 'pressKey', 'click', 'openWindow', 'pages', 'closeWindow', 'chooseFile', 'watchFileDialog',
-  'fileDialogAsked', 'answerDialogs', 'clipboardText', 'quit', 'kill', 'waitExit'];
+  'fileDialogAsked', 'answerDialogs', 'clipboardText', 'recordAgentCalls', 'agentCalls', 'quit', 'kill', 'waitExit'];
 /** The calls one shell alone has; under the other the handle's call throws, naming the shell. */
 export const ONE_SHELL_CALLS = { answerDialogs: 'core', clipboardText: 'nwjs' };
 

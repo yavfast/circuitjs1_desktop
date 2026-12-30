@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { launchCore, startCore, privateBus, ensureDisplay, stopAll, missingTools, frames, closeFrame, hideFrame, showFrame, resizeFrame, keyToFrame,
-  corePids, coreLog, placesOf, localeTexts, rmrf, sleep, within, OUT_DIR, CORE_BIN } from './launch.mjs';
+  corePids, coreLog, placesOf, localeTexts, rmrf, sleep, within, OUT_DIR, CORE_BIN, settleLimits } from './launch.mjs';
 
 const log = (s) => process.stdout.write(s + '\n');
 const clip = (v, n = 400) => { const s = typeof v === 'string' ? v : JSON.stringify(v === undefined ? null : v); return s.length > n ? s.slice(0, n) + '...' : s; };
@@ -578,6 +578,10 @@ async function main() {
   const changed = changedPaths(userBefore, userState());
   RESULTS.user = { checks: { untouched: { ok: changed.length === 0, info: changed.length ? clip(changed, 1200) : undefined } }, notes: {} };
   log(`  ${changed.length ? 'FAIL' : 'ok  '} user.untouched${changed.length ? ' — changed: ' + clip(changed) : ''}`);
+  // the handle `files_native` leaves a native file dialog open on purpose: its operations wait for a person
+  const unended = settleLimits.filter((u) => !u.startsWith('files_native: '));
+  RESULTS.layer = { checks: { fileOperationsEnded: { ok: unended.length === 0, info: unended.length ? clip(unended, 1200) : undefined } }, notes: {} };
+  log(`  ${unended.length ? 'FAIL' : 'ok  '} layer.fileOperationsEnded${unended.length ? ' — still pending after the handle\'s limit: ' + clip(unended) : ''}`);
   fs.writeFileSync(path.join(OUT_DIR, 'results.json'), JSON.stringify(RESULTS, null, 1));
   const all = Object.entries(RESULTS).flatMap(([s, r]) => Object.entries(r.checks).map(([c, v]) => [s + '.' + c, v.ok]));
   const failed = all.filter(([, ok]) => !ok).map(([n]) => n);

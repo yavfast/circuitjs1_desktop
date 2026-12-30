@@ -1,0 +1,501 @@
+[
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "doc": "d1",
+   "detail": "full",
+   "limit": 400
+  },
+  "calls": [
+   {
+    "op": "getCircuit",
+    "args": {
+     "doc": "d1",
+     "detail": "full",
+     "limit": 400
+    }
+   },
+   {
+    "op": "getCircuit",
+    "args": {
+     "doc": "d1",
+     "detail": "concise",
+     "limit": 400
+    }
+   },
+   {
+    "op": "getCircuit",
+    "args": {
+     "doc": "d1",
+     "detail": "concise",
+     "limit": 200
+    }
+   }
+  ],
+  "isError": false,
+  "units": 34841,
+  "sum": 3088021660,
+  "note": "[result reduced to fit the 60000-character limit: called with detail=\"concise\" instead of \"full\", limit=200 instead of 400; continue at offset 200]",
+  "structuredUnits": 34693
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "limit": 500
+  },
+  "calls": [
+   {
+    "op": "getCircuit",
+    "args": {
+     "limit": 500
+    }
+   },
+   {
+    "op": "getCircuit",
+    "args": {
+     "limit": 250
+    }
+   }
+  ],
+  "isError": false,
+  "units": 43455,
+  "sum": 1781781131,
+  "note": "[result reduced to fit the 60000-character limit: called with limit=250 instead of 500; continue at offset 250]",
+  "structuredUnits": 43343
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "detail": "full"
+  },
+  "calls": [
+   {
+    "op": "getCircuit",
+    "args": {
+     "detail": "full"
+    }
+   },
+   {
+    "op": "getCircuit",
+    "args": {
+     "detail": "concise"
+    }
+   }
+  ],
+  "isError": false,
+  "units": 34815,
+  "sum": 2456627209,
+  "note": "[result reduced to fit the 60000-character limit: called with detail=\"concise\" instead of \"full\"; continue at offset 200]",
+  "structuredUnits": 34693
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "ids": [
+    "R1"
+   ],
+   "detail": "full",
+   "limit": 300
+  },
+  "calls": [
+   {
+    "op": "getCircuit",
+    "args": {
+     "detail": "full",
+     "ids": [
+      "R1"
+     ],
+     "limit": 300
+    }
+   },
+   {
+    "op": "getCircuit",
+    "args": {
+     "detail": "concise",
+     "ids": [
+      "R1"
+     ],
+     "limit": 300
+    }
+   }
+  ],
+  "isError": false,
+  "units": 52074,
+  "sum": 1222319239,
+  "note": "[result reduced to fit the 60000-character limit: called with detail=\"concise\" instead of \"full\"]",
+  "structuredUnits": 51976
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "limit": 100
+  },
+  "calls": [
+   {
+    "op": "getCircuit",
+    "args": {
+     "limit": 100
+    }
+   }
+  ],
+  "isError": false,
+  "units": 17393,
+  "sum": 1852022044,
+  "structuredUnits": 17393
+ },
+ {
+  "tool": "circuit_connectivity",
+  "arguments": {
+   "netFilter": [
+    "a"
+   ]
+  },
+  "calls": [
+   {
+    "op": "getConnectivity",
+    "args": {
+     "netFilter": [
+      "a"
+     ]
+    }
+   },
+   {
+    "op": "getConnectivity",
+    "args": {
+     "netFilter": [
+      "a"
+     ],
+     "includeNets": false
+    }
+   }
+  ],
+  "isError": false,
+  "units": 300,
+  "sum": 3548482720,
+  "note": "[result reduced to fit the 60000-character limit: called with includeNets=false instead of (default); read nets with netFilter]",
+  "structured": {
+   "ok": true,
+   "data": {
+    "issues": []
+   },
+   "issues": [
+    {
+     "code": "w",
+     "severity": "warning",
+     "message": "m",
+     "hint": "use circuit_get or circuit_file (save)",
+     "key": "w|||"
+    }
+   ],
+   "truncatedIssues": 0
+  }
+ },
+ {
+  "tool": "circuit_connectivity",
+  "arguments": {
+   "includeNets": false
+  },
+  "calls": [
+   {
+    "op": "getConnectivity",
+    "args": {
+     "includeNets": false
+    }
+   }
+  ],
+  "isError": false,
+  "units": 172,
+  "sum": 1239176431,
+  "structured": {
+   "ok": true,
+   "data": {
+    "issues": []
+   },
+   "issues": [
+    {
+     "code": "w",
+     "severity": "warning",
+     "message": "m",
+     "hint": "use circuit_get or circuit_file (save)",
+     "key": "w|||"
+    }
+   ],
+   "truncatedIssues": 0
+  }
+ },
+ {
+  "tool": "circuit_layout",
+  "arguments": {
+   "includeBoxes": true
+  },
+  "calls": [
+   {
+    "op": "checkLayout",
+    "args": {
+     "includeBoxes": true
+    }
+   },
+   {
+    "op": "checkLayout",
+    "args": {
+     "includeBoxes": false
+    }
+   }
+  ],
+  "isError": false,
+  "units": 358,
+  "sum": 209939916,
+  "note": "[result reduced to fit the 60000-character limit: called with includeBoxes=false instead of true; the text boxes were left out; issues are complete up to their own cap of 100]",
+  "structured": {
+   "ok": true,
+   "data": {
+    "issues": [],
+    "texts": 7
+   },
+   "issues": [
+    {
+     "code": "w",
+     "severity": "warning",
+     "message": "m",
+     "hint": "use circuit_get or circuit_file (save)",
+     "key": "w|||"
+    }
+   ],
+   "truncatedIssues": 0
+  }
+ },
+ {
+  "tool": "circuit_diagnostics",
+  "arguments": {
+   "log": {
+    "since": 0,
+    "limit": 400
+   }
+  },
+  "calls": [
+   {
+    "op": "getDiagnostics",
+    "args": {
+     "log": {
+      "since": 0,
+      "limit": 400
+     }
+    }
+   },
+   {
+    "op": "getDiagnostics",
+    "args": {
+     "log": {
+      "since": 0,
+      "limit": 200
+     }
+    }
+   },
+   {
+    "op": "getDiagnostics",
+    "args": {
+     "log": {
+      "since": 0,
+      "limit": 100
+     }
+    }
+   }
+  ],
+  "isError": false,
+  "units": 32354,
+  "sum": 2218658137,
+  "note": "[result reduced to fit the 60000-character limit: called with log={\"since\":0,\"limit\":100} instead of {\"since\":0,\"limit\":400}; continue from data.log.cursor]",
+  "structuredUnits": 32197
+ },
+ {
+  "tool": "circuit_diagnostics",
+  "arguments": {},
+  "calls": [
+   {
+    "op": "getDiagnostics",
+    "args": {}
+   }
+  ],
+  "isError": false,
+  "units": 176,
+  "sum": 2866824007,
+  "structured": {
+   "ok": true,
+   "data": {
+    "stopped": false
+   },
+   "issues": [
+    {
+     "code": "w",
+     "severity": "warning",
+     "message": "m",
+     "hint": "use circuit_get or circuit_file (save)",
+     "key": "w|||"
+    }
+   ],
+   "truncatedIssues": 0
+  }
+ },
+ {
+  "tool": "circuit_run",
+  "arguments": {
+   "span": 1
+  },
+  "calls": [
+   {
+    "op": "run",
+    "args": {
+     "span": 1
+    }
+   }
+  ],
+  "isError": false,
+  "units": 340,
+  "sum": 3757922312,
+  "note": "[text part shortened to fit 60000 characters; arrays cut to their first items: data.probes (1 items); structuredContent holds the whole result]",
+  "structuredUnits": 83671
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "export"
+  },
+  "calls": [
+   {
+    "op": "exportCircuit",
+    "args": {}
+   }
+  ],
+  "isError": true,
+  "units": 374,
+  "sum": 2582760359,
+  "structured": {
+   "ok": false,
+   "issues": [
+    {
+     "code": "result_too_large",
+     "severity": "error",
+     "message": "The result has 70173 characters, more than the 60000-character limit of a tool result.",
+     "hint": "Use action save, or circuit_get pages.",
+     "key": "result_too_large|||"
+    },
+    {
+     "code": "w",
+     "severity": "warning",
+     "message": "m",
+     "hint": "use circuit_get or circuit_file (save)",
+     "key": "w|||"
+    }
+   ],
+   "truncatedIssues": 0
+  }
+ },
+ {
+  "tool": "circuit_render",
+  "arguments": {
+   "format": "svg"
+  },
+  "calls": [
+   {
+    "op": "render",
+    "args": {
+     "format": "svg"
+    }
+   }
+  ],
+  "isError": true,
+  "units": 415,
+  "sum": 980629074,
+  "structured": {
+   "ok": false,
+   "data": {
+    "format": "svg",
+    "width": 10,
+    "height": 20
+   },
+   "issues": [
+    {
+     "code": "result_too_large",
+     "severity": "error",
+     "message": "The result has 70211 characters, more than the 60000-character limit of a tool result.",
+     "hint": "Use format png or a lower scale.",
+     "key": "result_too_large|||"
+    },
+    {
+     "code": "w",
+     "severity": "warning",
+     "message": "m",
+     "hint": "use circuit_get or circuit_file (save)",
+     "key": "w|||"
+    }
+   ],
+   "truncatedIssues": 0
+  }
+ },
+ {
+  "tool": "circuit_render",
+  "arguments": {},
+  "calls": [
+   {
+    "op": "render",
+    "args": {}
+   }
+  ],
+  "isError": false,
+  "units": 218,
+  "sum": 4190447677,
+  "structured": {
+   "ok": true,
+   "data": {
+    "format": "png",
+    "width": 10,
+    "height": 20,
+    "content": "<image>"
+   },
+   "issues": [
+    {
+     "code": "w",
+     "severity": "warning",
+     "message": "m",
+     "hint": "use circuit_get or circuit_file (save)",
+     "key": "w|||"
+    }
+   ],
+   "truncatedIssues": 0
+  },
+  "image": {
+   "type": "image",
+   "data": "QUJD",
+   "mimeType": "image/png"
+  }
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {
+   "action": "list"
+  },
+  "calls": [
+   {
+    "op": "listDocuments",
+    "args": {}
+   }
+  ],
+  "isError": false,
+  "units": 161,
+  "sum": 580593715,
+  "structured": {
+   "ok": true,
+   "data": {},
+   "issues": [
+    {
+     "code": "w",
+     "severity": "warning",
+     "message": "m",
+     "hint": "use circuit_get or circuit_file (save)",
+     "key": "w|||"
+    }
+   ],
+   "truncatedIssues": 0
+  }
+ }
+]

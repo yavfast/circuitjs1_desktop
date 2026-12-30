@@ -1,0 +1,948 @@
+[
+ {
+  "tool": "circuit_types",
+  "arguments": {},
+  "op": "listTypes",
+  "args": {}
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "filter": "res"
+  },
+  "op": "listTypes",
+  "args": {
+   "filter": "res"
+  }
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "type": "Resistor"
+  },
+  "op": "describeType",
+  "args": {
+   "type": "Resistor"
+  }
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "doc": "d2",
+   "type": "R"
+  },
+  "op": "describeType",
+  "args": {
+   "doc": "d2",
+   "type": "R"
+  }
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "models": "diode"
+  },
+  "op": "listModels",
+  "args": {
+   "kind": "diode"
+  }
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "models": "all",
+   "doc": "d1"
+  },
+  "op": "listModels",
+  "args": {
+   "doc": "d1"
+  }
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "models": "diode",
+   "model": "1N4148"
+  },
+  "op": "listModels",
+  "args": {
+   "kind": "diode",
+   "name": "1N4148"
+  }
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "model": "x"
+  },
+  "error": "Invalid arguments for tool circuit_types: model requires `models` with one kind"
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "models": "all",
+   "model": "x"
+  },
+  "error": "Invalid arguments for tool circuit_types: model needs `models` of one kind, not \"all\""
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "models": "diode",
+   "type": "R"
+  },
+  "error": "Invalid arguments for tool circuit_types: type does not apply when `models` is given"
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "models": "diode",
+   "filter": "x"
+  },
+  "error": "Invalid arguments for tool circuit_types: filter does not apply when `models` is given"
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "type": "R",
+   "filter": "x"
+  },
+  "error": "Invalid arguments for tool circuit_types: filter does not apply when `type` is given"
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "bogus": 1
+  },
+  "error": "Invalid arguments for tool circuit_types: bogus is not an argument of this tool (known: doc, type, filter, models, model)"
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "type": 5
+  },
+  "error": "Invalid arguments for tool circuit_types: type must be string (received integer)"
+ },
+ {
+  "tool": "circuit_types",
+  "arguments": {
+   "models": "tube"
+  },
+  "error": "Invalid arguments for tool circuit_types: models must be one of diode, transistor, logic, subcircuit, all (received \"tube\")"
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {
+   "action": "list"
+  },
+  "op": "listDocuments",
+  "args": {}
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {
+   "action": "create",
+   "activate": true,
+   "title": "t"
+  },
+  "op": "createDocument",
+  "args": {
+   "title": "t",
+   "activate": true
+  }
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {
+   "action": "activate"
+  },
+  "error": "Invalid arguments for tool circuit_documents: doc is required for action \"activate\""
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {
+   "action": "activate",
+   "doc": "d2"
+  },
+  "op": "activateDocument",
+  "args": {
+   "doc": "d2"
+  }
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {
+   "doc": "d2",
+   "discardChanges": true,
+   "action": "close"
+  },
+  "op": "closeDocument",
+  "args": {
+   "doc": "d2",
+   "discardChanges": true
+  }
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {
+   "action": "list",
+   "title": "t"
+  },
+  "error": "Invalid arguments for tool circuit_documents: title does not apply to action \"list\" (used by: create)"
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {},
+  "error": "Invalid arguments for tool circuit_documents: action is required"
+ },
+ {
+  "tool": "circuit_documents",
+  "arguments": {
+   "action": "open"
+  },
+  "error": "Invalid arguments for tool circuit_documents: action must be one of list, create, activate, close (received \"open\")"
+ },
+ {
+  "tool": "circuit_import",
+  "arguments": {
+   "circuit": {
+    "elements": []
+   }
+  },
+  "op": "importCircuit",
+  "args": {
+   "circuit": {
+    "elements": []
+   }
+  }
+ },
+ {
+  "tool": "circuit_import",
+  "arguments": {
+   "circuit": "$ 1 0.000005 10 50 5 50",
+   "doc": "d3"
+  },
+  "op": "importCircuit",
+  "args": {
+   "doc": "d3",
+   "circuit": "$ 1 0.000005 10 50 5 50"
+  }
+ },
+ {
+  "tool": "circuit_import",
+  "arguments": {},
+  "error": "Invalid arguments for tool circuit_import: circuit is required"
+ },
+ {
+  "tool": "circuit_import",
+  "arguments": {
+   "circuit": 5
+  },
+  "error": "Invalid arguments for tool circuit_import: circuit must be object or string (received integer)"
+ },
+ {
+  "tool": "circuit_edit",
+  "arguments": {
+   "edits": [
+    {
+     "op": "delete",
+     "id": "R1"
+    }
+   ],
+   "detail": "none"
+  },
+  "op": "applyEdits",
+  "args": {
+   "edits": [
+    {
+     "op": "delete",
+     "id": "R1"
+    }
+   ],
+   "detail": "none"
+  }
+ },
+ {
+  "tool": "circuit_edit",
+  "arguments": {
+   "edits": []
+  },
+  "op": "applyEdits",
+  "args": {
+   "edits": []
+  }
+ },
+ {
+  "tool": "circuit_edit",
+  "arguments": {},
+  "error": "Invalid arguments for tool circuit_edit: edits is required"
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {},
+  "op": "getCircuit",
+  "args": {}
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "limit": 10,
+   "offset": 0,
+   "ids": [
+    "R1"
+   ],
+   "detail": "full",
+   "doc": "d1"
+  },
+  "op": "getCircuit",
+  "args": {
+   "doc": "d1",
+   "detail": "full",
+   "ids": [
+    "R1"
+   ],
+   "offset": 0,
+   "limit": 10
+  }
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "limit": 0
+  },
+  "op": "getCircuit",
+  "args": {
+   "limit": 0
+  }
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "limit": 501
+  },
+  "op": "getCircuit",
+  "args": {
+   "limit": 501
+  }
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "limit": 2.5
+  },
+  "error": "Invalid arguments for tool circuit_get: limit must be integer (received number)"
+ },
+ {
+  "tool": "circuit_get",
+  "arguments": {
+   "detail": "none"
+  },
+  "error": "Invalid arguments for tool circuit_get: detail must be one of concise, full (received \"none\")"
+ },
+ {
+  "tool": "circuit_connectivity",
+  "arguments": {},
+  "op": "getConnectivity",
+  "args": {}
+ },
+ {
+  "tool": "circuit_connectivity",
+  "arguments": {
+   "netFilter": [
+    "a"
+   ],
+   "includeNets": false
+  },
+  "op": "getConnectivity",
+  "args": {
+   "includeNets": false,
+   "netFilter": [
+    "a"
+   ]
+  }
+ },
+ {
+  "tool": "circuit_connectivity",
+  "arguments": {
+   "netFilter": []
+  },
+  "op": "getConnectivity",
+  "args": {
+   "netFilter": []
+  }
+ },
+ {
+  "tool": "circuit_read",
+  "arguments": {
+   "targets": [
+    {
+     "net": "out"
+    },
+    {
+     "element": "R1",
+     "quantity": "current"
+    }
+   ]
+  },
+  "op": "read",
+  "args": {
+   "targets": [
+    {
+     "net": "out"
+    },
+    {
+     "element": "R1",
+     "quantity": "current"
+    }
+   ]
+  }
+ },
+ {
+  "tool": "circuit_read",
+  "arguments": {},
+  "error": "Invalid arguments for tool circuit_read: targets is required"
+ },
+ {
+  "tool": "circuit_render",
+  "arguments": {},
+  "op": "render",
+  "args": {}
+ },
+ {
+  "tool": "circuit_render",
+  "arguments": {
+   "format": "svg",
+   "scale": 2,
+   "includeScopes": true
+  },
+  "op": "render",
+  "args": {
+   "format": "svg",
+   "scale": 2,
+   "includeScopes": true
+  }
+ },
+ {
+  "tool": "circuit_render",
+  "arguments": {
+   "scale": 5
+  },
+  "op": "render",
+  "args": {
+   "scale": 5
+  }
+ },
+ {
+  "tool": "circuit_render",
+  "arguments": {
+   "format": "gif"
+  },
+  "error": "Invalid arguments for tool circuit_render: format must be one of png, svg (received \"gif\")"
+ },
+ {
+  "tool": "circuit_layout",
+  "op": "checkLayout",
+  "args": {}
+ },
+ {
+  "tool": "circuit_layout",
+  "arguments": {
+   "includeBoxes": true
+  },
+  "op": "checkLayout",
+  "args": {
+   "includeBoxes": true
+  }
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "run"
+  },
+  "op": "simControl",
+  "args": {
+   "action": "run"
+  }
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "stop",
+   "doc": "d2"
+  },
+  "op": "simControl",
+  "args": {
+   "doc": "d2",
+   "action": "stop"
+  }
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "reset"
+  },
+  "op": "simControl",
+  "args": {
+   "action": "reset"
+  }
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "configure",
+   "settings": {
+    "maxTimeStep": "1 us",
+    "dcOnReset": true
+   }
+  },
+  "op": "simControl",
+  "args": {
+   "settings": {
+    "maxTimeStep": "1 us",
+    "dcOnReset": true
+   },
+   "action": "configure"
+  }
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "configure"
+  },
+  "error": "Invalid arguments for tool circuit_sim: settings is required for action \"configure\""
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "solver",
+   "mode": "sparse"
+  },
+  "op": "simControl",
+  "args": {
+   "mode": "sparse",
+   "action": "solver"
+  }
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "solver"
+  },
+  "error": "Invalid arguments for tool circuit_sim: mode is required for action \"solver\""
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "run",
+   "mode": "auto"
+  },
+  "error": "Invalid arguments for tool circuit_sim: mode does not apply to action \"run\" (used by: solver)"
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "run",
+   "settings": {}
+  },
+  "error": "Invalid arguments for tool circuit_sim: settings does not apply to action \"run\" (used by: configure)"
+ },
+ {
+  "tool": "circuit_sim",
+  "arguments": {
+   "action": "configure",
+   "settings": {
+    "foo": 1
+   }
+  },
+  "error": "Invalid arguments for tool circuit_sim: settings.foo is not an argument of this tool (known: maxTimeStep, minTimeStep, autoTimeStep, dcOnReset)"
+ },
+ {
+  "tool": "circuit_run",
+  "arguments": {
+   "span": "5 ms",
+   "reset": true,
+   "probes": [
+    {
+     "net": "out"
+    }
+   ]
+  },
+  "op": "run",
+  "args": {
+   "span": "5 ms",
+   "probes": [
+    {
+     "net": "out"
+    }
+   ],
+   "reset": true
+  }
+ },
+ {
+  "tool": "circuit_run",
+  "arguments": {
+   "mode": "settle",
+   "settle": {
+    "tolerance": "0.1 mV"
+   },
+   "budgetMs": 2000
+  },
+  "op": "run",
+  "args": {
+   "mode": "settle",
+   "settle": {
+    "tolerance": "0.1 mV"
+   },
+   "budgetMs": 2000
+  }
+ },
+ {
+  "tool": "circuit_run",
+  "arguments": {
+   "sweep": {
+    "element": "R1",
+    "property": "resistance",
+    "values": [
+     "1k",
+     2,
+     true
+    ]
+   },
+   "span": 0.001,
+   "maxPoints": 0
+  },
+  "op": "run",
+  "args": {
+   "span": 0.001,
+   "maxPoints": 0,
+   "sweep": {
+    "element": "R1",
+    "property": "resistance",
+    "values": [
+     "1k",
+     2,
+     true
+    ]
+   }
+  }
+ },
+ {
+  "tool": "circuit_run",
+  "arguments": {
+   "sampleAt": [
+    0.001,
+    "2 ms"
+   ],
+   "cycles": {
+    "probe": "out",
+    "level": 0
+   },
+   "recordFrom": 0.5
+  },
+  "op": "run",
+  "args": {
+   "recordFrom": 0.5,
+   "sampleAt": [
+    0.001,
+    "2 ms"
+   ],
+   "cycles": {
+    "probe": "out",
+    "level": 0
+   }
+  }
+ },
+ {
+  "tool": "circuit_run",
+  "arguments": {
+   "maxPoints": 3000
+  },
+  "op": "run",
+  "args": {
+   "maxPoints": 3000
+  }
+ },
+ {
+  "tool": "circuit_run",
+  "arguments": {
+   "cycles": {}
+  },
+  "error": "Invalid arguments for tool circuit_run: cycles.probe is required"
+ },
+ {
+  "tool": "circuit_diagnostics",
+  "arguments": {},
+  "op": "getDiagnostics",
+  "args": {}
+ },
+ {
+  "tool": "circuit_diagnostics",
+  "arguments": {
+   "log": {
+    "since": 0,
+    "limit": 20
+   }
+  },
+  "op": "getDiagnostics",
+  "args": {
+   "log": {
+    "since": 0,
+    "limit": 20
+   }
+  }
+ },
+ {
+  "tool": "circuit_diagnostics",
+  "arguments": {
+   "log": {
+    "limit": 0
+   }
+  },
+  "op": "getDiagnostics",
+  "args": {
+   "log": {
+    "limit": 0
+   }
+  }
+ },
+ {
+  "tool": "circuit_checkpoint",
+  "arguments": {
+   "comment": "add RC stage"
+  },
+  "op": "checkpoint",
+  "args": {
+   "comment": "add RC stage"
+  }
+ },
+ {
+  "tool": "circuit_checkpoint",
+  "arguments": {
+   "comment": ""
+  },
+  "op": "checkpoint",
+  "args": {
+   "comment": ""
+  }
+ },
+ {
+  "tool": "circuit_checkpoint",
+  "arguments": {},
+  "error": "Invalid arguments for tool circuit_checkpoint: comment is required"
+ },
+ {
+  "tool": "circuit_history",
+  "arguments": {
+   "action": "list",
+   "limit": 5
+  },
+  "op": "getHistory",
+  "args": {
+   "limit": 5
+  }
+ },
+ {
+  "tool": "circuit_history",
+  "arguments": {
+   "action": "undo",
+   "steps": 2
+  },
+  "op": "undo",
+  "args": {
+   "steps": 2
+  }
+ },
+ {
+  "tool": "circuit_history",
+  "arguments": {
+   "action": "redo"
+  },
+  "op": "redo",
+  "args": {}
+ },
+ {
+  "tool": "circuit_history",
+  "arguments": {
+   "action": "restore",
+   "checkpointId": "cp2"
+  },
+  "op": "restoreCheckpoint",
+  "args": {
+   "checkpointId": "cp2"
+  }
+ },
+ {
+  "tool": "circuit_history",
+  "arguments": {
+   "action": "restore"
+  },
+  "error": "Invalid arguments for tool circuit_history: checkpointId is required for action \"restore\""
+ },
+ {
+  "tool": "circuit_history",
+  "arguments": {
+   "action": "restore",
+   "checkpointId": "nope"
+  },
+  "op": "restoreCheckpoint",
+  "args": {
+   "checkpointId": "nope"
+  }
+ },
+ {
+  "tool": "circuit_history",
+  "arguments": {
+   "action": "undo",
+   "limit": 5
+  },
+  "error": "Invalid arguments for tool circuit_history: limit does not apply to action \"undo\" (used by: list)"
+ },
+ {
+  "tool": "circuit_history",
+  "arguments": {
+   "action": "list",
+   "steps": 1
+  },
+  "error": "Invalid arguments for tool circuit_history: steps does not apply to action \"list\" (used by: undo, redo)"
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "open",
+   "path": "/home/me/rc.json"
+  },
+  "op": "openFile",
+  "args": {
+   "path": "/home/me/rc.json"
+  }
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "open",
+   "activate": true,
+   "into": "d2",
+   "path": "/home/me/rc.txt"
+  },
+  "op": "openFile",
+  "args": {
+   "path": "/home/me/rc.txt",
+   "into": "d2",
+   "activate": true
+  }
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "open",
+   "example": "lrc.txt",
+   "into": "new"
+  },
+  "op": "openExample",
+  "args": {
+   "example": "lrc.txt",
+   "into": "new"
+  }
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "open",
+   "example": "lrc.txt",
+   "path": "/x.txt"
+  },
+  "error": "Invalid arguments for tool circuit_file: path does not apply together with example"
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "open"
+  },
+  "error": "Invalid arguments for tool circuit_file: path is required for action \"open\""
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "save"
+  },
+  "op": "saveFile",
+  "args": {}
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "save",
+   "format": "json",
+   "path": "/home/me/rc.json",
+   "doc": "d2"
+  },
+  "op": "saveFile",
+  "args": {
+   "doc": "d2",
+   "path": "/home/me/rc.json",
+   "format": "json"
+  }
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "save",
+   "example": "lrc.txt"
+  },
+  "error": "Invalid arguments for tool circuit_file: example does not apply to action \"save\""
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "save",
+   "into": "d2"
+  },
+  "error": "Invalid arguments for tool circuit_file: into does not apply to action \"save\" (used by: open)"
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "export"
+  },
+  "op": "exportCircuit",
+  "args": {}
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "export",
+   "format": "spice"
+  },
+  "op": "exportCircuit",
+  "args": {
+   "format": "spice"
+  }
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "export",
+   "path": "/x.txt"
+  },
+  "error": "Invalid arguments for tool circuit_file: path does not apply to action \"export\" (used by: open, save)"
+ },
+ {
+  "tool": "circuit_file",
+  "arguments": {
+   "action": "open",
+   "path": "/x.txt",
+   "format": "json"
+  },
+  "error": "Invalid arguments for tool circuit_file: format does not apply to action \"open\" (used by: save, export)"
+ },
+ {
+  "tool": "circuit_nope",
+  "arguments": {},
+  "error": "Unknown tool: circuit_nope"
+ },
+ {
+  "tool": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "arguments": {},
+  "error": "Unknown tool: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+ }
+]

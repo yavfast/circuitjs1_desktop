@@ -1,0 +1,5374 @@
+{
+ "toolsVersion": "1.7",
+ "instructions": "CircuitJS1 circuit simulator (one running app window). Coordinates are grid cells (1 cell = 16 px, on a half-cell lattice); build a circuit with circuit_import or circuit_edit, then verify it in this loop: read the connectivity report, run the simulation (circuit_run), measure (circuit_read or the run probes) and fix what the issues name; before reporting a drawing, call circuit_layout (texts crossed or overlapping) and look at the render. Tools act on the active document unless `doc` names another. The agent skill for this server is circuitjs-circuits; toolsVersion 1.7.",
+ "tools": [
+  {
+   "name": "circuit_types",
+   "title": "Element catalogue",
+   "description": "List the element types of the catalogue, or describe one type, or list the session models. Without `type`: the index {type, aliases, pins, geometry, summary} of every type, narrowed by `filter` (words of a name, alias or summary). With `type` (a name or alias): its TypeInfo - pins in post order with pinNotes (clock, inverted, output), geometry (single | two_point | derived), defaultSize and derivedPostsAtDefault in grid cells (1 cell = 16 px), property keys with kind, default and unit (choices; note: what to know before using it), defaultFlags, quantities. With `models` (diode | transistor | logic | subcircuit | all): the model records {kind, name, builtIn, parameters, usedBy, doc? (a model only that document knows)}; `model` picks one name of one kind. Use it before circuit_import or circuit_edit to learn pin names, property keys and model names. The catalogue is the same for all documents: a given `doc` must be open but does not change the answer. Example: {\"type\": \"Resistor\"} or {\"models\": \"diode\", \"model\": \"1N4148\"}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "type": {
+      "type": "string",
+      "description": "Type name or alias to describe; absent: list the index."
+     },
+     "filter": {
+      "type": "string",
+      "description": "Index filter (words; case, spaces and hyphens do not count), only without `type` and `models`."
+     },
+     "models": {
+      "type": "string",
+      "enum": [
+       "diode",
+       "transistor",
+       "logic",
+       "subcircuit",
+       "all"
+      ],
+      "description": "List the session models of a kind (all: every kind)."
+     },
+     "model": {
+      "type": "string",
+      "description": "With `models` of one kind: that one model."
+     }
+    },
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "listTypes: {types}; describeType: TypeInfo; listModels: {models}.",
+      "properties": {
+       "types": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        },
+        "description": "Index entries {type, aliases, pins, geometry, summary}."
+       },
+       "type": {
+        "type": "string"
+       },
+       "aliases": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "dumpCode": {
+        "type": "string"
+       },
+       "idPrefix": {
+        "type": "string"
+       },
+       "geometry": {
+        "type": "string"
+       },
+       "pins": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "pinNotes": {
+        "type": "object"
+       },
+       "defaultSize": {
+        "type": "object"
+       },
+       "derivedPostsAtDefault": {
+        "type": "object"
+       },
+       "properties": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        }
+       },
+       "defaultFlags": {
+        "type": "integer"
+       },
+       "quantities": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "models": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        },
+        "description": "ModelRecords {kind, name, builtIn, doc?, parameters?, usedBy}."
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Element catalogue",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_documents",
+   "title": "Documents (tabs)",
+   "description": "Manage the open documents (tabs). action list: every document {doc, title, active, modified, running, busy, elementCount, filePath}. create: a new empty document, in the background unless activate: true; returns {doc}; optional title. activate: show document `doc` (required). close: close document `doc` (required); a modified document needs discardChanges: true; closing the last one returns a blank `replacement`. The other tools act on the active document when `doc` is absent; pass `doc` to work in a background document without disturbing the user's tab. Example: {\"action\": \"create\", \"title\": \"filter test\"}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "create",
+       "activate",
+       "close"
+      ]
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "create: tab title until the document has a file name."
+     },
+     "activate": {
+      "type": "boolean",
+      "description": "create: show the new document (default false)."
+     },
+     "discardChanges": {
+      "type": "boolean",
+      "description": "close: close a modified document, ending its run."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "action"
+    ]
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "list: {documents}; create/activate: {doc}; close: {doc, replacement?}.",
+      "properties": {
+       "documents": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        }
+       },
+       "doc": {
+        "type": "string"
+       },
+       "replacement": {
+        "type": "string"
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Documents (tabs)",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_import",
+   "title": "Import a whole circuit",
+   "description": "Replace a document's whole circuit in one call (atomic: on any error nothing changes). `circuit` is an AgentCircuit object {elements: ElementSpec[], simulation?, scopes?, models?}, a JSON v2 circuit text or a legacy text circuit. ElementSpec: {id?, type, start: {x, y}, end?, properties?, flags?, description?}; coordinates are grid cells (1 cell = 16 px, x right, y down; author on the half-cell lattice). Records read with circuit_get or the circuitjs://documents/{doc}/circuit resource import unchanged (models: ModelSpec/ModelText, create-only names). The simulation is reset. Returns {elements, ids} and the connectivity delta: check connectivity.errorCount. Acts on the active document unless `doc` is given. Example: {\"circuit\": {\"elements\": [{\"id\": \"R1\", \"type\": \"Resistor\", \"start\": {\"x\": 0, \"y\": 0}, \"end\": {\"x\": 4, \"y\": 0}, \"properties\": {\"resistance\": \"4.7k\"}}]}}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "circuit": {
+      "type": [
+       "object",
+       "string"
+      ],
+      "description": "AgentCircuit object, or a JSON v2, legacy text or Falstad 4+ XML circuit passed as a string.",
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "elements": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "description": "Element to create. An element record read with circuit_get is accepted unchanged.",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+             "description": "Optional ID; generated as <idPrefix><n> when absent."
+            },
+            "type": {
+             "type": "string",
+             "description": "Catalogue type name or alias (circuit_types)."
+            },
+            "start": {
+             "type": "object",
+             "properties": {
+              "x": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Column in grid cells (multiple of 0.5 for edits)."
+              },
+              "y": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Row in grid cells, y grows downwards."
+              }
+             },
+             "required": [
+              "x",
+              "y"
+             ],
+             "description": "First defining point, grid cells."
+            },
+            "end": {
+             "type": "object",
+             "properties": {
+              "x": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Column in grid cells (multiple of 0.5 for edits)."
+              },
+              "y": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Row in grid cells, y grows downwards."
+              }
+             },
+             "required": [
+              "x",
+              "y"
+             ],
+             "description": "Second defining point, grid cells; default start + defaultSize."
+            },
+            "properties": {
+             "type": "object",
+             "additionalProperties": {
+              "type": [
+               "number",
+               "string",
+               "boolean"
+              ]
+             },
+             "description": "Property keys of the type: numbers or unit strings (\"4.7k\", \"10 uF\"), booleans, texts."
+            },
+            "flags": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Raw flag bits (rarely needed)."
+            },
+            "description": {
+             "type": "string",
+             "maxLength": 1000
+            }
+           },
+           "required": [
+            "type",
+            "start"
+           ]
+          },
+          "maxItems": 5000
+         },
+         "simulation": {
+          "type": "object",
+          "description": "JSON v2 simulation settings, e.g. {\"time_step\": \"5 us\"} (not maxTimeStep; an unknown key is an error); \"dc_on_reset\": true starts at the DC operating point after a reset."
+         },
+         "scopes": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+           "type": "object",
+           "properties": {
+            "element": {
+             "type": "string",
+             "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+             "description": "Element ID, e.g. R1."
+            },
+            "quantity": {
+             "type": "string",
+             "enum": [
+              "voltage",
+              "current",
+              "power"
+             ]
+            },
+            "part": {
+             "type": "array",
+             "items": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "description": "A part inside a subcircuit, as circuit_get gives it."
+            },
+            "pin": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "With part: the post whose voltage is shown, instead of quantity."
+            }
+           },
+           "required": [
+            "element"
+           ]
+          }
+         },
+         "models": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+           "type": "object",
+           "description": "ModelSpec {kind, name, from?, parameters} (diode, transistor), {kind: \"logic\", name, inputs, outputs, rules, info?} or {kind: \"subcircuit\", name, source: {doc}, showLabel?} (the whole circuit of another document, external pins = its labelled nodes, posts pin1..N by label text), or ModelText {kind, name, modelText} (one model line of the text format, as circuit_get returns it). Names are create-only: an existing name is accepted only with an identical definition. Example: {\"kind\": \"diode\", \"name\": \"led-green-2v1\", \"parameters\": {\"forward_voltage\": \"2.1 V\", \"forward_current\": \"20 mA\"}}; {\"kind\": \"logic\", \"name\": \"and2\", \"inputs\": [\"A\", \"B\"], \"outputs\": [\"Y\"], \"rules\": [\"11=1\", \"??=0\"]}; {\"kind\": \"subcircuit\", \"name\": \"rc-filter\", \"source\": {\"doc\": \"d2\"}}.",
+           "properties": {
+            "kind": {
+             "type": "string",
+             "enum": [
+              "diode",
+              "transistor",
+              "logic",
+              "subcircuit"
+             ]
+            },
+            "name": {
+             "type": "string",
+             "description": "Model name: ^[A-Za-z0-9][A-Za-z0-9_.+-]{0,39}$ for a ModelSpec."
+            },
+            "from": {
+             "type": "string",
+             "description": "diode/transistor: a listed model of the same kind whose values are the start (default: \"default\")."
+            },
+            "parameters": {
+             "type": "object",
+             "additionalProperties": {
+              "type": [
+               "number",
+               "string",
+               "boolean"
+              ]
+             },
+             "description": "diode: saturation_current, series_resistance, emission_coefficient, breakdown_voltage, forward_voltage + forward_current (simple form); transistor: saturation_current, beta_reverse, emission_coefficient_forward/_reverse, leakage_be/bc_current, leakage_be/bc_emission, early_voltage_forward/_reverse, knee_current_forward/_reverse (\"inf\" allowed)."
+            },
+            "modelText": {
+             "type": "string",
+             "description": "ModelText: exactly one model line."
+            },
+            "inputs": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "logic: input pin names (1-32, 1-8 chars each; markup /, #, CLK:, INV:)."
+            },
+            "outputs": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "logic: output pin names (1-32)."
+            },
+            "rules": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "logic: rule lines left=right (1-256, at most 100 chars each)."
+            },
+            "info": {
+             "type": "string",
+             "description": "logic: info text (at most 200 chars; default the name)."
+            },
+            "source": {
+             "type": "object",
+             "properties": {
+              "doc": {
+               "type": "string",
+               "pattern": "^d[1-9][0-9]*$",
+               "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+              }
+             },
+             "description": "subcircuit: {doc} — the open document whose whole circuit becomes the model (read only; not the document of the call)."
+            },
+            "showLabel": {
+             "type": "boolean",
+             "description": "subcircuit: draw the model name on the chip (default true)."
+            }
+           },
+           "required": [
+            "kind",
+            "name"
+           ]
+          },
+          "description": "Models defined before the elements, dependencies first (ModelSpec or ModelText; circuit_get returns them)."
+         }
+        },
+        "required": [
+         "elements"
+        ]
+       },
+       {
+        "type": "string",
+        "maxLength": 10485760
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "circuit"
+    ]
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{elements, ids?}",
+      "properties": {
+       "elements": {
+        "type": "integer",
+        "description": "Number of elements imported."
+       },
+       "ids": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Element IDs (when at most 200 elements)."
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Import a whole circuit",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_edit",
+   "title": "Edit the circuit",
+   "description": "Apply an ordered batch of 1..200 edits atomically (one invalid edit rejects the whole batch). Ops: add {element: ElementSpec}; wire {from, to} (each a PostRef or {x, y}; finds its way around the elements); move {id, start, end?} or {id, by: {dx, dy}}, rewire: true keeps it wired; delete {id}; set {id, properties, flags?} (a patch: other keys keep their value); describe {id, description}; addScope / removeScope {element, quantity?}; markOpen {posts: PostRef[], open?}; defineModel {model: ModelSpec} (a new session model, create-only). Coordinates are grid cells (1 cell = 16 px) on a half-cell lattice; later edits see earlier ones (an added id can be set in the same batch). Returns {applied, created, elements} (records of changed elements with post positions and nets), removed (wires a rewire replaced) and the connectivity delta; values the element adjusts come back as value_adjusted warnings. Acts on the active document unless `doc` is given. Example: {\"edits\": [{\"op\": \"add\", \"element\": {\"type\": \"Capacitor\", \"start\": {\"x\": 4, \"y\": 0}, \"end\": {\"x\": 4, \"y\": 4}}}, {\"op\": \"set\", \"id\": \"R1\", \"properties\": {\"resistance\": \"10k\"}}]}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "edits": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "description": "One edit, discriminated by op: add | wire | move | delete | set | describe | addScope | removeScope | markOpen | defineModel.",
+       "oneOf": [
+        {
+         "type": "object",
+         "title": "add",
+         "properties": {
+          "op": {
+           "const": "add"
+          },
+          "element": {
+           "type": "object",
+           "description": "Element to create. An element record read with circuit_get is accepted unchanged.",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+             "description": "Optional ID; generated as <idPrefix><n> when absent."
+            },
+            "type": {
+             "type": "string",
+             "description": "Catalogue type name or alias (circuit_types)."
+            },
+            "start": {
+             "type": "object",
+             "properties": {
+              "x": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Column in grid cells (multiple of 0.5 for edits)."
+              },
+              "y": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Row in grid cells, y grows downwards."
+              }
+             },
+             "required": [
+              "x",
+              "y"
+             ],
+             "description": "First defining point, grid cells."
+            },
+            "end": {
+             "type": "object",
+             "properties": {
+              "x": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Column in grid cells (multiple of 0.5 for edits)."
+              },
+              "y": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Row in grid cells, y grows downwards."
+              }
+             },
+             "required": [
+              "x",
+              "y"
+             ],
+             "description": "Second defining point, grid cells; default start + defaultSize."
+            },
+            "properties": {
+             "type": "object",
+             "additionalProperties": {
+              "type": [
+               "number",
+               "string",
+               "boolean"
+              ]
+             },
+             "description": "Property keys of the type: numbers or unit strings (\"4.7k\", \"10 uF\"), booleans, texts."
+            },
+            "flags": {
+             "type": "integer",
+             "minimum": 0,
+             "description": "Raw flag bits (rarely needed)."
+            },
+            "description": {
+             "type": "string",
+             "maxLength": 1000
+            }
+           },
+           "required": [
+            "type",
+            "start"
+           ]
+          }
+         },
+         "required": [
+          "op",
+          "element"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "wire",
+         "description": "Lay wires between two places along a free way around the elements.",
+         "properties": {
+          "op": {
+           "const": "wire"
+          },
+          "from": {
+           "anyOf": [
+            {
+             "type": "string",
+             "description": "PostRef, e.g. \"R1.b\" or \"U1.#0\"."
+            },
+            {
+             "type": "object",
+             "properties": {
+              "x": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Column in grid cells (multiple of 0.5 for edits)."
+              },
+              "y": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Row in grid cells, y grows downwards."
+              }
+             },
+             "required": [
+              "x",
+              "y"
+             ]
+            }
+           ]
+          },
+          "to": {
+           "anyOf": [
+            {
+             "type": "string",
+             "description": "PostRef, e.g. \"R1.b\" or \"U1.#0\"."
+            },
+            {
+             "type": "object",
+             "properties": {
+              "x": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Column in grid cells (multiple of 0.5 for edits)."
+              },
+              "y": {
+               "type": "number",
+               "minimum": -4096,
+               "maximum": 4096,
+               "description": "Row in grid cells, y grows downwards."
+              }
+             },
+             "required": [
+              "x",
+              "y"
+             ]
+            }
+           ]
+          }
+         },
+         "required": [
+          "op",
+          "from",
+          "to"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "move",
+         "description": "start (and optional end) sets the defining points; start alone translates; by translates by cells.",
+         "properties": {
+          "op": {
+           "const": "move"
+          },
+          "id": {
+           "type": "string",
+           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+           "description": "Element ID, e.g. R1."
+          },
+          "start": {
+           "type": "object",
+           "properties": {
+            "x": {
+             "type": "number",
+             "minimum": -4096,
+             "maximum": 4096,
+             "description": "Column in grid cells (multiple of 0.5 for edits)."
+            },
+            "y": {
+             "type": "number",
+             "minimum": -4096,
+             "maximum": 4096,
+             "description": "Row in grid cells, y grows downwards."
+            }
+           },
+           "required": [
+            "x",
+            "y"
+           ]
+          },
+          "end": {
+           "type": "object",
+           "properties": {
+            "x": {
+             "type": "number",
+             "minimum": -4096,
+             "maximum": 4096,
+             "description": "Column in grid cells (multiple of 0.5 for edits)."
+            },
+            "y": {
+             "type": "number",
+             "minimum": -4096,
+             "maximum": 4096,
+             "description": "Row in grid cells, y grows downwards."
+            }
+           },
+           "required": [
+            "x",
+            "y"
+           ]
+          },
+          "by": {
+           "type": "object",
+           "properties": {
+            "dx": {
+             "type": "number"
+            },
+            "dy": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "dx",
+            "dy"
+           ]
+          },
+          "rewire": {
+           "type": "boolean",
+           "description": "Lay the wires at its posts anew, so the element stays connected (default false)."
+          }
+         },
+         "required": [
+          "op",
+          "id"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "delete",
+         "properties": {
+          "op": {
+           "const": "delete"
+          },
+          "id": {
+           "type": "string",
+           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+           "description": "Element ID, e.g. R1."
+          }
+         },
+         "required": [
+          "op",
+          "id"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "set",
+         "description": "Patch properties; keys not given keep their value.",
+         "properties": {
+          "op": {
+           "const": "set"
+          },
+          "id": {
+           "type": "string",
+           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+           "description": "Element ID, e.g. R1."
+          },
+          "properties": {
+           "type": "object",
+           "additionalProperties": {
+            "type": [
+             "number",
+             "string",
+             "boolean"
+            ]
+           }
+          },
+          "flags": {
+           "type": "integer",
+           "minimum": 0
+          }
+         },
+         "required": [
+          "op",
+          "id",
+          "properties"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "describe",
+         "properties": {
+          "op": {
+           "const": "describe"
+          },
+          "id": {
+           "type": "string",
+           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+           "description": "Element ID, e.g. R1."
+          },
+          "description": {
+           "type": "string",
+           "maxLength": 1000
+          }
+         },
+         "required": [
+          "op",
+          "id",
+          "description"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "addScope",
+         "properties": {
+          "op": {
+           "const": "addScope"
+          },
+          "element": {
+           "type": "string",
+           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+           "description": "Element ID, e.g. R1."
+          },
+          "quantity": {
+           "type": "string",
+           "enum": [
+            "voltage",
+            "current",
+            "power"
+           ]
+          }
+         },
+         "required": [
+          "op",
+          "element"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "removeScope",
+         "properties": {
+          "op": {
+           "const": "removeScope"
+          },
+          "element": {
+           "type": "string",
+           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+           "description": "Element ID, e.g. R1."
+          }
+         },
+         "required": [
+          "op",
+          "element"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "defineModel",
+         "description": "Register a new session model (create-only); later edits of the batch may use its name.",
+         "properties": {
+          "op": {
+           "const": "defineModel"
+          },
+          "model": {
+           "type": "object",
+           "description": "ModelSpec {kind, name, from?, parameters} (diode, transistor), {kind: \"logic\", name, inputs, outputs, rules, info?} or {kind: \"subcircuit\", name, source: {doc}, showLabel?} (the whole circuit of another document, external pins = its labelled nodes, posts pin1..N by label text), or ModelText {kind, name, modelText} (one model line of the text format, as circuit_get returns it). Names are create-only: an existing name is accepted only with an identical definition. Example: {\"kind\": \"diode\", \"name\": \"led-green-2v1\", \"parameters\": {\"forward_voltage\": \"2.1 V\", \"forward_current\": \"20 mA\"}}; {\"kind\": \"logic\", \"name\": \"and2\", \"inputs\": [\"A\", \"B\"], \"outputs\": [\"Y\"], \"rules\": [\"11=1\", \"??=0\"]}; {\"kind\": \"subcircuit\", \"name\": \"rc-filter\", \"source\": {\"doc\": \"d2\"}}.",
+           "properties": {
+            "kind": {
+             "type": "string",
+             "enum": [
+              "diode",
+              "transistor",
+              "logic",
+              "subcircuit"
+             ]
+            },
+            "name": {
+             "type": "string",
+             "description": "Model name: ^[A-Za-z0-9][A-Za-z0-9_.+-]{0,39}$ for a ModelSpec."
+            },
+            "from": {
+             "type": "string",
+             "description": "diode/transistor: a listed model of the same kind whose values are the start (default: \"default\")."
+            },
+            "parameters": {
+             "type": "object",
+             "additionalProperties": {
+              "type": [
+               "number",
+               "string",
+               "boolean"
+              ]
+             },
+             "description": "diode: saturation_current, series_resistance, emission_coefficient, breakdown_voltage, forward_voltage + forward_current (simple form); transistor: saturation_current, beta_reverse, emission_coefficient_forward/_reverse, leakage_be/bc_current, leakage_be/bc_emission, early_voltage_forward/_reverse, knee_current_forward/_reverse (\"inf\" allowed)."
+            },
+            "modelText": {
+             "type": "string",
+             "description": "ModelText: exactly one model line."
+            },
+            "inputs": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "logic: input pin names (1-32, 1-8 chars each; markup /, #, CLK:, INV:)."
+            },
+            "outputs": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "logic: output pin names (1-32)."
+            },
+            "rules": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "logic: rule lines left=right (1-256, at most 100 chars each)."
+            },
+            "info": {
+             "type": "string",
+             "description": "logic: info text (at most 200 chars; default the name)."
+            },
+            "source": {
+             "type": "object",
+             "properties": {
+              "doc": {
+               "type": "string",
+               "pattern": "^d[1-9][0-9]*$",
+               "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+              }
+             },
+             "description": "subcircuit: {doc} — the open document whose whole circuit becomes the model (read only; not the document of the call)."
+            },
+            "showLabel": {
+             "type": "boolean",
+             "description": "subcircuit: draw the model name on the chip (default true)."
+            }
+           },
+           "required": [
+            "kind",
+            "name"
+           ]
+          }
+         },
+         "required": [
+          "op",
+          "model"
+         ]
+        },
+        {
+         "type": "object",
+         "title": "markOpen",
+         "description": "Declare posts intentionally unconnected (open: false removes the mark).",
+         "properties": {
+          "op": {
+           "const": "markOpen"
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "minItems": 1
+          },
+          "open": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "op",
+          "posts"
+         ]
+        }
+       ]
+      },
+      "minItems": 1,
+      "maxItems": 200
+     },
+     "detail": {
+      "type": "string",
+      "enum": [
+       "concise",
+       "full",
+       "none"
+      ],
+      "description": "The records in the answer: concise (default) without the properties that have their default value, full, or none."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "edits"
+    ]
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{applied, created, removed?, elements, truncated, models?}",
+      "properties": {
+       "applied": {
+        "type": "integer"
+       },
+       "created": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "removed": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Wires a move with rewire had no use for."
+       },
+       "elements": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "type": {
+           "type": "string"
+          },
+          "start": {
+           "type": "object"
+          },
+          "end": {
+           "type": "object"
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "properties": {
+           "type": "object"
+          },
+          "flags": {
+           "type": "integer"
+          },
+          "description": {
+           "type": "string"
+          },
+          "parts": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           },
+           "description": "circuit_get with ids and detail full, for a subcircuit: [{part, type, pins, properties}]."
+          }
+         }
+        },
+        "description": "Records of created, moved or set elements (at most 50)."
+       },
+       "truncated": {
+        "type": "integer"
+       },
+       "models": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        },
+        "description": "One ModelRecord per defineModel (existing: true when identical)."
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Edit the circuit",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_get",
+   "title": "Read the circuit",
+   "description": "Read the circuit as element records {id, type, start, end, posts: [{pin, index, at, net, open}], properties, flags, description}; coordinates in grid cells (1 cell = 16 px). detail concise (default) omits default-valued properties and flags; full lists them all. Pages by offset/limit (default 200, max 500): continue at data.nextOffset. ids reads a subset. Also returns total, the simulation settings, the scope views and (offset 0 only) the models the circuit uses (ModelSpec or ModelText, importable with circuit_import). A result over the size limit is re-read with smaller arguments (concise, then a halved limit) and the text names the reduction. ids with detail full lists the parts inside a subcircuit. Acts on the active document unless `doc` is given. Example: {\"detail\": \"full\", \"ids\": [\"R1\", \"C1\"]}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "detail": {
+      "type": "string",
+      "enum": [
+       "concise",
+       "full"
+      ]
+     },
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+       "description": "Element ID, e.g. R1."
+      },
+      "description": "Subset of element IDs."
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+     }
+    },
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{elements, total, nextOffset?, simulation, scopes, models?, modelsTruncated?}",
+      "properties": {
+       "elements": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "type": {
+           "type": "string"
+          },
+          "start": {
+           "type": "object"
+          },
+          "end": {
+           "type": "object"
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          },
+          "properties": {
+           "type": "object"
+          },
+          "flags": {
+           "type": "integer"
+          },
+          "description": {
+           "type": "string"
+          },
+          "parts": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           },
+           "description": "circuit_get with ids and detail full, for a subcircuit: [{part, type, pins, properties}]."
+          }
+         }
+        }
+       },
+       "total": {
+        "type": "integer"
+       },
+       "nextOffset": {
+        "type": "integer",
+        "description": "Present when more elements follow."
+       },
+       "simulation": {
+        "type": "object"
+       },
+       "scopes": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        }
+       },
+       "models": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        },
+        "description": "Offset 0 only: the non-built-in models the circuit uses."
+       },
+       "modelsTruncated": {
+        "type": "integer"
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Read the circuit",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_connectivity",
+   "title": "Connectivity report",
+   "description": "Full connectivity report: nets {name, posts, wires, labels} and issues (dangling_post, post_on_wire_body, isolated_group, no_ground, source_or_wire_loop, ...) each with a fix hint. Net names: gnd, a label text, label:<text>, or $<k> for unlabelled nets; posts are <ElementId>.<PinName>. includeNets: false returns the issues only; netFilter: [names] returns only those nets (issues stay complete). Check it after building and before running. A report over the size limit is re-read with includeNets: false. Acts on the active document unless `doc` is given. Example: {\"netFilter\": [\"out\", \"gnd\"]}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "includeNets": {
+      "type": "boolean"
+     },
+     "netFilter": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1,
+      "maxItems": 1000
+     }
+    },
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "ConnectivityReport {nets, issues, implicitGround, analysed, truncated}",
+      "properties": {
+       "nets": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        }
+       },
+       "issues": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "implicitGround": {
+        "type": "boolean"
+       },
+       "analysed": {
+        "type": "boolean"
+       },
+       "truncated": {
+        "type": "boolean"
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Connectivity report",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_read",
+   "title": "Instant readings",
+   "description": "Instant readings at the current simulated time (no stepping). targets: 1..100 probes, each one of {net: name}, {post: \"R1.pin2\"} or {element: id, quantity: voltage | current | power}, with an optional name. Returns {t, values: [{name, value, unit}]}; an unknown net, post or element is an error, never 0 V; not_solved warns that nothing ran since the last change or reset. Use circuit_run to advance time and record waveforms. Acts on the active document unless `doc` is given. Example: {\"targets\": [{\"net\": \"out\"}, {\"element\": \"R1\", \"quantity\": \"current\"}]}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "targets": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "description": "One of net, post or element. Example: {\"net\": \"out\"}, {\"element\": \"R1\", \"quantity\": \"current\"} or {\"element\": \"X1\", \"part\": [0], \"pin\": \"pin2\"}.",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Result key; default the target string (<element>.<quantity> when the call reads several quantities of the element)."
+        },
+        "net": {
+         "type": "string",
+         "description": "Net name: gnd, a label text, label:<text> or $<k>."
+        },
+        "post": {
+         "type": "string",
+         "description": "PostRef <ElementId>.<PinName>, e.g. R1.pin2, or X1.out: a pin of a subcircuit has the name of its label."
+        },
+        "element": {
+         "type": "string",
+         "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+         "description": "Element whose quantity is read."
+        },
+        "quantity": {
+         "type": "string",
+         "enum": [
+          "voltage",
+          "current",
+          "power"
+         ],
+         "description": "With element: voltage (default), current or power."
+        },
+        "part": {
+         "type": "array",
+         "items": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "description": "With element: a part inside the subcircuit, its numbers from there inward (circuit_get with ids and detail full lists the parts)."
+        },
+        "pin": {
+         "type": [
+          "string",
+          "integer"
+         ],
+         "description": "With part, instead of quantity: the voltage of this pin of the part."
+        }
+       }
+      },
+      "minItems": 1,
+      "maxItems": 100
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "targets"
+    ]
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{t, values}",
+      "properties": {
+       "t": {
+        "type": "number"
+       },
+       "values": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        },
+        "description": "{name, value (null only when not finite), unit}"
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Instant readings",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_render",
+   "title": "Render an image",
+   "description": "Draw the whole circuit of a document as an image, offscreen (the visible tab is not disturbed). format png (default; returned as an image part, the JSON says \"<image>\") or svg (text); scale 0.25..4 (the image is at most 16384 px per side and 40 megapixels); includeScopes adds the scope panels. The image covers every element plus a 1-cell margin (grid cells of 16 px times scale), in printable colours. An SVG over the 60000-character limit is rejected with result_too_large: use png or a lower scale. Acts on the active document unless `doc` is given. Example: {\"format\": \"png\", \"scale\": 1}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "png",
+       "svg"
+      ]
+     },
+     "scale": {
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 4
+     },
+     "includeScopes": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{format, width, height, content}",
+      "properties": {
+       "format": {
+        "type": "string"
+       },
+       "width": {
+        "type": "integer"
+       },
+       "height": {
+        "type": "integer"
+       },
+       "content": {
+        "type": "string",
+        "description": "SVG text, or \"<image>\" for png (the PNG is the image part)."
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Render an image",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_layout",
+   "title": "Text layout check",
+   "description": "Check the drawing of the texts (SP_AGA checkLayout): values, labels, chip pin names and captions crossed by a wire or lead, lying over a symbol, or touching another text, measured from the elements' own text layout (nothing is drawn, nothing changes). Issues: text_overlap (warning, one per element pair, `at` = the centre of the text in grid cells, with a fix hint) and text_not_covered (info: elements whose texts are not checked yet - look at the render for them). Readings shown by meters are not checked. Call it before reporting a drawing, together with the render look. includeBoxes adds the text boxes {element, text, box, anchor, align, baseline, font, live}; a result over the size limit is re-read with includeBoxes: false (issues stay complete). Acts on the active document unless `doc` is given. Example: {\"includeBoxes\": false}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "includeBoxes": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{issues, texts, truncated, boxes?}",
+      "properties": {
+       "issues": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "texts": {
+        "type": "integer"
+       },
+       "truncated": {
+        "type": "boolean"
+       },
+       "boxes": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        },
+        "description": "With includeBoxes: {element, text, box, anchor, align, baseline, font, live}."
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Text layout check",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_sim",
+   "title": "Simulation control",
+   "description": "Free-running control and time-step settings. action run / stop: the free-running flag (only the visible tab advances; a background document's flag takes effect when it is shown); reset: simulated time 0, initial element state, scope histories and the stop state cleared; configure: settings {maxTimeStep, minTimeStep, autoTimeStep, dcOnReset}, steps in seconds or unit strings (\"1 us\"); dcOnReset: true makes every reset (also reset: true of circuit_run) start at the DC operating point, the capacitors charged: use it instead of waiting for a slow circuit to settle. solver: choose the solve path of this document (auto by size, dense, sparse; session = the user's setting); not saved. Returns {running, simTime, timeStep, dcOnReset} (solver adds the solver block). For measurements use circuit_run, which steps the circuit itself. Acts on the active document unless `doc` is given. Example: {\"action\": \"configure\", \"settings\": {\"maxTimeStep\": \"1 us\"}}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "run",
+       "stop",
+       "reset",
+       "configure",
+       "solver"
+      ]
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "dense",
+       "sparse",
+       "session"
+      ],
+      "description": "solver: the mode; session clears the override."
+     },
+     "settings": {
+      "type": "object",
+      "description": "configure: at least one setting.",
+      "properties": {
+       "maxTimeStep": {
+        "type": [
+         "number",
+         "string"
+        ]
+       },
+       "minTimeStep": {
+        "type": [
+         "number",
+         "string"
+        ]
+       },
+       "autoTimeStep": {
+        "type": "boolean"
+       },
+       "dcOnReset": {
+        "type": "boolean",
+        "description": "Start at the DC operating point after a reset; saved with the circuit."
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "action"
+    ]
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{running, simTime, timeStep, dcOnReset, solver?}",
+      "properties": {
+       "running": {
+        "type": "boolean"
+       },
+       "simTime": {
+        "type": "number"
+       },
+       "timeStep": {
+        "type": "object",
+        "properties": {
+         "current": {
+          "type": "number"
+         },
+         "max": {
+          "type": "number"
+         },
+         "min": {
+          "type": "number"
+         },
+         "auto": {
+          "type": "boolean"
+         }
+        }
+       },
+       "dcOnReset": {
+        "type": "boolean"
+       },
+       "solver": {
+        "type": "object",
+        "description": "Solver: mode (session default), override (this document, absent when none), effectiveMode, path of the current stamp (absent before one), fullSize, size (reduced unknowns), nonZeros, factorNonZeros and counters since the last analysis.",
+        "properties": {
+         "mode": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "dense",
+           "sparse"
+          ]
+         },
+         "override": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "dense",
+           "sparse"
+          ]
+         },
+         "effectiveMode": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "dense",
+           "sparse"
+          ]
+         },
+         "path": {
+          "type": "string",
+          "enum": [
+           "dense",
+           "sparse"
+          ]
+         },
+         "fullSize": {
+          "type": "integer"
+         },
+         "size": {
+          "type": "integer"
+         },
+         "nonZeros": {
+          "type": "integer"
+         },
+         "factorNonZeros": {
+          "type": "integer"
+         },
+         "symbolicCount": {
+          "type": "integer"
+         },
+         "fullFactorCount": {
+          "type": "integer"
+         },
+         "refactorCount": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Simulation control",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_run",
+   "title": "Run and measure",
+   "description": "Advance simulated time under agent control (also in background documents) and record probes. mode span (default) needs span (seconds or \"20 ms\"); mode settle ends when every net voltage is steady (settle). probes: up to 16 of {net}, {post} or {element, part?, quantity}; each returns stats (min, max, mean, rms, final, frequency, dutyCycle, riseTime) and a series of at most maxPoints points (default 200, sum <= 2000; 0: stats alone). budgetMs bounds wall time (default 10000, max 120000). reset: true starts from initial conditions - pass it for repeatable runs; without it the run continues from the current state. sampleAt [times]: a table of all probes at the same moments. cycles {probe, level}: record whole cycles only (mean power, efficiency). sweep {element, property, values}: a run from the start for each value, on a hidden copy (the document stays as it is); returns runs [{value, probes: stats}]. reason: span_reached, settled, settle_timeout, solver_stop, stop_trigger, budget_exhausted or cancelled (sweep_done for a sweep); solver problems are issues. Acts on the active document unless `doc` is given. Example: {\"span\": \"5 ms\", \"reset\": true, \"probes\": [{\"net\": \"out\"}]}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "span",
+       "settle"
+      ]
+     },
+     "span": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "description": "span mode: simulated seconds or a unit string."
+     },
+     "settle": {
+      "type": "object",
+      "properties": {
+       "tolerance": {
+        "type": [
+         "number",
+         "string"
+        ],
+        "description": "Volts or a unit string (\"0.1 mV\"), default 1e-4."
+       },
+       "window": {
+        "type": [
+         "number",
+         "string"
+        ],
+        "description": "Seconds or a unit string, default 50 max time steps."
+       },
+       "maxSpan": {
+        "type": [
+         "number",
+         "string"
+        ],
+        "description": "Seconds or a unit string (\"5 ms\"), default 1."
+       }
+      },
+      "additionalProperties": false
+     },
+     "budgetMs": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 120000
+     },
+     "probes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "description": "One of net, post or element. Example: {\"net\": \"out\"}, {\"element\": \"R1\", \"quantity\": \"current\"} or {\"element\": \"X1\", \"part\": [0], \"pin\": \"pin2\"}.",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Result key; default the target string (<element>.<quantity> when the call reads several quantities of the element)."
+        },
+        "net": {
+         "type": "string",
+         "description": "Net name: gnd, a label text, label:<text> or $<k>."
+        },
+        "post": {
+         "type": "string",
+         "description": "PostRef <ElementId>.<PinName>, e.g. R1.pin2, or X1.out: a pin of a subcircuit has the name of its label."
+        },
+        "element": {
+         "type": "string",
+         "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+         "description": "Element whose quantity is read."
+        },
+        "quantity": {
+         "type": "string",
+         "enum": [
+          "voltage",
+          "current",
+          "power"
+         ],
+         "description": "With element: voltage (default), current or power."
+        },
+        "part": {
+         "type": "array",
+         "items": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "description": "With element: a part inside the subcircuit, its numbers from there inward (circuit_get with ids and detail full lists the parts)."
+        },
+        "pin": {
+         "type": [
+          "string",
+          "integer"
+         ],
+         "description": "With part, instead of quantity: the voltage of this pin of the part."
+        }
+       }
+      },
+      "maxItems": 16
+     },
+     "recordFrom": {
+      "type": [
+       "number",
+       "string"
+      ],
+      "description": "Absolute simulated time from which probes record."
+     },
+     "maxPoints": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000,
+      "description": "Series points per probe, 10 to 2000; 0: no series."
+     },
+     "reset": {
+      "type": "boolean"
+     },
+     "sampleAt": {
+      "type": "array",
+      "items": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "minItems": 1,
+      "maxItems": 100,
+      "description": "Increasing absolute simulated times (seconds or unit strings)."
+     },
+     "cycles": {
+      "type": "object",
+      "description": "Example: {\"probe\": \"out\", \"level\": 0}.",
+      "properties": {
+       "probe": {
+        "type": "string",
+        "description": "Name of a probe of this run."
+       },
+       "level": {
+        "type": [
+         "number",
+         "string"
+        ],
+        "description": "A cycle starts where the probe rises through it; default 0."
+       }
+      },
+      "required": [
+       "probe"
+      ],
+      "additionalProperties": false
+     },
+     "sweep": {
+      "type": "object",
+      "description": "Example: {\"element\": \"R1\", \"property\": \"resistance\", \"values\": [\"1k\", \"10k\"]}.",
+      "properties": {
+       "element": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+        "description": "Element ID, e.g. R1."
+       },
+       "property": {
+        "type": "string",
+        "description": "Property key of the element (circuit_types)."
+       },
+       "values": {
+        "type": "array",
+        "items": {
+         "type": [
+          "number",
+          "string",
+          "boolean"
+         ]
+        },
+        "minItems": 1,
+        "maxItems": 20
+       }
+      },
+      "required": [
+       "element",
+       "property",
+       "values"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{reason, tStart, tEnd, steps, wallMs, probes, samples?}, or with sweep {reason, sweep, steps, wallMs, runs}",
+      "properties": {
+       "reason": {
+        "type": "string",
+        "enum": [
+         "span_reached",
+         "settled",
+         "settle_timeout",
+         "solver_stop",
+         "stop_trigger",
+         "budget_exhausted",
+         "cancelled",
+         "sweep_done"
+        ]
+       },
+       "tStart": {
+        "type": "number"
+       },
+       "tEnd": {
+        "type": "number"
+       },
+       "steps": {
+        "type": "integer"
+       },
+       "wallMs": {
+        "type": "integer"
+       },
+       "probes": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        },
+        "description": "{name, unit, stats, series?: {t, v}}"
+       },
+       "cycles": {
+        "type": "object",
+        "description": "With cycles: {count, tStart, tEnd, period}, the whole cycles recorded."
+       },
+       "samples": {
+        "type": "object",
+        "description": "With sampleAt: {t: [], values: {<probe name>: []}}, the times reached."
+       },
+       "sweep": {
+        "type": "object"
+       },
+       "runs": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        },
+        "description": "With sweep: {value, reason, tEnd, steps, probes, cycles?, samples?, issues?}, one per value."
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Run and measure",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_diagnostics",
+   "title": "Solver diagnostics and log",
+   "description": "Solver state and the session log: stopped, stop (the stop issue with its culprit element), warning, events (solver warnings and stops since the last analysis), recovering, lastImport issues, simTime, running, timeStep and solver (mode, path, sizes). log: {since, limit} adds the log entries with seq > since (limit default 50, max 500); pass the returned cursor as since next time. Use it when a run ends with solver_stop or values look wrong. Acts on the active document unless `doc` is given. Example: {\"log\": {\"since\": 0, \"limit\": 20}}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "log": {
+      "type": "object",
+      "properties": {
+       "since": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "additionalProperties": false
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "Diagnostics",
+      "properties": {
+       "stopped": {
+        "type": "boolean"
+       },
+       "stop": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "severity": {
+          "type": "string",
+          "enum": [
+           "error",
+           "warning",
+           "info"
+          ]
+         },
+         "message": {
+          "type": "string"
+         },
+         "elements": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "posts": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "at": {
+          "type": "object"
+         },
+         "hint": {
+          "type": "string"
+         },
+         "key": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "severity",
+         "message"
+        ]
+       },
+       "warning": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "severity": {
+          "type": "string",
+          "enum": [
+           "error",
+           "warning",
+           "info"
+          ]
+         },
+         "message": {
+          "type": "string"
+         },
+         "elements": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "posts": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "at": {
+          "type": "object"
+         },
+         "hint": {
+          "type": "string"
+         },
+         "key": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "severity",
+         "message"
+        ]
+       },
+       "events": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "recovering": {
+        "type": "boolean"
+       },
+       "lastImport": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "simTime": {
+        "type": "number"
+       },
+       "running": {
+        "type": "boolean"
+       },
+       "timeStep": {
+        "type": "object",
+        "properties": {
+         "current": {
+          "type": "number"
+         },
+         "max": {
+          "type": "number"
+         },
+         "min": {
+          "type": "number"
+         },
+         "auto": {
+          "type": "boolean"
+         }
+        }
+       },
+       "solver": {
+        "type": "object",
+        "description": "Solver: mode (session default), override (this document, absent when none), effectiveMode, path of the current stamp (absent before one), fullSize, size (reduced unknowns), nonZeros, factorNonZeros and counters since the last analysis.",
+        "properties": {
+         "mode": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "dense",
+           "sparse"
+          ]
+         },
+         "override": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "dense",
+           "sparse"
+          ]
+         },
+         "effectiveMode": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "dense",
+           "sparse"
+          ]
+         },
+         "path": {
+          "type": "string",
+          "enum": [
+           "dense",
+           "sparse"
+          ]
+         },
+         "fullSize": {
+          "type": "integer"
+         },
+         "size": {
+          "type": "integer"
+         },
+         "nonZeros": {
+          "type": "integer"
+         },
+         "factorNonZeros": {
+          "type": "integer"
+         },
+         "symbolicCount": {
+          "type": "integer"
+         },
+         "fullFactorCount": {
+          "type": "integer"
+         },
+         "refactorCount": {
+          "type": "integer"
+         }
+        }
+       },
+       "log": {
+        "type": "object",
+        "properties": {
+         "entries": {
+          "type": "array",
+          "items": {
+           "type": "object"
+          }
+         },
+         "cursor": {
+          "type": "integer"
+         },
+         "gap": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Solver diagnostics and log",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_checkpoint",
+   "title": "Checkpoint",
+   "description": "Seal the agent's open edit transaction as one named undo entry; the undo menu then shows \"Undo: <comment>\". All successful agent edits since the last checkpoint form one transaction; checkpoint after each meaningful step so the user, or circuit_history restore, can return to it. comment: 1..120 characters, one line. Returns {checkpointId, noChanges}. Acts on the active document unless `doc` is given. Example: {\"comment\": \"add RC low-pass stage\"}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "comment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "comment"
+    ]
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "{checkpointId?, noChanges}",
+      "properties": {
+       "checkpointId": {
+        "type": "string"
+       },
+       "noChanges": {
+        "type": "boolean"
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Checkpoint",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_history",
+   "title": "Undo history",
+   "description": "Undo history of a document. action list: undo and redo entries {checkpointId?, comment?, auto, kind, position} and whether a transaction is open (limit, default 20); undo / redo: steps entries (default 1); restore: checkpointId (required) pops undo entries down to and including that checkpoint, restoring the state before it. An open transaction is sealed first (comment \"agent edits (auto)\"). Element IDs survive undo and redo. Acts on the active document unless `doc` is given. Example: {\"action\": \"restore\", \"checkpointId\": \"cp2\"}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "undo",
+       "redo",
+       "restore"
+      ]
+     },
+     "steps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "checkpointId": {
+      "type": "string",
+      "pattern": "^cp[1-9][0-9]*$"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 150
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "action"
+    ]
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "list: {undo, redo, openTransaction}; undo/restore: {undone}; redo: {redone}.",
+      "properties": {
+       "undo": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        }
+       },
+       "redo": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        }
+       },
+       "openTransaction": {
+        "type": "boolean"
+       },
+       "undone": {
+        "type": "integer"
+       },
+       "redone": {
+        "type": "integer"
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Undo history",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "circuit_file",
+   "title": "Circuit files and export",
+   "description": "Circuit files and export. action open: read the absolute path (.txt or .json, at most 10 MB, content must be a circuit) into a new document (into \"new\", the default; activate shows it) or into the open document `into`, replacing its circuit; with `example` instead of path: a bundled example circuit by its name in circuitjs://examples (lrc.txt). save: write the document to path (absolute, .txt or .json; absent = its current path) as text or json (default from the extension); an existing file is overwritten only when it is empty or a circuit. export: return the content as text or json (default json) without touching files, or as spice: a netlist for ngspice, with leftOut (elements without an equivalent) and simplified (elements in a simpler form); content over the 60000-character limit is rejected with result_too_large - use save, or circuit_get pages. Any other path is file_not_allowed. Acts on the active document unless `doc` is given. Example: {\"action\": \"save\", \"path\": \"/home/me/rc.json\"}.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "pattern": "^d[1-9][0-9]*$",
+      "description": "Document handle (d1, d2, ...) from circuit_documents. Absent: the active document."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "open",
+       "save",
+       "export"
+      ]
+     },
+     "path": {
+      "type": "string",
+      "description": "Absolute path ending in .txt or .json."
+     },
+     "example": {
+      "type": "string",
+      "description": "open: the path of a bundled example circuit, e.g. lrc.txt."
+     },
+     "into": {
+      "type": "string",
+      "description": "open: \"new\" (default) or a document handle."
+     },
+     "activate": {
+      "type": "boolean",
+      "description": "open: show the document (default false)."
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "text",
+       "json",
+       "spice"
+      ],
+      "description": "spice: export only."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "action"
+    ]
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "description": "false: the call was rejected and nothing changed; issues say why."
+     },
+     "data": {
+      "type": "object",
+      "description": "open: {doc, elements}; save: {path, bytes}; export: {content, leftOut?, simplified?}.",
+      "properties": {
+       "doc": {
+        "type": "string"
+       },
+       "elements": {
+        "type": "integer"
+       },
+       "path": {
+        "type": "string"
+       },
+       "bytes": {
+        "type": "integer"
+       },
+       "content": {
+        "type": "string"
+       },
+       "leftOut": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "simplified": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "issues": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "severity": {
+         "type": "string",
+         "enum": [
+          "error",
+          "warning",
+          "info"
+         ]
+        },
+        "message": {
+         "type": "string"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "posts": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "at": {
+         "type": "object"
+        },
+        "hint": {
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "code",
+        "severity",
+        "message"
+       ]
+      },
+      "description": "At most 50, errors first."
+     },
+     "truncatedIssues": {
+      "type": "integer"
+     },
+     "connectivity": {
+      "type": "object",
+      "description": "Connectivity issues added and cleared by the call, with the totals after it.",
+      "properties": {
+       "added": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "message"
+         ]
+        }
+       },
+       "cleared": {
+        "type": "array",
+        "description": "The issues that are gone: {code, severity, elements?, posts?, key}.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "severity": {
+           "type": "string",
+           "enum": [
+            "error",
+            "warning",
+            "info"
+           ]
+          },
+          "message": {
+           "type": "string"
+          },
+          "elements": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "posts": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "at": {
+           "type": "object"
+          },
+          "hint": {
+           "type": "string"
+          },
+          "key": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code",
+          "severity",
+          "key"
+         ]
+        }
+       },
+       "errorCount": {
+        "type": "integer"
+       },
+       "warningCount": {
+        "type": "integer"
+       },
+       "truncatedAdded": {
+        "type": "integer"
+       },
+       "truncatedCleared": {
+        "type": "integer"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "open": {
+        "type": "boolean"
+       },
+       "pendingEdits": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "required": [
+     "ok",
+     "issues"
+    ]
+   },
+   "annotations": {
+    "title": "Circuit files and export",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  }
+ ]
+}

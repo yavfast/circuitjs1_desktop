@@ -17,11 +17,13 @@ use tauri::{AppHandle, Manager};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
+use super::catalogue::built_in;
+use super::http;
 use super::protocol::Protocol;
 use super::registry::{self, StartTimes};
 use super::relay::Relay;
+use super::resources::PackageText;
 use super::tools::{AgentCall, Tools};
-use super::{http, instructions};
 use crate::logs;
 use crate::shell::files::system_text;
 use crate::shell::window::{self, Shell, TITLE_MAX};
@@ -305,7 +307,8 @@ impl Endpoints {
         let instance_id = registry::instance_id(pid, started_at_ms);
         let urls = registry::urls_for(&prefs.host, port, &registry::machine_addresses());
         let version = shell.version().to_string();
-        let protocol = Arc::new(Protocol::new(&version, instructions(), Arc::new(Tools::new(agent_of(app, shell, label)))));
+        let tools = Tools::new(agent_of(app, shell, label), package_of(app));
+        let protocol = Arc::new(Protocol::new(&version, built_in().instructions.clone(), Arc::new(tools)));
         let (stop, stopping) = watch::channel(false);
         let served = http::serve(listener, protocol.clone(), stopping);
 
@@ -455,6 +458,19 @@ fn agent_of(app: &AppHandle, shell: &Arc<Shell>, label: &str) -> AgentCall {
             let ready = shell.is_page_ready(&label);
             shell.endpoints.relay.call(&label, ready, &method, args, |call| window::send_agent_call(&app, &label, call)).await
         })
+    })
+}
+
+/// The text files of the program, read where the page's files are built in. The shell answers
+/// a path it does not hold with the application's page: a text that comes as a page is no file.
+fn package_of(app: &AppHandle) -> PackageText {
+    let app = app.clone();
+    Arc::new(move |path| match app.asset_resolver().get(path.to_string()) {
+        Some(asset) if !asset.mime_type.starts_with("text/html") => {
+            let text = String::from_utf8_lossy(&asset.bytes);
+            Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).to_string())
+        }
+        _ => Err(format!("the program has no file {path}")),
     })
 }
 
