@@ -20,7 +20,8 @@ import net from 'node:net';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
-import { makeHandle, localeTexts } from '../shell/handle.mjs';
+import { makeHandle, localeTexts, agentExpr } from '../shell/handle.mjs';
+import * as coreLayer from '../shell/launch.mjs';
 
 const shaping = createRequire(import.meta.url)('../../mcp/server/src/shaping.js');
 
@@ -37,6 +38,14 @@ const OUT_DIR = path.resolve(process.env.OUT_DIR || path.join(os.tmpdir(), 'circ
 const VERBOSE = !!process.env.VERBOSE;
 const INSPECTOR = process.env.INSPECTOR_PKG || '@modelcontextprotocol/inspector@latest';
 const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'haiku';
+// [SP_DSH_02_11] One suite, two shells: MCP_SHELL=core runs the scenarios against the native core
+// (tests/shell/launch.mjs gives its handle), anything else against NW.js.
+const SHELL = process.env.MCP_SHELL === 'core' ? 'core' : 'nwjs';
+// Everything a scenario expects differently by shell stands here and nowhere else.
+const SHELL_FACTS = {
+  // the pid rule: a second window is a second process under NW.js, the same program under the core
+  pidsOfTwoWindows: { nwjs: 2, core: 1 }[SHELL],
+};
 const BASE = 7311; // default mcpServerPort
 const RANGE = 20; // default mcpServerPortRange
 const ALT_PORT = 7400; // the re-enable check of the settings scenario
@@ -248,6 +257,9 @@ class Cdp {
 
 let DISPLAY = null;
 
+/** Launches the application under the shell of this run; the handle is the same contract for both. */
+const launchApp = (name, options = {}) => (SHELL === 'core' ? coreLayer.launchCore(name, options) : launchNw(name, options));
+
 /**
  * Launches NW.js on SITE_DIR with a scratch HOME and profile (both under OUT_DIR/run/<name>, or
  * a prepared `home`, or those of an earlier handle, `again`); resolves, once the page's
@@ -263,7 +275,11 @@ async function launchNw(name, { home, again, env = {}, waitServer = true } = {})
   const udd = again ? again.own.profile : path.join(dir, 'udd');
   fs.mkdirSync(home, { recursive: true });
   const cdpPort = await freePort();
-  const childEnv = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share'), DISPLAY, ...env };
+  // kept apart from the developer's session (SP_DSH_02_11): its own runtime directory and no session bus
+  const runtimeDir = path.join(home, '.run');
+  fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
+  const childEnv = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share'),
+    XDG_RUNTIME_DIR: runtimeDir, DBUS_SESSION_BUS_ADDRESS: 'disabled:', DISPLAY, ...env };
   delete childEnv.WAYLAND_DISPLAY;
   const proc = spawn(NW_BIN, [`--remote-debugging-port=${cdpPort}`, `--user-data-dir=${udd}`, SITE_DIR],
     { stdio: ['ignore', fs.openSync(path.join(dir, 'nw.log'), 'w'), fs.openSync(path.join(dir, 'nw.err'), 'w')], detached: true, env: childEnv, cwd: dir });
@@ -287,7 +303,7 @@ async function launchNw(name, { home, again, env = {}, waitServer = true } = {})
     return ok;
   };
   const targets = async () => (await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json());
-  const status = async () => JSON.parse(await cdp.ev('CircuitJS1Agent.debugMcpStatus()'));
+  const status = async () => cdp.ev("CircuitShell.call('agent.status')");
   // any failure of the set-up below ends the process group, so no NW keeps holding the ports
   try {
   let page;
@@ -310,10 +326,8 @@ async function launchNw(name, { home, again, env = {}, waitServer = true } = {})
   }
   } catch (e) { await kill(); throw e; }
   const ev = (expr, t) => cdp.ev(expr, t);
-  // the file contracts complete asynchronously (SP_DSH_02_02); callAsync serves every contract
-  const A = async (op, args) => JSON.parse(await cdp.ev(op === 'openFile' || op === 'saveFile'
-    ? `new Promise((resolve) => CircuitJS1Agent.callAsync(${JSON.stringify(op)}, ${JSON.stringify(JSON.stringify(args || {}))}, resolve))`
-    : `CircuitJS1Agent.call(${JSON.stringify(op)}, ${JSON.stringify(JSON.stringify(args || {}))})`));
+  // one form under both shells: the asynchronous entry serves every contract (SP_DSH_02_02)
+  const A = async (op, args) => JSON.parse(await cdp.ev(agentExpr(op, args)));
   // ---- what only this shell's driver can do: the debugging protocol and the runtime's own calls
   const pages = async () => {
     const out = [];
@@ -537,7 +551,7 @@ const logsOf = async (nw) => await nw.ev('CircuitJS1.getLogs()');
 // ================================================================ scenarios
 // SP_MCP_05_01 endpoint and Origin rows, SP_MCP_01_02 record, SP_MCP_02_01 transport rules, File -> Exit
 async function scenEndpoint(R) {
-  const nw = await launchNw('endpoint');
+  const nw = await launchApp('endpoint');
   try {
     const st = await nw.status();
     const recs = records(nw.home);
@@ -640,7 +654,7 @@ async function scenEndpoint(R) {
 
 // Hostile input (PL_MCP Phase 1 review): strict schemas, params, cancellation, oversized bodies
 async function scenHostile(R) {
-  const nw = await launchNw('hostile');
+  const nw = await launchApp('hostile');
   try {
     const st = await nw.status();
     const url = st.urls[0];
@@ -686,7 +700,7 @@ async function scenHostile(R) {
 
 // slow: incomplete requests are closed by the server (headersTimeout 10 s, requestTimeout 60 s; Node checks every 30 s)
 async function scenHostileSlow(R) {
-  const nw = await launchNw('hostile-slow');
+  const nw = await launchApp('hostile-slow');
   try {
     const st = await nw.status();
     const [h, b] = await Promise.all([
@@ -705,7 +719,7 @@ async function scenHostileSlow(R) {
 async function scenPortBusy(R) {
   const occ = await occupy([BASE]);
   try {
-    const nw = await launchNw('portbusy');
+    const nw = await launchApp('portbusy');
     try {
       const st = await nw.status();
       const recs = records(nw.home);
@@ -719,7 +733,7 @@ async function scenPortBusy(R) {
 async function scenAllBusy(R) {
   const occ = await occupy(SERVER_PORTS.slice(0, RANGE));
   try {
-    const nw = await launchNw('allbusy');
+    const nw = await launchApp('allbusy');
     try {
       await prepDialog(nw);
       const st = await nw.status();
@@ -742,7 +756,7 @@ async function scenAllBusy(R) {
 
 // SP_MCP_05_02 one record per live instance; the close paths of SP_MCP_02_05
 async function scenInstances(R) {
-  const nw = await launchNw('instances');
+  const nw = await launchApp('instances');
   try {
     const st1 = await nw.status();
     await nw.openWindow();
@@ -750,7 +764,7 @@ async function scenInstances(R) {
     for (let i = 0; i < 80 && recs.length < 2; i++) { await sleep(500); recs = records(nw.home); }
     const O = R.oneRecord;
     const ports = recs.map((r) => r.rec && r.rec.port).sort();
-    O.ck('twoRecords', recs.length === 2 && ports[0] !== ports[1] && new Set(recs.map((r) => r.rec.pid)).size === 2, recs.map((r) => r.rec));
+    O.ck('twoRecords', recs.length === 2 && ports[0] !== ports[1] && new Set(recs.map((r) => r.rec.pid)).size === SHELL_FACTS.pidsOfTwoWindows, recs.map((r) => r.rec));
     const second = recs.find((r) => r.rec && r.rec.port !== st1.port);
     // the second server may still be starting when its record appears: retry the ping briefly
     let x = null;
@@ -786,7 +800,7 @@ async function scenStale(R) {
   fs.writeFileSync(path.join(idir, `${process.pid}-1700000000000.json`), JSON.stringify(rec(process.pid, 7398))); // live: this harness
   fs.writeFileSync(path.join(idir, 'garbage.json'), 'not json');
   fs.writeFileSync(path.join(idir, 'README.txt'), 'x');
-  const nw = await launchNw('stale-nw', { home });
+  const nw = await launchApp('stale-nw', { home });
   try {
     const names = fs.readdirSync(idir).sort();
     const st = await nw.status();
@@ -808,7 +822,7 @@ const textOf = (r) => r.content[0].text;
 const noteOf = (r) => (textOf(r).startsWith('[') ? textOf(r).split('\n')[0] : '');
 
 async function scenTools(R) {
-  const nw = await launchNw('tools');
+  const nw = await launchApp('tools');
   const all = [];
   const recorded = async () => JSON.parse(await nw.ev(`JSON.stringify(CircuitJS1Agent.__rec.splice(0))`)).map((r) => ({ op: r.op, args: r.args, res: JSON.parse(r.res) }));
   let c = null;
@@ -1040,7 +1054,7 @@ async function scenTools(R) {
 
 // SP_MCP_05_03 long run while reading (5 s budget; the 120 s budget in the slow group)
 async function scenLong(R, budgetMs) {
-  const nw = await launchNw('long' + budgetMs);
+  const nw = await launchApp('long' + budgetMs);
   let c1 = null; let c2 = null;
   try {
     const st = await nw.status();
@@ -1075,7 +1089,7 @@ async function scenLong(R, budgetMs) {
 
 // SP_MCP_05_01 Info dialog rows: listening, counter; Copy / Close / Escape
 async function scenDialog(R) {
-  const nw = await launchNw('dialog');
+  const nw = await launchApp('dialog');
   try {
     await prepDialog(nw);
     const st = await nw.status();
@@ -1132,7 +1146,7 @@ async function scenSettings(R) {
   const home = path.join(base, 'home');
   fs.mkdirSync(home, { recursive: true });
   // 1) invalid settings are rejected; then untick Enabled and Save
-  let nw = await launchNw('settings1', { home });
+  let nw = await launchApp('settings1', { home });
   try {
     await prepDialog(nw);
     const st = await nw.status();
@@ -1159,7 +1173,7 @@ async function scenSettings(R) {
   } finally { R.disable.ck('gracefulQuit', await nw.quit()); }
   R.disable.ck('recordRemovedOnQuit', records(home).length === 0, records(home));
   // 2) restart: disabled, no port bound, no record, menu "(off)", dialog shows disabled
-  nw = await launchNw('settings2', { again: nw });
+  nw = await launchApp('settings2', { again: nw });
   try {
     await prepDialog(nw);
     const st = await nw.status();
@@ -1186,7 +1200,7 @@ async function scenSettings(R) {
   } finally { await nw.quit(); }
   // 3) restart: listening on 0.0.0.0:7400 (loopback URL first, then one per LAN address; a LAN
   // URL answers), menu without "(off)"
-  nw = await launchNw('settings3', { again: nw });
+  nw = await launchApp('settings3', { again: nw });
   try {
     await prepDialog(nw);
     const st = await nw.status();
@@ -1233,7 +1247,7 @@ function makeFileFixtures(FIX) {
 // The user's Open, Save and Save As (SP_FBR_02_05), by the toolbar buttons, Ctrl+S and the file inputs.
 // The native dialogs are intercepted over CDP and answered with DOM.setFileInputFiles.
 async function scenUserSave(R) {
-  const nw = await launchNw('user_save', { waitServer: false });
+  const nw = await launchApp('user_save', { waitServer: false });
   const FIX = path.join(nw.dir, 'fixtures');
   const downloads = path.join(nw.home, 'Downloads');
   try {
@@ -1344,7 +1358,7 @@ async function scenUserSave(R) {
     const E = R.restored;
     await sleep(1500); // the session is stored one second after the last change
     await nw.quit();
-    const again = await launchNw('user_save_again', { waitServer: false, again: nw });
+    const again = await launchApp('user_save_again', { waitServer: false, again: nw });
     try {
       const d = (await again.A('listDocuments')).data.documents.find((x) => x.active);
       const st = JSON.parse(await again.ev(`CircuitJS1Agent.debugDocState(${JSON.stringify(d.doc)})`));
@@ -1360,7 +1374,7 @@ async function scenUserSave(R) {
 }
 
 async function scenFiles(R) {
-  const nw = await launchNw('files', { waitServer: false });
+  const nw = await launchApp('files', { waitServer: false });
   const FIX = path.join(nw.dir, 'fixtures');
   try {
     makeFileFixtures(FIX);
@@ -1537,7 +1551,7 @@ async function scenFiles(R) {
 // The other R1/R2 steps run headless in tests/live agent_bg; this repeats the sequence in NW.js,
 // where openFile reads a real file.
 async function scenBgFiles(R) {
-  const nw = await launchNw('bg_files', { waitServer: false });
+  const nw = await launchApp('bg_files', { waitServer: false });
   try {
     await nw.ev(`(${bgHelpers.toString()})()`);
     const E = (fn, ...args) => nw.ev(`__E.${fn}(${args.map((a) => JSON.stringify(a)).join(', ')})`);
@@ -1673,7 +1687,7 @@ async function scenBgFiles(R) {
 
 // optional real clients: MCP Inspector CLI (npx, network) and Claude Code (credentials, a cheap model)
 async function scenClients(R) {
-  const nw = await launchNw('clients');
+  const nw = await launchApp('clients');
   try {
     const st = await nw.status();
     const url = st.urls[0];
@@ -2046,7 +2060,7 @@ async function catchRpcValue(fn) { try { return await fn(); } catch (e) { return
 async function scenBridgeLong(R) {
   const miss = bridgeMissing();
   if (miss) return skipAll(R, miss);
-  const nw = await launchNw('bridge-long');
+  const nw = await launchApp('bridge-long');
   try {
     const r = await bridgeCli(['call', 'circuit_run', JSON.stringify({ span: 100000, budgetMs: 120000, reset: true })], { home: nw.home, timeout: 180000 });
     R.long.ck('exit0', r.code === 0, { code: r.code, err: r.err });
@@ -2062,7 +2076,7 @@ async function scenBridgeClients(R) {
   const miss = bridgeMissing();
   if (miss) return skipAll(R, miss);
   if (!which('claude')) return skipAll(R, 'claude not found');
-  const nw = await launchNw('bridge-clients');
+  const nw = await launchApp('bridge-clients');
   try {
     const cfg = path.join(nw.dir, 'mcp.json');
     fs.writeFileSync(cfg, JSON.stringify({ mcpServers: { circuitjs: { type: 'stdio', command: process.execPath, args: [BRIDGE_BIN, '--registry', instDir(nw.home)] } } }));
@@ -2248,6 +2262,7 @@ let aborting = false;
 function abortRun(e) {
   if (aborting) return;
   aborting = true;
+  coreLayer.stopAll().catch(() => {});
   const msg = (e && (e.stack || e.message)) || String(e);
   console.error('HARNESS ERROR: ' + msg);
   for (const { sc, rows, selected } of plan) {
@@ -2282,13 +2297,15 @@ async function main() {
   for (const f of ['circuitjs.html', 'scripts/mcp-server.js', 'package.json']) {
     if (!fs.existsSync(path.join(SITE_DIR, f))) { console.error(`HARNESS ERROR: ${path.join(SITE_DIR, f)} missing: run npm run buildgwt`); return 2; }
   }
-  if (!fs.existsSync(NW_BIN)) { console.error(`HARNESS ERROR: NW.js binary ${NW_BIN} missing: run npm install (or npm rebuild nw)`); return 2; }
+  if (SHELL === 'nwjs' && !fs.existsSync(NW_BIN)) { console.error(`HARNESS ERROR: NW.js binary ${NW_BIN} missing: run npm install (or npm rebuild nw)`); return 2; }
+  if (SHELL === 'core' && !fs.existsSync(coreLayer.CORE_BIN)) { console.error(`HARNESS ERROR: the core ${coreLayer.CORE_BIN} missing: run npm run start:core once (it builds the debug program)`); return 2; }
+  if (SHELL === 'core' && coreLayer.missingTools().length) { console.error(`HARNESS ERROR: tools missing for the core: ${coreLayer.missingTools().join(', ')}`); return 2; }
   const busy = await busyPorts(SERVER_PORTS);
   if (busy.length) { console.error(`HARNESS ERROR: ports ${busy.join(', ')} are in use (another CircuitJS1 instance?); the rows need ${BASE}..${BASE + RANGE - 1} and ${ALT_PORT} free`); return 2; }
   T = { options: texts('Options'), mcp: texts('MCP Server...'), off: texts('(off)'), save: texts('Save'), close: texts('Close'), copy: texts('Copy') };
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  DISPLAY = await ensureDisplay();
-  log(`MCP e2e: site ${SITE_DIR}, NW ${NW_BIN}, display ${DISPLAY}, out ${OUT_DIR}, scenarios ${[...selected].join(' ')}`);
+  DISPLAY = SHELL === 'core' ? await coreLayer.ensureDisplay() : await ensureDisplay();
+  log(`MCP e2e: shell ${SHELL}, site ${SITE_DIR}, ${SHELL === 'core' ? 'core ' + coreLayer.CORE_BIN : 'NW ' + NW_BIN}, display ${DISPLAY}, out ${OUT_DIR}, scenarios ${[...selected].join(' ')}`);
 
   for (const sc of SCENARIOS) plan.push({ sc, rows: Object.fromEntries(Object.entries(sc.rows).map(([k, [id, title]]) => [k, new Row(id, title)])), selected: selected.has(sc.name) });
   for (const { sc, rows } of plan) {

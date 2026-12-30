@@ -17,6 +17,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, State, WebviewWindow};
 
+use crate::mcp::endpoint;
 use crate::native_dialog::{self, FileDialog};
 use test_answers::{CHOOSE_OPEN, CHOOSE_SAVE};
 use window::{Kind, Shell};
@@ -218,6 +219,12 @@ pub async fn shell(
             let shell = shell.clone();
             waited(move || system_operation(&op, &args, shell.log_directory())).await
         }
+        "agent.attach" => {
+            let prefs = endpoint::prefs_of(&args)?;
+            shell.endpoints.attach(&app, shell, &label, prefs).await
+        }
+        "agent.status" => Ok(shell.endpoints.status(&label)),
+        "agent.answer" => shell.endpoints.relay.answer(&label, &args).map(|()| json!({})),
         _ => Err(ShellError::unavailable(format!("this build of the core does not serve {op} yet"))),
     }
 }

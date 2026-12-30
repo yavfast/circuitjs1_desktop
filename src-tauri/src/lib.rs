@@ -7,6 +7,7 @@
 
 pub mod engine;
 pub mod logs;
+pub mod mcp;
 pub mod native_dialog;
 pub mod shell;
 pub mod start_args;

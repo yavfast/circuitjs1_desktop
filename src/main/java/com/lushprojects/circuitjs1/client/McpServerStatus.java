@@ -202,8 +202,8 @@ public final class McpServerStatus {
     }
 
     /**
-     * Applies a status reported by the server (the object of {@code CircuitJS1Mcp.start}'s
-     * callback).
+     * Applies an EndpointStatus the shell answered ([SP_DSH_01_06]: {@code agent.attach},
+     * {@code agent.status}).
      *
      * @return the previous state
      */
@@ -232,7 +232,7 @@ public final class McpServerStatus {
         return previous;
     }
 
-    /** Sets a state decided on the app side (no server script, no desktop runtime). */
+    /** Sets a state decided on the app side (no desktop shell, a refused attach). */
     public void set(State state, String reason) {
         this.state = state;
         this.reason = reason;

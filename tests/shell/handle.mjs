@@ -14,7 +14,7 @@
 //   ev(script, timeoutMs)          the value of a script of the first window's page (of its last expression
 //                                  statement); a promise is awaited; `timeoutMs` is the time it may take
 //   A(op, args)                    a call of the Agent API; the parsed result
-//   status()                       the page's view of its endpoint (CircuitJS1Agent.debugMcpStatus)
+//   status()                       the status of the window's endpoint (agent.status of the seam)
 //   pressKey(key, {ctrl, shift, alt})   a key the user presses in the first window ('a', 'Enter', 'Escape')
 //   click(x, y)                    a press of the left button at a point of the first window's page
 //   openWindow()                   what the user's "New Window" does

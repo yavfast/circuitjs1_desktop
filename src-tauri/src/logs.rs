@@ -109,7 +109,7 @@ fn utc_now() -> String {
 }
 
 /// ISO-8601 UTC time of seconds since 1970 (the civil-from-days rule of the Gregorian calendar).
-fn utc_text(seconds: u64, millis: u32) -> String {
+pub fn utc_text(seconds: u64, millis: u32) -> String {
     let days = (seconds / 86_400) as i64;
     let of_day = seconds % 86_400;
     let z = days + 719_468;

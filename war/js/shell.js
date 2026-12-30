@@ -647,6 +647,42 @@
       });
     }
 
+    // [SP_DSH_01_06] EndpointStatus from the status of the in-page server (window.CircuitJS1Mcp).
+    function endpointStatus(s) {
+      s = s || {};
+      return {
+        state: typeof s.state === 'string' ? s.state : 'stopped',
+        reason: s.reason == null ? null : String(s.reason),
+        instanceId: s.instanceId == null ? null : String(s.instanceId),
+        host: s.host == null ? '' : String(s.host),
+        port: typeof s.port === 'number' ? s.port : null,
+        urls: Array.isArray(s.urls) ? s.urls.slice() : [],
+        toolCalls: typeof s.toolCalls === 'number' ? s.toolCalls : 0,
+        removedRecords: Array.isArray(s.removedRecords) ? s.removedRecords.length : 0,
+        registryError: s.registryError == null ? null : String(s.registryError)
+      };
+    }
+
+    // [SP_DSH_02_07] Under this provider the endpoint of the window is the in-page server.
+    function agentAttach(a) {
+      var mcp = global.CircuitJS1Mcp;
+      if (!mcp || typeof mcp.start !== 'function') {
+        return Promise.resolve(endpointStatus({ state: 'failed', reason: 'server script not loaded (scripts/mcp-server.js)' }));
+      }
+      var prefs = { enabled: a.enabled !== false, port: a.port, portRange: a.portRange, host: a.host };
+      return Promise.resolve(mcp.start(global.CircuitJS1Agent, prefs, null)).then(endpointStatus);
+    }
+
+    function agentStatus() {
+      var mcp = global.CircuitJS1Mcp;
+      return Promise.resolve(endpointStatus(mcp && typeof mcp.status === 'function' ? mcp.status() : null));
+    }
+
+    // the in-page server calls the Agent API itself: no call is ever relayed to answer
+    function agentAnswer() {
+      return refuse('not_allowed', 'the provider nwjs relays no agent call');
+    }
+
     var operations = {
       'app.hello': hello,
       'files.stat': stat,
@@ -661,7 +697,10 @@
       'window.close': windowClose,
       'links.openExternal': openExternal,
       'links.handlerState': handlerState,
-      'links.setHandler': setHandler
+      'links.setHandler': setHandler,
+      'agent.attach': agentAttach,
+      'agent.status': agentStatus,
+      'agent.answer': agentAnswer
     };
 
     return {

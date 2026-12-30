@@ -7871,7 +7871,7 @@ async function scenarioJsonModels(s) {
 
 // mcp_browser: the in-app MCP server in the browser build (PL_MCP Phase 1, SP_MCP_05_04 "Browser
 // build"). circuitjs.html loads scripts/mcp-server.js in every build; without the desktop runtime
-// the server must report `disabled` and attempt no listen, with no page exception or console error
+// the page starts no server (the app's status is `disabled`), a start by hand reports `disabled` and attempts no listen, with no page exception or console error
 // from the bundle, and the app's own status (McpServerStatus, through the diagnostic
 // CircuitJS1Agent.debugMcpStatus()) must agree. The listening rows run in NW.js (PL_MCP Phase 4).
 async function scenarioMcpBrowser(s) {
@@ -7888,10 +7888,10 @@ async function scenarioMcpBrowser(s) {
   ck('script_tag', page.script);
   ck('bundle_loaded', page.loaded);
   ck('no_node_runtime', !page.hasNode);
-  ck('server_disabled', page.server && page.server.state === 'disabled' && page.server.reason === 'no desktop runtime'
+  // with no shell the page starts no server: the bundle stays as loaded
+  ck('server_not_started', page.server && page.server.state === 'stopped'
     && !page.server.port && !(page.server.urls && page.server.urls.length));
   ck('app_status_disabled', page.app.state === 'disabled' && page.app.reason === 'no desktop runtime' && page.app.port === 0 && page.app.urls.length === 0);
-  ck('toolsVersion', page.server && page.server.toolsVersion === '1.7');
   const bad = (t) => /mcp-server|CircuitJS1Mcp/.test(t);
   const errs = s.console.filter((c) => (c.type === 'error' || c.type === 'log:error') && bad(c.text)).map((c) => c.text.slice(0, 300));
   const exc = s.exceptions.filter(bad).map((e) => e.slice(0, 300));
@@ -7899,7 +7899,8 @@ async function scenarioMcpBrowser(s) {
   ck('no_errors', errs.length === 0 && exc.length === 0);
   // a second start in the browser build stays disabled and still attempts nothing
   const again = await s.eval(`CircuitJS1Mcp.start(CircuitJS1Agent, {enabled: true, port: 7311, portRange: 20, host: '0.0.0.0'}, null).then((st) => st)`);
-  ck('restart_disabled', again && again.state === 'disabled');
+  ck('restart_disabled', again && again.state === 'disabled' && again.reason === 'no desktop runtime' && !again.port);
+  ck('toolsVersion', again && again.toolsVersion === '1.7');
   const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
   fs.writeFileSync(path.join(OUT_DIR, 'mcp_browser.json'), JSON.stringify(out, null, 2));
   report('MCP.mcp_browser', failed.length === 0, { checks: Object.keys(out.checks).length, failed, state: page.app.state });

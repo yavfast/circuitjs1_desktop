@@ -47,6 +47,7 @@ function load({ argv = [], search = '', navigation = 'navigate', application = t
   };
   vm.runInNewContext(SOURCE, { window });
   page.shell = window.CircuitShell;
+  page.window = window;
   page.requests = [];
   /** Lets every promise and timer of the page that is due run. */
   page.flush = async () => {
@@ -196,6 +197,31 @@ test('a help page takes no arguments', async () => {
   await page.ready();
   assert.equal(page.starts.length, 0);
   assert.deepEqual(page.requests, []);
+});
+
+test('the status of the in-page server has the shape of an EndpointStatus', async () => {
+  const page = load();
+  await page.ready();
+  const prefs = { enabled: true, host: '127.0.0.1', port: 7311, portRange: 20, title: 't' };
+  const none = { instanceId: null, host: '', port: null, urls: [], toolCalls: 0, removedRecords: 0, registryError: null };
+  // the server's script is absent
+  assert.deepEqual(plain(await page.shell.call('agent.status')), { state: 'stopped', reason: null, ...none });
+  assert.deepEqual(plain(await page.shell.call('agent.attach', prefs)),
+    { state: 'failed', reason: 'server script not loaded (scripts/mcp-server.js)', ...none });
+  let given = null;
+  page.window.CircuitJS1Agent = {};
+  page.window.CircuitJS1Mcp = {
+    start(agent, p) { given = [agent === page.window.CircuitJS1Agent, p]; return Promise.resolve(this.status()); },
+    status: () => ({ state: 'listening', reason: null, instanceId: '5-9', host: '127.0.0.1', port: 7312, urls: ['http://127.0.0.1:7312/mcp'],
+      toolCalls: 3, removedRecords: ['a.json', 'b.json'], registryError: 'EACCES: no', recordFile: '/x', toolsVersion: '1.7' })
+  };
+  assert.deepEqual(plain(await page.shell.call('agent.attach', prefs)), { state: 'listening', reason: null, instanceId: '5-9', host: '127.0.0.1',
+    port: 7312, urls: ['http://127.0.0.1:7312/mcp'], toolCalls: 3, removedRecords: 2, registryError: 'EACCES: no' });
+  assert.deepEqual(plain(given), [true, { enabled: true, port: 7311, portRange: 20, host: '127.0.0.1' }]);
+  // what the server leaves out or gives as null reads as the contract's empty values
+  page.window.CircuitJS1Mcp.status = () => ({ state: 'disabled', reason: 'disabled in preferences', host: null, port: null });
+  assert.deepEqual(plain(await page.shell.call('agent.status')), { state: 'disabled', reason: 'disabled in preferences', ...none });
+  assert.equal(await refusal(page.shell.call('agent.answer', { callId: 'c1', result: {} })), 'not_allowed');
 });
 
 test('window and link operations refuse what the contract refuses', async () => {

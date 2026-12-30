@@ -24,7 +24,13 @@ tauri-plugin-single-instance = "2"
 rfd = { version = "0.18", default-features = false, features = ["gtk3", "common-controls-v6"] }
 tauri-plugin-window-state = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# preserve_order: a tool result is given to an agent with the keys in the order the page wrote them
+serde_json = { version = "1", features = ["preserve_order"] }
+# [PL_DSH_DEC_06] the agent endpoint of a window: HTTP/1 over hyper directly, on Tauri's tokio runtime
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+tokio = { version = "1", features = ["net", "time", "sync", "rt", "macros", "io-util"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

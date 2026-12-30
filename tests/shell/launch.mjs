@@ -223,7 +223,7 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
     await gone(home, 3000);
   };
   const ev = (expr, t) => session.ev(expr, t);
-  const status = async () => JSON.parse(await ev('CircuitJS1Agent.debugMcpStatus()'));
+  const status = async () => ev("CircuitShell.call('agent.status')");
   let info; let frame;
   try {
     const base = 'http://127.0.0.1:' + port;
@@ -252,7 +252,6 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
   const answerDialogs = async (lines) => { fs.appendFileSync(answersFile, lines.map((l) => l + '\n').join('')); };
   const marks = {};
   const opened = new Set(); // the frames of the application windows this handle opened
-  const notBeforeEndpoints = (what) => new Error(`handle: under the core ${what} goes through that window's endpoint, which this build does not have yet (PL_DSH Phase 7)`);
   const members = {
     shell: 'core', name, dir, home,
     pid: corePids(home)[0] || null,
@@ -271,14 +270,25 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
       opened.add(made.id);
       return { windowLabel: r.windowLabel, frame: made.id };
     },
-    // before the windows have endpoints (PL_DSH Phase 7) an entry is a frame of the display: the first
-    // window's and those openWindow made; a help window is not an application window
+    // an entry is a frame of the display: the first window's and those openWindow made; a help
+    // window is not an application window
     pages: async () => frames().filter((f) => f.id === frame || opened.has(f.id)).map((f) => ({ ...f, first: f.id === frame })),
     closeWindow: async (target, force) => {
-      if (target && target.instanceId) throw notBeforeEndpoints('closing the window of an instance record');
-      const id = target ? target.id || target.frame : frame;
+      // a target is a frame ({id} of pages, {frame} of openWindow) or an instance record: the record
+      // of the first window carries the instanceId its page has, any other is the window this
+      // handle opened (the engine's automation reaches the first page only, so with several
+      // opened windows a record cannot be told from another)
+      let id = target ? target.id || target.frame : frame;
+      if (target && target.instanceId) {
+        const own = (await status()).instanceId;
+        const live = frames().filter((f) => opened.has(f.id));
+        if (target.instanceId === own) id = frame;
+        else if (live.length === 1) id = live[0].id;
+        else throw new Error(`handle: under the core the window of an instance record is found only while this handle has one opened window (${live.length} now)`);
+      }
+      if (!id) throw new Error('handle: closeWindow got a target that names no window');
       if (!force) { closeFrame(id); return 'ok'; }
-      if (id !== frame) throw notBeforeEndpoints('closing another window without its prompt');
+      if (id !== frame) throw new Error('handle: under the core only the first window closes without its prompt (the automation reaches its page only)');
       await ev("(function () { setTimeout(function () { CircuitShell.call('window.close', {}); }, 50); return 'ok'; })()").catch(() => {});
       return 'ok';
     },

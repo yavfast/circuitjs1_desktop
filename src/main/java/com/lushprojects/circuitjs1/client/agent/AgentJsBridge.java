@@ -2,6 +2,7 @@ package com.lushprojects.circuitjs1.client.agent;
 
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.dom.client.CanvasElement;
+import com.google.gwt.dom.client.Document;
 import com.google.gwt.core.client.JavaScriptObject;
 import com.google.gwt.json.client.JSONArray;
 import com.google.gwt.json.client.JSONBoolean;
@@ -15,6 +16,7 @@ import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.DocumentScope;
 import com.lushprojects.circuitjs1.client.McpServerStatus;
 import com.lushprojects.circuitjs1.client.Rectangle;
+import com.lushprojects.circuitjs1.client.ShellBridge;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.io.CircuitContentTest;
 import com.lushprojects.circuitjs1.client.run.Slices;
@@ -51,10 +53,12 @@ import com.lushprojects.circuitjs1.client.run.Slices;
  * callers map to {@code internal_error}. {@code reportError} lets a JS caller (the MCP server)
  * pass its own unexpected exception to the same handler.
  * <p>
- * PL_MCP Phase 1: {@link #startMcpServer} / {@link #stopMcpServer} start and stop the in-app MCP
- * server ({@code window.CircuitJS1Mcp} of {@code scripts/mcp-server.js}) and route its status
- * into {@link McpServerStatus}; {@code debugMcpStatus()} returns that status as JSON (harness
- * diagnostic).
+ * [SP_DSH_02_07] {@link #startMcpServer} asks the desktop shell for the MCP endpoint of this
+ * window ({@code agent.attach} of the seam), puts its answer into {@link McpServerStatus} and
+ * answers the Agent API calls the native core relays; under NW.js the seam maps the operation to
+ * the in-app server ({@code window.CircuitJS1Mcp} of {@code scripts/mcp-server.js}), which
+ * {@link #stopMcpServer} stops. {@code debugMcpStatus()} returns the status the app last took, as
+ * JSON (harness diagnostic).
  * <p>
  * PL_AGA Phase 16a adds {@code debugRenderSliceElements(n)} (an offscreen-render slice break
  * after every n elements, 0 = off, for the explicit-font pixel check of SP_AGA_05_01),
@@ -71,9 +75,13 @@ public final class AgentJsBridge {
     private AgentJsBridge() {
     }
 
+    /** The Agent API of the session: the calls a native core relays go to it. */
+    private static AgentApi api;
+
     /** Installs {@code window.CircuitJS1Agent}; called from {@code CirSim.setupJSInterface()}. */
     public static void install(CirSim sim) {
-        installNative(new AgentApi(sim), sim);
+        api = new AgentApi(sim);
+        installNative(api, sim);
     }
 
     private static native void installNative(AgentApi api, CirSim sim) /*-{
@@ -165,43 +173,67 @@ public final class AgentJsBridge {
     }-*/;
 
     /**
-     * [SP_MCP_02_05] startServer, called by the app's own start-up right after the Agent API
-     * export (not through the single-slot loaded hook). Reads and validates the preferences of
-     * [SP_MCP_01_01] and hands them to {@code CircuitJS1Mcp.start}, which decides
-     * disabled / listening / failed and reports through {@link #onMcpStatus}.
+     * [SP_DSH_02_07] Asks the shell for the MCP endpoint of this window; called by the app's own
+     * start-up right after the Agent API export (not through the single-slot loaded hook). Reads
+     * and validates the preferences of [SP_MCP_01_01] and gives them to {@code agent.attach}: the
+     * shell decides disabled / listening / failed, and its answer goes to {@link #onMcpStatus}.
+     * A page with no shell (a browser build) has no endpoint.
      */
-    public static void startMcpServer(CirSim sim) {
+    public static void startMcpServer(final CirSim sim) {
         McpServerStatus.Prefs prefs = McpServerStatus.readPrefs();
         if (!prefs.invalidKeys.isEmpty()) {
             sim.logManager.logWarning("MCP server: invalid preference value replaced by its default: "
                     + String.join(", ", prefs.invalidKeys));
         }
-        startMcpServerNative(sim, prefs.enabled, prefs.port, prefs.portRange, prefs.host);
-    }
-
-    private static native void startMcpServerNative(CirSim sim, boolean enabled, int port, int portRange,
-            String host) /*-{
-        var mcp = $wnd.CircuitJS1Mcp;
-        if (!mcp || typeof mcp.start !== 'function') {
-            var desktop = typeof $wnd.require === 'function' && typeof $wnd.process === 'object' && $wnd.process !== null;
-            @com.lushprojects.circuitjs1.client.agent.AgentJsBridge::onMcpScriptMissing(Lcom/lushprojects/circuitjs1/client/CirSim;Z)(sim, desktop);
+        if (!ShellBridge.isAvailable()) {
+            sim.mcpServerStatus.set(McpServerStatus.State.DISABLED, "no desktop runtime");
             return;
         }
-        var onStatus = $entry(function(status) {
-            @com.lushprojects.circuitjs1.client.agent.AgentJsBridge::onMcpStatus(Lcom/lushprojects/circuitjs1/client/CirSim;Ljava/lang/String;)(sim, JSON.stringify(status));
-        });
-        var started = mcp.start($wnd.CircuitJS1Agent, {enabled: enabled, port: port, portRange: portRange, host: host}, onStatus);
-        if (started && typeof started.then === 'function') {
-            // an unexpected exception of the server start goes to the global handler (RULE_ERR_004)
-            started.then(null, $entry(function(e) {
-                @com.lushprojects.circuitjs1.client.agent.AgentJsBridge::reportError(Ljava/lang/String;)('MCP server start: ' + (e && e.stack ? e.stack : e));
-            }));
-        }
-    }-*/;
+        ShellBridge.onAgentCall(AgentJsBridge::answerAgentCall);
+        ShellBridge.agentAttach(prefs.enabled, prefs.host, prefs.port, prefs.portRange, Document.get().getTitle(),
+                (status, error) -> {
+                    if (error != null) {
+                        sim.mcpServerStatus.set(McpServerStatus.State.FAILED, error.message);
+                        sim.logManager.logWarning("MCP server failed: " + error.message);
+                    } else {
+                        onMcpStatus(sim, status);
+                    }
+                });
+    }
 
     /**
-     * [SP_MCP_02_05] stopServer: closes the listener and deletes the instance record. The server
-     * also stops itself on window {@code unload}; the File → Exit command calls this first.
+     * [SP_DSH_02_07] Runs a call the native core relays from its endpoint through the
+     * asynchronous entry of the Agent API and gives the result back with {@code agent.answer};
+     * an exception goes back as the call's failure and to the uncaught-exception handler
+     * (RULE_ERR_004).
+     */
+    private static void answerAgentCall(final String callId, String method, String argsJson) {
+        final boolean[] answered = { false };
+        try {
+            api.callAsync(method, argsJson, resultJson -> {
+                answered[0] = true;
+                ShellBridge.agentAnswer(callId, resultJson, null, AgentJsBridge::answerTaken);
+            });
+        } catch (Throwable t) {
+            GWT.reportUncaughtException(t);
+            if (!answered[0]) {
+                answered[0] = true;
+                ShellBridge.agentAnswer(callId, null, String.valueOf(t.getMessage()), AgentJsBridge::answerTaken);
+            }
+        }
+    }
+
+    /** An answer the shell refuses is a defect of the relay: it goes to the uncaught-exception handler. */
+    private static void answerTaken(Void nothing, ShellBridge.ShellError error) {
+        if (error != null) {
+            reportError("MCP relay: the shell refused an answer: " + error.code + " " + error.message);
+        }
+    }
+
+    /**
+     * [SP_MCP_02_05] stopServer of the in-app server (NW.js): closes the listener and deletes the
+     * instance record. The server also stops itself on window {@code unload}; the File → Exit
+     * command calls this first. An endpoint of the native core stops when its window closes.
      */
     public static native void stopMcpServer() /*-{
         var mcp = $wnd.CircuitJS1Mcp;
@@ -209,36 +241,24 @@ public final class AgentJsBridge {
             mcp.stop();
     }-*/;
 
-    /** No server script on the page: a browser build is disabled; a desktop build lacks its bundle. */
-    private static void onMcpScriptMissing(CirSim sim, boolean desktop) {
-        if (desktop) {
-            sim.mcpServerStatus.set(McpServerStatus.State.FAILED, "server script not loaded (scripts/mcp-server.js)");
-            sim.logManager.logWarning("MCP server failed: " + sim.mcpServerStatus.getReason());
-        } else {
-            sim.mcpServerStatus.set(McpServerStatus.State.DISABLED, "no desktop runtime");
-        }
-    }
-
-    /** Status callback of the server: updates {@link McpServerStatus} and logs the transitions. */
-    private static void onMcpStatus(CirSim sim, String json) {
-        JSONValue v = JSONParser.parseStrict(json);
-        JSONObject s = v == null ? null : v.isObject();
-        if (s == null) {
-            return;
-        }
+    /**
+     * [SP_DSH_02_07] Takes the EndpointStatus the shell answered: updates {@link McpServerStatus}
+     * and writes the log lines of the state, the same texts under every provider.
+     */
+    private static void onMcpStatus(CirSim sim, JSONObject s) {
         McpServerStatus status = sim.mcpServerStatus;
         McpServerStatus.State previous = status.update(s);
         McpServerStatus.State state = status.getState();
         if (state == previous) {
-            return; // e.g. a tool-call count change
+            return;
         }
         switch (state) {
         case LISTENING:
             sim.log("MCP server listening on " + String.join(", ", status.getUrls())
                     + " (instance " + status.getInstanceId() + ")");
-            JSONArray removed = s.get("removedRecords") == null ? null : s.get("removedRecords").isArray();
-            if (removed != null && removed.size() > 0) {
-                sim.log("MCP server: removed " + removed.size() + " stale instance record(s)");
+            JSONNumber removed = s.get("removedRecords") == null ? null : s.get("removedRecords").isNumber();
+            if (removed != null && removed.doubleValue() > 0) {
+                sim.log("MCP server: removed " + (int) removed.doubleValue() + " stale instance record(s)");
             }
             JSONString registryError = s.get("registryError") == null ? null : s.get("registryError").isString();
             if (registryError != null) {

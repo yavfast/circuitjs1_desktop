@@ -14,6 +14,8 @@ Every scenario launches the NW.js SDK binary of the `nw` package on `target/site
 - Optional, `clients` group only: `npx` with network access (MCP Inspector CLI) and a logged-in `claude` CLI (Claude Code).
 - Bridge rows (`bridge`, `bridge_long`, `bridge_clients`): `npm install` in `mcp/bridge/` ([mcp/bridge/README.md](../../mcp/bridge/README.md)); without it those rows print SKIP. They also need `ps` (process groups of the instances the bridge starts).
 
+The variable `MCP_SHELL=core` runs the scenarios against the native core (`src-tauri/`, its debug build; the launcher is `tests/shell/launch.mjs`), anything else against NW.js; what a scenario expects differently by shell stands in the table `SHELL_FACTS` of `e2e.mjs`. Until the core has all the tools (PL_DSH Phase 8) only `endpoint hostile portbusy allbusy instances stale` run against it, and the row that counts 15 tools fails there.
+
 A scenario asks a running application through the handle of [tests/shell/handle.mjs](../shell/handle.mjs) only — the launcher of this suite builds it over the debugging protocol and the runtime's own calls — so that the same scenario can run against the Tauri core ([SP_DSH_02_11](../../docs/desktop-shell.sp.md#SP_DSH_02_11)). Read the SKIP lines of a run: a row skipped for another reason than "not selected" did not run.
 
 ## Run

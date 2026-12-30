@@ -29,7 +29,7 @@ Until the acceptance every phase leaves the NW.js variant building and passing i
 | Seam in the page | One script `war/js/shell.js` with the three providers, and one Java adapter `client/ShellBridge.java` over it | RULE_ARCH_008, RULE_STRUCT_008: one place for the code that reaches a runtime. A plain script, because the help pages use the seam without the GWT module |
 | Page → core | One command `shell(op, args)` that dispatches over the closed list; the build manifest exposes this command only; one capability for the windows `w*` and `h*` (a help window calls its four operations), none for remote origins | [SP_DSH_02_01](./desktop-shell.sp.md#SP_DSH_02_01) (closed list, one error form), [SP_DSH_03_01](./desktop-shell.sp.md#SP_DSH_03_01). `app.withGlobalTauri` gives the page the call without a bundler |
 | Core → page | Events sent to one window by its label | The prototype's relay worked this way: 33 ms end to end |
-| HTTP listener | `axum` 0.8 on the runtime the shell already runs; one listener per window | The library the prototype served with; no second runtime |
+| HTTP listener | `hyper` 1 with `tokio`, on the runtime the shell already runs; one listener per window | Both are in the dependency lock through the shell itself; the header time limit of [SP_MCP_02_01](./mcp-server.sp.md#SP_MCP_02_01) is a setting of it ([DEC_06](#PL_DSH_DEC_06)) |
 | MCP protocol layer | Own JSON-RPC dispatch over `serde_json` | [DEC_01](#PL_DSH_DEC_01) |
 | Tool catalogue | Descriptors and schemas as a JSON file generated from the present catalogue and built into the core; tool logic written in Rust | [DEC_02](#PL_DSH_DEC_02) |
 | Reader of the old store | `rusty-leveldb` 4.x | The library of the trial of [SP_DSH_DEC_01](./desktop-shell.sp.md#SP_DSH_DEC_01): pure Rust, every key equal, 0.03 s |
@@ -76,7 +76,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 - [x] [Phase 4 — The core: window, start, arguments](#PL_DSH_P4)
 - [x] [Phase 5 — The shell and engine test layers](#PL_DSH_P5)
 - [x] [Phase 6 — The core: file, log and link operations](#PL_DSH_P6)
-- [ ] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
+- [x] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
 - [ ] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
 - [ ] [Phase 9 — The move of the old profile](#PL_DSH_P9)
 - [ ] [Phase 10 — Build variants and packages](#PL_DSH_P10)
@@ -269,7 +269,7 @@ Notes:
 
 **Result (2026-12-29, after the fixes of the two review rounds).** `npm run test:core`: 52 tests pass. `npm run test:shell`, all nine scenarios in one run on the virtual display — 68 checks pass, 0 fail (`files` 13, `links` 5, `starts` 8). Under NW.js: `node tests/mcp/e2e.mjs user_save bridge files` — 29 pass, 0 fail before the review (Open File falls back to the file input there), `user_save` again after its fixes — 6 pass; `node tests/live/harness.mjs start_link agent_files` pass. Not reached by a test: a real browser opened by `links.openExternal`, a real registration with `xdg-mime`, the link-handler item of the menu and an external link of the About page under the core (the page of a frame is the first window's, but no scenario opens About), the replace question of the native save dialog — they stand in the acceptance list ([SP_DSH_05_03](./desktop-shell.sp.md#SP_DSH_05_03) A2, A5). Also not reached by a test, each a path the review's fixes added: a registration command that fills its error output or leaves a descendant holding it, a file system that refuses to set permission bits (a network place mounted by the file manager), a path that is not Unicode chosen in a native dialog, a failure between the begin and the end of a dialog, a window destroyed while its file dialog is open.
 
-### Phase 7 — The MCP endpoint, the registry and the relay [TODO]  {#PL_DSH_P7}
+### Phase 7 — The MCP endpoint, the registry and the relay [DONE]  {#PL_DSH_P7}
 
 **Depends on:** Phases 4, 5
 **Implements:** the event `agent-call` of [SP_DSH_01_05](./desktop-shell.sp.md#SP_DSH_01_05), [SP_DSH_01_06](./desktop-shell.sp.md#SP_DSH_01_06), [SP_DSH_01_07](./desktop-shell.sp.md#SP_DSH_01_07), [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07) (operations, endpoint start, instance record, relay, hidden window), [SP_DSH_03_03](./desktop-shell.sp.md#SP_DSH_03_03), [SP_DSH_04_03](./desktop-shell.sp.md#SP_DSH_04_03)
@@ -291,6 +291,12 @@ Notes:
 - From Phase 5: the launcher of the core, run as a program, becomes the application wrapper of the bridge scenarios, and a parameter of the run chooses the shell; `openWindow`, `pages` and `closeWindow` of the core's handle go through the windows' endpoints from here on; the scenario's page action that asks for the Open dialog (the toolbar's Open) is first exercised under the core here.
 - From the review of Phase 5: `ev` of the core's handle evaluates a script the way the debugging protocol does (the value of its last expression statement) and a call may name the time its script takes, so the suite's scenarios need no second form. Still different between the launchers, to be made one before the suite runs against the core: the NW.js launcher builds an Agent call with `call` for most operations, the core's with `callAsync` for all (`agentExpr` of `tests/shell/handle.mjs`); and the NW.js launcher leaves a test start on the developer's session bus and runtime directory, which the core's launcher replaces.
 - From Phase 6: `chooseFile('open', …)` of the core's handle has its page action now — Open File asks `files.chooseOpen` — and is used by the scenario `files` of the shell layer; the user-save scenario of the suite needs no other form under the core.
+- Done in this phase beyond the table: `src-tauri/src/mcp/validate.rs` (the Validation entity of Phase 8 — the one tool needs it), `mcp/text.rs` (the text part of a tool result is written the way a script writes a number, `0.000001` and not `1e-6`, and keeps the order of the keys, so it equals the text the in-page server gives), `mcp/tools.rs` with the one tool and its descriptor `src-tauri/catalogue/circuit_documents.json` (written once from the catalogue of `mcp/server/src/tools.js`; the dump of Phase 8 replaces it), and the version of the tool set with the instructions text, copied into `mcp/mod.rs` until that dump carries them.
+- The page: the dialog asks `agent.status` when it opens and once a second while it shows — nothing tells the page of a tool call under the core; the status the app keeps (`CircuitJS1Agent.debugMcpStatus()`) is the last one it took, and `status()` of both handles asks the seam. A browser build asks for no endpoint and starts no server: the live scenario `mcp_browser` expects the bundle as loaded and a start by hand answered `disabled`.
+- The suite: the variable `MCP_SHELL=core` chooses the core and its launcher (`tests/shell/launch.mjs`); the table `SHELL_FACTS` of `tests/mcp/e2e.mjs` holds what a scenario expects differently — so far the pid rule; both launchers build an Agent call the same way (`agentExpr`), and the NW.js launcher starts the application with a runtime directory of its own and no session bus. Under the core the handle finds the window of an instance record while it has one opened window: a record names no window, and the automation reaches the first page only.
+- Moved to Phase 8, with the tools they need: the launcher of the core run as the application wrapper of the bridge scenarios, the three one-shell expectations of the table, closing another window than the first without its prompt (the form "ending one instance" of [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11) needs a means of the core), and the row "arbitrary Mcp-Session-Id" of the endpoint scenario, which counts 15 tools.
+
+**Result (2026-12-30, after the fixes of the review):** `npm run test:core` — 92 tests pass; `npm run test:shell-unit` — 19 (one new: the status of the in-page server has the shape of the contract). Against the core (`MCP_SHELL=core node tests/mcp/e2e.mjs endpoint hostile portbusy allbusy instances stale`): 20 rows pass and one fails as named above — the row that counts 15 tools; among the passing: the instance record with mode 0600 in a directory 0700, both revisions, the Origin rule, the 16 MB limit, the next port when the base port is taken, the failed state with its log line and dialog row when the range is taken, two windows with two records and one pid, a stale record removed, File → Exit removes the record and frees the port. Under NW.js after the page change: the default group of `node tests/mcp/e2e.mjs` — 77 rows pass, none fails, 12 are skipped (8 not selected, 3 manual, 1 covered by the live suite). The slow scenario against the core (`hostile_slow`): incomplete headers closed after 10 s, an incomplete body after 60 s. The live scenarios `mcp_browser` and `mcp_dialog` pass in the browser build. Not run in this phase: an address other than loopback under the core, and a page that throws inside a relayed call in a real window (the relay's failure path is a `cargo test`).
 
 ### Phase 8 — The tool catalogue and the resources [TODO]  {#PL_DSH_P8}
 
@@ -490,6 +496,18 @@ Items deferred from the current implementation cycle (each with a return trigger
 
 **Rejected:** B — `tauri-plugin-opener` with its link handling switched off: a start script in every page for one call of the core; it returns with the Windows and macOS builds, where the system's tool differs, if a direct call there proves worse.
 
+### DEC_06 — Which HTTP library carries the endpoint?  {#PL_DSH_DEC_06}
+
+**Status:** resolved (agent) · **Owner:** agent (Implementer) · **Level:** plan
+
+**Question:** the plan named `axum` 0.8, the library the prototype served with. The endpoint has one path, and [SP_MCP_02_01](./mcp-server.sp.md#SP_MCP_02_01) bounds the time the headers of a request may take.
+
+**Decision:** A — `hyper` 1 with `tokio` directly: one connection loop per listener, the header limit as a setting of the connection, the body limit and the stop of a window in the loop itself.
+
+**Rationale:** `axum::serve` has no setting for the header time, so the limit would need `hyper` under it anyway; one path needs no router; `hyper`, `hyper-util`, `http-body-util` and `tokio` are already in the lock through the shell, so the core gains no new crate. The answer to a request that is pending when its window closes — 503 with the request's id — is written in the same loop that sees the stop.
+
+**Rejected:** B — `axum` 0.8 as planned: a router and an extractor layer for one path, and its own serve loop replaced to get the header limit.
+
 ## Changelog
 
 | Date | Change |
@@ -511,3 +529,5 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-29 | Review of Phase 5: the client's `ev` takes a script and a time, an alert that cannot be asked about is an error, weak and time-bound checks of the shell layer made exact, a test start has a runtime directory of its own; the Result names one run of all seven scenarios |
 | 2026-12-29 | Phase 6 done: the core serves the file, log and link operations (`shell/files.rs`, `log.rs`, `links.rs`, the two file dialogs, the `busy` state); Open File of the page asks `files.chooseOpen`; DEC_05 — an address is opened with the system's tool, no opener plugin; scenarios `files` and `links` of the shell layer | Claude |
 | 2026-12-29 | Review of Phase 6: the stale row of `tauri-plugin-opener` removed from the technology table; the Log row says what `shell/log.rs` holds; `Implements:` of Phase 6 completed; the Result names the run after the fixes and what the fixes left untested | Claude |
+| 2026-12-30 | Phase 7 done: the endpoint, the registry and the relay in the core (`src-tauri/src/mcp/`), one tool; the page asks for its endpoint through the seam and answers relayed calls; the suite takes its shell from `MCP_SHELL`; DEC_06 — `hyper` directly, not `axum`; the wrapper mode of the launcher, the one-shell expectations and the 15-tool row move to Phase 8 |
+| 2026-12-30 | Review of Phase 7: the Result names the runs after the fixes |

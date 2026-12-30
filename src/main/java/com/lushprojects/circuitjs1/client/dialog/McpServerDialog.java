@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client.dialog;
 
+import com.google.gwt.user.client.Timer;
 import com.google.gwt.user.client.ui.Button;
 import com.google.gwt.user.client.ui.CheckBox;
 import com.google.gwt.user.client.ui.FlexTable;
@@ -10,6 +11,7 @@ import com.google.gwt.user.client.ui.TextBox;
 import com.google.gwt.user.client.ui.VerticalPanel;
 import com.lushprojects.circuitjs1.client.McpServerStatus;
 import com.lushprojects.circuitjs1.client.OptionsManager;
+import com.lushprojects.circuitjs1.client.ShellBridge;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
 import java.util.List;
@@ -44,6 +46,18 @@ public class McpServerDialog extends Dialog {
     private final Label messageLabel = new Label();
     /** True while the keyboard focus is in a settings field (Enter saves only then). */
     private boolean settingsFocused;
+    /** [SP_DSH_02_07] While the dialog shows, the status is asked of the shell again and again. */
+    private static final int STATUS_PERIOD_MS = 1000;
+    private boolean showing;
+    private final Timer statusTimer = new Timer() {
+        @Override
+        public void run() {
+            askStatus();
+        }
+    };
+
+    /** The status text applied last while the dialog shows; an equal answer changes nothing. */
+    private String appliedStatus;
 
     /**
      * @param status the session's MCP server status (read; listened to while the dialog shows)
@@ -147,10 +161,34 @@ public class McpServerDialog extends Dialog {
         super.show();
         status.addListener(statusListener);
         refreshStatus();
+        showing = true;
+        appliedStatus = null;
+        if (ShellBridge.isAvailable()) {
+            askStatus();
+            statusTimer.scheduleRepeating(STATUS_PERIOD_MS);
+        }
+    }
+
+    /** Asks the shell for the endpoint's status (the count of tool calls moves without a notice). */
+    private void askStatus() {
+        ShellBridge.agentStatus((answer, error) -> {
+            if (!showing || error != null) {
+                return;
+            }
+            // an update builds the rows again, and what the user selects in them would be lost
+            // every second: only an answer that differs is applied
+            String text = answer.toString();
+            if (!text.equals(appliedStatus)) {
+                appliedStatus = text;
+                status.update(answer);
+            }
+        });
     }
 
     @Override
     public void hide(boolean autoClosed) {
+        showing = false;
+        statusTimer.cancel();
         status.removeListener(statusListener);
         super.hide(autoClosed);
     }

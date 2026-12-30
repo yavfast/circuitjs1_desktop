@@ -27,7 +27,7 @@ pub const FILE_READ_MAX: u64 = 10_485_760;
 /// ([SP_DSH_01_02]); `E<number>` for a number this table does not hold.
 #[cfg(unix)]
 fn name_of(number: i32) -> String {
-    const NAMES: [(i32, &str); 24] = [
+    const NAMES: [(i32, &str); 26] = [
         (libc::EPERM, "EPERM"),
         (libc::ENOENT, "ENOENT"),
         (libc::EINTR, "EINTR"),
@@ -52,6 +52,9 @@ fn name_of(number: i32) -> String {
         (libc::ENOTEMPTY, "ENOTEMPTY"),
         (libc::ELOOP, "ELOOP"),
         (libc::EDQUOT, "EDQUOT"),
+        // of a listener ([SP_DSH_02_07]): the address is taken, or is not the machine's
+        (libc::EADDRINUSE, "EADDRINUSE"),
+        (libc::EADDRNOTAVAIL, "EADDRNOTAVAIL"),
     ];
     NAMES.iter().find(|(n, _)| *n == number).map(|(_, name)| name.to_string()).unwrap_or_else(|| format!("E{number}"))
 }

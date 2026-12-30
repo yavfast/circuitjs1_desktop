@@ -7,6 +7,7 @@ import com.google.gwt.json.client.JSONBoolean;
 import com.google.gwt.json.client.JSONNull;
 import com.google.gwt.json.client.JSONNumber;
 import com.google.gwt.json.client.JSONObject;
+import com.google.gwt.json.client.JSONParser;
 import com.google.gwt.json.client.JSONString;
 import com.google.gwt.json.client.JSONValue;
 
@@ -157,6 +158,11 @@ public final class ShellBridge {
         void open(List<OpenRequest> requests);
     }
 
+    /** [SP_DSH_01_07] A call of the Agent API the core relays from its endpoint. */
+    public interface AgentCallHandler {
+        void call(String callId, String method, String argsJson);
+    }
+
     private interface Event {
         void arrived(JavaScriptObject payload);
     }
@@ -297,6 +303,72 @@ public final class ShellBridge {
         JSONObject args = new JSONObject();
         args.put("on", JSONBoolean.getInstance(on));
         call("links.setHandler", args, (result, error) -> callback.done(error != null ? null : Boolean.valueOf(bool(new JSONObject(result), "on")), error));
+    }
+
+    // ---------------------------------------------------------------- agent endpoint
+
+    /**
+     * [SP_DSH_02_07] {@code agent.attach}: asks for the MCP endpoint of this window with the
+     * preferences of the page. The result is the EndpointStatus of [SP_DSH_01_06].
+     */
+    public static void agentAttach(boolean enabled, String host, int port, int portRange, String title,
+            final Callback<JSONObject> callback) {
+        JSONObject args = new JSONObject();
+        args.put("enabled", JSONBoolean.getInstance(enabled));
+        put(args, "host", host);
+        args.put("port", new JSONNumber(port));
+        args.put("portRange", new JSONNumber(portRange));
+        String t = title == null ? "" : title;
+        put(args, "title", t.length() > TITLE_MAX ? t.substring(0, TITLE_MAX) : t);
+        call("agent.attach", args, (result, error) -> callback.done(error != null ? null : new JSONObject(result), error));
+    }
+
+    /** [SP_DSH_02_07] {@code agent.status}: the EndpointStatus of this window as it is now. */
+    public static void agentStatus(final Callback<JSONObject> callback) {
+        call("agent.status", new JSONObject(), (result, error) -> callback.done(error != null ? null : new JSONObject(result), error));
+    }
+
+    /** [SP_DSH_01_05] Registers the handler of the core event {@code agent-call}. */
+    public static void onAgentCall(final AgentCallHandler handler) {
+        onNative("agent-call", payload -> {
+            JSONObject o = new JSONObject(payload);
+            String callId = string(o, "callId");
+            String method = string(o, "method");
+            if (callId == null || method == null) {
+                defect("the event agent-call", "payload " + o);
+                return;
+            }
+            JSONValue a = o.get("args");
+            handler.call(callId, method, a == null || a.isObject() == null ? "{}" : a.toString());
+        });
+    }
+
+    /**
+     * [SP_DSH_02_07] {@code agent.answer}: the result of a relayed call, as the JSON text the
+     * Agent API gave, or the message of its failure. A result that is no JSON object is sent
+     * as a failure: the core takes an object or an error, never neither.
+     */
+    public static void agentAnswer(String callId, String resultJson, String error, final Callback<Void> callback) {
+        JSONObject result = null;
+        if (error == null) {
+            try {
+                JSONValue v = resultJson == null ? null : JSONParser.parseStrict(resultJson);
+                result = v == null ? null : v.isObject();
+            } catch (RuntimeException e) {
+                result = null;
+            }
+            if (result == null) {
+                error = "the Agent API gave no result";
+            }
+        }
+        JSONObject args = new JSONObject();
+        put(args, "callId", callId);
+        if (result != null) {
+            args.put("result", result);
+        } else {
+            put(args, "error", error);
+        }
+        call("agent.answer", args, (r, e) -> callback.done(null, e));
     }
 
     // ---------------------------------------------------------------- files

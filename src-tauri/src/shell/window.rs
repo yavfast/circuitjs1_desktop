@@ -22,7 +22,9 @@ use super::{
     ShellError,
 };
 use crate::{
-    engine, logs, native_dialog,
+    engine, logs,
+    mcp::endpoint::Endpoints,
+    native_dialog,
     start_args::{self, OpenRequest, Targets},
 };
 
@@ -88,6 +90,8 @@ pub struct Facts {
 
 /// The state of the shell, shared by the command, the window events and the start code.
 pub struct Shell {
+    /// [SP_DSH_02_07] the agent endpoints of the windows; they keep a lock of their own
+    pub endpoints: Endpoints,
     inner: Mutex<Inner>,
     facts: OnceLock<Facts>,
     /// [SP_DSH_02_09] the software renderer of the system, read at the first window
@@ -97,7 +101,7 @@ pub struct Shell {
 
 impl Shell {
     pub fn new(answers: Option<TestAnswers>) -> Shell {
-        Shell { inner: Mutex::new(Inner::default()), facts: OnceLock::new(), software_renderer: OnceLock::new(), answers }
+        Shell { endpoints: Endpoints::default(), inner: Mutex::new(Inner::default()), facts: OnceLock::new(), software_renderer: OnceLock::new(), answers }
     }
 
     pub fn set_facts(&self, facts: Facts) {
@@ -119,6 +123,17 @@ impl Shell {
 
     pub fn kind_of(&self, label: &str) -> Option<Kind> {
         self.lock().windows.get(label).map(|w| w.kind)
+    }
+
+    /// [SP_DSH_04_02] Whether the page of the window said `app.hello` and has not started
+    /// loading again: only then a core event reaches it.
+    pub fn is_page_ready(&self, label: &str) -> bool {
+        self.lock().windows.get(label).is_some_and(|w| w.ready)
+    }
+
+    /// [SP_DSH_01_04] `AppInfo.version`: the version of the application.
+    pub fn version(&self) -> &str {
+        &self.facts().version
     }
 
     /// [SP_DSH_02_03] The log directory as AppInfo reports it; empty when none could be made.
@@ -405,6 +420,9 @@ pub fn close_now(app: &AppHandle, label: &str) {
 /// A window is gone: what was kept for it goes to the next target; with the last application
 /// window the help windows close, and the program ends with its last window.
 fn window_gone(app: &AppHandle, shell: &Arc<Shell>, label: &str) {
+    // [SP_DSH_04_03] before anything else of the window goes: its endpoint stops and the
+    // requests still pending get their answers
+    shell.endpoints.stop_and_wait(label, true);
     let (kept, helps_left) = {
         let mut inner = shell.lock();
         let Some(window) = inner.windows.remove(label) else {
@@ -429,6 +447,9 @@ fn page_loading(shell: &Shell, label: &str) {
         window.ready = false;
         window.close.page_loading();
     }
+    // [SP_DSH_04_03] the page that attached the endpoint is unloaded: the endpoint stops, and the
+    // page that loads attaches again
+    shell.endpoints.stop_and_wait(label, false);
 }
 
 // ---------------------------------------------------------------------------- operations
@@ -549,6 +570,11 @@ fn route(app: &AppHandle, shell: &Arc<Shell>, requests: Vec<OpenRequest>, bring_
 fn send_open(app: &AppHandle, label: &str, requests: &[OpenRequest]) {
     logs::info(&format!("the window {label} gets {} open request(s)", requests.len()));
     send(app, label, "open", json!({ "requests": requests }));
+}
+
+/// [SP_DSH_01_07] The core event `agent-call`: one AgentCall for the page of a window.
+pub fn send_agent_call(app: &AppHandle, label: &str, call: Value) {
+    send(app, label, "agent-call", call);
 }
 
 /// [SP_DSH_01_05] A core event to the page of one window.
