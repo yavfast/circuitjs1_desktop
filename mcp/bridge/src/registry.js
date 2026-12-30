@@ -1,5 +1,5 @@
 // [SP_MCB_03_01] [SP_MCB_01_03] Instance registry reader. The app writes one JSON record per
-// listening instance as <dir>/<pid>-<startedAtMs>.json (SP_MCP_01_02, mcp/server/src/registry.js)
+// listening instance as <dir>/<pid>-<startedAtMs>.json (SP_MCP_01_02, src-tauri/src/mcp/registry.rs)
 // and removes it on exit; a crashed instance leaves its record behind. The bridge lists the
 // records whose process is alive and deletes the records (and leftover temp files) of dead
 // processes. It never writes records and never creates the directory.

@@ -113,8 +113,8 @@ export function keyToFrame(id, key) { focusFrame(id); x('xdotool', ['key', key])
 
 // ---------------------------------------------------------------- environment of a start
 /**
- * The places of a scratch home; `.config`, `.cache` and `.local/share` lie as in the NW.js launcher's,
- * so a prepared home serves both. `tmp` and `run` are this launcher's own.
+ * The places of a scratch home: `.config`, `.cache` and `.local/share` lie where the XDG variables
+ * of the start point; `tmp` and `run` are this launcher's own.
  */
 export function placesOf(home) {
   return { home, config: path.join(home, '.config'), cache: path.join(home, '.cache'), data: path.join(home, '.local/share'), tmp: path.join(home, '.tmp'), run: path.join(home, '.run') };
@@ -252,8 +252,8 @@ export async function launchCore(name, { home, again, waitServer = true, args = 
   return coreHandle({ name, dir, home, session, info, frame, answersFile, busFile, kill, waitExit });
 }
 
-// The page's file operations still on their way: file work of the page is asynchronous under the
-// core, where under NW.js it ends inside the action that began it. Only `files.*` is counted — a
+// The page's file operations still on their way: file work of the page is asynchronous, it ends
+// after the action that began it. Only `files.*` is counted — a
 // line for the log or a title is no part of what a scenario reads next, and during a simulation
 // run their answers come late. The counter is kept by a wrapper of the seam's `call`; a page
 // loaded anew gets it at the next look.
@@ -283,7 +283,7 @@ const settled = (expr) => '(function () { ' + SEAM_PENDING + '; return Promise.r
 async function coreHandle({ name, dir, home, session, info, frame, answersFile, busFile, kill, waitExit }) {
   await session.ev(SEAM_PENDING);
   // a script of a scenario returns once the file operations it began have ended: what the scenario
-  // reads next is the state after the action, as under NW.js. An operation that waits for a person
+  // reads next is the state after the action. An operation that waits for a person
   // (a native dialog with no scripted answer) is not waited for longer than the limit.
   const ev = async (expr, t) => {
     const r = await session.ev(settled(expr), t);
@@ -302,9 +302,9 @@ async function coreHandle({ name, dir, home, session, info, frame, answersFile, 
   const marks = {};
   const opened = new Set(); // the frames of the application windows this handle opened
   const members = {
-    shell: 'core', name, dir, home,
+    name, dir, home,
     pid: corePids(home)[0] || null,
-    runtime: { shell: 'core', engine: info.engine.name, engineVersion: info.engine.version, softwareRenderer: info.engine.softwareRenderer, version: info.version },
+    runtime: { engine: info.engine.name, engineVersion: info.engine.version, softwareRenderer: info.engine.softwareRenderer, version: info.version },
     ev,
     A: async (op, a) => JSON.parse(await ev(agentExpr(op, a), 240000)),
     status,
@@ -401,7 +401,7 @@ function pidAlive(pid) { try { process.kill(pid, 0); return true; } catch (e) { 
  * The script a bridge scenario gives as "the application": it starts this file as a program, which
  * starts the core the way launchCore does — a session bus of its own, the scratch `home`, the
  * display of the suite — and lives as long as the program. The script registers its process group
- * in `<dir>/groups`, as the wrapper of the other shell does.
+ * in `<dir>/groups`.
  */
 export function coreWrapper(dir, home) {
   const file = path.join(dir, 'CircuitSimulator.sh');

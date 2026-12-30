@@ -45,7 +45,7 @@ const APPLICATION_PAGE: &str = "circuitjs.html";
 /// the address the page already uses for a new window
 const NEW_WINDOW_ADDRESS: &str = "circuitjs.html?newWindow=true";
 const DEFAULT_SIZE: (f64, f64) = (1200.0, 800.0);
-/// the smallest size of the present application manifest (`war/package.json`)
+/// the smallest size of an application window
 const SMALLEST_SIZE: (f64, f64) = (640.0, 480.0);
 const HELP_SIZE: (f64, f64) = (900.0, 700.0);
 

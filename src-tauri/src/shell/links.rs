@@ -42,7 +42,7 @@ fn scheme_of(url: &str) -> Option<&str> {
 }
 
 /// [SP_DSH_03_04] What `links.openExternal` takes: an `http`, `https` or `mailto` address of at
-/// most `URL_MAX` characters. The refusals and their order are those of the provider `nwjs`.
+/// most `URL_MAX` characters.
 pub fn check_address(url: &str) -> Result<(), ShellError> {
     let Some(scheme) = scheme_of(url) else {
         return Err(ShellError::invalid("an address with a scheme is needed"));
@@ -98,7 +98,7 @@ pub struct Entry {
 }
 
 /// Desktop Entry Specification: an argument in double quotes, then the escapes of a string
-/// value; quotes only where they are needed, as the provider `nwjs` writes it.
+/// value; quotes only where they are needed.
 fn quote(argument: &str) -> String {
     let argument = argument.replace('%', "%%");
     let needs = |c: char| c.is_whitespace() || "\"'\\><~|&;$*?#()`".contains(c);
@@ -281,7 +281,7 @@ mod tests {
         let longest = format!("https://example.com/{}", "a".repeat(URL_MAX - 20));
         assert!(check_address(&longest).is_ok());
         assert_eq!(check_address(&format!("{longest}a")).unwrap_err().code, "invalid");
-        // the length is checked before the scheme, as under nwjs
+        // the length is checked before the scheme
         assert_eq!(check_address(&format!("file:///{}", "a".repeat(URL_MAX))).unwrap_err().code, "invalid");
     }
 

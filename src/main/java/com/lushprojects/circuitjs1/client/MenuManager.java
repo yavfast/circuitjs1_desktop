@@ -188,8 +188,6 @@ public class MenuManager extends BaseCirSimDelegate {
         fileMenuBar.addItem(iconMenuItem("exit", "Exit",
                 new Command() {
                     public void execute() {
-                        // [SP_MCP_04_01] remove the MCP instance record before closing (unload does it too)
-                        ((CirSim) cirSim).stopMcpServer();
                         // [SP_DSH_02_04] the page has made its checks: the window closes at once
                         ShellBridge.closeWindow((done, error) -> {
                             if (error != null) {

@@ -76,8 +76,8 @@ public class LoadFile extends FileUpload implements ChangeHandler {
 
     /**
      * [SP_DSH_02_02] Open File. A shell that has the native dialog gives the file's path, and
-     * the file is read through the shell; the file input serves a browser, and a shell without
-     * the dialog — its engine puts the path on the chosen file. Call it from a user action.
+     * the file is read through the shell; the file input serves a browser, and a shell that
+     * answers {@code unavailable} to the dialog. Call it from a user action.
      */
     public void open() {
         if (!ShellBridge.isAvailable()) {
@@ -167,8 +167,8 @@ public class LoadFile extends FileUpload implements ChangeHandler {
                 alert("File too large!");
             else {
             // taken before the asynchronous read: another file may be picked meanwhile.
-            // NW.js gives the real path on the File object; a browser has only the faked value
-            var name = oFiles[0].name, path = oFiles[0].path || input.value;
+            // a browser gives no real path: only the faked value of the input
+            var name = oFiles[0].name, path = input.value;
             var reader = new FileReader();
             reader.onload = function(e) {
                 var text = reader.result;

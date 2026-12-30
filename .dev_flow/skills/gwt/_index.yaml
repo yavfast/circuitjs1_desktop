@@ -1,18 +1,18 @@
-updated: 2026-12-29
+updated: 2026-12-30
 domain: gwt
 skills:
   - file: jsni-patterns.md
     skill: jsni-patterns
     topics: [jsni, native, $wnd, $doc, clipboard, audio, dropbox, callback]
     source: onboard
-    updated: 2026-04-18
+    updated: 2026-12-30
   - file: build-pipeline.md
     skill: build-pipeline
-    topics: [maven, gwt-compile, npm, nw-builder, packaging, java17]
+    topics: [maven, gwt-compile, npm, tauri-build, packaging, java17]
     source: onboard
-    updated: 2026-12-25
+    updated: 2026-12-30
   - file: desktop-shell.md
     skill: desktop-shell
-    topics: [nw-js, desktop-shell, packaging, package-size, locales, pak-info, app-mode, installed-browser, loopback-helper, system-webview, webkitgtk, frame-rate, xvfb, tauri, core-server, local-network, nwjs-profile, local-storage, profile-move, single-instance, session-bus, hidden-window, timer-throttling, storage-quota, start-script, kwin-script, rfd, dialog-plugin, alert-confirm, file-dialog, file-input-path, xdg-open, link-handler, spawn-blocking, software-renderer, webdriver, embedded-page, cargo-test, dbus-run-session, close-request, shell-test-layer, test-handle, suite-skip, profile-move, old-store-fixtures, app-hello-once, gitignore-fixtures, stale-embedded-page, mcp-endpoint, agent-relay, json-text, suite-shell-parameter, recorded-cases, catalogue-dump, asset-fallback, seam-settle, new-window-session, launcher-wrapper, deb-rpm-packages, package-names, package-icons, release-build]
+    topics: [desktop-shell, packaging, app-mode, installed-browser, loopback-helper, system-webview, webkitgtk, frame-rate, xvfb, tauri, core-server, local-network, nwjs-profile, local-storage, profile-move, single-instance, session-bus, hidden-window, timer-throttling, storage-quota, start-script, kwin-script, rfd, dialog-plugin, alert-confirm, file-dialog, file-input-path, xdg-open, link-handler, spawn-blocking, software-renderer, webdriver, embedded-page, cargo-test, dbus-run-session, close-request, shell-test-layer, test-handle, suite-skip, old-store-fixtures, app-hello-once, gitignore-fixtures, stale-embedded-page, mcp-endpoint, agent-relay, json-text, recorded-cases, asset-fallback, seam-settle, new-window-session, launcher-wrapper, deb-rpm-packages, package-names, package-icons, release-build]
     source: research
     updated: 2026-12-30

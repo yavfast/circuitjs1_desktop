@@ -2,9 +2,8 @@
 //! tool descriptors, the instructions for the agent host, the descriptors of the resources and
 //! the agent-format text.
 //!
-//! [PL_DSH] Phase 8: the descriptors are the files of `src-tauri/catalogue/`, written from the
-//! catalogue of the page's server by `mcp/server/tools/dump-catalogue.js` (`npm run build:mcp`);
-//! a unit test of that server fails when a committed file differs from a fresh dump.
+//! The descriptors are the files of `src-tauri/catalogue/`, the sources of the catalogue; the
+//! agent-format text is `mcp/server/agent-format.md`.
 
 use std::sync::OnceLock;
 

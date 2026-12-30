@@ -222,7 +222,7 @@ public final class ShellBridge {
 
     // ---------------------------------------------------------------- answered at once
 
-    /** @return the provider of this page: {@code core}, {@code nwjs} or {@code none} */
+    /** @return the provider of this page: {@code core} or {@code none} */
     public static native String provider() /*-{
         var shell = $wnd.CircuitShell;
         return shell && typeof shell.provider === 'string' ? shell.provider : 'none';

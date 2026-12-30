@@ -50,6 +50,9 @@ _Avoid_: snapshot (that is the undo storage form), savepoint
 A measured quantity (net voltage, post voltage, element voltage/current/power): sampled at every step of an agent-controlled run, or read once at the current instant.
 _Avoid_: scope (the on-screen oscilloscope view), trace
 
+**App instance**
+One window of the desktop application with its page and its documents; the windows of one program are separate instances that share a process ([C_MCP](./mcp-server.concept.md) §2.1).
+
 **Instance registry**
 The per-user record of running app instances and their MCP endpoints.
 _Avoid_: discovery file, port file
@@ -235,7 +238,7 @@ The path that carries one Agent API call from the MCP server in the native core 
 _Avoid_: bridge (the MCP bridge is another thing), proxy
 
 **Shell provider**
-The one of three answers behind the shell seam that a page uses for its whole life: `core` (the native core), `nwjs` (the NW.js runtime, until the acceptance) or `none` (a plain browser) ([SP_DSH](./desktop-shell.sp.md#SP_DSH_01_01)).
+The one of two answers behind the shell seam that a page uses for its whole life: `core` (the native core) or `none` (a plain browser) ([SP_DSH](./desktop-shell.sp.md#SP_DSH_01_01)).
 _Avoid_: backend, platform, runtime adapter
 
 **Window start step**
@@ -251,7 +254,7 @@ A window of the native core that a link of the page opened on a built-in file ot
 _Avoid_: popup, child window
 
 **Acceptance list**
-The checks the new desktop shell passes on Linux x64 before the NW.js variant is removed ([C_DSH](./desktop-shell.concept.md#C_DSH_03_08)).
+The checks on Linux x64 by which the developer accepted the desktop shell on 2026-12-30, before the NW.js variant was removed ([C_DSH](./desktop-shell.concept.md#C_DSH_03_08)).
 
 **Core server**
 The one part of the native core that listens on the network; it holds the MCP endpoint of every window, and everything the application offers over the network is offered by it ([C_DSH](./desktop-shell.concept.md#C_DSH_03_10)).

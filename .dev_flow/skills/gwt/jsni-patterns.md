@@ -3,7 +3,7 @@ skill: jsni-patterns
 domain: gwt
 topics: [jsni, native, $wnd, $doc, clipboard, audio, dropbox, callback]
 source: onboard
-updated: 2026-04-18
+updated: 2026-12-30
 ---
 
 # JSNI Patterns in circuitjs1
@@ -11,7 +11,7 @@ updated: 2026-04-18
 ## Context
 
 circuitjs1 is compiled Java-to-JS via GWT. Any call into browser APIs
-(Web Audio, Clipboard, Dropbox SDK, FileReader, NW.js Shell, fullscreen,
+(Web Audio, Clipboard, Dropbox SDK, FileReader, the desktop shell seam, fullscreen,
 localStorage-level hacks, `alert`) must cross the **JSNI boundary** — a
 `native` Java method with a JavaScript body between `/*-{ ... }-*/`.
 Rule RULE_ARCH_008 (`.dev_flow/rules/architecture.md`) forbids scattering
@@ -40,10 +40,10 @@ public static native void foo(String s) /*-{
 |---|---|---|
 | `circuitjs1.java:72-83` | `navigator.language(s)` for locale resolution | Only inbound JSNI in bootstrap |
 | `QueryParameters.java` | `$wnd.location`, the navigation type of `performance` | Read-only |
-| `ShellBridge.java` | `window.CircuitShell` (`war/js/shell.js`) | The only JSNI of the desktop shell: operations answered through callbacks, core events (`onOpen`). `DesktopOpen`, `MenuManager`, `ActionManager`, `LogManager` call it and hold no runtime call of their own (since PL_DSH Phase 3 no `nw.` is left in Java) |
+| `ShellBridge.java` | `window.CircuitShell` (`war/js/shell.js`) | The only JSNI of the desktop shell: operations answered through callbacks, core events (`onOpen`). `DesktopOpen`, `MenuManager`, `ActionManager`, `LogManager` call it and hold no runtime call of their own; the seam's providers are `core` (a window of the Tauri core) and `none` (a browser) |
 | `CirSim.java:1437` (`setupJSInterface`) | Publishes the whole `$wnd.CircuitJS1` API | Outbound: setSimRunning, getTime, setTimeStep, resetSimulation, stepSimulation, etc. |
 | `CirSim.java:1510-1528` | Fires `$wnd.CircuitJS1.onupdate/onanalyze/ontimestep/onsvgrendered` hooks | Outbound event dispatch |
-| `CirSim.java` static natives | `clipboardWriteImage`, `executeJS`, `nodeSave`, `nodeSaveAs`, `toggleDevTools`, `changeWindowTitle`, `createSVGContext`, `getSerializedSVG`, `devicePixelRatio`, `console`, `debugger` | OS/NW.js integration |
+| `CirSim.java` static natives | `clipboardWriteImage`, `executeJS`, `nodeSave`, `nodeSaveAs`, `toggleDevTools`, `changeWindowTitle`, `createSVGContext`, `getSerializedSVG`, `devicePixelRatio`, `console`, `debugger` | Browser/OS integration (`nodeSave`/`nodeSaveAs` are browser downloads; no desktop-runtime call) |
 | `ClipboardManager.java:21, :121, :151, :72` | `navigator.clipboard.writeText/readText` + legacy `textarea+execCommand('copy')` fallback | Async read uses `ClipboardCallback.@...::onSuccess(Ljava/lang/String;)(text)` pattern |
 | `LoadFile.java:32, :99` | `$wnd.File`, `$wnd.FileReader`, `$doc.getElementById("LoadFileElement").click()` | Static `sLoadFile` singleton is the JSNI anchor; 128000-byte cap enforced *inside* JSNI |
 | `ImportFromDropbox.java` / `dialog/ImportFromDropboxDialog.java` | `$wnd.Dropbox.choose`, synchronous `XMLHttpRequest` | Two parallel JSNI paths; both depend on the Dropbox SDK `<script>` already loaded in `circuitjs.html` |
@@ -52,7 +52,7 @@ public static native void foo(String s) /*-{
 | `TestPointElm.java:327` | Wraps `$wnd.alert` | Only user-facing path |
 | `dialog/ExportAs*Dialog` | `navigator.clipboard.writeText`, SVG blob serialization | |
 | `util/PerfMonitor` | `window.performance.now()` fallback to `Date.now()` | See `util.md:171` |
-| `root-utils.md` entries: `Graphics.ellipse` (guards `rx>=0 && ry>=0`), `openURLWithJavaScript` (NW.js `nw.Shell.openExternal` detection), fullscreen helpers | Layer-0 JSNI | |
+| `root-utils.md` entries: `Graphics.ellipse` (guards `rx>=0 && ry>=0`), fullscreen helpers (an external link opens through `ActionManager.openExternal` → `ShellBridge.openExternal`, the seam's `links.openExternal`) | Layer-0 JSNI | |
 
 **Two callback styles.**
 1. **Sync JS → Java with return value:** JSNI returns a Java type, GWT

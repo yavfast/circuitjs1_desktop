@@ -3,19 +3,19 @@
 > **Code:** SP_MCP
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-12-26
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_MCP](./mcp-server.concept.md)
 > **Depends on:** [SP_AGA](./agent-api.sp.md), [SP_USR](./user-preferences.sp.md)
 > **Used by:** [SP_MCB](./mcp-bridge.sp.md), [SP_AGS](./agent-skill.sp.md), [SP_SLV](./linear-solver.sp.md), [SP_DSH](./desktop-shell.sp.md)
 > **Plan:** [mcp-server.plan.md](./mcp-server.plan.md)
 >
-> This specification defines the in-app MCP endpoint: its HTTP behaviour, preferences, instance records, the tool and resource catalogue mapped onto [SP_AGA](./agent-api.sp.md) contracts, result shaping, and the user-visible server info. Read it to implement the server, to add a tool, or to write the bridge against it. The protocol layer is resolved as the SDK 1.x core with a custom HTTP transport ([C_MCP_DEC_03](./mcp-server.concept.md#C_MCP_DEC_03)); this spec fixes the behaviour that layer must satisfy.
+> This specification defines the in-app MCP endpoint: its HTTP behaviour, preferences, instance records, the tool and resource catalogue mapped onto [SP_AGA](./agent-api.sp.md) contracts, result shaping, and the user-visible server info. Read it to implement the server, to add a tool, or to write the bridge against it. The endpoint is served by the native core of the desktop shell, one per application window ([SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07)); this spec fixes the behaviour an agent, the bridge and the page are promised, and SP_DSH defines how the shell starts, serves and stops the endpoint.
 
 ## Contents
 
 - [01. Data Structures](#SP_MCP_01) — preferences, instance record, tool descriptor, tool result
-- [02. Contracts](#SP_MCP_02) — endpoint behaviour, the tool catalogue, resources, server info
+- [02. Contracts](#SP_MCP_02) — endpoint behaviour, the tool catalogue, resources, server info, what the page does at start-up
 - [03. Validation Rules](#SP_MCP_03) — origin rule, argument validation, error mapping, sizing
 - [04. State Transitions](#SP_MCP_04) — server lifecycle and instance record lifecycle
 - [05. Verification Criteria](#SP_MCP_05) — functional, invariant, integration, edge-case checks
@@ -44,11 +44,11 @@ One JSON file `<instanceId>.json` in the instance directory `<user home>/.circui
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | instanceId | string | yes | `<pid>-<startedAtMs>` |
-| pid | int | yes | Process ID |
+| pid | int | yes | Process ID of the program; the records of the windows of one program carry the same value ([SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07)) |
 | port | int | yes | Bound port |
 | host | string | yes | Listening address |
 | urls | string[] | yes | For a wildcard `host` (`0.0.0.0`, `::`): `http://127.0.0.1:<port>/mcp` first, then one URL per non-internal IPv4 address. For a loopback `host`: one loopback URL only — `http://127.0.0.1:<port>/mcp` for `localhost` and any `127.x.x.x` address, `http://[::1]:<port>/mcp` for `::1`. For one specific address: that address's URL only (127.0.0.1 does not answer there) |
-| appVersion | string | yes | App version from the manifest |
+| appVersion | string | yes | App version ([SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04) `AppInfo.version`) |
 | startedAt | string | yes | ISO-8601 UTC |
 | title | string | yes | Window title at start |
 | protocolRevisions | string[] | yes | Protocol revisions the endpoint serves |
@@ -76,7 +76,7 @@ One JSON file `<instanceId>.json` in the instance directory `<user home>/.circui
 
 For `circuit_render` with `format=png` the base64 PNG appears only in the image part; `structuredContent.data.content` is replaced by `"<image>"`.
 
-In the `hint` of every issue the names of Agent API contracts are replaced by the tools of this server (`getConnectivity` → `circuit_connectivity`, `describeType` → `circuit_types (type)`; table in `shaping.js`): an MCP client cannot call the contracts. These are the only two deviations of `structuredContent` from the Agent API result.
+In the `hint` of every issue the names of Agent API contracts are replaced by the tools of this server (`getConnectivity` → `circuit_connectivity`, `describeType` → `circuit_types (type)`; table in `src-tauri/src/mcp/shaping.rs`): an MCP client cannot call the contracts. These are the only two deviations of `structuredContent` from the Agent API result.
 
 ## 02. Contracts  {#SP_MCP_02}
 
@@ -84,14 +84,14 @@ In the `hint` of every issue the names of Agent API contracts are replaced by th
 
 - **Address.** `POST http://<host>:<port>/mcp`, `Content-Type: application/json`, one JSON-RPC message per request.
 - **Response.** Replies are `application/json` single responses. No server-initiated stream: `GET /mcp` and `DELETE /mcp` answer 405. Notifications from the client answer 202 with no body, and so does a JSON-RPC response sent by the client (the server sends no requests). `notifications/cancelled` is dropped: a call cannot be cancelled ([DEC_02](#SP_MCP_DEC_02)), and forwarding it could abort another client's request.
-- **Protocol revisions.** The endpoint serves the initialize-based revisions `2025-11-25` and `2025-06-18`. `initialize` answers with the client's requested revision when it is served, else with `2025-11-25`. The stateless `2026-07-28` revision is not served in-app ([C_MCP_DEC_03](./mcp-server.concept.md#C_MCP_DEC_03)); serving it is a backlog item of [PL_MCP](./mcp-server.plan.md).
+- **Protocol revisions.** The endpoint serves the initialize-based revisions `2025-11-25` and `2025-06-18`. `initialize` answers with the client's requested revision when it is served, else with `2025-11-25`. The stateless `2026-07-28` revision is not served; serving it is a backlog item of [PL_DSH](./desktop-shell.plan.md), for the protocol layer of the core.
 - **Version header.** A request whose `MCP-Protocol-Version` header names a revision the endpoint does not serve gets HTTP 400 with a JSON-RPC error body, which lets dual-era clients fall back. A request without the header is treated as `2025-06-18`.
 - **Other requests.** Paths other than `/mcp` answer 404; a body over 16 MB answers 413; a JSON-RPC batch is rejected with `-32600`, unparseable JSON with `-32700`. `OPTIONS` preflight requests from allowed (local) origins are answered with CORS headers; other origins get the 403 of the Origin rule. HTTP status per error: 400 for `-32700` and `-32600` (and an unserved version header); 200 for errors of a well-formed request (`-32601`, `-32602`, tool errors, and the `-32603` of a request that got no response within the 200 s backstop); 500 with `-32603` when the dispatch of a request fails with an exception; 503 with `-32603` "Server is shutting down" for a request still pending when the server closes, and 200 with the same error for a request that arrives after the protocol layer has closed. An `id` that is not a string or number is answered as `null`. Client-supplied text echoed in an error message (object keys, tool names, URIs) is cut to a bounded length.
-- **Timeouts.** The HTTP server closes a request whose headers do not arrive within 10 s or whose whole request does not arrive within 60 s; a long-running response is not limited by these. An asynchronous Agent API call (`run`, `render`) that never calls back ends after 180 s as an `internal_error` tool result. A request the protocol layer never answers gets `-32603` after a 200 s backstop, so every request gets exactly one reply.
+- **Timeouts.** The HTTP server closes a request whose headers do not arrive within 10 s or whose whole request does not arrive within 60 s; a long-running response is not limited by these. An Agent API call the page of the window does not answer within 180 s ends as an `internal_error` tool result ([SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07), the relay). A request the protocol layer never answers gets `-32603` after a 200 s backstop, so every request gets exactly one reply.
 - **Sessions.** The server keeps no protocol session state and issues no `Mcp-Session-Id`. Session headers sent by clients are ignored.
 - **Capabilities.** `tools` (with `listChanged: false`) and `resources` (with `listChanged: false`, `subscribe: false`). No `prompts`, no sampling, no elicitation.
 - **Server info.** `serverInfo` = `{name: "circuitjs1", version: <appVersion>}`. `instructions` is one paragraph naming the coordinate unit (grid cells), the verify loop (connectivity report → run → measure, then `circuit_layout` before reporting a drawing), the skill name `circuitjs-circuits` and the `toolsVersion`.
-- **Concurrency.** Requests are processed on the app's event loop. A `circuit_run` request answers when its run ends, and other requests are served meanwhile.
+- **Concurrency.** Several requests of one endpoint may be in work at once; each Agent API call runs on the event loop of the window's page. A `circuit_run` request answers when its run ends, and other requests are served meanwhile.
 
 ### 02_02. Tool catalogue  {#SP_MCP_02_02}
 
@@ -117,6 +117,8 @@ Every tool takes the `doc` argument of SP_AGA contracts, optional except where t
 | circuit_history | getHistory / undo / redo / restoreCheckpoint | `action: list\|undo\|redo\|restore`, `steps?`, `checkpointId?`, `limit?` | false | true (`undo`, `restore`) | false |
 | circuit_file | openFile / openExample / saveFile / exportCircuit | `action: open\|save\|export`, `path?`, `example?` (open, instead of `path`), `into?`, `activate?`, `format?` (`text`, `json`; export also `spice`) | false | true (`save` overwrite) | false |
 
+The descriptors — name, title, description, schemas, annotations — are kept in `src-tauri/catalogue/tools.json`, together with the `toolsVersion` and the `instructions` text of [§02_01](#SP_MCP_02_01); the endpoint's `tools/list` answers that file.
+
 Annotations are the most conservative values over the tool's actions: a tool with any mutating action declares `readOnlyHint: false`, and `destructiveHint` is true when any action is destructive. `openWorldHint` is false for every tool.
 
 Every tool description contains these points, all stated in the tool text:
@@ -137,7 +139,7 @@ Every tool description contains these points, all stated in the tool text:
 | `circuitjs://examples/{path}` | text/plain | Example circuit text (legacy format); only paths listed in the index | bundled example file |
 | `circuitjs://docs/agent-format` | text/markdown | Coordinate model, ElementSpec, edit ops, issue codes | text shipped with the app |
 
-`resources/list` lists the fixed URIs. `resources/templates/list` lists the templates. An unknown URI returns JSON-RPC error -32002 (resource not found), as do an unknown type, an unknown document and an example path not in the index; any other rejection of the mapped Agent API call is -32603 carrying the issue.
+`resources/list` lists the fixed URIs. `resources/templates/list` lists the templates. Both lists are kept in `src-tauri/catalogue/resources.json`; the text of `circuitjs://docs/agent-format` is `mcp/server/agent-format.md`. An unknown URI returns JSON-RPC error -32002 (resource not found), as do an unknown type, an unknown document and an example path not in the index; any other rejection of the mapped Agent API call is -32603 carrying the issue.
 
 ### 02_04. Server info for the user  {#SP_MCP_02_04}
 
@@ -153,33 +155,32 @@ The menu item text is "MCP Server...", followed by "(off)" when the server is di
 
 ### 02_05. Start-up and shutdown  {#SP_MCP_02_05}
 
-Processing logic:
+The page asks the shell for the endpoint of its window; the shell starts, serves and stops it ([SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07), [SP_DSH_04_03](./desktop-shell.sp.md#SP_DSH_04_03)). What the page does:
 
-    FUNCTION startServer():                               # called by the app's own start-up, right after the Agent API export
+    FUNCTION startServer():                               # the page: called by the app's own start-up, right after the Agent API export
                                                           # (not through the single-slot "loaded" page hook)
         read and validate the preferences (§01_01); an invalid value falls back to its default; log one warning naming the keys
-        IF the server script is not loaded (no window.CircuitJS1Mcp):
-            IF desktop runtime: status ← failed("server script not loaded (scripts/mcp-server.js)"); log; RETURN
-            ELSE: status ← disabled("no desktop runtime"); RETURN
-        IF NOT desktop runtime: status ← disabled("no desktop runtime"); log; RETURN
-        IF NOT pref.mcpServerEnabled: status ← disabled("disabled in preferences"); log; RETURN
-        status ← starting
-        FOR port IN pref.mcpServerPort .. pref.mcpServerPort + pref.mcpServerPortRange − 1:
-            IF listen(pref.mcpServerHost, port) succeeds: BREAK
-            IF the error is not EADDRINUSE or EACCES: BREAK      # a reserved port counts as busy
-        IF not listening:
-            status ← failed("no free port in range <first>..<last>")     # last error EADDRINUSE / EACCES
-                  OR failed("listen on <host> failed: <message>")        # any other error
-            log; RETURN
-        delete dead-pid instance records; write instance record (§01_02) atomically (temp file + rename), file mode user-only
-        status ← listening; log "MCP server listening on <urls>"
+        IF the page has no shell (the web variant): status ← disabled("no desktop runtime"); RETURN      # no log line
+        register the handler of the relay's calls
+        status ← the answer of agent.attach(the preferences, the window title)                           # SP_DSH_02_07
+        a refused agent.attach → status ← failed(<the refusal's message>); log the warning "MCP server failed: <message>"
 
-    FUNCTION stopServer():                                # window close / app exit
-        close listener; delete own instance record
+The page does nothing at shutdown: the endpoint stops and its instance record is deleted when the window closes or its page is unloaded ([SP_DSH_04_03](./desktop-shell.sp.md#SP_DSH_04_03)).
+
+The reasons of a status, shown in the info dialog and written to the log, are these texts:
+
+| State | Reason | When |
+|-------|--------|------|
+| disabled | `no desktop runtime` | the page has no shell |
+| disabled | `disabled in preferences` | `mcpServerEnabled` is false |
+| failed | `no free port in range <first>..<last>` | every port of the range is in use or not permitted (a reserved port counts as busy) |
+| failed | `listen on <host> failed: <message>` | any other listen error |
+
+An endpoint that listens has deleted the instance records of dead processes and written its own record (§01_02) atomically, with user-only permissions. The log lines of each state are those of [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07).
 
 ### 02_06. Desktop runtime settings  {#SP_MCP_02_06}
 
-The package manifest's Chromium arguments gain `--disable-background-timer-throttling`, `--disable-renderer-backgrounding` and `--disable-backgrounding-occluded-windows`, so agent runs keep their pace while the window is hidden, minimised or covered ([C_MCP_03_01](./mcp-server.concept.md#C_MCP_03_01)).
+Agent runs keep their pace while the window is hidden, minimised or covered ([C_MCP_03_01](./mcp-server.concept.md#C_MCP_03_01)). The bound and the means are the shell's: [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07), "A hidden window", and [SP_DSH_DEC_06](./desktop-shell.sp.md#SP_DSH_DEC_06). This server has no runtime setting of its own.
 
 ## 03. Validation Rules  {#SP_MCP_03}
 
@@ -231,22 +232,24 @@ The package manifest's Chromium arguments gain `--disable-background-timer-throt
 
 ### 04_01. Server lifecycle  {#SP_MCP_04_01}
 
-    [disabled] (pref off or no desktop runtime)
-    [starting] --listen ok--> [listening] --window unload--> [stopped]
-    [starting] --no free port--> [failed]
+The states and their wire names, as the info dialog, the log and `agent.status` give them. The transitions run in the shell: their triggers and side effects are [SP_DSH_04_03](./desktop-shell.sp.md#SP_DSH_04_03).
 
-| From | To | Condition | Side effects |
-|------|----|-----------|-------------|
-| starting | listening | A port in range bound | Instance record written; log line |
-| starting | failed | Range exhausted or listen error | Status reason kept for the info dialog; app continues |
-| listening | stopped | Window unload (window-manager close or File → Exit) | Listener closed; record deleted |
+    [disabled] (preference off, or a page with no shell)
+    [starting] --a port bound--> [listening] --window closed or page unloaded--> [stopped]
+    [starting] --no free port or listen error--> [failed]
+
+| From | To | Condition | What an agent and the user see |
+|------|----|-----------|-------------------------------|
+| starting | listening | A port in range bound | The instance record exists; the info dialog shows the URLs; log line |
+| starting | failed | Range exhausted or listen error | The reason in the info dialog; the app works without the server |
+| listening | stopped | The window closes (window-manager close or File → Exit) or its page is unloaded | The port no longer answers; the record is gone |
 
 ### 04_02. Instance record lifecycle  {#SP_MCP_04_02}
 
 | Event | Effect |
 |-------|--------|
 | Server listening | Record created |
-| Clean exit | Record deleted by its owner |
+| The window closes or its page is unloaded; a clean exit of the program | Record deleted by its owner |
 | Crash | Record stays; readers ([SP_MCB_03_01](./mcp-bridge.sp.md#SP_MCB_03_01)) delete records whose `pid` is not alive |
 | Start-up of any instance | The starting instance also deletes dead-pid records it finds |
 
@@ -280,7 +283,7 @@ The package manifest's Chromium arguments gain `--disable-background-timer-throt
 | Resources | templates | `resources/templates/list` | the three templates of [§02_03](#SP_MCP_02_03) |
 | Resources | examples | read `circuitjs://examples`, then one listed path | index JSON; the example text |
 | Info dialog | counter | 3 tool calls, open the dialog | count shows 3 |
-| Runtime settings | hidden window | minimise the window, `circuit_run` with `span` needing ~2 s wall time | `wallMs` within 25 % of the same run with the window visible |
+| Runtime settings | hidden window | an agent run with the window hidden | the bound and the rows of the shell: [SP_DSH_05_01](./desktop-shell.sp.md#SP_DSH_05_01) ("a hidden window") and A8 of [SP_DSH_05_03](./desktop-shell.sp.md#SP_DSH_05_03) |
 | Sizing | oversized read | `circuit_get` with `detail: full`, `limit: 500` on the largest example | text ≤ 60 000 chars; note names the reduced arguments; `nextOffset` present |
 
 ### 05_02. Invariant Checks  {#SP_MCP_05_02}
@@ -290,7 +293,7 @@ The package manifest's Chromium arguments gain `--disable-background-timer-throt
 | Tools add no circuit logic | Every tool's `structuredContent` equals the OperationResult of the effective Agent API call (the requested arguments, or the reduced ones of [§03_04](#SP_MCP_03_04)), except the PNG content of `circuit_render` and the tool names in hints ([§01_04](#SP_MCP_01_04)) |
 | `isError` ⇔ `ok = false` | Checked over every §05_01 case |
 | Text part ≤ 60 000 chars | Large-circuit `circuit_get` and `circuit_connectivity` on the largest bundled example; `circuit_run` with 16 probes at Σ `maxPoints` = 2000 |
-| One record per live instance | Two windows → two records with distinct ports; close one → one record |
+| One record per live instance | Two windows → two records with distinct ports and instance ids; close one → one record |
 
 ### 05_03. Integration Scenarios  {#SP_MCP_05_03}
 
@@ -316,7 +319,7 @@ The package manifest's Chromium arguments gain `--disable-background-timer-throt
 | Aspect | Rollback approach |
 |--------|-------------------|
 | Data/state changes | Four preference keys; instance files under `~/.circuitjs1/instances/` (safe to delete) |
-| Artifacts | The server script bundled into the package, the menu item and the info dialog |
+| Artifacts | The server module of the native core and its catalogue files (`src-tauri/src/mcp/`, `src-tauri/catalogue/`), the page's call for its endpoint, the menu item and the info dialog |
 | Dependent modules | [SP_MCB](./mcp-bridge.sp.md) and [SP_AGS](./agent-skill.sp.md) need the endpoint; the Agent API does not depend on the server |
 | External contracts | Tool names, arguments and result shapes are the agent-facing contract, versioned by `toolsVersion` (initially `1.0`; `1.1` since the agent model definitions of [PL_AGA](./agent-api.plan.md) Phases 11–14 — `defineModel`, `circuit_types` `models`/`model`, AgentCircuit and `circuit_get` `models`; `1.2` since PL_AGA Phase 16a — the tool `circuit_layout`; `1.3` since PL_SLV Phase 5 — `circuit_sim` action `solver` with `mode`, the `solver` block of `circuit_sim` and `circuit_diagnostics`; `1.4` since 2026-12-26 — `circuit_run` `sweep` and `sampleAt`, `circuit_sim` `dcOnReset`, `pinNotes` and `note` of a type, the warning `not_solved`; `1.5` since 2026-12-26 — `circuit_edit` `wire`, `rewire` and `removed`, the error `no_route`; `1.6` since 2026-12-26 — pins of a subcircuit by their labels with `pin<k>` still accepted, `part` and `pin` of a probe, `parts` of a record, `circuit_edit` `detail` with concise records at first, `cleared` without texts, `circuit_run` `maxPoints: 0`, `circuit_file` `example`, the warnings `no_dc_path` and `undersampled`; `1.7` since `circuit_run` `cycles` and the warning `no_cycle`): a breaking change bumps MAJOR, an addition bumps MINOR. Removing or renaming a released tool (for example `circuit_layout`) is breaking and bumps MAJOR. The skill states the `toolsVersion` it supports |
 
@@ -402,3 +405,4 @@ Minimum safe state: `mcpServerEnabled = false` disables the endpoint without cod
 | 2026-12-26 | `toolsVersion` 1.6: `circuit_file` `example`, `circuit_edit` `detail`, probes inside a subcircuit, pins by labels (task_20261226_190000_agent-friction-rest) |
 | 2026-12-27 | `toolsVersion` 1.7: `circuit_run` `cycles` (task_20261227_085000_led-converter) |
 | 2026-12-29 | §05: the unfinished record files of dead processes are deleted with the dead records, as the server does (task_20261229_090000_tauri-shell) |
+| 2026-12-30 | NW.js removed (PL_DSH Phase 12, task_20261229_090000_tauri-shell): the native core serves the endpoint, one per window. §02_05 is what the page does and the reason texts, §02_06 and §04_01 refer to SP_DSH_02_07 / SP_DSH_04_03 for the shell's part; §01_02 `pid` is shared by the windows of a program; §01_04, §02_02, §02_03, §06_01 name the catalogue files of the core; §02_01 the 180 s limit is the relay's; §05_01 the hidden-window row points at SP_DSH_05 |

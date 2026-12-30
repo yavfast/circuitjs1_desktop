@@ -1,6 +1,6 @@
 //! [SP_DSH_02_07] "The relay": a tool of a window's endpoint calls the Agent API of that window's
 //! page. The core sends the core event `agent-call` and waits for the page's `agent.answer` with
-//! the same `callId`. It stands where `mcp/server/src/agent.js` stood beside the page.
+//! the same `callId`.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

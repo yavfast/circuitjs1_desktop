@@ -1,21 +1,21 @@
 # Desktop Shell: a native core around the page  {#C_DSH}
 
 > **Code:** C_DSH
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-12-29
-> **Updated:** 2026-12-29
+> **Updated:** 2026-12-30
 > **Author:** main
 > **Owner:** app-shell maintainers (desktop runtime integration)
 > **Complexity:** high — a second toolchain, a native core to keep, and a rewritten MCP server
 > **Criticality:** supporting
 >
-> **Depends on:** [C_PLT](./platform-bridge.concept.md) (build variants, the present runtime), [C_AGA](./agent-api.concept.md) (the operations the server projects), [C_MCP](./mcp-server.concept.md) and [C_MCB](./mcp-bridge.concept.md) (endpoint and registry contracts), [C_FBR](./browser-file-bridge.concept.md) (files), [C_LOG](./session-logging.concept.md) (log file), [C_MEN](./menus-actions.concept.md) (windows, links)
+> **Depends on:** [C_PLT](./platform-bridge.concept.md) (build variants), [C_AGA](./agent-api.concept.md) (the operations the server projects), [C_MCP](./mcp-server.concept.md) and [C_MCB](./mcp-bridge.concept.md) (endpoint and registry contracts), [C_FBR](./browser-file-bridge.concept.md) (files), [C_LOG](./session-logging.concept.md) (log file), [C_MEN](./menus-actions.concept.md) (windows, links)
 > **Used by:** —
 > **Spike:** [desktop-runtime.spike.md](./desktop-runtime.spike.md), [desktop-shell.spike.md](./desktop-shell.spike.md); engine speed probe of 2026-12-29 ([DEC_04](#C_DSH_DEC_04)); [tauri-migration.spike.md](./tauri-migration.spike.md) — a prototype built and run on 2026-12-29; its findings stand in [§3.10](#C_DSH_03_10) and in the decisions
 > **Specification:** [desktop-shell.sp.md](./desktop-shell.sp.md)
 > **Plan:** [desktop-shell.plan.md](./desktop-shell.plan.md)
 >
-> The desktop application moves from NW.js to Tauri 2: the compiled page is shown by the browser engine of the operating system, and a small native core beside it does what a page cannot do — files, windows, links from outside, the MCP server. Read this concept before changing how the desktop variant is built, started, tested or packaged, or where the MCP server lives. It defines the parts, the seam between page and core, the move of user data, the acceptance that ends the life of the NW.js variant, and what the shell keeps ready for clients of the local network.
+> The desktop application runs on Tauri 2, which replaced NW.js on 2026-12-30: the compiled page is shown by the browser engine of the operating system, and a small native core beside it does what a page cannot do — files, windows, links from outside, the MCP server. Read this concept before changing how the desktop variant is built, started, tested or packaged, or where the MCP server lives. It defines the parts, the seam between page and core, the move of user data, the acceptance that ended the life of the NW.js variant, and what the shell keeps ready for clients of the local network.
 
 ## Contents
 
@@ -35,7 +35,7 @@ The change serves four goals, named by the developer (2026-12-29):
 
 | # | Goal | What it means here |
 |---|------|--------------------|
-| G1 | A small package | No browser engine is shipped. A system package of the prototype is 4.7 MB; the NW.js package is 211 MB |
+| G1 | A small package | No browser engine is shipped. A system package of the prototype is 4.7 MB; the NW.js package was 211 MB |
 | G2 | Independence from NW.js | The engine is updated by the operating system, and the shell has a larger project behind it |
 | G3 | Windows and macOS | One shell and one packaging tool reach the other systems when they are needed |
 | G4 | Functions in the core | Work that a page does badly or cannot do may live in the native core |
@@ -55,7 +55,7 @@ The change serves four goals, named by the developer (2026-12-29):
 
 - **Linux x64 is the one desktop target.** It is the only target built and accepted, as [C_PLT §3.4](./platform-bridge.concept.md#C_PLT_03_04) says. G3 is met by the choice of shell; a build for another system is a later task with its own acceptance.
 - **The web variant needs no native toolchain.** Building and testing the page does not require the compiler of the core.
-- **Rollback.** The NW.js variant stays buildable until the acceptance of [§3.8](#C_DSH_03_08) passes. The new shell reads the old profile and never writes to it ([§3.5](#C_DSH_03_05)), so the NW.js application still opens its own data. After the removal, the way back is the project history.
+- **Rollback.** The NW.js variant stayed buildable until the acceptance of [§3.8](#C_DSH_03_08); since its removal on 2026-12-30 the way back is the project history. The shell reads the old profile and never writes to it ([§3.5](#C_DSH_03_05)), so an NW.js application of an older release still opens its own data.
 - **Maintenance.** The app-shell maintainers keep the core. It is the first native code of the project, and it is kept small on purpose ([§3.4](#C_DSH_03_04)).
 - **Access.** The concept needs no credential and no privileged resource.
 
@@ -63,7 +63,7 @@ The change serves four goals, named by the developer (2026-12-29):
 
 **This concept IS NOT:** the tools and results of the MCP server ([C_MCP §3.4](./mcp-server.concept.md#C_MCP_03_04) keeps them), the Agent API, the simulator, a build for Windows or macOS, an application for a mobile device, or a client of the local network — for the last one it holds the seam of [§3.10](#C_DSH_03_10) and nothing more ([DEC_09](#C_DSH_DEC_09)).
 
-**What already exists.** The choice of the runtime is in [C_PLT §3.3](./platform-bridge.concept.md#C_PLT_03_03), links and files from outside in [C_PLT §3.5](./platform-bridge.concept.md#C_PLT_03_05), the hosting of the MCP server in [C_MCP §3.1–3.3](./mcp-server.concept.md#C_MCP_03_01). They describe the NW.js application and stay true until the acceptance. A new concept is needed, not an extension of C_PLT: the shell becomes a module with code of its own, and C_PLT is a leaf utility concept. The two spikes rejected a system-webview shell for two reasons; [DEC_01](#C_DSH_DEC_01) says what changed. A prototype of the new shell was built and run on the development machine ([tauri-migration.spike.md](./tauri-migration.spike.md)); where this concept says "prototype", it means that one.
+**What already exists.** The choice of the runtime is in [C_PLT §3.3](./platform-bridge.concept.md#C_PLT_03_03), links and files from outside in [C_PLT §3.5](./platform-bridge.concept.md#C_PLT_03_05), the hosting of the MCP server in [C_MCP §3.1–3.3](./mcp-server.concept.md#C_MCP_03_01). They described the NW.js application until the acceptance and now refer to this concept. A new concept was needed, not an extension of C_PLT: the shell becomes a module with code of its own, and C_PLT is a leaf utility concept. The two spikes rejected a system-webview shell for two reasons; [DEC_01](#C_DSH_DEC_01) says what changed. A prototype of the new shell was built and run on the development machine ([tauri-migration.spike.md](./tauri-migration.spike.md)); where this concept says "prototype", it means that one.
 
 ## 2. Domain Model  {#C_DSH_02}
 
@@ -82,7 +82,7 @@ The change serves four goals, named by the developer (2026-12-29):
 | **Agent relay** | The path that carries one Agent API call from the core into the page of a named window and its answer back |
 | **Network client** | Planned, not built here: a browser on another device of the local network that reaches the core server ([§3.10](#C_DSH_03_10)) |
 | **Old profile** | The data the NW.js application left on the machine: settings, stored models, the open circuits |
-| **Acceptance list** | The checks that the new shell passes before NW.js is removed ([§3.8](#C_DSH_03_08)) |
+| **Acceptance list** | The checks the developer accepted the new shell by before NW.js was removed ([§3.8](#C_DSH_03_08)) |
 
 ```
    Agent host, bridge                       Network client (planned)
@@ -114,9 +114,9 @@ Close     User closes a window ──► Core ──► core event "may I close?
 
 ### 3.1. Shell operations  {#C_DSH_03_01}
 
-Every place of the page that today calls NW.js goes through one seam with three answers behind it: the native core, the NW.js runtime (until the acceptance), and "not available" in a plain browser. The page code above the seam does not know which one answers.
+Every place of the page that needs the desktop goes through one seam with two answers behind it: the native core, and "not available" in a plain browser. The page code above the seam does not know which one answers. Until the acceptance a third answer, the NW.js runtime, stood behind the same seam; the last column of the table says what each group was there.
 
-| Group | Operations | Today |
+| Group | Operations | Under NW.js, before the seam |
 |-------|-----------|-------|
 | Files | look at a path, read, write with a check that the file did not change, choose a path to open or to save | file access of the embedded runtime, in the page |
 | Log | append to the log file, write a log file whole | the same |
@@ -138,7 +138,7 @@ Every place of the page that today calls NW.js goes through one seam with three 
 - **A second start hands over.** It passes its arguments — a link or a file path — to the running program and ends. The core picks the window that answers and sends it one core event; the page no longer has to agree among windows on who answers.
 - **The page decides about closing.** The core asks the page before a window closes; the page shows its own unsaved-changes prompt and answers.
 - **What a window keeps.** The size of the window returns at the next start, and the help links of the page open windows of the program, as they do today.
-- **A link opens a circuit and nothing else.** The rules of [C_PLT §3.5](./platform-bridge.concept.md#C_PLT_03_05) stand. The length limit that guards NW.js is what senders of links were promised; it is measured again for the new shell and changes only when the new shell carries less.
+- **A link opens a circuit and nothing else.** The rules of [C_PLT §3.5](./platform-bridge.concept.md#C_PLT_03_05) stand. The length limit that guarded NW.js is what senders of links were promised; it was measured again for the new shell and stays ([SP_DSH §05_04](./desktop-shell.sp.md#SP_DSH_05_04)).
 
 ### 3.3. The MCP server in the core  {#C_DSH_03_03}
 
@@ -149,7 +149,7 @@ The MCP server leaves the page and is written again as a part of the core ([DEC_
 - **Between them:** the agent relay. A tool that reaches the simulator sends one agent call to the page of its window and waits for the answer. The prototype carried import, run control, time and export this way; one call took about 33 ms from the request to the answer.
 - **Loopback unless set.** The core server listens on the local machine only; reaching it from the private network is the explicit setting of [C_MCP DEC_02](./mcp-server.concept.md#C_MCP_DEC_02), unchanged.
 - **One endpoint per window.** The contract of [C_MCP DEC_01](./mcp-server.concept.md#C_MCP_DEC_01) stays: every application window is reachable at its own port, and the registry lists them. Several records now share one process, so a record is told apart by its window, not by its process.
-- **The same surface for agents.** Tool names, arguments, results and resources do not change with the shell; the end-to-end tests of the present server are the reference the new one is held against ([§3.7](#C_DSH_03_07)).
+- **The same surface for agents.** Tool names, arguments, results and resources do not change with the shell; the end-to-end tests written for the server that ran in the page are the reference the core's server is held against ([§3.7](#C_DSH_03_07)).
 - **File work runs in the core.** The file system part of an agent's file action — the path rule, reading, writing — is done by the core; the page checks the content, as it does for the user's Open and Save, and asks for files through the same shell operations.
 
 ### 3.4. What may move into the core  {#C_DSH_03_04}
@@ -190,7 +190,7 @@ The live tests drive the page through the debugging protocol of Chromium, which 
 
 ### 3.8. Acceptance and the end of NW.js  {#C_DSH_03_08}
 
-Both shells exist side by side until the new one passes the acceptance list on Linux x64 ([DEC_02](#C_DSH_DEC_02)):
+Both shells existed side by side until the acceptance list on Linux x64 was decided on ([DEC_02](#C_DSH_DEC_02)):
 
 | # | Check |
 |---|-------|
@@ -205,7 +205,9 @@ Both shells exist side by side until the new one passes the acceptance list on L
 
 A5, A6 and A8 hold what the prototype did not exercise: printing, sound, the old profile, a hidden window.
 
-When the list passes, the NW.js variant is removed in one step: its packaging, its dependency, the NW.js answer behind the seam, and the server that runs in the page. [C_PLT §3.3–3.5](./platform-bridge.concept.md#C_PLT_03_03) and [C_MCP §3.1–3.3](./mcp-server.concept.md#C_MCP_03_01) are rewritten in the same step.
+The rule: when the list passes, the NW.js variant is removed in one step — its packaging, its dependency, the NW.js answer behind the seam, and the server that runs in the page — and [C_PLT §3.3–3.5](./platform-bridge.concept.md#C_PLT_03_03) and [C_MCP §3.1–3.3](./mcp-server.concept.md#C_MCP_03_01) are rewritten in the same step.
+
+**Carried out on 2026-12-30.** The developer accepted the list as it stood: A3 and A7 had passed, A6 with a scratch profile, and the rows and steps that need a desktop and a hand — A1, A5, parts of A2, A4 and A8 — stay the developer's to run ([PL_DSH Phase 11](./desktop-shell.plan.md#PL_DSH_P11)). The removal followed in one step ([PL_DSH Phase 12](./desktop-shell.plan.md#PL_DSH_P12)); the Tauri shell is the only desktop runtime.
 
 ### 3.9. Edge Cases  {#C_DSH_03_09}
 
@@ -241,8 +243,8 @@ Rules that hold from this migration on:
 
 ### 4.1. Dependencies  {#C_DSH_04_01}
 
-- [C_PLT](./platform-bridge.concept.md) — §3.3–3.5 are rewritten at the acceptance: the desktop variant of §3.4 is then the new shell.
-- [C_MCP](./mcp-server.concept.md) — §3.4 (tools, shaping) is the contract the new server keeps; §3.1–3.3 and its DEC_03 (protocol layer for the embedded runtime) are rewritten.
+- [C_PLT](./platform-bridge.concept.md) — §3.3–3.5 were rewritten at the removal of NW.js: the desktop variant of §3.4 is this shell.
+- [C_MCP](./mcp-server.concept.md) — §3.4 (tools, shaping) is the contract the new server keeps; §3.1–3.3 were rewritten at the removal of NW.js, and its DEC_03 (protocol layer for the embedded runtime) is marked superseded.
 - [C_MCB](./mcp-bridge.concept.md) — reads the registry; a record per window in one process must stay readable for it.
 - [C_AGA](./agent-api.concept.md) — reached through the agent relay; unchanged except the timing of its two file contracts ([DEC_05](#C_DSH_DEC_05)).
 - [C_FBR](./browser-file-bridge.concept.md), [C_LOG](./session-logging.concept.md), [C_MEN](./menus-actions.concept.md), [C_APE](./app-entrypoint.concept.md) — their runtime calls move behind the seam.
@@ -497,3 +499,4 @@ Conditions: the built page from a loopback server, a 1200×800 window on a real 
 | 2026-12-29 | Design review, round 3: A3 also names the checks only one shell can make (§3.8) |
 | 2026-12-29 | Design sign-off: DEC_08 resolved by the developer (the core reads a copy); §3.1 says which files an operation takes, after SP_DSH DEC_03 |
 | 2026-12-29 | §3.5 "One move" reworded after the measurement of the new store: an item with no room is not moved, remains in the old profile's folder and the user is told; new record DEC_10, decided by the agent under the developer's order of autonomy |
+| 2026-12-30 | The acceptance list accepted by the developer and NW.js removed (PL_DSH Phases 11 and 12): §3.8 records the step as carried out; the statements that named two shells side by side — the summary, the rollback constraint and "What already exists" of §1.2, the seam's answers in §3.1, §3.2, §3.3, §4.1 — say what holds now. The decisions are unchanged |

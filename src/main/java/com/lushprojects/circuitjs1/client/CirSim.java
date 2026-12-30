@@ -164,11 +164,6 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         return $wnd.LZString.decompressFromEncodedURIComponent(dump);
     }-*/;
 
-    /** [SP_MCP_02_05] Stops the in-app MCP server (listener and instance record); File → Exit calls it. */
-    public void stopMcpServer() {
-        AgentJsBridge.stopMcpServer();
-    }
-
     public static void executeJS(String js) {
         ScriptInjector.fromString(js)
                 .setWindow(ScriptInjector.TOP_WINDOW)

@@ -10,7 +10,7 @@
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
@@ -23,7 +23,6 @@ const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(PROJECT, 'target
 // Artifacts go outside the repository by default (overwritten on every run)
 const OUT_DIR = path.resolve(process.env.OUT_DIR || path.join(os.tmpdir(), 'circuitjs-live-harness'));
 const CHROMIUM = process.env.CHROMIUM || 'chromium';
-const NW = process.env.NW === '1';
 // tolerance of the R1 slice-bound checks for GC pauses and timer jitter (ms)
 const SLICE_JITTER_MS = 2;
 const VERBOSE = !!process.env.VERBOSE;
@@ -80,11 +79,7 @@ function killChildren() {
 }
 // The browser profile of a run (about 30 MB) is not an artifact: it goes when the run ends, however it ends
 let runProfile = null;
-let nwEnv = null; // the environment of NW.js, for a second start
-let nwTemp = null; // sockets and shared memory of NW.js: a short path, a socket allows about 100 characters
 function removeProfile() {
-  if (nwTemp) fs.rmSync(nwTemp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  nwTemp = null;
   if (!runProfile) return;
   try { fs.rmSync(runProfile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   catch (e) { console.error(`browser profile left in ${runProfile}: ${e.message}`); }
@@ -93,36 +88,12 @@ function removeProfile() {
 process.on('exit', () => { killChildren(); removeProfile(); });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { killChildren(); process.exit(130); });
 
-function startChild(cmd, args, name, env = process.env) {
-  const c = spawn(cmd, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env });
+function startChild(cmd, args, name) {
+  const c = spawn(cmd, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   children.push(c);
   const lf = fs.createWriteStream(path.join(OUT_DIR, `${name}.log`));
   c.stdout.pipe(lf); c.stderr.pipe(lf);
   return c;
-}
-
-// NW=1: the desktop program itself (NW.js) on a virtual display of its own, with a scratch HOME
-// inside the profile of the run and without the session bus, so that neither the user's files nor the
-// user's desktop are touched
-async function startNw(cdpPort, profile) {
-  const xvfb = spawn('Xvfb', ['-displayfd', '3', '-screen', '0', '1400x900x24', '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe'], detached: true });
-  children.push(xvfb);
-  const display = await new Promise((resolve, reject) => {
-    let text = '';
-    const timer = setTimeout(() => reject(new Error('Xvfb did not start')), 15000);
-    xvfb.on('error', reject);
-    xvfb.on('exit', (code) => reject(new Error(`Xvfb exited (${code})`)));
-    xvfb.stdio[3].on('data', (d) => { text += d; const m = /(\d+)\s/.exec(text); if (m) { clearTimeout(timer); resolve(':' + m[1]); } });
-  });
-  const home = path.join(profile, 'home');
-  fs.mkdirSync(home, { recursive: true });
-  nwTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'nw-'));
-  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share'), DISPLAY: display,
-    DBUS_SESSION_BUS_ADDRESS: 'disabled:', XDG_RUNTIME_DIR: nwTemp, TMPDIR: nwTemp };
-  delete env.WAYLAND_DISPLAY;
-  nwEnv = env;
-  const nw = await (await import('nw')).findpath();
-  startChild(nw, [`--remote-debugging-port=${cdpPort}`, `--user-data-dir=${path.join(profile, 'nw')}`, SITE_DIR], 'nw', env);
 }
 
 // ---------------------------------------------------------------- CDP client
@@ -4241,7 +4212,7 @@ async function scenarioAgentBackground(s) {
 }
 
 // agent_files: path-based files in the browser build (PL_AGA Phase 9, SP_AGA_02_14 / §03_09).
-// Headless Chromium has no Node file system, so (a) every file contract (openFile, saveFile)
+// Headless Chromium has no desktop shell, so (a) every file contract (openFile, saveFile)
 // returns file_unavailable for every argument form, before any argument check, without creating
 // a document or touching the visible tab; (b) the side-effect-free circuit-content test, through
 // the diagnostic CircuitJS1Agent.debugCircuitTest(text): prose, empty, JSON circuit and JSON
@@ -4250,7 +4221,8 @@ async function scenarioAgentBackground(s) {
 // the model prefixes; it changes no document and no model catalogue; (c) the dump-type predicate
 // CircuitElmCreator.isKnownDumpType agrees with CircuitElmCreator.createCe for every code 0..1023:
 // an importCircuit of each code's line reports "unknown element type" exactly for the codes the
-// predicate rejects. The real file rows run in the NW.js harness of PL_MCP Phase 4.
+// predicate rejects. The real file rows run in the MCP end-to-end suite,
+// tests/mcp/e2e.mjs, against the Tauri core.
 async function scenarioAgentFiles(s) {
   const out = { checks: {}, notes: {} };
   const ck = (name, cond) => { out.checks[name] = !!cond; return !!cond; };
@@ -7442,7 +7414,7 @@ function fakeFsScript(files) {
     const files = window.__fakeFiles = ${JSON.stringify(files)};
     const refuse = (code, message) => Promise.reject({ code, message });
     window.__savedShell = window.CircuitShell;
-    window.CircuitShell = { provider: 'nwjs', available: true, on() {}, call(op, a) {
+    window.CircuitShell = { provider: 'core', available: true, on() {}, call(op, a) {
       const p = a && a.path;
       if (op === 'files.stat' || op === 'files.read') {
         if (typeof p !== 'string' || !p.startsWith('/')) return refuse('invalid', 'the path is not absolute');
@@ -7869,38 +7841,29 @@ async function scenarioJsonModels(s) {
   report('M.json_models', failed.length === 0, { checks: Object.keys(out.checks).length, failed, details: path.join(OUT_DIR, 'json_models.json') });
 }
 
-// mcp_browser: the in-app MCP server in the browser build (PL_MCP Phase 1, SP_MCP_05_04 "Browser
-// build"). circuitjs.html loads scripts/mcp-server.js in every build; without the desktop runtime
-// the page starts no server (the app's status is `disabled`), a start by hand reports `disabled` and attempts no listen, with no page exception or console error
-// from the bundle, and the app's own status (McpServerStatus, through the diagnostic
-// CircuitJS1Agent.debugMcpStatus()) must agree. The listening rows run in NW.js (PL_MCP Phase 4).
+// mcp_browser: the MCP endpoint in the browser build (SP_MCP_05_04 "Browser build"). The endpoint
+// belongs to the desktop shell: a page with no shell loads no server script, asks for no
+// endpoint, and the app's own status (McpServerStatus, through the diagnostic
+// CircuitJS1Agent.debugMcpStatus()) is `disabled`. The listening rows run in the MCP end-to-end
+// suite, tests/mcp/e2e.mjs, against the Tauri core.
 async function scenarioMcpBrowser(s) {
   const out = { checks: {}, notes: {} };
   const ck = (name, cond) => { out.checks[name] = !!cond; return !!cond; };
   const page = await s.eval(`(() => ({
-    loaded: typeof window.CircuitJS1Mcp === 'object' && typeof window.CircuitJS1Mcp.start === 'function',
-    server: window.CircuitJS1Mcp ? window.CircuitJS1Mcp.status() : null,
+    server: typeof window.CircuitJS1Mcp,
     app: JSON.parse(CircuitJS1Agent.debugMcpStatus()),
-    script: !!document.querySelector('script[src="scripts/mcp-server.js"]'),
-    hasNode: typeof window.require === 'function' || typeof window.process === 'object',
+    script: !!document.querySelector('script[src*="mcp-server"]'),
+    shell: window.CircuitShell ? window.CircuitShell.provider : null,
   }))()`);
   out.notes.page = page;
-  ck('script_tag', page.script);
-  ck('bundle_loaded', page.loaded);
-  ck('no_node_runtime', !page.hasNode);
-  // with no shell the page starts no server: the bundle stays as loaded
-  ck('server_not_started', page.server && page.server.state === 'stopped'
-    && !page.server.port && !(page.server.urls && page.server.urls.length));
+  ck('no_server_script', !page.script && page.server === 'undefined');
+  ck('no_shell', page.shell === 'none');
   ck('app_status_disabled', page.app.state === 'disabled' && page.app.reason === 'no desktop runtime' && page.app.port === 0 && page.app.urls.length === 0);
-  const bad = (t) => /mcp-server|CircuitJS1Mcp/.test(t);
+  const bad = (t) => /mcp-server|CircuitJS1Mcp|MCP server/.test(t);
   const errs = s.console.filter((c) => (c.type === 'error' || c.type === 'log:error') && bad(c.text)).map((c) => c.text.slice(0, 300));
   const exc = s.exceptions.filter(bad).map((e) => e.slice(0, 300));
   out.notes.errors = errs; out.notes.exceptions = exc;
   ck('no_errors', errs.length === 0 && exc.length === 0);
-  // a second start in the browser build stays disabled and still attempts nothing
-  const again = await s.eval(`CircuitJS1Mcp.start(CircuitJS1Agent, {enabled: true, port: 7311, portRange: 20, host: '0.0.0.0'}, null).then((st) => st)`);
-  ck('restart_disabled', again && again.state === 'disabled' && again.reason === 'no desktop runtime' && !again.port);
-  ck('toolsVersion', again && again.toolsVersion === '1.7');
   const failed = Object.keys(out.checks).filter((k) => !out.checks[k]);
   fs.writeFileSync(path.join(OUT_DIR, 'mcp_browser.json'), JSON.stringify(out, null, 2));
   report('MCP.mcp_browser', failed.length === 0, { checks: Object.keys(out.checks).length, failed, state: page.app.state });
@@ -7914,7 +7877,8 @@ async function scenarioMcpBrowser(s) {
 // says they apply at the next start; Escape closes. Then the dialog strings in English and
 // Ukrainian: two side pages (`?lang=en`, `?lang=uk`) open the dialog and compare every label with
 // its key and with its locale_uk.txt translation (RULE_STYLE_003). The listening, counter,
-// disable/restart and all-ports-busy rows run in NW.js (PL_MCP Phase 3 Result, Phase 4 e2e).
+// disable/restart and all-ports-busy rows run in the MCP end-to-end suite, tests/mcp/e2e.mjs,
+// against the Tauri core.
 const MCP_DIALOG_KEYS = ['MCP Server', 'Status:', 'Instance ID:', 'URLs:', 'Tool calls in this run:', 'Connect Claude Code with:', 'Copy',
   'Settings (apply at the next start)', 'Enabled', 'Base port:', 'Listening address:', 'Save', 'Close'];
 const MCP_DIALOG_MESSAGES = ['MCP Server...', '(off)', 'Base port must be a whole number from 1024 to 65535.',
@@ -17227,8 +17191,7 @@ async function scenarioModelTiers(s) {
 // ---------------------------------------------------------------- start_link
 // start_link: a link or a file opens its circuit beside the saved tabs (SP_DOC_02_09, SP_PLT_02_08);
 // names from a circuit are text in menus (SP_MEN_02_07). Not in the default run (it reloads the page).
-// In the browser: links in the address of the page. With NW=1: arguments of a second start, two
-// windows, and the item that takes over the circuitjs1:// links (SP_PLT_02_09) in the scratch HOME.
+// The links are in the address of the page.
 async function scenarioStartLink(s) {
   const out = { checks: {}, notes: {} };
   const ck = (name, cond, note) => { out.checks[name] = !!cond; if (!cond) out.notes[name] = note === undefined ? null : note; };
@@ -17258,135 +17221,55 @@ async function scenarioStartLink(s) {
       if (item) { item.click(); await wait(400); return item.textContent; }
     } return null; })()`);
   await resetApp(s);
-  const A = await pack(R(1001)), B = await pack(R(1002)), C = await pack(R(1003));
+  const A = await pack(R(1001)), B = await pack(R(1002));
   // the name of a subcircuit that would run a script if a menu took it for HTML
   const evil = R(1009).replace('\n', '\n. <img\\ssrc=x\\sonerror=window.__mark=1> 0 2 1 2 in 1 0 2 out 2 0 3 ResistorElm\\s1\\s2 0\\\\s1000\n');
 
-  if (!NW) {
-    const page = s.baseUrl + '/circuitjs.html';
-    const go = async (query) => { await s.cdp.send('Page.navigate', { url: page + query }); await ready(); };
-    // the page would save its tabs again when it is left
-    const forget = async () => { await s.cdp.send('Page.navigate', { url: s.baseUrl + '/icon.png' }); await sleep(300); await s.eval(`localStorage.removeItem('circuitjs_tabs_session')`); };
-    await forget(); await go('?ctz=' + A);
-    let l = await look(); ck('blankProfile', is(l, 1, 1001) && !l.running, l);
-    await go('?ctz=' + B + '&running=true');
-    l = await look(); ck('besideSavedTabs', is(l, 2, 1002) && l.active === 1 && l.running, l);
-    await s.cdp.send('Page.reload', {}); await ready();
-    l = await look(); ck('reloadOpensOnce', is(l, 2, 1002), l);
-    await go('?startCircuit=lrc.txt'); await sleep(1500); // the tabs are saved a second after a change
-    l = await look(); ck('exampleBesideTabs', l.tabs === 3 && (await s.call('count')) > 3, l);
-    let mark = s.dialogs.length; await go('?ctz=x');
-    l = await look(); ck('damagedLink', l.tabs === 3 && newAlerts(mark).length === 1, { l, a: newAlerts(mark) });
-    mark = s.dialogs.length; await go('?ctz=%');
-    l = await look(); ck('brokenEscape', l.tabs === 3 && newAlerts(mark).length === 1, { l, a: newAlerts(mark) });
-    await go(''); await sleep(1300);
-    l = await look(); ck('noLink', l.tabs === 3, l);
-    await forget(); mark = s.dialogs.length; await go('?ctz=x'); await sleep(700);
-    l = await look(); ck('damagedLinkDefault', l.tabs === 1 && (await s.call('count')) > 0 && newAlerts(mark).length === 1, l);
-    // an example that arrives late goes into the tab it was asked for, not into the active one
-    await forget();
-    const slow = (await s.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (m, url, ...r) { this.late = /circuits\\/lrc/.test(url); return open.call(this, m, url, ...r); };
-      XMLHttpRequest.prototype.send = function (...a) { if (this.late) setTimeout(() => send.apply(this, a), 3000); else send.apply(this, a); }; }` })).identifier;
-    await go('?startCircuit=lrc.txt');
-    const early = await s.call('count');
-    // a file opened meanwhile gets a tab of its own
-    await s.eval(`{ const file = new DataTransfer(); file.items.add(new File([${JSON.stringify(R(1004))}], 'mine.txt'));
-      const input = document.querySelector('input[type=file]'); input.files = file.files; input.dispatchEvent(new Event('change', { bubbles: true })); } true`); await sleep(3500);
-    const docs = JSON.parse(await s.eval(`JSON.stringify(JSON.parse(CircuitJS1Agent.call('listDocuments', '{}')).data.documents)`));
-    l = await look(); ck('lateExample', early === 0 && is(l, 2, 1004) && docs[0].elementCount > 3 && (await s.eval('document.title')).includes('mine.txt'), { early, l, docs, window: await s.eval('document.title') });
-    // what the user has begun in the waiting tab stays
-    await forget(); await go('?startCircuit=lrc.txt&startLabel=Late');
-    const waits = (await look()).title;
-    const drawn = await s.call('agentCall', 'applyEdits', { edits: [{ op: 'add', element: { type: 'Resistor', start: { x: 4, y: 4 }, end: { x: 8, y: 4 }, properties: { resistance: 1005 } } }] }); await sleep(3500);
-    l = await look(); ck('lateExampleKeepsWork', waits === 'Late' && is(l, 1, 1005) && l.title !== 'Late', { waits, l, drawn });
-    await s.cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: slow });
-    await go('?ctz=' + (await pack(evil)));
-  } else {
-    const nw = await (await import('nw')).findpath();
-    // what the user's shell does while the program runs
-    const second = async (...args) => { const mark = s.dialogs.length;
-      const child = spawn(nw, [`--user-data-dir=${path.join(runProfile, 'nw')}`, SITE_DIR, ...args], { env: nwEnv, stdio: 'ignore' });
-      await new Promise((r) => { child.on('exit', r); setTimeout(() => { child.kill(); r(); }, 15000); });
-      await sleep(700); return { ...(await look()), alerts: newAlerts(mark) }; };
-    const n = (await look()).tabs;
-    let l = await second(`circuitjs1://open?ctz=${A}&running=true`); const first = l.tabs;
-    ck('link', first - n <= 1 && l.ohms === 1001 && l.running && !l.alerts.length, l);
-    l = await second(`http://localhost:8000/circuitjs.html?ctz=${B}`); ck('localPage', is(l, first + 1, 1002) && !l.running, l);
-    l = await second(`https://www.falstad.com/circuit/circuitjs.html?ctz=${C}`); ck('otherSite', is(l, first + 1, 1002) && !l.alerts.length, l);
-    const file = path.join(runProfile, 'home', 'a b "c" 100%.txt'); fs.writeFileSync(file, R(1003));
-    l = await second(file); ck('file', is(l, first + 2, 1003) && l.title === path.basename(file), l);
-    l = await second('file://' + encodeURI(file)); ck('fileAddress', is(l, first + 3, 1003), l);
-    l = await second(path.join(runProfile, 'none.txt')); ck('missingFile', l.tabs === first + 3 && l.alerts.length === 1, l);
-    l = await second('circuitjs1://open?ctz=x'); ck('damagedLink', l.tabs === first + 3 && l.alerts.length === 1, l);
-    l = await second('circuitjs1://open?ctz=%'); ck('brokenEscape', l.tabs === first + 3 && l.alerts.length === 1, l);
-    // a blank tab that runs takes the circuit; without "running" it stops
-    await s.eval(`CircuitJS1Agent.call('createDocument', JSON.stringify({ activate: true })); CircuitJS1.setSimRunning(true); true`);
-    l = await second(`circuitjs1://open?ctz=${A}`); ck('stoppedInBlankTab', is(l, first + 4, 1001) && !l.running, l);
-    // the item of the menu Options
-    const script = path.resolve(SITE_DIR, 'scripts/open-link.sh');
-    const tooLong = 'circuitjs1://open?ctz=' + 'A'.repeat(100000);
-    const passed = spawnSync('sh', [script, 'printf', '%s\n', 'a b', tooLong], { encoding: 'utf8' }).stdout;
-    ck('longLinkReplaced', passed === 'a b\ncircuitjs1://too-long\n', passed.slice(0, 200));
-    l = await second('circuitjs1://too-long'); ck('longLink', l.tabs === first + 4 && l.alerts.length === 1, l);
-    const entry = path.join(nwEnv.XDG_DATA_HOME, 'applications/circuitjs1-desktop.desktop');
-    const mark = s.dialogs.length;
-    out.item = await menu(/circuitjs1:\/\//); await sleep(1500);
-    const text = fs.existsSync(entry) ? fs.readFileSync(entry, 'utf8') : '';
-    const handler = spawnSync('xdg-mime', ['query', 'default', 'x-scheme-handler/circuitjs1'], { env: nwEnv, encoding: 'utf8' }).stdout.trim();
-    ck('handlerOn', text.includes(script) && handler === 'circuitjs1-desktop.desktop', { text, handler, a: newAlerts(mark) });
-    ck('entryValid', spawnSync('desktop-file-validate', [entry], { encoding: 'utf8' }).stdout === '', spawnSync('desktop-file-validate', [entry], { encoding: 'utf8' }).stdout);
-    // the generated entry as xdg-open starts it outside a desktop environment, with a stand-in for the program
-    const stub = path.join(runProfile, 'stub.sh'); fs.writeFileSync(stub, `#!/bin/sh\nprintf '%s\\n' "$@" > '${stub}.out'\n`, { mode: 0o755 });
-    fs.writeFileSync(entry, text.replace(/^(Exec=sh \S+ )\S+/m, `$1${stub}`));
-    const plain = Object.fromEntries(Object.entries(nwEnv).filter(([k]) => !/^(XDG_CURRENT_DESKTOP|XDG_SESSION_DESKTOP|DESKTOP_SESSION|KDE_|GNOME_|BROWSER$)/.test(k)));
-    const opened = spawnSync('xdg-open', ['circuitjs1://open?ctz=a+b$(id)'], { env: plain, encoding: 'utf8', timeout: 10000 });
-    const got = await waitFor(async () => fs.existsSync(stub + '.out') && fs.readFileSync(stub + '.out', 'utf8'), 5000, 'entry').catch(() => null);
-    ck('entryStarts', !!got && got.trim().split('\n').pop() === 'circuitjs1://open?ctz=a+b$(id)', { got, err: opened.stderr });
-    fs.writeFileSync(entry, text);
-    await menu(/circuitjs1:\/\//); await sleep(300);
-    ck('handlerOff', !fs.existsSync(entry));
-    // two windows: one of them answers
-    // the About page takes the version and the engine from the shell, and its links leave through the seam
-    const about = JSON.parse(await s.eval(`new Promise((done) => { const f = document.createElement('iframe'); f.src = 'about.html';
-      f.onload = () => setTimeout(() => { const d = f.contentDocument; nw.Shell.openExternal = (u) => { window.__external = u; };
-        d.querySelector('a[href^="https://www.falstad.com"]').click();
-        setTimeout(() => { done(JSON.stringify({ version: d.getElementById('appVersion').textContent, engine: d.getElementById('appEngine').textContent, external: window.__external || null, at: f.contentWindow.location.pathname })); f.remove(); }, 300); }, 300);
-      document.body.appendChild(f); })`));
-    const manifest = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'package.json'), 'utf8'));
-    ck('aboutThroughShell', about.version === manifest.version && /^NW\.js version \d/.test(about.engine) && about.external === 'https://www.falstad.com/' && /about\.html$/.test(about.at), about);
-    await s.eval(`CircuitJS1.setSimRunning(false); CircuitShell.call('window.open').then(() => true)`);
-    const other = await waitFor(async () => (await (await fetch(`http://127.0.0.1:${s.cdpPort}/json/list`)).json()).find((t) => t.type === 'page' && /newWindow/.test(t.url)), 20000, 'second window');
-    const cdp2 = new CDP(other.webSocketDebuggerUrl); await cdp2.open(); const s2 = new Session(cdp2, s.baseUrl); await cdp2.send('Runtime.enable'); await cdp2.send('Page.enable');
-    await waitFor(() => s2.eval(`!!(window.CircuitJS1 && window.CircuitJS1Agent && CircuitJS1.getElementCount() >= 0)`), 30000, 'second app'); await sleep(1000);
-    const tabs2 = () => s2.eval(`JSON.parse(CircuitJS1Agent.call('listDocuments', '{}')).data.documents.length`);
-    const before = [(await look()).tabs, await tabs2()];
-    l = await second(`circuitjs1://open?ctz=${C}`);
-    ck('oneWindowAnswers', l.tabs === before[0] + 1 && (await tabs2()) === before[1], { before, l, other: await tabs2() });
-    await s2.eval(`CircuitShell.call('window.close'); true`).catch(() => {}); cdp2.close(); await sleep(500);
-    ck('windowClosed', !(await (await fetch(`http://127.0.0.1:${s.cdpPort}/json/list`)).json()).some((t) => t.type === 'page' && /newWindow/.test(t.url)));
-    await second(`circuitjs1://open?ctz=${await pack(evil)}`);
-    // the first start of a new profile, with a link: the default circuit does not come over it
-    const port3 = await freePort();
-    const child3 = startChild(nw, [`--remote-debugging-port=${port3}`, `--user-data-dir=${path.join(runProfile, 'nw3')}`, SITE_DIR, `circuitjs1://open?ctz=${A}`], 'nw3', nwEnv);
-    const page3 = await waitFor(async () => (await (await fetch(`http://127.0.0.1:${port3}/json/list`)).json()).find((t) => t.type === 'page' && /circuitjs\.html/.test(t.url)), 30000, 'first start');
-    const cdp3 = new CDP(page3.webSocketDebuggerUrl); await cdp3.open(); const s3 = new Session(cdp3, s.baseUrl); await cdp3.send('Runtime.enable'); await cdp3.send('Page.enable');
-    // a second link while the page of the first one loads
-    const child4 = spawn(nw, [`--user-data-dir=${path.join(runProfile, 'nw3')}`, SITE_DIR, `circuitjs1://open?ctz=${B}`], { env: nwEnv, stdio: 'ignore' });
-    await waitFor(() => s3.eval(`!!(window.CircuitJS1Agent && CircuitJS1.getElementCount() > 0)`), 30000, 'first start circuit'); await sleep(1500);
-    const docs3 = JSON.parse(await s3.eval(`JSON.stringify(JSON.parse(CircuitJS1Agent.call('listDocuments', '{}')).data.documents)`));
-    const texts3 = [await s3.eval('CircuitJS1.exportCircuit()')];
-    if (docs3.length > 1) { await s3.eval(`CircuitJS1Agent.call('activateDocument', JSON.stringify({ doc: ${JSON.stringify(docs3[0].doc)} })); true`); await sleep(300); texts3.unshift(await s3.eval('CircuitJS1.exportCircuit()')); }
-    ck('firstStartWithLink', /^r .* 1001$/m.test(texts3[0]), { docs3, texts3 });
-    ck('linkWhileStarting', docs3.length === 2 && /^r .* 1002$/m.test(texts3[1] || ''), { docs3, texts3 });
-    cdp3.close(); child3.kill(); child4.kill();
-  }
+  const page = s.baseUrl + '/circuitjs.html';
+  const go = async (query) => { await s.cdp.send('Page.navigate', { url: page + query }); await ready(); };
+  // the page would save its tabs again when it is left
+  const forget = async () => { await s.cdp.send('Page.navigate', { url: s.baseUrl + '/icon.png' }); await sleep(300); await s.eval(`localStorage.removeItem('circuitjs_tabs_session')`); };
+  await forget(); await go('?ctz=' + A);
+  let l = await look(); ck('blankProfile', is(l, 1, 1001) && !l.running, l);
+  await go('?ctz=' + B + '&running=true');
+  l = await look(); ck('besideSavedTabs', is(l, 2, 1002) && l.active === 1 && l.running, l);
+  await s.cdp.send('Page.reload', {}); await ready();
+  l = await look(); ck('reloadOpensOnce', is(l, 2, 1002), l);
+  await go('?startCircuit=lrc.txt'); await sleep(1500); // the tabs are saved a second after a change
+  l = await look(); ck('exampleBesideTabs', l.tabs === 3 && (await s.call('count')) > 3, l);
+  let mark = s.dialogs.length; await go('?ctz=x');
+  l = await look(); ck('damagedLink', l.tabs === 3 && newAlerts(mark).length === 1, { l, a: newAlerts(mark) });
+  mark = s.dialogs.length; await go('?ctz=%');
+  l = await look(); ck('brokenEscape', l.tabs === 3 && newAlerts(mark).length === 1, { l, a: newAlerts(mark) });
+  await go(''); await sleep(1300);
+  l = await look(); ck('noLink', l.tabs === 3, l);
+  await forget(); mark = s.dialogs.length; await go('?ctz=x'); await sleep(700);
+  l = await look(); ck('damagedLinkDefault', l.tabs === 1 && (await s.call('count')) > 0 && newAlerts(mark).length === 1, l);
+  // an example that arrives late goes into the tab it was asked for, not into the active one
+  await forget();
+  const slow = (await s.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (m, url, ...r) { this.late = /circuits\\/lrc/.test(url); return open.call(this, m, url, ...r); };
+    XMLHttpRequest.prototype.send = function (...a) { if (this.late) setTimeout(() => send.apply(this, a), 3000); else send.apply(this, a); }; }` })).identifier;
+  await go('?startCircuit=lrc.txt');
+  const early = await s.call('count');
+  // a file opened meanwhile gets a tab of its own
+  await s.eval(`{ const file = new DataTransfer(); file.items.add(new File([${JSON.stringify(R(1004))}], 'mine.txt'));
+    const input = document.querySelector('input[type=file]'); input.files = file.files; input.dispatchEvent(new Event('change', { bubbles: true })); } true`); await sleep(3500);
+  const docs = JSON.parse(await s.eval(`JSON.stringify(JSON.parse(CircuitJS1Agent.call('listDocuments', '{}')).data.documents)`));
+  l = await look(); ck('lateExample', early === 0 && is(l, 2, 1004) && docs[0].elementCount > 3 && (await s.eval('document.title')).includes('mine.txt'), { early, l, docs, window: await s.eval('document.title') });
+  // what the user has begun in the waiting tab stays
+  await forget(); await go('?startCircuit=lrc.txt&startLabel=Late');
+  const waits = (await look()).title;
+  const drawn = await s.call('agentCall', 'applyEdits', { edits: [{ op: 'add', element: { type: 'Resistor', start: { x: 4, y: 4 }, end: { x: 8, y: 4 }, properties: { resistance: 1005 } } }] }); await sleep(3500);
+  l = await look(); ck('lateExampleKeepsWork', waits === 'Late' && is(l, 1, 1005) && l.title !== 'Late', { waits, l, drawn });
+  await s.cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: slow });
+  await go('?ctz=' + (await pack(evil)));
 
   // the dialog gives a link to this program that holds this circuit
   await menu(/Export As Link|Експорт у [Пп]осилання/);
   const link = await s.eval(`(Array.from(document.querySelectorAll('.gwt-DialogBox textarea')).find((t) => t.offsetWidth) || {}).value || ''`);
   const held = await s.eval(`LZString.decompressFromEncodedURIComponent(${JSON.stringify(link)}.split('?ctz=')[1] || '')`);
-  ck('exportedLink', link.startsWith((NW ? 'circuitjs1://open' : s.baseUrl + '/circuitjs.html') + '?ctz=') && /^r .* 1009$/m.test(held || ''), { link: link.slice(0, 80), held });
+  ck('exportedLink', link.startsWith(s.baseUrl + '/circuitjs.html?ctz=') && /^r .* 1009$/m.test(held || ''), { link: link.slice(0, 80), held });
   await s.call('closeDialogs'); await s.key('Escape');
   await s.eval('window.__mark = 0');
   // the submenu with the subcircuits of the circuit
@@ -17415,8 +17298,7 @@ async function main() {
   runProfile = profile;
   // --disable-extensions: a fresh profile would auto-install system-provided external extensions
   // (e.g. KDE Plasma Integration, whose native host then reports a lost connection after each run)
-  if (NW) await startNw(cdpPort, profile);
-  else startChild(CHROMIUM, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${profile}`,
+  startChild(CHROMIUM, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--remote-debugging-address=127.0.0.1', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-extensions', '--window-size=1400,900', 'about:blank'], 'chromium');
 
   const base = `http://127.0.0.1:${httpPort}`;
@@ -17424,16 +17306,14 @@ async function main() {
   await waitFor(async () => (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).ok, 20000, 'chromium CDP');
   const page = await waitFor(async () => {
     const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
-    return targets.find((t) => t.type === 'page' && (!NW || /circuitjs\.html/.test(t.url)));
+    return targets.find((t) => t.type === 'page');
   }, 30000, 'page');
   const cdp = new CDP(page.webSocketDebuggerUrl); await cdp.open();
   const s = new Session(cdp, base);
   s.cdpPort = cdpPort; // side pages (mcp_dialog locale checks)
   await cdp.send('Runtime.enable'); await cdp.send('Log.enable'); await cdp.send('Page.enable');
   await cdp.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: base }).catch(() => {});
-  if (!NW) await cdp.send('Page.navigate', { url: base + '/circuitjs.html' });
-  // the size of the browser runs, which the positions of some scenarios depend on
-  else await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp.send('Page.navigate', { url: base + '/circuitjs.html' });
   await waitFor(() => s.eval(`typeof CircuitJS1 !== 'undefined' && typeof CircuitJS1.getElementCount === 'function'`), LOAD_TIMEOUT_MS, 'window.CircuitJS1');
   await s.eval(`(${pageHelpers.toString()})()`);
   await waitFor(() => s.call('ready'), 20000, 'app ready');

@@ -30,7 +30,7 @@ Java version is the one objective configuration present in the repo. Enforced by
 ### Description
 GWT compiles Java to JavaScript. The following APIs are not emulated and must not be used:
 - `java.awt.*` — GWT has no AWT. Rendering goes through `com.lushprojects.circuitjs1.client.Graphics` (wraps HTML canvas via `com.google.gwt.canvas.dom.client.Context2d`).
-- `java.io.*` — all file IO crosses the JSNI boundary (NW.js `fs.*` via `LogManager`, `LoadFile`, etc.). `StringTokenizer` is re-implemented at the client root; use that, not `java.util.StringTokenizer`.
+- `java.io.*` — all file IO crosses the JSNI boundary (the desktop shell through `ShellBridge`; `LoadFile` in a browser). `StringTokenizer` is re-implemented at the client root; use that, not `java.util.StringTokenizer`.
 - Threads, `java.util.concurrent`, reflection.
 - `java.nio.*`.
 

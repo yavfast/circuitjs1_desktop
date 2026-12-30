@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-/** [SP_PLT_02_08] The links of the desktop application; what an argument is: tests/shell/shell-nwjs.test.mjs. */
+/** [SP_PLT_02_08] The links of the desktop application; what an argument is: src-tauri/src/start_args.rs. */
 class OpenArgumentsTest {
 
     @Test

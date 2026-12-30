@@ -1,15 +1,13 @@
-// The handle: what a scenario may ask of a running application, whatever the shell
-// (SP_DSH_02_11, "One suite, two shells" — the heading "Driving"). Each shell's launcher builds one
-// with `makeHandle`: the NW.js launcher of tests/mcp/e2e.mjs over the debugging protocol and the
-// runtime's calls, the core's launcher (launch.mjs) over WebDriver, the shell's operations and the
-// scripted answers. A scenario that asks the handle, and nothing else, does not know which shell runs.
+// The handle: what a scenario may ask of a running application (SP_DSH_02_11, the heading
+// "Driving"). The core's launcher (launch.mjs) builds one with `makeHandle`, over WebDriver, the
+// shell's operations and the scripted answers. A scenario of the MCP suite (tests/mcp/e2e.mjs)
+// asks the handle and nothing else, so it does not depend on how the application is driven.
 //
 // Data
-//   shell      'nwjs' | 'core'
 //   name, dir  the name of the start and its run directory
 //   home       the scratch home of the start
-//   pid        the process the page's instance record names (the window's own under NW.js, the program's under the core)
-//   runtime    what runs the page: {shell, ...versions}
+//   pid        the process the page's instance record names: the program's
+//   runtime    what runs the page: {engine, engineVersion, softwareRenderer, version}
 // Calls (all asynchronous)
 //   ev(script, timeoutMs)          the value of a script of the first window's page (of its last expression
 //                                  statement); a promise is awaited; `timeoutMs` is the time it may take
@@ -23,15 +21,12 @@
 //   closeWindow(target, force)     closes a window: `target` is an entry of pages(), an instance record, or
 //                                  null for the first window; `force` closes without the page's prompt
 //   chooseFile(kind, path, ask)    gives `path` to a file dialog of `kind` ('open' | 'save'); `ask` is the page's
-//                                  action that asks for the dialog (under NW.js it is run only when no file
-//                                  input of the kind waits already; under the core always)
+//                                  action that asks for the dialog
 //   watchFileDialog(kind)          starts watching for a dialog of the kind
 //   fileDialogAsked(kind)          whether a dialog of the kind was asked since the watch began
-//   answerDialogs(lines)           the core only: lines for the scripted answers (the native close question)
-//   clipboardText(text)            NW.js only: the clipboard's text; with an argument, sets it first
+//   answerDialogs(lines)           lines for the scripted answers (the native close question)
 //   recordAgentCalls()             starts recording the calls of the page's Agent API that the window's endpoint makes
-//                                  (under NW.js around the entry the in-page server calls, under the core at the
-//                                  seam: the core's `agent-call` events and the page's `agent.answer`)
+//                                  (at the seam: the core's `agent-call` events and the page's `agent.answer`)
 //   agentCalls()                   the calls recorded since the last asking, in order: [{op, args, res}]
 //   quit()                         ends the application the user's way (storage written); true when it ended by itself
 //   kill()                         ends it at once
@@ -42,16 +37,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const HANDLE_DATA = ['shell', 'name', 'dir', 'home', 'pid', 'runtime'];
+export const HANDLE_DATA = ['name', 'dir', 'home', 'pid', 'runtime'];
 export const HANDLE_CALLS = ['ev', 'A', 'status', 'pressKey', 'click', 'openWindow', 'pages', 'closeWindow', 'chooseFile', 'watchFileDialog',
-  'fileDialogAsked', 'answerDialogs', 'clipboardText', 'recordAgentCalls', 'agentCalls', 'quit', 'kill', 'waitExit'];
-/** The calls one shell alone has; under the other the handle's call throws, naming the shell. */
-export const ONE_SHELL_CALLS = { answerDialogs: 'core', clipboardText: 'nwjs' };
+  'fileDialogAsked', 'answerDialogs', 'recordAgentCalls', 'agentCalls', 'quit', 'kill', 'waitExit'];
 
 /**
- * Builds a handle from a launcher's members: every datum and call of the contract must be there
- * (a call of the other shell alone is filled with one that throws); `extra` holds what only the
- * launcher's own layer uses and is reached as `handle.own`.
+ * Builds a handle from a launcher's members: every datum and call of the contract must be there;
+ * `extra` holds what only the launcher's own layer uses and is reached as `handle.own`.
  */
 export function makeHandle(members, extra = {}) {
   const h = { own: extra };
@@ -60,10 +52,8 @@ export function makeHandle(members, extra = {}) {
     h[k] = members[k];
   }
   for (const k of HANDLE_CALLS) {
-    if (typeof members[k] === 'function') { h[k] = members[k]; continue; }
-    const only = ONE_SHELL_CALLS[k];
-    if (only && only !== members.shell) { h[k] = async () => { throw new Error(`handle: ${k} is a call of the shell ${only} only (this is ${members.shell})`); }; continue; }
-    throw new Error(`handle: the launcher gave no ${k}`);
+    if (typeof members[k] !== 'function') throw new Error(`handle: the launcher gave no ${k}`);
+    h[k] = members[k];
   }
   const unknown = Object.keys(members).filter((k) => !HANDLE_DATA.includes(k) && !HANDLE_CALLS.includes(k));
   if (unknown.length) throw new Error(`handle: not in the contract: ${unknown.join(', ')} (put a launcher's own member into "extra")`);

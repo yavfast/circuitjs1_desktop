@@ -1,4 +1,4 @@
-updated: 2026-10-05
+updated: 2026-12-30
 domain: simulator
 skills:
   - file: mna-stamping.md
@@ -20,4 +20,4 @@ skills:
     skill: solver-performance
     topics: [solver, performance, lu, sparse, profiling, large-circuit, webgpu, wasm, benchmark]
     source: research
-    updated: 2026-10-05
+    updated: 2026-12-30

@@ -29,7 +29,7 @@ tail -f devmode.log
 # Option A (foreground): start GWT DevMode directly
 mvn gwt:devmode &
 
-# Option B: npm wrapper (starts DevMode and also tries to launch NW.js)
+# Option B: npm wrapper (the same DevMode; open the address in a browser yourself)
 npm run devmode &
 ```
 
@@ -151,7 +151,7 @@ mcp_chrome-devtoo_take_snapshot()
 
 ### MCP Workflow for Development
 
-1. **Start DevMode**: Run `mvn gwt:devmode` (or `npm run devmode` if you want the npm wrapper)
+1. **Start DevMode**: Run `mvn gwt:devmode` (or `npm run devmode`, the npm wrapper of the same command)
 2. **Navigate browser**: Use `navigate_page` to open CircuitJS1
 3. **Wait for load**: Wait ~20-30 seconds for GWT compilation on first load
 4. **Check API availability**: 

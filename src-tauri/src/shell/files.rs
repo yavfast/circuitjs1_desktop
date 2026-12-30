@@ -1,6 +1,5 @@
 //! [SP_DSH_02_02] File operations of the seam: stat, read with a limit, and a write that replaces
-//! its target whole or not at all. They carry the behaviour of the provider `nwjs`
-//! (`war/js/shell.js`), which carried that of the page's former file adapter.
+//! its target whole or not at all.
 //!
 //! A path arrives from the page as text. The answers give paths as text too: a path that is not
 //! Unicode — only reachable through a link, a page cannot name one — is given with replacement

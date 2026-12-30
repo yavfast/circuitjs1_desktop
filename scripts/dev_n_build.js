@@ -1,7 +1,7 @@
 // Build, run and package script of CircuitJS1 Desktop Mod.
-// [SP_PLT_02_07] [SP_DSH_02_10] Three build variants: the web application (target/site), the
-// Linux x64 desktop package on NW.js (out/linux-x64) and the Linux x64 packages of the Tauri
-// shell (out/linux-x64-core). Run bare for a menu, or with a flag (see the end).
+// [SP_PLT_02_07] [SP_DSH_02_10] Two build variants: the web application (target/site) and the
+// Linux x64 packages of the Tauri shell (out/linux-x64-core). Run bare for a menu, or with a
+// flag (see the end).
 const fs = require('node:fs');
 const path = require('node:path');
 const child_process = require('node:child_process');
@@ -48,18 +48,11 @@ function ensureJava17() {
 
 ensureJava17();
 
-// [SP_PLT_02_06] package.json is the only place that names the NW.js version ("<version>-sdk").
-const nw_version = require('../package.json').devDependencies.nw.replace(/-sdk$/, '');
-
-// [SP_PLT_02_06] The only desktop target. A new one is one more packageRelease() call
-// with its platform and architecture.
+// The only desktop target.
 const PLATFORM = 'linux';
 const ARCH = 'x64';
 
 const SITE_DIR = './target/site';
-const CACHE_DIR = './out/nwjs_cache';
-const OUT_DIR = `./out/${PLATFORM}-${ARCH}/CircuitJS1 Desktop Mod`;
-const EXECUTABLE = `${OUT_DIR}/CircuitSimulator`;
 
 // [SP_DSH_02_10] The packages of the Tauri shell: two system packages and one plain archive.
 // The application version comes from the manifest of the web variant, as in tauri.conf.json.
@@ -73,11 +66,9 @@ const CORE_PACKAGES = {
     archive: `${CORE_OUT_DIR}/${CORE_ARCHIVE_FOLDER}.tar.gz`,
 };
 
-const menu = "\n1 - check steps    | 2 - run devmode       | 3 - run web app in NW.js\n"
-            + "4 - build web app  | 5 - package Linux x64 | 6 - build web app + package\n"
-            + "7 - run package    | 8 - run package with debug logging\n"
-            + "9 - run web app in the Tauri shell (debug build)\n"
-            + "10 - package the Tauri shell (deb, rpm, archive) | 11 - build web app + package the Tauri shell\n"
+const menu = "\n1 - check steps    | 2 - run devmode (in a browser)\n"
+            + "3 - run web app in the Tauri shell (debug build) | 4 - build web app\n"
+            + "5 - package the Tauri shell (deb, rpm, archive)  | 6 - build web app + package\n"
             + "full - delete target/, build and package   | clean - delete target/ and out/\n"
             + "0 - exit\n";
 
@@ -85,8 +76,6 @@ const menu = "\n1 - check steps    | 2 - run devmode       | 3 - run web app in 
 const steps = [
     { name: "Devmode (mvn gwt:devmode)", path: './war/circuitjs1/circuitjs1.nocache.js' },
     { name: "Web application (target/site)", path: `${SITE_DIR}/circuitjs1/circuitjs1.nocache.js` },
-    { name: `NW.js ${nw_version} runtime (out/nwjs_cache)`, path: `${CACHE_DIR}/nwjs-v${nw_version}-${PLATFORM}-${ARCH}` },
-    { name: `Desktop package (out/${PLATFORM}-${ARCH})`, path: EXECUTABLE },
     { name: "Tauri shell, debug build (src-tauri/target/debug)", path: './src-tauri/target/debug/circuitjs1-desktop' },
     { name: `Tauri shell packages (out/${PLATFORM}-${ARCH}-core)`, path: CORE_PACKAGES.archive },
 ];
@@ -135,52 +124,15 @@ function runMaven(args) {
     });
 }
 
-// [PL_MCP_P1] The in-app MCP server bundle (war/scripts/mcp-server.js, generated) is built before
-// every GWT build and devmode, so the Maven resource copy and the devmode server ship it.
-// [PL_DSH_P8] The catalogue files of the native core (src-tauri/catalogue/) are written from the
-// same sources in the same step, so the two servers cannot drift apart between builds.
-async function buildMcpServer() {
-    require('../mcp/server/build.js').buildMcpServer();
-    const written = await require('../mcp/server/tools/dump-catalogue.js').writeCatalogue();
-    if (written.length) console.log(`MCP catalogue of the native core: wrote ${written.join(', ')}`);
-}
-
-async function findNw() {
-    const nwPath = await (await import('nw')).findpath();
-    if (!fs.existsSync(nwPath)) {
-        throw new Error(`NW.js binary not found: ${nwPath}; run npm rebuild nw`);
-    }
-    return nwPath;
-}
-
 function startDetached(command, args) {
     child_process.spawn(command, args, { cwd: '.', detached: true, stdio: 'inherit' }).unref();
 }
 
-// [SP_PLT_02_07] gwt:devmode serves war/ on port 8888; the NW.js SDK opens it once it answers.
+// [SP_PLT_02_07] gwt:devmode serves war/ on port 8888 and compiles a changed source at a reload
+// of the page; the page is opened in a browser.
 async function runDevmode() {
-    await buildMcpServer();
-    const nwPath = await findNw();
-    const interval = setInterval(() => {
-        fetch("http://127.0.0.1:8888")
-            .then((response) => {
-                if (response.ok) {
-                    clearInterval(interval);
-                    startDetached(nwPath, ['./scripts/devmode']);
-                }
-            })
-            .catch(() => {});
-    }, 2000);
-    try {
-        await runMaven(['gwt:devmode']);
-    } finally {
-        clearInterval(interval);
-    }
-}
-
-async function runGWT() {
-    if (!isSiteBuilt()) await buildGWT();
-    startDetached(await findNw(), [SITE_DIR]);
+    console.log('Devmode: open http://127.0.0.1:8888/circuitjs.html in a browser once the code server is up');
+    await runMaven(['gwt:devmode']);
 }
 
 // [SP_DSH_02_10] The native core (src-tauri/). A build puts the files of target/site inside the
@@ -239,7 +191,7 @@ function bundledPackage(kind) {
 }
 
 // [SP_DSH_02_10] The plain archive: the program, the start script of SP_DSH_02_09 under the
-// program's name, a menu entry that works from any folder (as SP_PLT_02_06) and the icon.
+// program's name, a menu entry that works from any folder and the icon.
 async function writeCoreArchive(dir) {
     const stage = `${dir}/stage`;
     const folder = `${stage}/${CORE_ARCHIVE_FOLDER}`;
@@ -307,77 +259,20 @@ async function buildCoreAll() {
 // so the old output is deleted first.
 async function buildGWT() {
     removeDir(SITE_DIR);
-    await buildMcpServer();
     await runMaven(['prepare-package', '-DskipTests']);
     console.log("Web application is ready in " + SITE_DIR);
 }
 
-// [SP_PLT_02_06] Packages target/site as it is; downloads the NW.js runtime when it is not in the cache.
-async function packageRelease() {
-    if (!isSiteBuilt()) await buildGWT();
-    console.log(`Packaging for ${PLATFORM} ${ARCH} has started`);
-    const nwbuild = (await import("nw-builder")).default;
-    try {
-        await nwbuild({
-            mode: "build",
-            version: nw_version,
-            platform: PLATFORM,
-            arch: ARCH,
-            flavor: "normal",
-            cacheDir: CACHE_DIR,
-            srcDir: SITE_DIR,
-            outDir: OUT_DIR,
-            glob: false,
-            app: {}
-        });
-    } catch (err) {
-        // nw-builder uses an incomplete download again on the next run
-        console.error(`If a download was interrupted, delete ${CACHE_DIR}/nwjs-v${nw_version}-${PLATFORM}-${ARCH}.*`
-            + ` and ${CACHE_DIR}/shasum/${nw_version}.txt, then try again.`);
-        throw err;
-    }
-    writeDesktopFile(OUT_DIR);
-    console.log("Desktop package is ready in " + OUT_DIR);
-}
-
-// [SP_PLT_02_06] nw-builder writes Exec, Path and Icon as absolute paths of this machine.
-// This entry works in any folder: %k is the path of the .desktop file itself.
-function writeDesktopFile(outDir){
-    fs.writeFileSync(outDir+"/CircuitSimulator.desktop", [
-        '[Desktop Entry]',
-        'Type=Application',
-        'Version=1.5',
-        'Name=CircuitSimulator',
-        'Icon=system-run',
-        String.raw`Exec=bash -c "\\"\\$(dirname \\"\\$1\\")\\"/CircuitSimulator" x %k`,
-        ''
-    ].join('\n'));
-}
-
-async function buildAll() {
-    await buildGWT();
-    await packageRelease();
-}
-
 async function fullBuild() {
     removeDir('./target');
-    await buildAll();
+    await buildCoreAll();
 }
 
-// Deletes every build output, the downloaded NW.js runtime included.
+// Deletes every build output.
 function deepClean() {
     removeDir('./target');
     removeDir('./out');
     console.log('Clean completed!');
-}
-
-function runRelease(args = []) {
-    if (!fs.existsSync(EXECUTABLE)) {
-        console.error(`Error: the packaged application is not found at: ${EXECUTABLE}`);
-        console.error('Package it first: menu item 5 or 6, or npm run build');
-        return;
-    }
-    startDetached(EXECUTABLE, args);
 }
 
 function runMenu() {
@@ -397,15 +292,10 @@ function runMenu() {
                 case '0': readline.close(); break;
                 case '1': checkSteps(); break;
                 case '2': await runDevmode(); break;
-                case '3': await runGWT(); break;
+                case '3': await runCore(); break;
                 case '4': await buildGWT(); break;
-                case '5': await packageRelease(); break;
-                case '6': await buildAll(); break;
-                case '7': runRelease(); break;
-                case '8': runRelease(['--enable-logging', '--v=1', '--log-level=0']); break;
-                case '9': await runCore(); break;
-                case '10': await packageCore(); break;
-                case '11': await buildCoreAll(); break;
+                case '5': await packageCore(); break;
+                case '6': await buildCoreAll(); break;
                 case 'clean': deepClean(); break;
                 case 'full': await fullBuild(); break;
             }
@@ -425,13 +315,10 @@ const commands = {
     '--checksteps': checkSteps,
     '--devmode': runDevmode,
     '--buildgwt': buildGWT,
-    '--rungwt': runGWT,
     '--runcore': runCore,
     '--buildcoredebug': buildCoreDebug,
     '--packagecore': packageCore,
     '--buildcore': buildCoreAll,
-    '--package': packageRelease,
-    '--buildall': buildAll,
     '--fullrebuild': fullBuild,
     '--clean': deepClean,
 };

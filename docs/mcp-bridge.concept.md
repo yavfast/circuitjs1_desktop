@@ -3,7 +3,7 @@
 > **Code:** C_MCB
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-10-01
+> **Updated:** 2026-12-30
 > **Author:** main
 > **Owner:** automation tooling maintainers (ships beside the app, outside the app package)
 > **Complexity:** low
@@ -39,7 +39,7 @@ The bridge fills both gaps. It holds no circuit logic and defines no circuit too
 ### 1.2. Design Constraints  {#C_MCB_01_02}
 
 - **Transparent forwarding.** Circuit tools and resources pass through unchanged. The bridge adds only the instance-selection tools of [§2.1](#C_MCB_02_01).
-- **Host-side runtime.** The bridge runs on the agent host's machine with its own current runtime, not the app's embedded one. It may therefore serve the current MCP protocol revision to stdio hosts while the app serves whatever revision [C_MCP_DEC_03](./mcp-server.concept.md#C_MCP_DEC_03) settles.
+- **Host-side runtime.** The bridge runs on the agent host's machine with its own runtime, apart from the application. It may therefore serve the current MCP protocol revision to stdio hosts while the application serves the revisions of its own protocol layer ([SP_MCP_02_01](./mcp-server.sp.md#SP_MCP_02_01)).
 - **Distribution.** The bridge is not part of the app package. It ships as a separately installable command together with the [agent skill](./agent-skill.concept.md).
 - **Rollback.** Removing the bridge affects only stdio hosts and scripts. Hosts that speak HTTP connect to the app directly.
 
@@ -142,3 +142,4 @@ When no instance is live, `launch instance` (or a start-up option) starts the ap
 | Date | Change |
 |------|--------|
 | 2026-10-01 | Initial version from the spike and the concept interview |
+| 2026-12-30 | PL_DSH Phase 12: the host-side runtime no longer names the application's embedded runtime |

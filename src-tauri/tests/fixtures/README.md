@@ -10,8 +10,8 @@ Fixtures of the reader of the old profile (`src/profile/old_store.rs`, [SP_DSH_0
 
 The keys are synthetic, and those the page writes by itself at its start come from a new profile: no data of a user is here. The store's lock file and text logs are not kept; the reader does not need them. The `<number>.log` files are the store's write-ahead logs — data of the store, in two of the three all of it — and are tracked on purpose, by an exception in `.gitignore`.
 
-To make them again (after `npm run buildgwt`, with the NW.js of `node_modules`):
+To make them again an NW.js runtime and a folder of the application as NW.js ran it are needed (a release of the project up to 1.3.2); the repository holds neither:
 
-    env -u WAYLAND_DISPLAY xvfb-run -a node src-tauri/tests/fixtures/make-old-stores.mjs <scratch dir>
+    NW_BIN=<the nw program> NW_SITE=<its application folder> env -u WAYLAND_DISPLAY xvfb-run -a node src-tauri/tests/fixtures/make-old-stores.mjs <scratch dir>
 
 The script fails when the third store has no table file or the three pass 500 000 bytes together. The old profile that does not fit the new store is no fixture: the shell layer (`tests/shell/harness.mjs`, scenario `profile`) writes it at its start with `examples/write_old_store.rs`.

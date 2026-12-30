@@ -5,9 +5,8 @@
 //! result is the OperationResult of the call that counted, apart from the tool names in the
 //! hints, the PNG of a render and the server's own `result_too_large` refusal.
 //!
-//! A port of `mcp/server/src/tools.js`. The descriptors come from the catalogue files; the
-//! mapping below is held against what that server gives for the calls of
-//! `catalogue/plan-cases.json` and `catalogue/shape-cases.json`.
+//! The descriptors come from the catalogue files; the mapping below is held against the recorded
+//! calls of `catalogue/plan-cases.json` and `catalogue/shape-cases.json`.
 //!
 //! [SP_DSH_02_07] One thing is the core's own: for the tools that name a file, the path is held
 //! against the file rule of agents ([SP_AGA_03_09]) before the page is asked.
@@ -518,7 +517,7 @@ mod tests {
         }
     }
 
-    /// The stand-in for the Agent API of `mcp/server/tools/dump-catalogue.js` (`standIn`).
+    /// The stand-in for the Agent API that the recorded cases of `catalogue/` were made with.
     fn stand_in(op: &str, args: &Value) -> Value {
         let pad = |n: usize| "x".repeat(n);
         let list = |n: usize, item: &dyn Fn(usize) -> Value| Value::Array((0..n).map(item).collect());

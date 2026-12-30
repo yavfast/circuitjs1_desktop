@@ -1,8 +1,7 @@
 //! [SP_MCP_01_02] [SP_MCP_04_02] The instance registry: one JSON record per listening endpoint in
 //! `<user home>/.circuitjs1/instances/<instanceId>.json` (user-only), written atomically (a
 //! temporary file, then a rename) and removed by its owner when the endpoint stops. A starting
-//! endpoint deletes the records of dead processes. A port of `mcp/server/src/registry.js`; under
-//! the core every window's record carries the pid of the core ([SP_DSH_02_07]).
+//! endpoint deletes the records of dead processes. Every window's record carries the pid of the core ([SP_DSH_02_07]).
 
 use std::fs;
 use std::io::{self, Write};

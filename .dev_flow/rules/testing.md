@@ -5,7 +5,7 @@
 - Config scanned: `pom.xml` has JUnit 5 (`junit-jupiter`, test scope) run by `maven-surefire-plugin` over `src/test/java/`; the GWT plugin runs no tests (no `gwt:test` goal). `package.json` supplies `npm run test:unit` (`mvn -q test`), `npm run check` (which build steps have run) and `npm run devmode` (interactive dev server). The `tests/` directory at the project root is not wired into Maven.
 - Evidence source: `.dev_flow/onboard/project_structure.md`, `pom.xml`, `package.json` scripts, `layer3__simulator-core.md`.
 
-**Status:** CircuitJS1 has a small plain-JVM JUnit suite (`npm run test:unit`: the solver kernel, the model catalogue and other code that needs no browser). The rest of the automated verification is browser-driven: `npm run test:live` (headless Chromium over the JS APIs, `tests/live/`), `npm run test:mcp` (NW.js end-to-end for the MCP server and path-based files, `tests/mcp/`) and `npm run test:mcp-unit` (node tests of the MCP server modules); the rest is build checks, manual devmode exercises and round-trip circuits. Rules in this document are therefore mostly `should`, and the file documents the verification procedure as much as prescriptive rules. It is expected to expand as automated tests are introduced.
+**Status:** CircuitJS1 has a small plain-JVM JUnit suite (`npm run test:unit`: the solver kernel, the model catalogue and other code that needs no browser). The rest of the automated verification is browser-driven: `npm run test:live` (headless Chromium over the JS APIs, `tests/live/`), `npm run test:mcp` (end-to-end against the Tauri core for the MCP endpoint and path-based files, `tests/mcp/`), `npm run test:shell` (the core in a window, `tests/shell/`) and `npm run test:core` (the Rust tests of the core); the rest is build checks, manual devmode exercises and round-trip circuits. Rules in this document are therefore mostly `should`, and the file documents the verification procedure as much as prescriptive rules. It is expected to expand as automated tests are introduced.
 
 ---
 
@@ -61,17 +61,17 @@ The 2026-09-30 audit found undo loading an empty circuit, paste dropping an elem
 
 ---
 
-## Rule: NwEndToEndForMcpAndFileChanges
+## Rule: EndToEndForMcpAndFileChanges
 
 **Category:** testing
 **Severity:** should
-**Applies to:** `mcp/server/**`, the MCP start-up and status path (`AgentJsBridge.startMcpServer`, `McpServerStatus`, `dialog/McpServerDialog`, the Options menu item), the shell seam (`war/js/shell.js`, `ShellBridge`), `agent/FileOps`, `agent/CircuitContentTest`, the Chromium arguments in `war/package.json`
+**Applies to:** `src-tauri/src/mcp/**`, `src-tauri/catalogue/**`, `mcp/server/agent-format.md`, the MCP start-up and status path (`AgentJsBridge.startMcpServer`, `McpServerStatus`, `dialog/McpServerDialog`, the Options menu item), the shell seam (`war/js/shell.js`, `ShellBridge`), `agent/FileOps`, `agent/CircuitContentTest`
 
 ### Description
-After `npm run buildgwt`, run `npm run test:mcp` (`tests/mcp/e2e.mjs`, see `tests/mcp/README.md`). It launches the real NW.js SDK binary under its own Xvfb with a scratch `HOME` and profile per launch and checks the SP_MCP_05 rows (endpoint, Origin, start-up/shutdown and registry, tools and resources with the "no circuit logic" invariant, sizing, info dialog and settings restarts) and the SP_AGA file rows (real `openFile`/`saveFile`, R1/R2 `openFile` step). Run `npm run test:mcp -- slow` when request or run timeouts change, and `-- clients` (Inspector CLI, Claude Code; auto-SKIP without them) when transport or host-facing behaviour changes. Close running CircuitJS1 instances first: ports 7311..7330 and 7400 must be free. `tests/live` cannot replace it: headless Chromium has no Node, so it runs neither the server nor the file system.
+After `npm run buildgwt` and `npm run build:core:debug`, run `npm run test:mcp` (`tests/mcp/e2e.mjs`, see `tests/mcp/README.md`). It launches the Tauri core — the debug build, or the program `CORE_BIN` names — on its own Xvfb and session bus with a scratch `HOME` per launch and checks the SP_MCP_05 rows (endpoint, Origin, start-up/shutdown and registry, tools and resources with the "no circuit logic" invariant, sizing, info dialog and settings restarts) and the SP_AGA file rows (real `openFile`/`saveFile`, R1/R2 `openFile` step). Run `npm run test:mcp -- slow` when request or run timeouts change, and `-- clients` (Inspector CLI, Claude Code; auto-SKIP without them) when transport or host-facing behaviour changes. Close running CircuitJS1 instances first: ports 7311..7330 and 7400 must be free. `tests/live` cannot replace it: headless Chromium has no desktop shell, so it has neither the endpoint nor the file system.
 
 ### Rationale
-The server, the instance registry and the file adapter run only on the Node embedded in NW.js; their defects (a dropped request that hangs, a record left after exit, a staging file left behind, a background `openFile` that disturbs the visible tab) are invisible to a GWT compile, the unit tests and the browser harness.
+The endpoint, the instance registry and the file operations live in the native core, and a tool call crosses the relay into the page; their defects (a dropped request that hangs, a record left after exit, a staging file left behind, a background `openFile` that disturbs the visible tab) are invisible to a GWT compile, the unit tests and the browser harness.
 
 ---
 
@@ -145,7 +145,7 @@ PL_SLV (2026-10-05) replaced the engine's matrix storage behind the stamping pri
 Run `npm run test:core` (the Rust tests) for every change of `src-tauri/`. For a change that a window can show — an operation, a window or start behaviour, the provider `core` — rebuild the debug program (`npx tauri build --debug --no-bundle --ci`; after `npm run buildgwt` when the page changed) and run the touched scenarios of `node tests/shell/harness.mjs <names>` on its virtual display; all scenarios once after the last fix of a phase. A number written into a document is one run's own number.
 
 ### Rationale
-The core is outside the reach of the page's suites: `npm run test:live` drives headless Chromium and `npm run test:mcp` drives NW.js until the suite gains the core's launcher (PL_DSH Phase 7). Three defects of Phase 4 (the dialog plugin replacing `alert`, the masked renderer name, a stale embedded page) were found only in a window.
+The core is outside the reach of the page's suites: `npm run test:live` drives headless Chromium, which has no shell, and `npm run test:mcp` reaches the core through its endpoint only. Three defects of Phase 4 (the dialog plugin replacing `alert`, the masked renderer name, a stale embedded page) were found only in a window.
 
 ---
 

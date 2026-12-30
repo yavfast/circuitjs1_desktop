@@ -4,7 +4,7 @@ Two kinds of tests live here ([docs/desktop-shell.sp.md](../../docs/desktop-shel
 
 | What | Command | Needs |
 |---|---|---|
-| The seam of the page, `war/js/shell.js`, with a stand-in for each shell, and the start script of the core's windows, `src-tauri/js/start-step.js`, with a stand-in for the page's storage (`*.test.mjs`) | `npm run test:shell-unit` | node 22 or later |
+| The seam of the page, `war/js/shell.js`, with a stand-in for a window of the core, and the start script of the core's windows, `src-tauri/js/start-step.js`, with a stand-in for the page's storage (`*.test.mjs`) | `npm run test:shell-unit` | node 22 or later |
 | The start script of the plain archive, `scripts/core/start.sh`, in a folder laid out as the archive, with stand-ins for the program, the loader's tool and the message tool (`start-script.test.mjs`) | `npm run test:shell-unit` | node 22 or later |
 | The engine and shell layers: the Tauri core in a window (`harness.mjs`) | `npm run test:shell` | the list below |
 
@@ -51,9 +51,6 @@ The engine gives its automation session the page of the first window only. A sce
 
 ## The handle
 
-`handle.mjs` states what a scenario may ask of a running application, whatever the shell: data (`pid`, `runtime`, `home`) and calls (`ev`, `A`, `pressKey`, `click`, `openWindow`, `closeWindow`, `chooseFile`, `recordAgentCalls`, `agentCalls`, …). Two launchers build it:
+`handle.mjs` states what a scenario may ask of a running application: data (`pid`, `runtime`, `home`) and calls (`ev`, `A`, `pressKey`, `click`, `openWindow`, `closeWindow`, `chooseFile`, `recordAgentCalls`, `agentCalls`, …). `launch.mjs` builds it over WebDriver (`webdriver.mjs`), the shell's operations and the scripted answers of native dialogs. Its `ev` gives the value of a script once the file operations the page began have ended: file work of the page is asynchronous under the core. Run as a program (`launch.mjs wrapper <dir> <home> <display>`, through the script `coreWrapper` writes) it is the application the bridge scenarios of the MCP suite start: it keeps the core running under a session bus of its own and writes the address and the id of its WebDriver session into `<dir>`, and `attachCore(dir)` gives the handle of that program.
 
-- `launch.mjs` — the core, over WebDriver (`webdriver.mjs`), the shell's operations and the scripted answers of native dialogs. Its `ev` gives the value of a script once the file operations the page began have ended: file work of the page is asynchronous under the core. Run as a program (`launch.mjs wrapper <dir> <home> <display>`, through the script `coreWrapper` writes) it is the application the bridge scenarios of the MCP suite start: it keeps the core running under a session bus of its own and writes the address and the id of its WebDriver session into `<dir>`, and `attachCore(dir)` gives the handle of that program;
-- the launcher of `tests/mcp/e2e.mjs` — NW.js, over the debugging protocol and the runtime's own calls.
-
-A scenario of the MCP suite asks the handle and nothing else, so the same scenario can run against either shell; what differs by shell is listed in the specification, §02_11.
+A scenario of the MCP suite (`tests/mcp/e2e.mjs`) asks the handle and nothing else: how the application is driven stays in this layer.

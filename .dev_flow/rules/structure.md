@@ -255,7 +255,7 @@ JSNI (`native ... /*-{ ... }-*/`) crosses the GWT-Java / browser boundary. Keep 
 **Correct:**
 ```java
 // LogManager.java:210-236 — JSNI clustered in a single file
-private native void createLogDirectory() /*-{ ... NW.js fs access ... }-*/;
+private native void createLogDirectory() /*-{ ... }-*/;
 ```
 
 ### Rationale

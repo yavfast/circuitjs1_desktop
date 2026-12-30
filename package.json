@@ -3,19 +3,17 @@
     "dev": "node scripts/dev_n_build.js",
     "check": "node scripts/dev_n_build.js --checksteps",
     "devmode": "node scripts/dev_n_build.js --devmode",
-    "start": "node scripts/dev_n_build.js --rungwt",
+    "start": "node scripts/dev_n_build.js --runcore",
     "start:core": "node scripts/dev_n_build.js --runcore",
     "build:core:debug": "node scripts/dev_n_build.js --buildcoredebug",
     "buildgwt": "node scripts/dev_n_build.js --buildgwt",
-    "package": "node scripts/dev_n_build.js --package",
-    "build": "node scripts/dev_n_build.js --buildall",
+    "package": "node scripts/dev_n_build.js --packagecore",
+    "build": "node scripts/dev_n_build.js --buildcore",
     "package:core": "node scripts/dev_n_build.js --packagecore",
     "build:core": "node scripts/dev_n_build.js --buildcore",
     "full": "node scripts/dev_n_build.js --fullrebuild",
     "test:live": "node tests/live/harness.mjs",
     "test:unit": "mvn -q test",
-    "build:mcp": "node mcp/server/build.js && node mcp/server/tools/dump-catalogue.js",
-    "test:mcp-unit": "node --test mcp/server/test/",
     "test:shell-unit": "node --test \"tests/shell/*.test.mjs\"",
     "test:shell": "node tests/shell/harness.mjs",
     "test:core": "cargo test --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol",
@@ -23,16 +21,9 @@
     },
 
 "devDependencies": {
-    "nw-builder": "4.28.1",
-    "nw": "0.123.0-sdk",
     "@tauri-apps/cli": "2.13.1",
     "@modelcontextprotocol/sdk": "1.32.3",
-    "zod": "4.6.7",
-    "esbuild": "0.28.2"
-    },
-
-"allowScripts": {
-    "nw@0.123.0-sdk": true
+    "zod": "4.6.7"
     }
 
 }

@@ -3,7 +3,7 @@
 > **Code:** PL_LOG
 > **Status:** completed
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_LOG](./session-logging.concept.md)
 > **Specification:** [SP_LOG](./session-logging.sp.md)
@@ -21,8 +21,8 @@ Provide an in-memory log buffer plus batched async file appender so user-visible
 | Buffer | `ArrayList<String>` | simple, O(1) append, easy tail-slice |
 | Timestamp | `DateTimeFormat "HH:mm:ss.SSS"` | millisecond resolution |
 | Flush cadence | 100 ms / 1000 entries | balance latency vs syscall volume |
-| Async write | NW.js `fs.appendFile` via JSNI + `setTimeout(0)` | off-main-thread-ish |
-| Export | `fs.writeFileSync` (NW.js) or Blob URL (browser) | user-triggered save |
+| Async write | shell operation `log.append` through `ShellBridge` ([SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03)) | the answer arrives later; the page does not wait |
+| Export | shell operation `log.write`; not available in a browser | user-triggered save |
 
 ## Progress
 
@@ -47,11 +47,10 @@ From `.dev_flow/onboard/analysis/layer3__cross-cutting-managers.md` §Issues:
 - **`updateLogCount()` empty** (single commented line).
 - **Level helpers unused** (`logInfo/logWarning/logError/logDebug`).
 - **`forceFlushLogs` wait ineffective** — GWT cannot block.
-- **`saveAllLogsToFile` uses synchronous `fs.writeFileSync`** on UI thread.
-- **`process.cwd()` fallback** may be non-writable.
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
+| 2026-12-30 | PL_DSH Phase 12, the removal of NW.js: Technology Decisions name the shell operations `log.append` and `log.write`; two backlog items left with the NW.js writer (the synchronous save, the `process.cwd()` fallback). Phases 2, 5 and 8 are kept as they were carried out. |

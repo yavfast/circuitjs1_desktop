@@ -3,7 +3,7 @@ skill: agent-run-behaviour
 domain: automation
 topics: [agent-run, determinism, reset, initial-state, throughput, sweep, time-step, quantization, rng, noise, stop-trigger, convergence, solver-quality]
 source: prototype
-updated: 2026-10-05
+updated: 2026-12-30
 ---
 
 # How Agent API runs behave: determinism, initial state, throughput, time-step traps
@@ -12,7 +12,7 @@ updated: 2026-10-05
 
 Measured for [docs/circuit-script-language.spike.md](../../../docs/circuit-script-language.spike.md) (Entry 2, 2026-10-02).
 - **Build:** the draft-compiled `target/site` build.
-- **Browser:** the live harness `eval` scenario in headless Chromium 153, not NW.js's Chromium 101.
+- **Browser:** the live harness `eval` scenario in headless Chromium 153 — not the desktop shell's engine (the system WebKitGTK since 2026-12-30; throughput numbers were not re-measured there, solver steps per second were equal on the one machine compared, [gwt/desktop-shell](../gwt/desktop-shell.md) pitfall 15).
 - **Runs:** in a background document.
 - **Timing:** page-side; MCP overhead is not included.
 

@@ -3,7 +3,7 @@
 > **Code:** PL_MCP
 > **Status:** completed
 > **Created:** 2026-10-01
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_MCP](./mcp-server.concept.md)
 > **Specification:** [SP_MCP](./mcp-server.sp.md)
@@ -11,6 +11,8 @@
 > **Used by:** [PL_MCB](./mcp-bridge.plan.md), [PL_AGS](./agent-skill.plan.md)
 >
 > Builds the Streamable HTTP MCP endpoint that runs inside the NW.js page on its embedded Node 18.0.0. It also covers the instance registry, the 14 tools and the resources mapped onto `CircuitJS1Agent`, the menu item and info dialog, and an end-to-end harness that drives a real NW.js instance. It opens with a hosting prototype that closes C_MCP_DEC_03.
+>
+> **State since 2026-12-30.** This plan is the record of the first server, which ran in the page under NW.js. NW.js and that server are removed ([PL_DSH Phase 12](./desktop-shell.plan.md#PL_DSH_P12)): the native core serves the endpoint (`src-tauri/src/mcp/`, [SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07), built in [PL_DSH](./desktop-shell.plan.md) Phases 7–8). The Technology Decisions and the phases below describe the first server as it was built; `mcp/server/src/`, `mcp/server/build.js`, `mcp/server/test/`, `war/scripts/mcp-server.js` and the scripts `build:mcp` and `test:mcp-unit` no longer exist. What stays from this plan: the endpoint contract of SP_MCP, the page side (`AgentJsBridge.startMcpServer`, `McpServerStatus`, the preferences, the menu item and the info dialog), `mcp/server/agent-format.md` and the end-to-end suite `tests/mcp/e2e.mjs` (`npm run test:mcp`), which runs against the core. The tool catalogue and the resources are the files of `src-tauri/catalogue/`; their tests are the tests of the core (`npm run test:core`).
 
 ## Goal
 
@@ -290,8 +292,8 @@ What to update:
 
 ## Backlog
 
-- Instance URL for a non-`127.0.0.1` loopback host (e.g. `127.0.0.2`): SP_MCP_01_02 and `index.js` give `http://127.0.0.1:<port>/mcp`, which that host does not answer on Linux — use the host's own address — return when: a user sets such a host.
-- Serve the stateless 2026-07-28 protocol revision in-app — return when: a Node-18-compatible SDK line supports it, or a host drops the initialize-based revisions.
+- Instance URL for a non-`127.0.0.1` loopback host (e.g. `127.0.0.2`): SP_MCP_01_02 and the core (`src-tauri/src/mcp/registry.rs`, `urls_for`) give `http://127.0.0.1:<port>/mcp`, which that host does not answer on Linux — use the host's own address — return when: a user sets such a host.
+- Serve the stateless 2026-07-28 protocol revision — the item is now the one of the [PL_DSH](./desktop-shell.plan.md) backlog, for the core's protocol layer — return when: a host drops the initialize-based revisions.
 - Progress notifications for long runs (SP_MCP_DEC_02 rejected B) — return when: hosts show progress to the model and an eval shows agents mis-handling long runs.
 - MCP prompts — return when: a host surfaces prompts to users and the skill cannot cover a workflow.
 
@@ -326,3 +328,4 @@ What to update:
 | 2026-10-02 | Phase 4 done (Result block): `tests/mcp/e2e.mjs`, `npm run test:mcp`; closes PL_AGA Phase 9 |
 | 2026-10-02 | Post-plan change (C_MCP_DEC_02 amended by the developer): default listening address `127.0.0.1` instead of `0.0.0.0` (`McpServerStatus.DEFAULT_HOST`, `DEFAULT_PREFS.host`); e2e `endpoint` row `loopbackOnly` (record/URLs loopback only, LAN IPv4 refused), `settings` re-enables on `0.0.0.0:7400` and checks the LAN URL list; user docs updated |
 | 2026-12-24 | `@modelcontextprotocol/sdk` 1.31.0 → 1.32.3, `zod` 4.6.5 → 4.6.7 (security advisories); no code change |
+| 2026-12-30 | NW.js removed (PL_DSH Phase 12, task_20261229_090000_tauri-shell): the state note under the header — the server of this plan is replaced by the core's; backlog items restated for the core (instance URL, stateless revision). The phases are left as the record of what was built |

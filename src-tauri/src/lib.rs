@@ -69,7 +69,7 @@ pub fn run() {
                 logs::info(&format!("native dialogs take scripted answers from {}", answers.file().display()));
             }
             state.set_facts(Facts {
-                // the name shown in titles carries the version, as the present manifest's title does
+                // the name shown in titles carries the version, as the title of the application always did
                 name: format!("{} {}", app.config().product_name.clone().unwrap_or_else(|| package.name.clone()), package.version),
                 version: package.version.to_string(),
                 engine_version: engine_version.clone(),

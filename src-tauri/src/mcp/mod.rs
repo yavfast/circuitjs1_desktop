@@ -2,11 +2,10 @@
 //! ([SP_MCP](../../../docs/mcp-server.sp.md)) served by the core. One listener per application
 //! window; a tool reaches the page's Agent API through the relay.
 //!
-//! The modules port `mcp/server/src/` (the in-page server of the NW.js shell): `http` ← http.js,
-//! `protocol` ← protocol.js with the SDK's dispatch, `registry` ← registry.js, `validate` ←
-//! validate.js, `relay` ← agent.js, `endpoint` ← index.js, `tools` ← tools.js, `shaping` ←
-//! shaping.js, `resources` ← resources.js; `catalogue` holds the descriptors written from that
-//! server's catalogue.
+//! The modules: `http` and `protocol` carry a request, `endpoint` holds the listener of a window,
+//! `registry` its instance record, `relay` the calls of the page's Agent API, `tools`, `validate`
+//! and `shaping` a tool call and its result, `resources` the resources, `catalogue` the
+//! descriptors built into the program.
 
 pub mod catalogue;
 pub mod endpoint;

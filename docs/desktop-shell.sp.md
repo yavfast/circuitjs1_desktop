@@ -1,16 +1,16 @@
 # Desktop Shell — Specification  {#SP_DSH}
 
 > **Code:** SP_DSH
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-12-29
-> **Updated:** 2026-12-29
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_DSH](./desktop-shell.concept.md)
 > **Depends on:** [SP_PLT](./platform-bridge.sp.md) (build variants, links and files from outside), [SP_MCP](./mcp-server.sp.md) (endpoint, tools, registry), [SP_MCB](./mcp-bridge.sp.md) (registry reader), [SP_AGA](./agent-api.sp.md) (the calls the relay carries), [SP_FBR](./browser-file-bridge.sp.md) (Save, Open), [SP_LOG](./session-logging.sp.md) (log file), [SP_USR](./user-preferences.sp.md) (stored preferences)
 > **Used by:** —
 > **Plan:** [desktop-shell.plan.md](./desktop-shell.plan.md)
 >
-> This specification defines the desktop shell with a native core: the shell seam of the page and its operations, the core events, windows and starts, the agent endpoint of a window and the agent relay, the one-time move of the old profile, the engine check, packaging and the test layers. Read it to implement the core or the page side of the seam, to add a shell operation, or to run the acceptance that removes NW.js. It names no programming language and no library; the plan does.
+> This specification defines the desktop shell with a native core: the shell seam of the page and its operations, the core events, windows and starts, the agent endpoint of a window and the agent relay, the one-time move of the old profile, the engine check, packaging and the test layers. Read it to implement the core or the page side of the seam, to add a shell operation, or to run a row of the acceptance list by which NW.js was removed on 2026-12-30. It names no programming language and no library; the plan does.
 
 ## Contents
 
@@ -19,7 +19,7 @@
 - [03. Validation Rules](#SP_DSH_03) — who may call, path and name rules, endpoint preferences, links, the old store
 - [04. State Transitions](#SP_DSH_04) — program, window, endpoint and profile move lifecycles
 - [05. Verification Criteria](#SP_DSH_05) — functional, invariant, integration (the acceptance list) and edge-case checks
-- [06. Reversibility](#SP_DSH_06) — rollback before and after the removal of NW.js
+- [06. Reversibility](#SP_DSH_06) — rollback after the removal of NW.js
 - [07. Design Decisions](#SP_DSH_DEC) — the old profile read, endpoint start, file path bound, engine floor, the way moved data enters the page, the pace of a hidden window, answers of native dialogs in a test, the language of the core's own texts
 
 ## 01. Data Structures  {#SP_DSH_01}
@@ -28,12 +28,11 @@
 
 ### 01_01. Shell provider  {#SP_DSH_01_01}
 
-The shell seam has one interface and three providers. The page picks one at its start and keeps it until it is unloaded.
+The shell seam has one interface and two providers. The page picks one at its start and keeps it until it is unloaded.
 
 | Provider | Chosen when | Behaviour |
 |----------|-------------|-----------|
 | `core` | the page was opened by the native core in one of its windows | every operation of [§02](#SP_DSH_02) is carried to the core |
-| `nwjs` | the page runs in the NW.js runtime | the operations are served in the page by the runtime, with the results of this specification; it exists until the acceptance ([§06](#SP_DSH_06)) |
 | `none` | any other case (a plain browser, a page taken from the network) | every operation is refused with `unavailable` |
 
 Invariants:
@@ -80,13 +79,13 @@ Answer of `app.hello`.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| provider | `core` \| `nwjs` | the provider that answers |
+| provider | `core` | the provider that answers; the provider `none` refuses `app.hello` ([§02_01](#SP_DSH_02_01)) |
 | name | string | the application name shown in titles |
 | version | string | the application version; its one source is the manifest of the web variant ([SP_PLT_02_06](./platform-bridge.sp.md#SP_PLT_02_06)) |
 | windowLabel | string | the name of this window, unique within the run of the program |
-| engine | {name: string, version: string, softwareRenderer: string or null} | the engine that draws the page; `softwareRenderer` is the name of the system's renderer when it draws in software ([§02_09](#SP_DSH_02_09)), and null when it does not, when the core could not find out, and under `nwjs` |
+| engine | {name: string, version: string, softwareRenderer: string or null} | the engine that draws the page; `softwareRenderer` is the name of the system's renderer when it draws in software ([§02_09](#SP_DSH_02_09)), and null when it does not and when the core could not find out |
 | logDirectory | string | the directory log files are written to, with a trailing separator |
-| profileMove | {state, written: int, leftOut: string[], skipped: string[], reason: string or null, oldFolder: string or null, announce: bool} | the outcome of [§02_08](#SP_DSH_02_08), the same for every window of a run except `announce`; `state` as in [§04_04](#SP_DSH_04_04), `leftOut` and `skipped` as bounded in [§01_08](#SP_DSH_01_08); `oldFolder` is the folder of the old profile the core read or tried to read (`<config home>/CircuitSimulator`), for the messages of §02_08, and null when none was found. `announce` is true in every answer to one application window — the first that says `app.hello` after the record of the move changed in this run — until the page of that window loads again, and false in every other answer: a page says `app.hello` more than once in a load, and each of its callers reads the same. Under `nwjs`: `none-found`, 0, [], [], null, null, false |
+| profileMove | {state, written: int, leftOut: string[], skipped: string[], reason: string or null, oldFolder: string or null, announce: bool} | the outcome of [§02_08](#SP_DSH_02_08), the same for every window of a run except `announce`; `state` as in [§04_04](#SP_DSH_04_04), `leftOut` and `skipped` as bounded in [§01_08](#SP_DSH_01_08); `oldFolder` is the folder of the old profile the core read or tried to read (`<config home>/CircuitSimulator`), for the messages of §02_08, and null when none was found. `announce` is true in every answer to one application window — the first that says `app.hello` after the record of the move changed in this run — until the page of that window loads again, and false in every other answer: a page says `app.hello` more than once in a load, and each of its callers reads the same. |
 
 ### 01_05. Core event  {#SP_DSH_01_05}
 
@@ -111,7 +110,7 @@ OpenRequest: `{kind: "link", value: string}` — a link or a local web address o
 | port | int or null | the bound port |
 | urls | string[] | the `urls` of the instance record; empty unless `listening` |
 | toolCalls | int | tool calls handled by this endpoint since it started |
-| removedRecords | int | the files of dead processes this endpoint deleted at its start: their instance records — a record only when its content matches its name — and their unfinished record files (`<pid>-<startedAtMs>.json.tmp`); 0 unless `listening`. Under `nwjs` the provider gives the length of the in-page server's list |
+| removedRecords | int | the files of dead processes this endpoint deleted at its start: their instance records — a record only when its content matches its name — and their unfinished record files (`<pid>-<startedAtMs>.json.tmp`); 0 unless `listening` |
 | registryError | string or null | why this window's instance record was not written, when the endpoint listens without one |
 
 ### 01_07. AgentCall and AgentAnswer  {#SP_DSH_01_07}
@@ -170,25 +169,25 @@ The file is written whole through a staging file and a rename, with user-only pe
 > Implements: [C_DSH_03_01](./desktop-shell.concept.md#C_DSH_03_01)
 
 - **Form.** An operation has a name, one argument object and one answer: a result object, or a ShellError. The caller continues when the answer arrives; no operation returns its result inside the call ([C_DSH_DEC_05](./desktop-shell.concept.md#C_DSH_DEC_05)).
-- **Plain data.** Arguments and results are JSON values. No operation hands the page an object of the core or of the runtime.
+- **Plain data.** Arguments and results are JSON values. No operation hands the page an object of the core.
 - **Closed list.** The operations are those of §02_02–§02_08. An unknown name is refused with `unavailable`.
-- **One place in the page.** The seam with its three providers is the only code of the page that reaches the core or the NW.js runtime (RULE_ARCH_008, RULE_STRUCT_008). Help pages use it for their external links.
+- **One place in the page.** The seam with its two providers is the only code of the page that reaches the core (RULE_ARCH_008, RULE_STRUCT_008). Help pages use it for their external links.
 - **Which page loads it.** The application's page loads the seam marked as the application's (`data-application`): only such a page takes start arguments. A static page shown in a frame of an application window — About, help, licences — uses the seam of that window; a static page in a window of its own loads the seam unmarked. Their common code is `war/js/shell-page.js`: an external link of the page goes to `links.openExternal`, and in a plain browser it opens in a new tab.
 - **Failures are answers.** A refusal is an ordinary answer for the caller to handle. A defect of the seam itself — an answer that is neither a result nor a ShellError — goes to the application's uncaught-exception handler (RULE_ERR_004) and is logged (RULE_ERR_005).
-- **Availability.** Whether a shell is available — the provider is `core` or `nwjs` — is a value of the seam that the page reads at once, without an operation.
+- **Availability.** Whether a shell is available — the provider is `core` — is a value of the seam that the page reads at once, without an operation.
 - **First operation.** `app.hello` is the first operation of the page of an application window: it takes no arguments, returns AppInfo and marks the page ready for core events; called again by the same load, it returns AppInfo and changes nothing. Under the provider `none` it is refused like every operation. The window start step of [§02_08](#SP_DSH_02_08) is not part of the page and reports before it. What a help window may call is the rule of [§03_01](#SP_DSH_03_01).
 - **Native texts.** The texts the core shows itself — the engine message, the close question, the titles of its dialogs — are English; the texts of the page keep their locale files.
 
 ### 02_02. File operations  {#SP_DSH_02_02}
 
-> Implements: [C_DSH_03_01](./desktop-shell.concept.md#C_DSH_03_01). They carry the behaviour of the present file adapter of the page, which [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05) and [SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09) build on.
+> Implements: [C_DSH_03_01](./desktop-shell.concept.md#C_DSH_03_01). They are the desktop side of every file operation of the page: [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05) and [SP_AGA_03_09](./agent-api.sp.md#SP_AGA_03_09) build on them.
 
 | Operation | Input | Output | Errors |
 |-----------|-------|--------|--------|
 | `files.stat` | path: string | FileInfo | `invalid`, `not_found`, `not_regular`, `io_error` |
 | `files.read` | path: string; maxBytes: int, 1..`FILE_READ_MAX` | FileContent | those of `files.stat`; `too_large` when the file is larger than `maxBytes` |
 | `files.write` | path: string; text: string; expectedRealPath: string or null | WriteResult | `invalid`, `not_regular`, `changed`, `io_error` |
-| `files.chooseOpen` | — | PathChoice | `busy`; `unavailable` under `nwjs` |
+| `files.chooseOpen` | — | PathChoice | `busy` |
 | `files.chooseSave` | suggestedName: string | PathChoice | `busy` |
 
 > **Criticality:** critical — for `files.write`, as [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05).
@@ -206,18 +205,17 @@ The file is written whole through a staging file and a rename, with user-only pe
 - A write never creates a parent directory; a symbolic link keeps pointing at the replaced file.
 - The staging name is `.<name of the target>.<a part that differs per call>.tmp`, made by the provider that writes. A file of that name that already exists is not this call's: the write is refused with `io_error` naming `EEXIST`, and that file is left in place.
 - The dialogs are the native ones of the system, attached to the calling window. `files.chooseSave` asks before an existing file is replaced, as the native dialog does. In a test they take scripted answers ([§02_11](#SP_DSH_02_11)).
-- **Open File of the page.** Under a provider that has `files.chooseOpen` the page's Open File asks it for a path and reads the file with `files.read`, with the size limit and the messages of a file given to a start ([SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08)); the document is linked to the file as [SP_FBR_02_02](./browser-file-bridge.sp.md#SP_FBR_02_02) says. The provider `nwjs` answers `unavailable`, and the page's file input serves as before: that engine puts the path on the chosen file, the engine of the provider `core` does not. With no shell the file input serves and the document has no path.
+- **Open File of the page.** In a window of the shell the page's Open File asks `files.chooseOpen` for a path and reads the file with `files.read`, with the size limit and the messages of a file given to a start ([SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08)); the document is linked to the file as [SP_FBR_02_02](./browser-file-bridge.sp.md#SP_FBR_02_02) says. The native dialog is the only way a document gets its path there: the engine puts no path on a file chosen in the page's file input. With no shell the file input serves and the document has no path.
 - **One dialog per window.** A file dialog asked while the window shows a native dialog — the other file dialog, or the question of the close flow — is refused with `busy`. The question of the close flow is shown also over a file dialog.
 - `size` of a result counts bytes. `suggestedName` is used as one file name: its last component, without control characters, at most 255 characters.
 - **A link to a missing file.** `files.write` to a path that is a symbolic link whose target does not exist is refused with `io_error` naming `ENOENT`; nothing is created at the link's target.
 - **A path that is not Unicode text.** A path travels through the seam as text. A file whose real path is not Unicode — reachable only through a link — is answered by `files.stat` and `files.read` with replacement characters in `realPath`; `files.write` to it is refused with `changed`, because that text cannot tell it from another such file. A path of that kind chosen in a native dialog is refused with `io_error` naming `EILSEQ`: no file is opened or written under another name.
-- **Permission bits that cannot be set.** On a file system that keeps no permission bits — it refuses the set as not supported or not permitted, or gives every file the same bits — `files.write` goes on and the replaced file has the bits that place gives; any other failure of the set refuses the write with `io_error`, the staging file removed. A refusal of `files.chooseOpen` other than `busy` and `unavailable` is told to the user by Open File.
+- **Permission bits that cannot be set.** On a file system that keeps no permission bits — it refuses the set as not supported or not permitted, or gives every file the same bits — `files.write` goes on and the replaced file has the bits that place gives; any other failure of the set refuses the write with `io_error`, the staging file removed. A refusal of `files.chooseOpen` other than `busy` is told to the user by Open File.
 - `files.read` looks at the file it opened, not at the path a second time: a path that came to name something else than a regular file is refused with `not_regular`.
 - Which paths and which content are allowed is the caller's rule — the user's Save, the agent's file actions — with the bound of [§03_02](#SP_DSH_03_02).
 - Whether a path is absolute and what its last component is are pure functions of the page; they are not operations.
 - **File contracts of the Agent API.** A file operation answers later, so the contracts `openFile` and `saveFile` of [SP_AGA](./agent-api.sp.md) complete asynchronously under every provider, as `run` and `render` do. Their arguments, results and issue codes do not change; a synchronous call of one is refused as a synchronous call of `run` is. The "Timing" rule of [SP_AGA_02](./agent-api.sp.md#SP_AGA_02) names them from the change that makes the seam.
 - **A Save that waits.** While a Save of a document waits for its answers, another Save of that document is not started. When the document was closed meanwhile, the write that was asked still completes and its answer is dropped. A change made to the document while its Save waits is not in the file, so the document stays modified after the answer. The wait covers the file operations of the Save, not the dialog that asks for a path, and binds the user's Save: a `saveFile` of an agent neither sets nor obeys it. When the document was linked to another file while its own was compared, the Save ends and writes nothing. A path chosen in Save As while a Save of the document still waits is not written, and the user is told. [SP_FBR_02_05](./browser-file-bridge.sp.md#SP_FBR_02_05) holds these rules.
-- **A new file under `nwjs`.** The provider `nwjs` creates a new file with the default permission bits of the process, as the application did before the seam; the user-only rule of the pseudo-code binds the provider `core`.
 
 ### 02_03. Log operations  {#SP_DSH_02_03}
 
@@ -228,14 +226,14 @@ The file is written whole through a staging file and a rename, with user-only pe
 | `log.append` | fileName: string; text: string | {} | `invalid`, `too_large`, `io_error` |
 | `log.write` | fileName: string; text: string | {path: string} | `invalid`, `too_large`, `io_error` |
 
-- The log directory is `<system temporary directory>/circuit/logs/`; when it cannot be created, `logs/` in the state directory of the core. The core creates it at its start, for the user only, and reports it in `AppInfo.logDirectory`; when `circuit` or `logs` exists there and belongs to another user it is not used, and the fallback serves. Under `nwjs` the directory and its fallback stay those of [SP_LOG](./session-logging.sp.md).
+- The log directory is `<system temporary directory>/circuit/logs/`; when it cannot be created, `logs/` in the state directory of the core. The core creates it at its start, for the user only, and reports it in `AppInfo.logDirectory`; when `circuit` or `logs` exists there and belongs to another user it is not used, and the fallback serves. [SP_LOG](./session-logging.sp.md) takes the directory from that answer and names none of its own.
 - `log.append` adds the text to the end of the file, creating it; `log.write` replaces the file whole. A text is measured in characters as the page counts them.
 - The core's own log file and its renamed copy ([below](#SP_DSH_02_03)) are not names a page may write: `invalid`.
 - A log file is never written through a symbolic link at its place: `log.append` and `log.write` are refused with `io_error` then, as the core's own log is not opened through one (on Linux and macOS; Windows has its builds in the backlog).
 - A failed `log.append` never raises a message to the user and is not logged through the log file. A failed `log.write` is told to the user by the page: Save Logs is the user's own action.
 - No operation lists or reads log files: no caller needs one.
 
-- **The core's own log.** Under the provider `core` the core writes its own lines — a start and the lengths of its arguments, a refused navigation or window, a missing switch of the engine — to the file `shell-core.log` in the log directory and to the error output. A file over 1 MiB is renamed to `shell-core.log.1` at a start. No line of the page's log comes from this file ([§02_07](#SP_DSH_02_07)).
+- **The core's own log.** The core writes its own lines — a start and the lengths of its arguments, a refused navigation or window, a missing switch of the engine — to the file `shell-core.log` in the log directory and to the error output. A file over 1 MiB is renamed to `shell-core.log.1` at a start. No line of the page's log comes from this file ([§02_07](#SP_DSH_02_07)).
 
 ### 02_04. Window operations  {#SP_DSH_02_04}
 
@@ -249,8 +247,8 @@ The file is written whole through a staging file and a rename, with user-only pe
 | `window.closeReply` | decision: `asking` \| `keep` \| `close` | {} | `invalid`; `not_allowed` when no close request is pending |
 | `window.close` | — | {} | — |
 
-- **New window.** `window.open` opens another window of the running program. Its page is loaded from the same built-in files, at the address the page already uses for a new window; it gets no start arguments. The page starts as the application's page does on its profile: with the documents the profile last stored ([SP_DOC_02_04](./document-model.sp.md#SP_DOC_02_04)) — under one program those of the window that stored last. Under `nwjs` the new window is a process of its own, as before, and its label is not known to the caller: `windowLabel` is an empty string.
-- **Smallest size.** Every window has the smallest size of the present application manifest. It is a property the core sets, not an operation.
+- **New window.** `window.open` opens another window of the running program. Its page is loaded from the same built-in files, at the address the page already uses for a new window; it gets no start arguments. The page starts as the application's page does on its profile: with the documents the profile last stored ([SP_DOC_02_04](./document-model.sp.md#SP_DOC_02_04)) — under one program those of the window that stored last. `windowLabel` of the answer is the label of the new window.
+- **Smallest size.** Every window has a smallest size of 640 × 480. It is a property the core sets, not an operation.
 - **Size and place.** The first application window of a run opens with the size it had when the program last ended, and at its place where the display system lets a program choose one; with nothing remembered, at the default size. The core keeps this in a file of its own, outside the old profile. Other windows open at the default size.
 - **Closing asked by the user.**
 
@@ -265,11 +263,11 @@ The file is written whole through a staging file and a rename, with user-only pe
           Close → close W; a reply that arrives later is ignored
           Wait  → W stays; a reply that arrived while the question was shown is applied now: keep ends the request, close closes W, asking leaves the request pending without a limit; with no reply the request ends
 
-- **The page's prompt** is a dialog of the page with Cancel (`keep`) and Discard (`close`). A `close-request` that arrives while it is shown is answered `asking` again and opens no second prompt. When the core refuses a reply of the page because no request is pending any more, the page does not show its prompt, and a Discard of a prompt already shown closes the window through `window.close`. Under `core` the browser's own leave-page message is not relied on. Under `nwjs` the event `close-request` is not sent: closing a window keeps its present behaviour until the acceptance.
+- **The page's prompt** is a dialog of the page with Cancel (`keep`) and Discard (`close`). A `close-request` that arrives while it is shown is answered `asking` again and opens no second prompt. When the core refuses a reply of the page because no request is pending any more, the page does not show its prompt, and a Discard of a prompt already shown closes the window through `window.close`. The browser's own leave-page message is not relied on.
 - **Closing asked by the page.** `window.close` closes the calling window at once; the page calls it after its own checks (File → Exit).
 - **Closing a window** stops its endpoint ([§04_03](#SP_DSH_04_03)) and ends its pending agent calls. When the last application window closes, the help windows that remain are closed and the program ends.
 - **Navigation.** A window shows only the built-in files of the page. A navigation of the window to any other origin is cancelled.
-- **The title.** The page keeps writing its title to `document.title` under every provider, as today; `window.setTitle` gives the same text to the frame of the window, which under `core` shows what the core sets. Under `nwjs` the frame shows `document.title` by itself, and the operation only checks its input. The page cuts a title over the bound of [§03_02](#SP_DSH_03_02) before it asks.
+- **The title.** The page writes its title to `document.title`, in a browser too; `window.setTitle` gives the same text to the frame of the window, which shows what the core sets and not `document.title`. The page cuts a title over the bound of [§03_02](#SP_DSH_03_02) before it asks.
 - **A new window asked by a link.** A link of the page that asks for a new window — the help links of the edit dialogs — opens a help window of the program when it leads to a built-in file other than the application's page, and is refused otherwise; an external address reaches the system browser only through `links.openExternal`. A help window is a window of the core that shows such a file: it is served the few operations of [§03_01](#SP_DSH_03_01), it has no endpoint and gets no core events, and start arguments never target it ([§02_06](#SP_DSH_02_06)). An application window is one the core created for the application's own page. The kind of a window is fixed when the core creates it: a help window that is navigated to the application's page stays a help window.
 - **The title of a help window** is the title of its page; a page without one leaves the program's name.
 - **The page's own alerts and questions.** `alert` and `confirm` of a page are the engine's: shown inside the window, and `confirm` answers before the script goes on, as in a browser. No code of the shell replaces them: a replacement answers later, and the page's code takes the answer at once ([PL_DSH_DEC_03](./desktop-shell.plan.md#PL_DSH_DEC_03)).
@@ -284,15 +282,15 @@ The file is written whole through a staging file and a rename, with user-only pe
 | `links.handlerState` | — | {supported: bool, on: bool} | — |
 | `links.setHandler` | on: bool | {on: bool} | `unavailable` when not supported; `io_error` with the system reason |
 
-- `links.openExternal` opens the address in the user's default program for it. Under the provider `core` the system's own tool for that (`xdg-open` on Linux) is started with the address as its one argument — no command line is composed — and is not waited for; when it cannot be started the answer is `io_error`, and an end with a failure goes to the core's log.
-- The handler operations keep the contract of [SP_PLT_02_09](./platform-bridge.sp.md#SP_PLT_02_09): the same handler file, the same registration, `supported` on Linux only, `on` when the file exists and names this copy of the program. Under the provider `core` the entry starts the program directly with the link as its argument; the length check moves into the core ([§02_06](#SP_DSH_02_06)). Its icon is named, not given as a path: the packages install it under the program's name. The registration command is ended when it runs longer than 15 seconds; its own words are part of the reason.
-- `links.setHandler(true)` that fails removes the file it wrote. The entry has one fixed name, shared by every copy of the program of one user: `links.setHandler(true)` replaces an entry another copy wrote, a failed one leaves none, and `links.setHandler(false)` removes the entry whoever wrote it — as under `nwjs`.
+- `links.openExternal` opens the address in the user's default program for it. The system's own tool for that (`xdg-open` on Linux) is started with the address as its one argument — no command line is composed — and is not waited for; when it cannot be started the answer is `io_error`, and an end with a failure goes to the core's log.
+- The handler operations keep the contract of [SP_PLT_02_09](./platform-bridge.sp.md#SP_PLT_02_09): the same handler file, the same registration, `supported` on Linux only, `on` when the file exists and names this copy of the program. The entry starts the program directly with the link as its argument; the length check is the core's ([§02_06](#SP_DSH_02_06)). Its icon is named, not given as a path: the packages install it under the program's name. The registration command is ended when it runs longer than 15 seconds; its own words are part of the reason.
+- `links.setHandler(true)` that fails removes the file it wrote. The entry has one fixed name, shared by every copy of the program of one user: `links.setHandler(true)` replaces an entry another copy wrote, a failed one leaves none, and `links.setHandler(false)` removes the entry whoever wrote it.
 
 ### 02_06. Start arguments and a second start  {#SP_DSH_02_06}
 
-> Implements: [C_DSH_03_02](./desktop-shell.concept.md#C_DSH_03_02). Under the provider `core` it replaces "Where the arguments come from" of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08); the forms of links and files, their limits and their messages stay as defined there.
+> Implements: [C_DSH_03_02](./desktop-shell.concept.md#C_DSH_03_02). Where the arguments come from and which window gets them is this section; the forms of links and files, their limits, their messages and the page's part are those of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08).
 
-One program runs per user session. A second start passes its arguments to the running program and ends with exit code 0. The running program is found through the session bus of the desktop, under a name made from the program's identifier — not through the home directory: a start on another session bus is a first start, and with no session bus every start is one. A desktop session has a session bus; where there is none — a bare display, a remote shell — two programs may run on one profile, and nothing guards it: each handles its own arguments in a window of its own and writes its own instance records, no start fails, the state file is replaced whole by the program that wrote last, a profile move still pending may run in both and writes the same values, and the page store is shared without coordination — what one program saves the other may overwrite.
+One program runs per user session. A second start passes its arguments to the running program and ends with exit code 0; it opens no window. The running program is found through the session bus of the desktop, under a name made from the program's identifier — not through the home directory: a start on another session bus is a first start, and with no session bus every start is one. A desktop session has a session bus; where there is none — a bare display, a remote shell — two programs may run on one profile, and nothing guards it: each handles its own arguments in a window of its own and writes its own instance records, no start fails, the state file is replaced whole by the program that wrote last, a profile move still pending may run in both and writes the same values, and the page store is shared without coordination — what one program saves the other may overwrite.
 
     FUNCTION onArguments(arguments, isSecondStart):            # arguments: a list, as the system gave them
         requests ← []
@@ -308,11 +306,10 @@ One program runs per user session. A second start passes its arguments to the ru
         IF target's page is ready: send the core event open{requests}
         ELSE: keep requests for target; send them right after its app.hello
 
-- The page handles each OpenRequest as `openAll` of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08) handles an argument today, with one message per failure.
+- The page opens the requests of one `open` event in their order, one after the other — the circuit of a link, the file of a path, the message of a link that is too long — with one message per failure (`DesktopOpen`, [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08)). A request of a kind it does not know is passed over.
 - Requests kept for a window that closes before its page is ready go to the next target by the same rule; with no window left they are dropped.
-- A second start brings the target forward also when it carries no argument; under NW.js the window comes forward only when something was opened or refused.
-- A second start is never lost: it reaches the core, not a page. The agreement among windows of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08) is not used under the provider `core`.
-- Under `nwjs` the provider does the same reading of the arguments in the page: those of the first start at the first load of the first window, those of a second start in the window the agreement of [SP_PLT_02_08](./platform-bridge.sp.md#SP_PLT_02_08) picks. It leaves out a path that names a folder — NW.js started with its application folder gives one — and brings the window forward when it sends requests.
+- A second start brings the target forward — out of the minimised state, shown and focused — also when it carries no argument. The core does it; the page does not.
+- A second start is never lost: it reaches the core, not a page. The page reads no command line, and the windows agree on nothing among themselves: the core gives each request once, to one window, so a window opened by `window.open` and a page that loads again get no start arguments.
 
 ### 02_07. The agent endpoint of a window and the agent relay  {#SP_DSH_02_07}
 
@@ -324,9 +321,9 @@ One program runs per user session. A second start passes its arguments to the ru
 | `agent.status` | — | EndpointStatus | — |
 | `agent.answer` | AgentAnswer | {} | `invalid` |
 
-**What stays.** The core server serves, at the endpoint of every application window, the behaviour of [SP_MCP](./mcp-server.sp.md) unchanged: endpoint behaviour (§02_01), the tool catalogue (§02_02), resources (§02_03), the Origin rule, argument validation, error mapping and sizing (§03), the instance record (§01_02) and its lifecycle (§04_02), tool descriptors and results (§01_03, §01_04). Tool names, arguments, results and resources are equal for an agent whichever provider serves them.
+**What stays.** The core server serves, at the endpoint of every application window, the behaviour of [SP_MCP](./mcp-server.sp.md) unchanged: endpoint behaviour (§02_01), the tool catalogue (§02_02), resources (§02_03), the Origin rule, argument validation, error mapping and sizing (§03), the instance record (§01_02) and its lifecycle (§04_02), tool descriptors and results (§01_03, §01_04). Tool names, arguments, results and resources are those of SP_MCP and of no other document.
 
-**What this section replaces under the provider `core`:** start-up and shutdown ([SP_MCP_02_05](./mcp-server.sp.md#SP_MCP_02_05)), the runtime settings ([SP_MCP_02_06](./mcp-server.sp.md#SP_MCP_02_06)) and the triggers of the server lifecycle ([SP_MCP_04_01](./mcp-server.sp.md#SP_MCP_04_01)).
+**What this section owns, and what SP_MCP keeps.** The start and the stop of an endpoint are the shell's: the listen over the port range, the cleanup of dead records and the writing of the window's record (`agent.attach` below), the triggers and the side effects of the endpoint's lifecycle ([§04_03](#SP_DSH_04_03)), the relay, and the pace of a hidden window. [SP_MCP_02_05](./mcp-server.sp.md#SP_MCP_02_05) keeps the page's part of a start — it reads the preferences and asks `agent.attach` — and the reason texts of a status; [SP_MCP_04_01](./mcp-server.sp.md#SP_MCP_04_01) keeps the names of the states and what an agent and the user see at each transition; [SP_MCP_02_06](./mcp-server.sp.md#SP_MCP_02_06) holds no setting of its own and refers here.
 
     FUNCTION agent.attach(prefs):                              # the page calls it once per load, right after the Agent API is exported
         validate prefs (§03_03)                                # the page has validated them by SP_MCP_01_01; the core checks again
@@ -342,8 +339,8 @@ One program runs per user session. A second start passes its arguments to the ru
 
 - **Instance record.** `pid` is the process of the core, shared by every window's record. `instanceId` is `<pid>-<startedAtMs>`; the core gives each endpoint a `startedAtMs` larger than any it gave before, so the names differ. `appVersion` is `AppInfo.version`; `title` is the argument of `agent.attach`.
 - **Server preferences** stay in the page's preference store ([SP_MCP_01_01](./mcp-server.sp.md#SP_MCP_01_01)) and reach the core with `agent.attach` ([DEC_02](#SP_DSH_DEC_02)). The info dialog of [SP_MCP_02_04](./mcp-server.sp.md#SP_MCP_02_04) reads `agent.status`.
-- **Log lines of the endpoint.** The page writes them from the EndpointStatus, as it does today from the status of the in-page server (`agent/AgentJsBridge.java`), with the same texts and levels under every provider (RULE_ERR_005). When the state becomes `listening`: `MCP server listening on <urls, comma-separated> (instance <instanceId>)`; then `MCP server: removed <removedRecords> stale instance record(s)` when the count is above 0; then the warning `MCP server: instance record not written: <registryError>` when it is set. When it becomes `failed`: the warning `MCP server failed: <reason>`. When it becomes `disabled`: `MCP server disabled: <reason>`. The core keeps a log of its own; no line of the page's log comes from it. The page learns of nothing between its calls: the info dialog asks `agent.status` when it opens and once a second while it shows, and the count of tool calls it shows is the one of the last answer.
-- **Details of the endpoint under `core`.** For the host `localhost` the core listens on 127.0.0.1, the address the record's URL names. `agent.status` before any `agent.attach` of the load answers `stopped`, with nothing of the endpoint the page before it had except the count of tool calls. An `agent.attach` that arrives for a window that has closed is refused `not_allowed`, and opens nothing. A listener whose owner in the core went away without stopping it stops by itself, and its record is deleted. A request with more than one `Origin` header is foreign. A start that is abandoned — its window closed or its page reloaded before the listener stood — closes what it opened and leaves no record. The text part of a tool result is the result written as the page's script writes it: the keys in the order the Agent API gave, a number in the script's form (`0.000001`, an exponent only from 1e21 up and below 1e-6).
+- **Log lines of the endpoint.** The page writes them from the EndpointStatus (`agent/AgentJsBridge.java`; RULE_ERR_005). When the state becomes `listening`: `MCP server listening on <urls, comma-separated> (instance <instanceId>)`; then `MCP server: removed <removedRecords> stale instance record(s)` when the count is above 0; then the warning `MCP server: instance record not written: <registryError>` when it is set. When it becomes `failed`: the warning `MCP server failed: <reason>`. When it becomes `disabled`: `MCP server disabled: <reason>`. The core keeps a log of its own; no line of the page's log comes from it. The page learns of nothing between its calls: the info dialog asks `agent.status` when it opens and once a second while it shows, and the count of tool calls it shows is the one of the last answer.
+- **Details of the endpoint.** For the host `localhost` the core listens on 127.0.0.1, the address the record's URL names. `agent.status` before any `agent.attach` of the load answers `stopped`, with nothing of the endpoint the page before it had except the count of tool calls. An `agent.attach` that arrives for a window that has closed is refused `not_allowed`, and opens nothing. A listener whose owner in the core went away without stopping it stops by itself, and its record is deleted. A request with more than one `Origin` header is foreign. A start that is abandoned — its window closed or its page reloaded before the listener stood — closes what it opened and leaves no record. The text part of a tool result is the result written as the page's script writes it: the keys in the order the Agent API gave, a number in the script's form (`0.000001`, an exponent only from 1e21 up and below 1e-6).
 - **Nothing else is served.** The core server answers the MCP path of each endpoint and nothing else ([C_DSH_03_10](./desktop-shell.concept.md#C_DSH_03_10)). It never serves the files of the page.
 
 **The relay.**
@@ -445,16 +442,15 @@ One program runs per user session. A second start passes its arguments to the ru
 
 ### 02_10. Build variants and packaging  {#SP_DSH_02_10}
 
-> Implements: [C_DSH_03_06](./desktop-shell.concept.md#C_DSH_03_06). It adds one variant to [SP_PLT_02_07](./platform-bridge.sp.md#SP_PLT_02_07) and leaves the other two as they are until the acceptance.
+> Implements: [C_DSH_03_06](./desktop-shell.concept.md#C_DSH_03_06). The commands of the two variants and the build of the page are in [SP_PLT_02_07](./platform-bridge.sp.md#SP_PLT_02_07).
 
 | Variant | Input | Output |
 |---------|-------|--------|
-| Web | the sources of the page | `target/site/`, as today; needs no toolchain of the core |
-| Linux x64 desktop, NW.js | `target/site/` | as [SP_PLT_02_06](./platform-bridge.sp.md#SP_PLT_02_06), until the acceptance |
-| Linux x64 desktop, core | `target/site/` and the sources of the core | two system packages (deb, rpm) and one plain archive |
+| Web | the sources of the page | `target/site/`; needs no toolchain of the core |
+| Linux x64 desktop | `target/site/` and the sources of the core | two system packages (deb, rpm) and one plain archive |
 
 - **The page inside the program.** The build puts the files of `target/site/` into the program. A window takes them from there; the packages hold no folder of page files and no engine. A build that follows a change of `target/site/` alone puts the changed page into the program.
-- **What is tested is what is shipped.** The core variant packages the existing `target/site/` without compiling the page again; when the folder is absent it builds the web variant first, as the NW.js variant does.
+- **What is tested is what is shipped.** The desktop variant packages the existing `target/site/` without compiling the page again; when the folder is absent it builds the web variant first.
 - **The build checks the page.** After a build of the program, debug or release, the build command looks in the program for the name of the page's compiled script; a program without it is built once more, and a second miss ends the command with an error.
 - **Package content.** The program, a menu entry that works from any folder (as [SP_PLT_02_06](./platform-bridge.sp.md#SP_PLT_02_06)), the icon; the archive also holds the start script of [§02_09](#SP_DSH_02_09).
 - **The three files.** `out/linux-x64-core/` holds `circuitjs1-desktop_<version>_amd64.deb`, `circuitjs1-desktop-<version>-1.x86_64.rpm` and `circuitjs1-desktop-<version>-linux-x64.tar.gz`. A run of the command replaces the three together, once all of them are made; a run that fails at any step leaves those of the run before.
@@ -471,34 +467,32 @@ One program runs per user session. A second start passes its arguments to the ru
 | Layer | Runs against | Driven through | Holds |
 |-------|--------------|----------------|-------|
 | Page | the web variant in headless Chromium | the debugging protocol, as today | the live tests and the unit tests, unchanged |
-| Shell | the packaged core variant on a virtual display, with a scratch home directory | the engine's standard automation interface, and MCP | file, window, start, link and profile-move scenarios; the MCP end-to-end suite of [SP_MCP_05](./mcp-server.sp.md#SP_MCP_05), as split below |
+| Shell | the packaged desktop variant on a virtual display, with a scratch home directory | the engine's standard automation interface, and MCP | file, window, start, link and profile-move scenarios; the MCP end-to-end suite of [SP_MCP_05](./mcp-server.sp.md#SP_MCP_05), driven as below |
 | Engine | the same packaged application | the same | the page loads with no script error; a circuit is drawn; a simulation advances |
 
 - A test of the shell layer never touches the user's own profile, registry or handler file: its home and data directories are scratch ones.
-- **One suite, two shells.** The MCP end-to-end suite — the bridge scenarios of [SP_MCB_05](./mcp-bridge.sp.md#SP_MCB_05) included — keeps one set of scenarios; which shell it starts is a parameter of the run. The expected results of what an agent sees — requests, answers, tool results, resources, the fields of an instance record — and of what the page shows and logs are one set for both shells. Everything that differs by shell stands in one table of the suite, under the three headings below; outside that table no scenario asks which shell runs.
-- **Driving** — a scenario asks the handle of the run, each shell does it in its own way, and the expectation does not change:
+- **One suite, one handle.** The MCP end-to-end suite — the bridge scenarios of [SP_MCB_05](./mcp-bridge.sp.md#SP_MCB_05) included — starts the program through the launcher of the shell layer and reaches the page only through the handle of a run. A scenario states what an agent sees — requests, answers, tool results, resources, the fields of an instance record — and what the page shows and logs; how the program is driven is the handle's.
+- **Driving** — what a scenario asks of the handle:
   - starting the application — on a fresh home or a prepared one, waiting for its endpoint or not — and ending it, waiting for its exit, starting it again on the same profile; the process number and the runtime of the program;
   - opening and closing a window, keys and the pointer, reading the page;
-  - reading the page after an action that began file work: under `nwjs` the file work ends inside the action; under `core` it is asynchronous, and the handle gives the value of a script once the file operations the page began have ended — in the request that ran the script, since a page busy with a simulation answers a second request late. Other shell operations — a line for the log, a title — are not waited for. The wait has a limit of 5 s; a script after which an operation is still pending then is recorded, and a run that ends with such a record has failed — except in a scenario that leaves a native file dialog open on purpose. Only an operation already begun when the script's value is known is waited for: one the page begins later, after the answer of a dialog, is the scenario's own to wait for;
-  - recording the calls of the Agent API that the endpoint makes: under `nwjs` a wrapper of the entry the page exports; under `core` a second handler of the `agent-call` event and a wrapper of `agent.answer`, joined by the call's id, since the page's own handler may answer before the recorder sees the call;
-  - giving a path to a file dialog: under `nwjs` the path is set on the page's file input through the debugging protocol; under `core` a scripted answer is added and the page's action that asks for the dialog is run;
-  - seeing that a file dialog was asked: under `nwjs` the page's file input is present; under `core` the record of scripted answers has a new line;
-  - a Save dialog left unanswered: under `nwjs` it waits and takes its path later; under `core` no dialog waits — with no line left it is answered `cancel` at once, and the path goes to a second request of the same dialog. What a scenario checks in between — the document still modified, its path and its file unchanged — is the same;
-  - a second live instance for the bridge scenarios: under `nwjs` a second start of the application on a profile of its own, which is another process; under `core` a second window of the running program, because that is what a user's second start gives ([§02_06](#SP_DSH_02_06)); the application wrapper is not started a second time while an instance lives. Under `core` the wrapper is the launcher of the shell layer run as a program: it starts the core as a test start does, stays for as long as the program runs, and writes down the address and the id of its automation session, which the suite joins. The two instances are told apart by a document made in the older one once the newer one runs: a second window opens with the documents its profile last stored ([§02_04](#SP_DSH_02_04));
-  - ending one instance while the other stays: under `nwjs` the process of its record is ended; under `core` its window is closed without the page's prompt, and the suite waits until its record is gone. A window is named by its instance record; under `core` the launcher finds the window of a record that is not the first window's only while it has opened one window, since a record names no window.
-- **Expectations that differ:**
-  - the process rule of instance records — under `nwjs` every window is a process, so two windows give two `pid` values; under `core` they give one ([§02_07](#SP_DSH_02_07));
-  - who answers a path outside the file rule of agents — the page under `nwjs`, the core under `core`, with the same result ([§02_07](#SP_DSH_02_07)). Under `core` no call of the Agent API is recorded for such a tool call, and the suite compares the core's answer with the page's own answer to the same call.
-- **Expectations of one shell only:**
-  - the system clipboard after Copy in the info dialog is read under `nwjs`; under `core` it is seen by hand (A5 of [§05_03](#SP_DSH_05_03));
-  - the refusal of a staging name that exists ([§02_02](#SP_DSH_02_02)) is provoked through the page under `nwjs`, where the page makes the name; under `core` the core makes it, and the rule is a test of the core ([§05_01](#SP_DSH_05_01));
-  - the hidden-window row, run by hand under both shells, has the bound of [SP_MCP_05](./mcp-server.sp.md#SP_MCP_05) under `nwjs`; under `core` it is A8 with the bound of [§02_07](#SP_DSH_02_07).
-- **A known defect of the NW.js server, outside the comparison.** A request still pending when its window closes or reloads is answered "Server is shutting down" under `core`, as [SP_MCP_02_01](./mcp-server.sp.md#SP_MCP_02_01) says ([§04_03](#SP_DSH_04_03)). Under `nwjs` the in-page server ends its connections before that answer leaves, and a client sees a broken connection: the server falls short of its own specification there, and it leaves with NW.js. No scenario of the suite holds such a request; the case is not an expectation of the table and not part of what A3 compares.
-- **The three lists.** `tools/list`, `resources/list` and `resources/templates/list` are compared, under every shell, with the catalogue files the core is built with; both servers therefore give the same lists.
-- **Made equal, not listed.** Two results the NW.js runtime shaped are pinned so that both shells give them: the log lines of an endpoint are written by the page from its status, with the same texts ([§02_07](#SP_DSH_02_07)); the message of a failed file operation starts with the name of the system's error ([§01_02](#SP_DSH_01_02)).
-- **An expectation found later** to rest on the NW.js runtime — a text, a number or a means of observation that only that runtime gives — is changed to the part both shells give, for both shells in one change; when there is no common part, it joins the table, and the list of this section is changed in the same change, so the table and the list name the same things. It is never met by an unnamed difference.
+  - reading the page after an action that began file work: file work is asynchronous, and the handle gives the value of a script once the file operations the page began have ended — in the request that ran the script, since a page busy with a simulation answers a second request late. Other shell operations — a line for the log, a title — are not waited for. The wait has a limit of 5 s; a script after which an operation is still pending then is recorded, and a run that ends with such a record has failed — except in a scenario that leaves a native file dialog open on purpose. Only an operation already begun when the script's value is known is waited for: one the page begins later, after the answer of a dialog, is the scenario's own to wait for;
+  - recording the calls of the Agent API that the endpoint makes: a second handler of the `agent-call` event and a wrapper of `agent.answer`, joined by the call's id, since the page's own handler may answer before the recorder sees the call;
+  - giving a path to a file dialog: a scripted answer is added and the page's action that asks for the dialog is run;
+  - seeing that a file dialog was asked: the record of scripted answers has a new line;
+  - a Save dialog left unanswered: no dialog waits — with no line left it is answered `cancel` at once, and the path goes to a second request of the same dialog. What a scenario checks in between: the document still modified, its path and its file unchanged;
+  - a second live instance for the bridge scenarios: a second window of the running program, opened as New Window opens one. An instance is an endpoint with its record, one per application window ([§02_07](#SP_DSH_02_07)), and a second start of the program makes none: it hands its arguments over and ends ([§02_06](#SP_DSH_02_06)). So the application wrapper is not started a second time while an instance lives. The wrapper is the launcher of the shell layer run as a program: it starts the core as a test start does, stays for as long as the program runs, and writes down the address and the id of its automation session, which the suite joins. The two instances are told apart by a document made in the older one once the newer one runs: a second window opens with the documents its profile last stored ([§02_04](#SP_DSH_02_04));
+  - ending one instance while the other stays: its window is closed without the page's prompt, and the suite waits until its record is gone. A window is named by its instance record; the launcher finds the window of a record that is not the first window's only while it has opened one window, since a record names no window.
+- **What the suite expects of the shell:**
+  - the process rule of instance records — two windows give one `pid` ([§02_07](#SP_DSH_02_07));
+  - a path outside the file rule of agents is answered by the core ([§02_07](#SP_DSH_02_07)): no call of the Agent API is recorded for such a tool call, and the suite compares the core's answer with the page's own answer to the same call.
+- **Checked elsewhere, not by the suite:**
+  - the system clipboard after Copy in the info dialog is seen by hand (A5 of [§05_03](#SP_DSH_05_03));
+  - the refusal of a staging name that exists ([§02_02](#SP_DSH_02_02)): the core makes the name, and the rule is a test of the core ([§05_01](#SP_DSH_05_01));
+  - the hidden-window row is run by hand: it is A8, with the bound of [§02_07](#SP_DSH_02_07).
+- **The three lists.** `tools/list`, `resources/list` and `resources/templates/list` are compared with the catalogue files the core is built with.
+- **What the engine measures.** The page layer runs in Chromium, the shell and engine layers in the engine of the system. The `end` point of a `Text` element depends on the width of its text as the engine measures it with its font. So the text `circuit_get` returns for a circuit with `Text` elements is not byte-equal between engines: a test compares such a text only with one made in the same engine, or leaves the `end` points of `Text` elements out of the comparison.
 - **Scripted answers of native dialogs.** When the program is started with the environment variable `CIRCUITJS_SHELL_TEST_ANSWERS` naming a file, `files.chooseOpen`, `files.chooseSave` and the native question of the close flow show nothing: each takes the first line of that file not taken yet as its answer — a path or `cancel` for a file dialog, `close` or `wait` for the question — and with no line left answers `cancel` and `wait`. The variable is read once, at the start, and the core logs one line that it is set; the file is read at each dialog, so a test adds lines while the program runs. For each dialog answered this way the core appends one line to the record of scripted answers, the file `<answers file>.asked`: the dialog — `chooseOpen`, `chooseSave` or `closeQuestion` — and the answer it got; a test reads there that a dialog was asked. A scripted path is returned as given, without the replace question of `files.chooseSave`. The shell layer uses it; the dialogs themselves are seen by hand ([§05_03](#SP_DSH_05_03)).
-- **A test start is kept apart from the user's own copy.** The shell and engine layers start the program on a session bus, a home and a display of their own. The single-program check of [§02_06](#SP_DSH_02_06) goes through the session bus: on the bus of the desktop a test start would hand its arguments to a copy the user runs, and end. Each test start has its own bus, so two starts of one run are two programs, as two starts of the NW.js application are; only a scenario of the second start joins the bus of the first. The suite's NW.js start is kept apart the same way where it can be: a home, a runtime directory and a display of its own, and no session bus at all.
+- **A test start is kept apart from the user's own copy.** The shell and engine layers start the program on a session bus, a home and a display of their own. The single-program check of [§02_06](#SP_DSH_02_06) goes through the session bus: on the bus of the desktop a test start would hand its arguments to a copy the user runs, and end. Each test start has its own bus, so two starts of one run are two programs; only a scenario of the second start joins the bus of the first.
 - **What the automation interface reaches.** The engine gives its automation session one page — that of the first window of a run. The page of a further application window or of a help window is not driven through it: a scenario reaches such a window through its endpoint or sees it as a frame of the display. An `alert` of the first window's page is read and answered through the interface.
 - **The engine version in a test.** A debug build of the core takes the engine version from the environment variable `CIRCUITJS_SHELL_TEST_ENGINE` when it is set, so that the refusal of [§02_09](#SP_DSH_02_09) can be run on a machine whose engine is new enough; a release build does not read the variable.
 - Printing, sound, the clipboard, external links and the native dialogs themselves are checked by hand in the acceptance ([§05_03](#SP_DSH_05_03)): automation cannot see their effect.
@@ -582,7 +576,7 @@ A help window ([§02_04](#SP_DSH_02_04)) has none of these states: it is never `
 |------|----|-----------|-------------|
 | starting | listening | a port of the range bound | the instance record is written, or `registryError` is set; the page writes the log lines from the answer ([§02_07](#SP_DSH_02_07)) |
 | starting | failed | no port, or a listen error | the reason is kept for `agent.status`; the window works |
-| listening | stopped | the window closes or its page is unloaded | the listener is closed; every request still pending, a tool call that waits in the relay included, gets the "Server is shutting down" answer of [SP_MCP_02_01](./mcp-server.sp.md#SP_MCP_02_01) before its connection is closed; the record is deleted. Under `nwjs` the in-page server ends the connections first (`mcp/server/src/index.js`, `stop`), and a client sees a broken connection ([§02_11](#SP_DSH_02_11)) |
+| listening | stopped | the window closes or its page is unloaded | the listener is closed; every request still pending, a tool call that waits in the relay included, gets the "Server is shutting down" answer of [SP_MCP_02_01](./mcp-server.sp.md#SP_MCP_02_01) before its connection is closed; the record is deleted |
 | stopped, failed, disabled | starting | `agent.attach` — by a newly loaded page, or again by the same load | as from `none` |
 
 ### 04_04. Profile move  {#SP_DSH_04_04}
@@ -630,7 +624,7 @@ A help window ([§02_04](#SP_DSH_02_04)) has none of these states: it is never `
 | `agent.attach` | default preferences | enabled, `127.0.0.1`, 7311, 20 | `listening`; a record `<pid>-<ms>.json`; `initialize` answers at the URL; the page's log holds the line that names the URLs | — |
 | `agent.status` | the info dialog | Options → MCP Server... in a window whose endpoint listens | the state, the instance ID, the URLs and the count of tool calls of this window | — |
 | `agent.attach` | disabled; bad host | `enabled: false`; `host: "example.com"` | `disabled`; `invalid` and no listener | keep |
-| relay | a tool call | `circuit_get` at a window's endpoint | the result equals the one of the NW.js server for the same circuit | — |
+| relay | a tool call | `circuit_get` at a window's endpoint | the result holds the circuit as the Agent API of that window's page gives it, its text part written as [§02_07](#SP_DSH_02_07) says | — |
 | relay | a foreign answer | `agent.answer` with an unknown `callId` | dropped and logged; pending calls are not disturbed | keep |
 | relay | the page throws | an Agent API call that raises | `isError`, issue `internal_error` with the message | — |
 | start step | retry after a failed run | a new store that holds keys a run without the move wrote; then a second report in the same run | the old values replace them and `MOVE_MARK` is set; `not_allowed` | — |
@@ -658,6 +652,8 @@ A help window ([§02_04](#SP_DSH_02_04)) has none of these states: it is never `
 ### 05_03. Integration Scenarios  {#SP_DSH_05_03}
 
 The acceptance list of [C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08), run on the packaged core variant on Linux x64. Its results are recorded in the plan.
+
+The list was accepted on 2026-12-30, and its rows stand as they were run. The NW.js application that A3 and A6 name was the shell before this one. A3 compared the suite's run with a run against it, and the list of differences A3 names stood in [§02_11](#SP_DSH_02_11) until NW.js was removed; a later run of the suite has the expected results of §02_11 alone. A6 holds for a user who keeps an NW.js release beside this shell.
 
 | # | Scenario | Steps | Expected result | Test |
 |---|----------|-------|-----------------|------|
@@ -691,12 +687,12 @@ The acceptance list of [C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08), ru
 
 | Aspect | Rollback approach |
 |--------|-------------------|
-| Data/state changes | The old profile is never written, so the NW.js application keeps its data. The new store and the state directory of the core belong to the new shell only and can be deleted; deleting both makes the next start move the old profile again |
-| Artifacts | Before the acceptance: the sources of the core, the `core` provider, the third build variant and the shell and engine test layers are removed; the `nwjs` provider and both older variants stay as they are. After the removal of NW.js the way back is the project history |
-| Dependent modules | SP_MCP, SP_PLT, SP_FBR, SP_LOG keep their present contracts while the `nwjs` provider exists; at the removal their runtime sections are rewritten to refer to this specification ([C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08)) |
-| External contracts | The endpoint, the tool catalogue, the registry and the link scheme do not change in form, so agent hosts, the bridge and saved links need no change in either direction |
+| Data/state changes | The old profile is never written, so an NW.js application of an older release keeps its data. The store of the shell and the state directory of the core belong to the shell only and can be deleted; deleting both makes the next start move the old profile again |
+| Artifacts | The way back is the project history: the NW.js variant — its packaging, its dependency, its provider behind the seam and the server that ran in the page — was removed in one change on 2026-12-30, after the acceptance ([C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08)), and a return restores that change as a whole. No switch of the build or of the program brings it back |
+| Dependent modules | The runtime sections of SP_MCP, SP_PLT, SP_FBR and SP_LOG refer to this specification; a return restores their text with the code, from the same point of the history |
+| External contracts | The endpoint, the tool catalogue, the registry and the link scheme did not change in form, so agent hosts, the bridge and saved links need no change in either direction |
 
-Data written by the user under the new shell after the move does not flow back into the old profile: a user who returns to the NW.js application finds the state of the day of the move ([C_DSH_DEC_02](./desktop-shell.concept.md#C_DSH_DEC_02)).
+Data written by the user under the shell after the move does not flow back into the old profile: a user who returns to an NW.js release finds the state of the day of the move ([C_DSH_DEC_02](./desktop-shell.concept.md#C_DSH_DEC_02)).
 
 ## 07. Design Decisions  {#SP_DSH_DEC}
 
@@ -920,3 +916,5 @@ The read of the largest store took 0.03 s; the digest of the source directory wa
 | 2026-12-30 | Review of PL_DSH Phase 9, round 2: §02_08 the note of the window in the algorithm of the step, set also by a window that reported from the mark; the dialog names ten keys of a list; §03_05; §05_01 row "the mark is cleared in the run of the move" |
 | 2026-12-30 | PL_DSH Phase 10: §02_09 the start script of the archive and where the floor is written; §02_10 the three files, what the system packages and the archive hold, the rpm's dependency without a version, the build's check of the page |
 | 2026-12-30 | Review of PL_DSH Phase 10: §02_09 the floor is in the deb only, the start script's two ways around a false refusal, the first message tool found; §02_10 the files are replaced together, the icon of the archive's entry |
+| 2026-12-30 | PL_DSH Phase 12, the removal of NW.js: §02_10 has two variants; §02_11 describes the one shell the suite drives, without the comparison of two shells, and gains "What the engine measures" — the `end` point of a `Text` element follows the width the engine measures, so a `circuit_get` text is not byte-equal between engines (accepted with A3); §06_01 — the way back is the project history |
+| 2026-12-30 | PL_DSH Phase 12: the specification names two providers; the sentences that described the provider `nwjs` are removed from §01_01, §01_04, §01_06, §02_01–§02_07 and §04_03. §02_03 — the log directory and its fallback are the shell's alone; §02_04 — the smallest size is 640 × 480; §02_06 — a second start opens no window, and what the page does with the requests is stated here; §02_07 — what this section owns and what SP_MCP keeps; §02_11 — why a second instance is a second window; §05_01 — the relay row no longer compares with the NW.js server; §05_03 — a note that the rows stand as they were run |

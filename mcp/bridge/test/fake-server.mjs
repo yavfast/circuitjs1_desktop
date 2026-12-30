@@ -1,5 +1,5 @@
 // A fake CircuitJS1 MCP endpoint for the bridge's unit tests. Like the app's own transport
-// (mcp/server/src/http.js, SP_MCP_02_01) it answers each POSTed JSON-RPC message with one JSON
+// (src-tauri/src/mcp/http.rs, SP_MCP_02_01) it answers each POSTed JSON-RPC message with one JSON
 // response, a notification with 202, and GET with 405; it keeps no session.
 //
 // Options let a test shape the server: its instructions and tools, the revisions it serves,

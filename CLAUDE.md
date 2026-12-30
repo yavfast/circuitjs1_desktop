@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-CircuitJS1 Desktop Mod — an offline analog/digital circuit simulator. The simulation engine and UI are written in **Java**, cross-compiled to JavaScript by **GWT 2.13**, and packaged as a desktop app via **NW.js**; a **Tauri 2** shell (`src-tauri/`, Rust, the system web engine) is being built to replace it (`docs/desktop-shell.concept.md`, plan `docs/desktop-shell.plan.md`). It is a fork of Paul Falstad / Iain Sharp's CircuitJS1, refactored from the original monolithic `CirSim` into a layered, multi-document architecture.
+CircuitJS1 Desktop Mod — an offline analog/digital circuit simulator. The simulation engine and UI are written in **Java**, cross-compiled to JavaScript by **GWT 2.13**, and packaged as a desktop app by a **Tauri 2** shell (`src-tauri/`, Rust, the system web engine; `docs/desktop-shell.concept.md`, `docs/desktop-shell.sp.md`). It is a fork of Paul Falstad / Iain Sharp's CircuitJS1, refactored from the original monolithic `CirSim` into a layered, multi-document architecture.
 
-Toolchain: JDK 17+, Maven 3.9+, Node.js + npm; for the Tauri shell also Rust (cargo) and the system package of WebKitGTK 4.1.
+Toolchain: JDK 17+, Maven 3.9+, Node.js + npm; for the desktop shell also Rust (cargo) and the system package of WebKitGTK 4.1.
 
 ## Build & run commands
 
@@ -14,23 +14,20 @@ All npm scripts delegate to `scripts/dev_n_build.js` (an interactive menu when r
 
 | Command | What it does | Output |
 |---|---|---|
-| `npm install` | Install Node deps (NW.js, nw-builder) | `node_modules/` |
+| `npm install` | Install Node deps (the Tauri CLI, the MCP SDK of the tests) | `node_modules/` |
 | `npm run buildgwt` | Web variant: GWT compile + static files of `war/` (`mvn prepare-package`) | `target/site/` |
-| `npm start` | Launch NW.js SDK against `target/site/` (detached; returns immediately) | — |
-| `npm run start:core` | Debug build of the Tauri shell with the existing `target/site/` inside, then run it (a change of the page needs `npm run buildgwt` first) | `src-tauri/target/debug/` |
+| `npm start` (also `start:core`) | Debug build of the Tauri shell with the existing `target/site/` inside, then run it (a change of the page needs `npm run buildgwt` first) | `src-tauri/target/debug/` |
 | `npm run build:core:debug` | Debug build of the Tauri shell without a start; checks that the program holds the page of `target/site/` (the tests of `tests/shell/` run this build) | `src-tauri/target/debug/` |
-| `npm run devmode` | `mvn gwt:devmode` + NW.js dev UI. Long-running. Serves/recompiles from the `war/` dir (separate from `target/site/`) | `war/` |
-| `npm run build` | Web variant + Linux x64 desktop package | `out/linux-x64/` |
-| `npm run package` | Package the existing `target/site/` without a compile | `out/linux-x64/` |
-| `npm run full` | Delete `target/`, then build + package | `out/linux-x64/` |
-| `npm run build:core` | Web variant + packages of the Tauri shell: deb, rpm, plain archive | `out/linux-x64-core/` |
-| `npm run package:core` | Package the existing `target/site/` for the Tauri shell without a GWT compile (release build of `src-tauri/`) | `out/linux-x64-core/` |
+| `npm run devmode` | `mvn gwt:devmode`. Long-running. Serves/recompiles from the `war/` dir (separate from `target/site/`) at `http://127.0.0.1:8888/circuitjs.html`, for a browser | `war/` |
+| `npm run build` (also `build:core`) | Web variant + packages of the Tauri shell: deb, rpm, plain archive | `out/linux-x64-core/` |
+| `npm run package` (also `package:core`) | Package the existing `target/site/` without a GWT compile (release build of `src-tauri/`) | `out/linux-x64-core/` |
+| `npm run full` | Delete `target/`, then build + package | `out/linux-x64-core/` |
 | `npm run check` | Show which build steps have run, and when | — |
 | `npm run dev` | Interactive build/dev/package menu | — |
 
-There are three build variants — web, Linux x64 desktop on NW.js, and Linux x64 packages of the Tauri shell (`docs/desktop-shell.sp.md` §02_10); `pom.xml` names the GWT version and builds no WAR (`docs/platform-bridge.sp.md` §02_07). GWT compiles in `-draftCompile` / `DETAILED` style (fast, unobfuscated) into one script for all browsers. The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
+There are two build variants — web, and Linux x64 packages of the Tauri shell (`docs/desktop-shell.sp.md` §02_10); `pom.xml` names the GWT version and builds no WAR (`docs/platform-bridge.sp.md` §02_07). GWT compiles in `-draftCompile` / `DETAILED` style (fast, unobfuscated) into one script for all browsers. The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
 
-The build runs no tests. `npm run test:unit` runs the plain-JVM JUnit tests of the solver kernel and the model catalogue (`src/test/`); `npm run test:shell-unit` runs the node tests of the shell seam's providers (`tests/shell/`); `npm run test:core` runs the Rust tests of the Tauri core (`src-tauri/`); `npm run test:shell` runs the Tauri core in a window on a virtual display (`tests/shell/README.md`); functional testing is done in-browser against the JS API — see "Testing" below.
+The build runs no tests. `npm run test:unit` runs the plain-JVM JUnit tests of the solver kernel and the model catalogue (`src/test/`); `npm run test:shell-unit` runs the node tests of the shell seam's providers (`tests/shell/`); `npm run test:core` runs the Rust tests of the Tauri core (`src-tauri/`); `npm run test:shell` runs the Tauri core in a window on a virtual display (`tests/shell/README.md`); `npm run test:mcp` runs the MCP end-to-end suite against it (`tests/mcp/README.md`); functional testing is done in-browser against the JS API — see "Testing" below.
 
 ## Architecture
 
@@ -79,7 +76,7 @@ Built-in example circuits live in `src/main/java/com/lushprojects/circuitjs1/pub
 
 `tests/live/harness.mjs` (`npm run test:live`, after `npm run buildgwt`) drives the compiled build in headless Chromium: undo/redo, paste/duplicate, element sliders / control rows, text-format fidelity, text↔JSON roundtrip over the example corpus, and one element of every JSON type. See `tests/live/README.md`.
 
-`tests/json_roundtrip_test.js` loads each example as text → export JSON → clear → import JSON → export text → diff. It runs in the browser DevTools console (`await runJsonRoundtripTests()`) or via remote-debug automation, driving the app through its JS API. The JS automation API (import/export, simulation control, scopes, logs) is documented in `docs/JS_API.md`. The remote-debug harness for NW.js is in `server/` (`remote-debug-server.js`, `scripts/open_web_dbg.sh`).
+`tests/json_roundtrip_test.js` loads each example as text → export JSON → clear → import JSON → export text → diff. It runs in the browser DevTools console (`await runJsonRoundtripTests()`) or via remote-debug automation, driving the app through its JS API. The JS automation API (import/export, simulation control, scopes, logs) is documented in `docs/JS_API.md`. The remote-debug harness of a browser page is in `server/` (`remote-debug-server.js`, `scripts/open_web_dbg.sh`).
 
 ## Conventions
 

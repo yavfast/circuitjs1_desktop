@@ -4,7 +4,7 @@
 
 **Name:** CircuitJS1 Desktop Mod (fork of sharpie7/circuitjs1)
 **Type:** Java circuit simulator compiled to JS via GWT, packaged as a desktop app
-via modified NW.js. Educational tool — idealized components, not for production-grade
+by a Tauri 2 shell (`src-tauri/`, the system web engine). Educational tool — idealized components, not for production-grade
 simulation.
 
 **Build stack:**
@@ -12,9 +12,9 @@ simulation.
 - GWT 2.x (Java → JavaScript compiler, produces `war/circuitjs1/*`)
 - Maven 3+ (`pom.xml` — orchestrates GWT compile + package)
 - Node.js + npm (desktop packaging, devmode scripts, icon/test utilities)
-- NW.js (official build, `package.json`) — desktop runtime that hosts the compiled app
+- Tauri 2 (`src-tauri/`, Rust) — desktop shell that hosts the compiled app in the system web engine
 
-**Runtime targets:** Linux x64 (supported and tested); Windows and macOS packages can be built, untested (SP_PLT §02_06).
+**Runtime targets:** Linux x64 (deb, rpm and a plain archive, SP_DSH §02_10); Windows and macOS builds are a backlog item of PL_DSH.
 
 ## Top-level Layout
 
@@ -33,7 +33,6 @@ circuitjs1_desktop/
 │   └── WEB-INF/
 ├── server/public/                     ← Local static server assets (devmode helper)
 ├── scripts/                           ← Node/bash build helpers
-│   ├── devmode/                       ← Devmode launcher for NW.js
 │   ├── icons/                         ← Icon generation
 │   └── tests/                         ← Test runner scripts
 ├── tests/                             ← Test fixtures / scenarios

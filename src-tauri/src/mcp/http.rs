@@ -1,5 +1,5 @@
-//! [SP_MCP_02_01] [SP_MCP_03_01] [PL_DSH_DEC_06] The HTTP side of an endpoint — a port of
-//! `mcp/server/src/http.js` over `hyper`: `POST /mcp` carries one JSON-RPC message and gets one
+//! [SP_MCP_02_01] [SP_MCP_03_01] [PL_DSH_DEC_06] The HTTP side of an endpoint over
+//! `hyper`: `POST /mcp` carries one JSON-RPC message and gets one
 //! `application/json` reply; there is no server-initiated stream (`GET` and `DELETE` answer 405);
 //! a notification answers 202 with no body. Before anything else a foreign `Origin` is refused
 //! with 403 (the one access rule — C_MCP_DEC_02), then an unserved `MCP-Protocol-Version` with 400.

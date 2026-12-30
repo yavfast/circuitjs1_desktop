@@ -3,7 +3,7 @@
 > **Code:** E_AGT
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-10-01
+> **Updated:** 2026-12-30
 > **Author:** main
 >
 > AI agents (Claude Code and other MCP hosts) create, edit and debug circuits in CircuitJS1 Desktop. The application itself is the MCP server. A stdio bridge connects hosts that only speak stdio, and an agent skill teaches the authoring and debugging workflow. Read this epic to see how the four concepts fit together, in what order they are built, and which interview decisions shaped them. Origin: [mcp-agent-bridge.spike.md](./mcp-agent-bridge.spike.md).
@@ -22,7 +22,7 @@
 | Order | Code | Name | Status | Description |
 |-------|------|------|--------|-------------|
 | 1 | [C_AGA](./agent-api.concept.md) | Agent API | draft | Application-side operations for agents: stable element identity, grid-cell geometry, incremental edits, connectivity report, bounded runs, probes, diagnostics, checkpoints, documents |
-| 2 | [C_MCP](./mcp-server.concept.md) | In-app MCP Server | draft | Streamable HTTP endpoint inside the desktop runtime that exposes the Agent API as MCP tools and resources; always on, local machine by default (private network by setting), one server per app instance with an instance registry |
+| 2 | [C_MCP](./mcp-server.concept.md) | In-app MCP Server | draft | Streamable HTTP endpoint, served by the native core of the desktop application ([C_DSH](./desktop-shell.concept.md)), that exposes the Agent API as MCP tools and resources; always on, local machine by default (private network by setting), one endpoint per application window with an instance registry |
 | 3 | [C_MCB](./mcp-bridge.concept.md) | MCP Bridge & CLI | draft | The "MCP client" deliverable: stdio process that proxies stdio-only hosts to an app instance, discovers or launches instances, and doubles as a command-line client for scripts and tests |
 | 4 | [C_AGS](./agent-skill.concept.md) | Circuit Authoring Skill | draft | Agent skill (workflow checklist + references + evals) that teaches agents the grid-cell authoring model, the verify loop and the error→fix mapping |
 
@@ -68,7 +68,7 @@ The concept interview asked eight questions; each answer is recorded in the conc
 | # | Risk | Impact | Probability | Mitigation |
 |---|------|--------|-------------|------------|
 | 1 | The agent mis-places posts, which leaves floating or mid-wire contacts that the simulator silently grounds | high | high | Every edit returns the connectivity report ([C_AGA_03_03](./agent-api.concept.md#C_AGA_03_03)); the skill makes "report clean" a gate before simulating |
-| 2 | The runtime's old embedded Node cannot host the stock MCP server libraries | medium | medium | Hosting prototype before the plan; hand-rolled protocol layer as the fallback ([C_MCP_DEC_03](./mcp-server.concept.md#C_MCP_DEC_03)) |
+| 2 | The runtime's old embedded Node cannot host the stock MCP server libraries | — | — | Closed on 2026-12-30: the native core serves the endpoint with its own protocol layer ([C_DSH_DEC_03](./desktop-shell.concept.md#C_DSH_DEC_03)); the earlier answer is [C_MCP_DEC_03](./mcp-server.concept.md#C_MCP_DEC_03) |
 | 3 | A long simulation run freezes the UI (single event loop) | medium | medium | Bounded, chunked runs that yield between slices ([C_AGA_03_04](./agent-api.concept.md#C_AGA_03_04)) |
 | 4 | A server opened to the private network (non-default listening address) without access control is driven by an unintended client | medium | low | Accepted by the developer ([C_MCP_DEC_02](./mcp-server.concept.md#C_MCP_DEC_02)). No code-execution tool exists, and file actions are limited to circuit files ([SP_MCP_DEC_03](./mcp-server.sp.md#SP_MCP_DEC_03)). Remaining exposure: such a client can edit circuits (reversible by undo), close documents discarding unsaved work, and save or overwrite circuit files |
 | 5 | User and agent edit the same document at the same time | medium | medium | An open agent transaction is sealed when the user edits ([C_AGA_03_05](./agent-api.concept.md#C_AGA_03_05)); agents are steered to their own tab by the skill |
@@ -86,3 +86,4 @@ The concept interview asked eight questions; each answer is recorded in the conc
 |------|--------|
 | 2026-10-01 | Initial version from the spike and the concept interview |
 | 2026-10-04 | Scope extended (developer request): agents define component models — diode/LED/zener, BJT, custom logic, subcircuit — C_AGA §3.6 Models, SP_AGA_DEC_07, PL_AGA Phases 11–15; drawing feedback `symbol_overlap` and the IEC LED symbol from the graded live agent series |
+| 2026-12-30 | PL_DSH Phase 12: the C_MCP row names the native core; risk 2 closed |

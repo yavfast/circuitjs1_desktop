@@ -3,7 +3,7 @@
 > **Code:** SP_MCB
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-10-01
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_MCB](./mcp-bridge.concept.md)
 > **Depends on:** [SP_MCP](./mcp-server.sp.md)
@@ -34,7 +34,7 @@ Options can be given as command-line flags or as environment variables. When bot
 | `--url <url>` | `CIRCUITJS_MCP_URL` | string | — | Explicit endpoint; skips the registry |
 | `--instance <id>` | `CIRCUITJS_MCP_INSTANCE` | string | — | Instance ID from the registry |
 | `--launch` | `CIRCUITJS_MCP_LAUNCH=1` | bool | false | Start the app when no instance is live |
-| `--app <path>` | `CIRCUITJS_APP` | string | — (required for launch) | Path of the packaged app executable (e.g. the `CircuitSimulator` binary inside the unpacked package directory) |
+| `--app <path>` | `CIRCUITJS_APP` | string | — (required for launch) | Path of the app executable: `/usr/bin/circuitjs1-desktop` of an installed package, or the start script `circuitjs1-desktop` in the folder of the unpacked archive ([SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10)) |
 | `--registry <dir>` | `CIRCUITJS_MCP_REGISTRY` | string | `<user home>/.circuitjs1/instances` | Instance directory ([SP_MCP_01_02](./mcp-server.sp.md#SP_MCP_01_02)) |
 | `--timeout <ms>` | `CIRCUITJS_MCP_TIMEOUT` | int | 130000 | Per-request forward timeout (above the run budget cap) |
 | `--launch-timeout <ms>` | — | int | 30000 | Wait for a launched instance's record |
@@ -105,7 +105,7 @@ Errors (as `isError` results with text):
 | `bridge_launch` spawn failure | `Cannot start the app <path>: <code>.` (e.g. `EACCES`) |
 | `bridge_launch` timeout | `The app started but no instance record appeared within <ms> ms.` |
 
-`bridge_launch` (and CLI `launch`) with `file` calls the target's `circuit_file` tool with `{action: "open", path: <absolute file path>, into: "new", activate: true}` after the instance is live. When an instance is already live, `bridge_launch` starts nothing (a second start would be handed to the running app and never register): it uses the current target when live, else the latest instance. When the app rejects the file, the result is `isError` with `The instance <id> is running and selected, but opening <abs> failed: ` followed by the app's text; the target stays.
+`bridge_launch` (and CLI `launch`) with `file` calls the target's `circuit_file` tool with `{action: "open", path: <absolute file path>, into: "new", activate: true}` after the instance is live. When an instance is already live, `bridge_launch` starts nothing (a second start is handed to the running program and ends, [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06)): it uses the current target when live, else the latest instance. When the app rejects the file, the result is `isError` with `The instance <id> is running and selected, but opening <abs> failed: ` followed by the app's text; the target stays.
 
 ### 02_03. CLI subcommands  {#SP_MCB_02_03}
 
@@ -150,12 +150,12 @@ Processing logic:
 
 The probe is an MCP handshake against the URL, bounded at 3 s.
 
-**Registry records.** Only regular files named `<pid>-<startedAtMs>.json` (and their `.json.tmp` staging files) are records; a record counts only when its content's `instanceId` equals the name stem and its `pid` equals the name's pid. Cleanup deletes a record only when that pid is not alive (a permission error counts as alive) and never touches other files, symbolic links or directories. Liveness is checked in the bridge's own process namespace, so the bridge and the app must run in the same PID namespace (not one inside a Flatpak/snap sandbox or a container and the other outside).
+**Registry records.** Only regular files named `<pid>-<startedAtMs>.json` (and their `.json.tmp` staging files) are records; a record counts only when its content's `instanceId` equals the name stem and its `pid` equals the name's pid. Cleanup deletes a record only when that pid is not alive (a permission error counts as alive) and never touches other files, symbolic links or directories. The records of the windows of one program carry the same `pid` ([SP_MCP_01_02](./mcp-server.sp.md#SP_MCP_01_02)); each is an instance of its own, and all of them go when that process ends. Liveness is checked in the bridge's own process namespace, so the bridge and the app must run in the same PID namespace (not one inside a Flatpak/snap sandbox or a container and the other outside).
 
 ### 03_02. Launch  {#SP_MCB_03_02}
 
 - **Start.** Spawn `opts.app` detached, with no arguments and with stdout/stderr ignored. Note the time of the spawn.
-- **Wait.** Poll the registry every 250 ms for a record with `startedAt` at or after the spawn time, until `--launch-timeout`.
+- **Wait.** Poll the registry every 250 ms for a record with `startedAt` at or after the spawn time, until `--launch-timeout`. The record is the one the first window of the started program writes once its endpoint listens ([SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07)).
 - **After launch.** The launched app stays running when the bridge exits.
 
 ### 03_03. Forwarding rules  {#SP_MCB_03_03}
@@ -243,3 +243,4 @@ The probe is an MCP handshake against the URL, bounded at 3 s.
 | 2026-10-02 | PL_MCB Phase 1: target selectors as one option, boolean env values, spawn-failure error, absolute app path, explicit-URL target without instanceId; registry record and cleanup rule, shared PID namespace |
 | 2026-10-02 | PL_MCB Phase 2: re-resolution and list forwarding, explicit-URL failure text, forward failure texts and resource error codes, `bridge_launch` with a live instance and with a rejected file |
 | 2026-10-02 | PL_MCB Phase 3: exit codes for app JSON-RPC errors, empty stdout on exit 2/3, CLI subcommand details |
+| 2026-12-30 | NW.js removed (PL_DSH Phase 12, task_20261229_090000_tauri-shell): §01_01 `--app` names the executable of the Tauri packages; §02_02 and §03_02 refer to SP_DSH for a second start and for what writes the record; §03_01 the windows of one program share a `pid` |

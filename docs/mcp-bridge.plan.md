@@ -3,7 +3,7 @@
 > **Code:** PL_MCB
 > **Status:** completed
 > **Created:** 2026-10-01
-> **Updated:** 2026-10-02
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_MCB](./mcp-bridge.concept.md)
 > **Specification:** [SP_MCB](./mcp-bridge.sp.md)
@@ -11,6 +11,8 @@
 > **Used by:** [PL_AGS](./agent-skill.plan.md)
 >
 > Builds `circuitjs-mcp`, a Node package that is both a stdio MCP server forwarding to an app instance and a command-line client. It is installed from the repository and is not published.
+>
+> **State since 2026-12-30.** The app the bridge forwards to is the Tauri shell: its native core serves the endpoints and writes the instance records ([SP_DSH_02_07](./desktop-shell.sp.md#SP_DSH_02_07)), and NW.js is removed ([PL_DSH Phase 12](./desktop-shell.plan.md#PL_DSH_P12)). The bridge is unchanged. Where the phases below name NW.js, the in-app server's SDK or the `CircuitSimulator` binary, they record the application of that time; the bridge rows of `tests/mcp/e2e.mjs` run against the core (`npm run test:mcp`).
 
 ## Goal
 
@@ -231,7 +233,7 @@ What to create:
 
 ## Backlog
 
-- Migrate the in-app server and the bridge together to the MCP SDK v2 split packages (`@modelcontextprotocol/{client,server}` 2.x) — return when: SDK 1.x stops receiving fixes, or a needed protocol revision (e.g. the stateless 2026-07-28) is only in v2.
+- Migrate the bridge to the MCP SDK v2 split packages (`@modelcontextprotocol/{client,server}` 2.x); the app's server no longer uses the SDK ([PL_DSH_DEC_01](./desktop-shell.plan.md#PL_DSH_DEC_01)) — return when: SDK 1.x stops receiving fixes, or a needed protocol revision (e.g. the stateless 2026-07-28) is only in v2.
 - Publish `circuitjs-mcp` to the npm registry — return when: the developer decides to distribute it publicly.
 - Browser-only build target through a relay (C_MCP excluded it) — return when: a hosted web build of the app is planned.
 
@@ -245,3 +247,4 @@ What to create:
 | 2026-10-02 | Phase 3 done: CLI subcommands, exit codes, stdin arguments; Result with Phase 4 hooks |
 | 2026-10-02 | Phase 4 done: e2e bridge scenarios (default, slow, clients), bridge README with host snippets and uninstall; plan completed (Claude Desktop row left to the developer) |
 | 2026-12-24 | `@modelcontextprotocol/sdk` 1.32.3 and `zod` 4.6.7, the same pins as the in-app server |
+| 2026-12-30 | NW.js removed (PL_DSH Phase 12, task_20261229_090000_tauri-shell): the state note under the header; the SDK v2 backlog item names the bridge alone. The phases are left as the record of what was built |

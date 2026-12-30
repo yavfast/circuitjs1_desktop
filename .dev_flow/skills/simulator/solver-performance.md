@@ -3,7 +3,7 @@ skill: solver-performance
 domain: simulator
 topics: [solver, performance, lu, sparse, profiling, large-circuit, webgpu, wasm, benchmark]
 source: research (docs/sparse-solver.spike.md)
-updated: 2026-10-05
+updated: 2026-12-30
 ---
 
 # Solver performance (dense and sparse paths, accelerators)
@@ -54,7 +54,7 @@ Measured in the 2026-10-05 spike [docs/sparse-solver.spike.md](../../../docs/spa
 5. **Keep the singularity semantics.** The absolute 1e-14 pivot test, gmin, the 1e-12 stabilizers and the 1e8 Ω repair resistors all make small pivots legitimate. Both paths report a `SingularityReport` (column, row, pivot, the unknown through `mapCol`) and dump the assembled values (delivered by PL_SLV).
 6. **Memory.** Before PL_SLV `stampCircuit` allocated two dense m × m arrays: 400 MB at m = 5000, 1.6 GB at m = 10 000. A sparse factor alone did not fix that: the store and the reduction became sparse as well (delivered); dense tables now exist only on the dense path (m ≤ 64 in Auto, or forced).
 7. **Accelerators are dead ends for the per-step solve:**
-   - **WebGPU.** NW.js 0.64.1 = Chromium 101, which has no WebGPU (it arrived in Chrome 113 and later still on Linux). WGSL has no f64, and an async `mapAsync` readback takes 5–15 ms.
+   - **WebGPU.** Not checked in the system WebKitGTK the desktop shell runs in since 2026-12-30 (the runtime of the spike, NW.js 0.64.1 = Chromium 101, had none). The limits that do not depend on the engine stay: WGSL has no f64, and an async `mapAsync` readback takes 5–15 ms.
    - **Server RPC.** A localhost round trip is 130–334 µs per call, and every Newton iteration would need one.
    - **Workers.** They help only across independent runs.
    - **WASM-KLU** (LGPL-2.1+, about 1.5–3× over JS sparse, an estimate) is the only conditional option.

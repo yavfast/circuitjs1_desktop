@@ -3,14 +3,14 @@ skill: js-api-surface
 domain: automation
 topics: [js-api, circuitjs1-global, circuitjs1agent, jsni-bridge, element-id, scope-data, stop-message, undo, documents, debug-diagnostics]
 source: research
-updated: 2026-10-05
+updated: 2026-12-30
 ---
 
 # `CircuitJS1` JS API — real behaviour vs. the docs
 
 ## Context
 
-`window.CircuitJS1` is the legacy scripting surface used by tests, the remote-debug agent and page embedding; `window.CircuitJS1Agent` (since PL_AGA Phase 1) is the Agent API (SP_AGA) that the in-app MCP server projects. Findings verified during the MCP spike ([docs/mcp-agent-bridge.spike.md](../../../docs/mcp-agent-bridge.spike.md), 2026-10-01); the spike's doc drift (examples, property setters, `setTimeStep`, SVG) was corrected in [docs/JS_API.md](../../../docs/JS_API.md) by PL_AGA Phase 10 (2026-10-02), which also documents `CircuitJS1Agent` and the ID scheme.
+`window.CircuitJS1` is the legacy scripting surface used by tests, the remote-debug agent and page embedding; `window.CircuitJS1Agent` (since PL_AGA Phase 1) is the Agent API (SP_AGA) that the MCP endpoint of the desktop shell projects (the Tauri core relays each tool call to it). Findings verified during the MCP spike ([docs/mcp-agent-bridge.spike.md](../../../docs/mcp-agent-bridge.spike.md), 2026-10-01); the spike's doc drift (examples, property setters, `setTimeStep`, SVG) was corrected in [docs/JS_API.md](../../../docs/JS_API.md) by PL_AGA Phase 10 (2026-10-02), which also documents `CircuitJS1Agent` and the ID scheme.
 
 ## Key concepts
 
@@ -39,7 +39,7 @@ updated: 2026-10-05
 - **Measurement.** `getNodeVoltage(label)` returns 0 for an unknown label. The static `LabeledNodeElm.labelList` is only a scratch map of one wire-closure pass (it holds the labels of whichever document was analysed last); since PL_AGA Phase 5 `getNodeVoltage` and the agent's nets/readings resolve labels from the document's own label elements (`getNode(0)`). `getScopeData` returns min/max per pixel bucket in a ring buffer with no time axis (bucket = `maxTimeStep*speed`, `ScopePlot.java:~130`).
 - **Displaced posts (geometry refactor `dde7f33`, fixed).** From `dde7f33` until the fix `ElmGeometry` started with `lead1 == point1` / `lead2 == point2` (same objects), so an element whose `setPoints`/`draw` interpolates into `getLead1()`/`getLead2()` moved its own posts (Inverter, Crystal, Schmitt, InvertingSchmitt, DelayBuffer, TestPoint, StopTrigger, FM source). Leads are now always separate objects (copied by value from the posts on each geometry update); `geom_posts` in `tests/live/harness.mjs` guards it. Do not reintroduce a lead that is a post object.
 - **SVG.** `getCircuitAsSVG()` returns `undefined`; the result arrives only through the `onsvgrendered` hook, which on the first call fires after `canvas2svg.js` has loaded (the export is re-run then).
-- **`window.CircuitJS1Mcp`** (since PL_MCP Phase 1) is the in-app MCP server's global from `scripts/mcp-server.js`. It is not a scripting API: the app calls `start`; `status()` and `stop()` are for diagnostics. In a browser build it reports `disabled` (`no desktop runtime`). The app-side copy of the status is `CircuitJS1Agent.debugMcpStatus()`.
+- **There is no `window.CircuitJS1Mcp` any more.** It was the global of the JavaScript MCP server in the NW.js page (removed 2026-12-30). The endpoint is the Tauri core's; the page asks for it with `agent.attach` through the shell seam. The app-side copy of the status is `CircuitJS1Agent.debugMcpStatus()` (a diagnostic, not a scripting API); a test of the shell reads `CircuitShell.call('agent.status')`. In a browser build the status is `disabled` (`no desktop runtime`) and no server script is loaded — the live scenario `mcp_browser` checks both.
 - **Hooks are single-slot** (`onupdate`, `ontimestep`, `onsvgrendered`) — competing bridges overwrite each other. `onanalyze` and `ontimestep` fire only for the visible tab's document: they are skipped while an agent operation has a background document bound (PL_AGA Phases 5 and 7).
 - **Delete via API** skips the scope cleanup, `setUnsavedChanges` and `mouseElm/menuElm` clearing that `CircuitEditor.doDelete` performs; no `CircuitJS1` element mutation calls `pushUndo` (the Agent API records its edits in agent transactions instead).
 - **Scripted run control ends agent runs.** `CircuitJS1.setSimRunning` (bound to `CirSim.scriptSetSimRunning`), `resetSimulation` and `stepSimulation` call `cancelAgentRun()` on the active document first; `clearCircuit` seals an open agent transaction and resets the ID counters (SP_AGA_04_01/04_02).

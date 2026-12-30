@@ -1,9 +1,9 @@
 # Implementation Plan: Desktop Shell  {#PL_DSH}
 
 > **Code:** PL_DSH
-> **Status:** draft
+> **Status:** completed
 > **Created:** 2026-12-29
-> **Updated:** 2026-12-29
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_DSH](./desktop-shell.concept.md)
 > **Specification:** [SP_DSH](./desktop-shell.sp.md)
@@ -80,8 +80,8 @@ No file of the prototype is promoted: it served the page from the core's server,
 - [x] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
 - [x] [Phase 9 — The move of the old profile](#PL_DSH_P9)
 - [x] [Phase 10 — Build variants and packages](#PL_DSH_P10)
-- [ ] [Phase 11 — The acceptance](#PL_DSH_P11)
-- [ ] [Phase 12 — The removal of NW.js](#PL_DSH_P12)
+- [x] [Phase 11 — The acceptance](#PL_DSH_P11)
+- [x] [Phase 12 — The removal of NW.js](#PL_DSH_P12)
 - [backlog] Windows and macOS builds
 - [backlog] Functions of the page moved into the core
 
@@ -409,7 +409,7 @@ Notes:
 - 2026-12-30, the developer's decision: the list is accepted as it stands, and Phase 12 starts ([C_DSH_DEC_02](./desktop-shell.concept.md#C_DSH_DEC_02)). The rows and steps marked open — A1, A5, the steps by hand of A2, A4 and A8, the fractional display scale, A6 with a user's own profile — were not run before the decision and stay the developer's to run on the desktop; the difference in a text's width of A3 is accepted with the list and is written into [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11).
 - Still open besides the rows marked so: the fractional display scale of [SP_DSH_05_04](./desktop-shell.sp.md#SP_DSH_05_04) (a real display), and A6 with a profile that holds settings and models of a user — a scratch copy of a real profile on the developer's word.
 
-### Phase 12 — The removal of NW.js [TODO]  {#PL_DSH_P12}
+### Phase 12 — The removal of NW.js [DONE]  {#PL_DSH_P12}
 
 **Depends on:** Phase 11 and the developer's go
 **Implements:** [C_DSH_03_08](./desktop-shell.concept.md#C_DSH_03_08) (removed in one step), [SP_DSH_06_01](./desktop-shell.sp.md#SP_DSH_06_01)
@@ -418,12 +418,20 @@ Notes:
 | From | To |
 |------|----|
 | provider `nwjs` in `war/js/shell.js` | removed |
-| `mcp/server/src/`, `mcp/server/build.js`, `war/scripts/mcp-server.js`, its `<script>` in `war/circuitjs.html` | removed; `src-tauri/catalogue/*.json` and `mcp/server/agent-format.md` become the sources; `mcp/skill/tools/check-consistency.mjs` reads the JSON catalogue |
-| `nw`, `nw-builder`, `esbuild`, `zod` in `package.json`; the NW.js steps of `scripts/dev_n_build.js`; `war/scripts/open-link.sh`; the NW.js launcher of `tests/mcp/e2e.mjs` | removed, each after a search shows no other user |
+| `mcp/server/src/`, `mcp/server/build.js`, `war/scripts/mcp-server.js`, its `<script>` in `war/circuitjs.html` | removed, with `mcp/server/tools/dump-catalogue.js`; `src-tauri/catalogue/*.json` and `mcp/server/agent-format.md` become the sources; `mcp/skill/tools/check-consistency.mjs` needed no change (it reads a running instance and the documents, never the server's sources) |
+| `nw`, `nw-builder`, `esbuild`, `zod` in `package.json`; the NW.js steps of `scripts/dev_n_build.js`; `war/scripts/open-link.sh`; the NW.js launcher of `tests/mcp/e2e.mjs` | removed, each after a search shows no other user; `zod` stays, the search found one: `tests/mcp/e2e.mjs` checks the tool schemas with it |
 | the runtime sections of SP_MCP, SP_PLT, SP_FBR, SP_LOG; C_PLT §3.3–3.5; C_MCP §3.1–3.3 with its DEC_03; the application example of SP_MCB; `docs/JS_API.md` | rewritten to refer to SP_DSH |
 | `war/package.json` | kept as the manifest of the web variant with the name and the version; its NW.js fields removed |
 | `mcp/server/test/`, the scripts `build:mcp` and `test:mcp-unit` | removed with the server they test |
 | `CLAUDE.md`, `README.md`, RULE_TEST_007, the skills `gwt/desktop-shell` and `automation/agent-mcp-surface` | name Tauri as the desktop runtime |
+
+- Removed beyond the table, each found by the search for users of NW.js: `scripts/devmode/`, `scripts/run_dev_app.sh`, `scripts/run_release_debug.sh`; the mode `NW=1` of `tests/live/harness.mjs` with the checks only it ran (the handler entry and a first start with a link are the scenarios `links` and `starts` of the shell layer; the check of the About page in its frame — the version and the engine from AppInfo, an external link through the shell — went with the mode and is seen by hand, acceptance A5); `tests/shell/shell-nwjs.test.mjs`; `stopMcpServer` of `AgentJsBridge`, `CirSim` and File → Exit (the core ends the endpoint, [SP_DSH_04_03](./desktop-shell.sp.md#SP_DSH_04_03)); the `File.path` reading of `LoadFile`; two checks of the end-to-end suite that only NW.js could answer (the clipboard's text after Copy — acceptance A5 — and a refused rename left in place).
+- The npm scripts: `start`, `build` and `package` are the shell's (`start:core`, `build:core`, `package:core` stay as second names); `full` deletes `target/` and builds the shell's packages; `devmode` runs `mvn gwt:devmode` for a browser.
+- The specification names two providers in every section, not only in the three this phase's table reaches ([SP_DSH_01_01](./desktop-shell.sp.md#SP_DSH_01_01)); the difference in a text's width accepted with the list is in [SP_DSH_02_11](./desktop-shell.sp.md#SP_DSH_02_11).
+- Left as they are: the fixtures of the old profile's store and the script that makes them (it takes the NW.js program from outside the repository, `NW_BIN` and `NW_SITE`); the build outputs `out/linux-x64/` and `out/nwjs_cache/` on the developer's disk, which the build no longer writes; the records of done phases, spikes and tasks.
+- Found by the phase and filed: hooks of runtimes before NW.js still in the page — todo `TD_20261230_150100_dead-runtime-hooks`. Not settled by this phase: whether the remote-debug harness works in a window of the shell (`docs/remote_dbg.md` says it has not been run there); whether the settings of the MCP dialog reach a window opened after Save without a restart of the program ([SP_MCP_01_01](./mcp-server.sp.md#SP_MCP_01_01) says the next start).
+
+**Result (2026-12-30):** no `nw` in `package.json`, in `war/` and in the Java sources. One build of the page and one debug build of the shell; `npm run test:core` 125 pass; `npm run test:shell-unit` 29 pass; `npm run test:shell` 93 pass, 0 fail; `npm run test:mcp` 77 pass, 0 fail, 12 skipped (8 not selected, 3 by hand, 1 covered by the live suite); `npm run package` (with the `npm run buildgwt` before it, the two steps of `npm run build:core`) made the three files: deb 5.82 MiB, rpm 5.83 MiB, archive 5.60 MiB. `npm run test:live`: 98 results, 90 pass; the 8 that fail — `symbol_look`, `mosfet_dynamics`, `agent_axis`, `agent_models_logic`, `model_tiers`, and the corpus comparisons `json_roundtrip`, `synthetic_all_types`, `text_fidelity` — fail the same way with the harness of the commit before this phase on the same page, so they are not of this phase; a first whole run, made while three other jobs used the machine, failed four more (`model_manager`, `agent_history`, `user_run`, `history_marks`), which pass on an idle machine. Three defects of the suite were met and fixed on the way: the rename of the handle's variable had damaged seven circuit texts of `tests/mcp/e2e.mjs` (six rows failed until they were restored); the row of the dialog's counter read the dialog 200 ms after the calls while the dialog asks for the status once a second; the busy row's run had a budget of 1.5 s that its own calls could outlast — the last two fail the same way in the suite of the commit before. Not run: the packaged program (the suites ran the debug build), a start on the developer's desktop.
 
 ## Backlog
 
@@ -574,3 +582,4 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-30 | Phase 10 done: `package:core` and `build:core`, the bundle settings and icons, the start script of the archive with its test, the build's check of the page; the three sizes recorded; the todo stale-embedded-page closed as not reproduced |
 | 2026-12-30 | Review of Phase 10: the three files replace those of the run before only together; `build:core:debug`; the Result names the runs after the fixes and what the acceptance has to look at |
 | 2026-12-30 | Phase 11: the acceptance rows the agent runs alone recorded — A3 and A7 pass on the packaged program, A6 passes for a profile without user-set settings and models; the shell-layer parts of A2, A4, A8 pass; A1, A5 and the steps by hand are open for the developer |
+| 2026-12-30 | Phase 12 done: NW.js, its provider, the Node MCP server and their build steps removed; the suites run one shell; the documents name one desktop runtime |

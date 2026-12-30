@@ -3,9 +3,7 @@
 //! whole, without the size limit of a tool result ([SP_MCP_03_04]). An unknown URI — and an
 //! unknown type, document or example path — is JSON-RPC −32002.
 //!
-//! A port of `mcp/server/src/resources.js`. The page's server read the example files with a
-//! request relative to the page; the core reads them where the page's files are built into the
-//! program.
+//! The example files are read where the page's files are built into the program.
 
 use std::sync::{Arc, Mutex};
 

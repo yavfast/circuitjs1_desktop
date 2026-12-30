@@ -1,6 +1,5 @@
-//! [SP_MCP_03_02] Argument validation of a tool call against the tool's input schema — a port of
-//! `mcp/server/src/validate.js`, with its texts. The subset of JSON Schema the catalogue uses:
-//! `type`, `const`, `enum`, `oneOf` / `anyOf`, `required`, `properties`, `additionalProperties`
+//! [SP_MCP_03_02] Argument validation of a tool call against the tool's input schema.
+//! The subset of JSON Schema the catalogue uses: `type`, `const`, `enum`, `oneOf` / `anyOf`, `required`, `properties`, `additionalProperties`
 //! and `items`. The first violation is reported with the path of the argument.
 
 use serde_json::Value;

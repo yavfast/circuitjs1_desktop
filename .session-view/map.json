@@ -159,9 +159,9 @@
     },
     {
       "id": "mcp.server",
-      "name": "In-app server",
-      "kind": "module",
-      "about": "Server inside the application: tools and their descriptions",
+      "name": "Agent format text",
+      "kind": "document",
+      "about": "The text of the agent-format resource the native core serves",
       "bind": [
         "mcp/server/**"
       ]
@@ -343,10 +343,10 @@
       ]
     },
     {
-      "id": "nwjs",
-      "name": "NW.js",
+      "id": "tauri",
+      "name": "Tauri 2",
       "kind": "system",
-      "about": "Desktop runtime: a browser window with access to files"
+      "about": "Desktop runtime: a native core with the web engine of the system"
     },
     {
       "id": "upstream",
@@ -468,7 +468,7 @@
     },
     {
       "from": "host",
-      "to": "nwjs",
+      "to": "tauri",
       "kind": "uses"
     },
     {

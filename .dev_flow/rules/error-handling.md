@@ -129,7 +129,7 @@ Per-site catches dilute the global handler's coverage and often swallow the type
 **Applies to:** all diagnostic/log output
 
 ### Description
-Log diagnostic messages through `BaseCirSim.log(String)` (`BaseCirSim.java:257-259`), which forwards to `LogManager.addLogEntry(...)`. `LogManager` maintains both the in-memory buffer consumed by `ShowLogDialog` and the optional NW.js file output (`layer3__cross-cutting-managers.md:87-103`).
+Log diagnostic messages through `BaseCirSim.log(String)` (`BaseCirSim.java:257-259`), which forwards to `LogManager.addLogEntry(...)`. `LogManager` maintains both the in-memory buffer consumed by `ShowLogDialog` and the optional file output of the desktop shell (`layer3__cross-cutting-managers.md:87-103`).
 
 The legacy `util/Log` class (dormant, 0 callers) was deleted on 2026-10-01 (BL-A01); do not reintroduce a parallel logger that bypasses `LogManager`.
 

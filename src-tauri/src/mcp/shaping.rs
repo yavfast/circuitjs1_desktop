@@ -9,8 +9,8 @@
 //! builds the `result_too_large` refusal and, as the last resort for a result that cannot be
 //! asked for again, cuts whole array items of the text part only.
 //!
-//! A port of `mcp/server/src/shaping.js`: lengths are counted as a script counts them (UTF-16
-//! units), so the limit falls at the same place.
+//! Lengths are counted as a script of the page counts them (UTF-16 units), so a limit falls at
+//! the same place for an agent host written in a script language.
 
 use serde_json::{json, Map, Value};
 
@@ -331,8 +331,8 @@ mod tests {
         assert_eq!(tool_result(json!({ "ok": false, "issues": [] }), None, None)["isError"], true);
     }
 
-    // The expected values of the two tests below were recorded from mcp/server/src/shaping.js
-    // with the same inputs ([PL_DSH] Phase 8).
+    // The expected values of the two tests below were recorded from a script implementation of
+    // the same rules with the same inputs ([PL_DSH] Phase 8).
 
     #[test]
     fn the_limit_falls_where_a_script_counts_it() {

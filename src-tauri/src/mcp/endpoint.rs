@@ -1,8 +1,7 @@
 //! [SP_DSH_02_07] [SP_DSH_04_03] The endpoint of a window: `agent.attach` validates the
 //! preferences of the page, walks the port range, opens one listener for the window and writes
 //! its instance record; `agent.status` reports it; the endpoint stops when its window closes or
-//! its page is unloaded. It stands where `mcp/server/src/index.js` (`start`, `stop`, `status`)
-//! stood beside the page.
+//! its page is unloaded.
 
 use std::collections::HashMap;
 use std::io;

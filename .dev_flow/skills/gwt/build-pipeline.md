@@ -1,9 +1,9 @@
 ---
 skill: build-pipeline
 domain: gwt
-topics: [maven, gwt-compile, npm, nw-builder, packaging, java17]
+topics: [maven, gwt-compile, npm, tauri-build, packaging, java17]
 source: onboard
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # Build Pipeline
@@ -11,9 +11,10 @@ updated: 2026-12-25
 ## Context
 
 circuitjs1 desktop is a dual-toolchain project: **Maven + GWT** compiles
-Java to browser JavaScript; **npm + nw-builder** wraps the result into a
-NW.js native desktop app. You must understand both halves before touching
-`pom.xml` or `scripts/dev_n_build.js`.
+Java to browser JavaScript; **npm + the Tauri CLI (cargo)** builds the
+native shell `src-tauri/` with that page inside and packages it. You must
+understand both halves before touching `pom.xml` or
+`scripts/dev_n_build.js`.
 
 ## Key concepts
 
@@ -27,11 +28,13 @@ reflection, `java.nio.*` (RULE_STYLE_002).
 **Two build variants** (SP_PLT §02_07).
 1. Web — `target/site/`: the GWT-compiled module in
    `target/site/circuitjs1/` (one `*.cache.js`: the module collapses all
-   permutations) plus the static files of `war/`. `npm start`, the live
-   tests and the MCP tests run this folder.
-2. Linux x64 desktop — `out/linux-x64/CircuitJS1 Desktop Mod/`: the web
-   variant packaged with NW.js by `nw-builder`. No other target is in the
-   build script.
+   permutations) plus the static files of `war/`. The live tests serve
+   this folder; a build of the shell puts its files inside the program.
+2. Linux x64 packages of the Tauri shell — `out/linux-x64-core/`: a deb,
+   an rpm and a plain archive of the release program with the web variant
+   inside (SP_DSH §02_10). No other target is in the build script. The
+   shell and MCP tests run the debug program
+   (`src-tauri/target/debug/circuitjs1-desktop`).
 
 `war/circuitjs1/` is the module output of devmode only; a build never
 reads it.
@@ -49,14 +52,16 @@ anew. Compiler settings are the properties `gwt.style` (`DETAILED`) and
 | Script | Purpose |
 |---|---|
 | `npm run dev` | Interactive menu of the steps below (node `scripts/dev_n_build.js`) |
-| `npm run devmode` | `mvn gwt:devmode`: serves `war/` on port 8888 (static files), recompiles on page reload; opens the NW.js SDK on it |
+| `npm run devmode` | `mvn gwt:devmode` only: serves `war/` on port 8888 (static files), recompiles on page reload; open `http://127.0.0.1:8888/circuitjs.html` in a browser yourself |
 | `npm run check` | `--checksteps`: lists which steps have run and when; it compiles nothing |
 | `npm run buildgwt` | The web variant into `target/site/` |
-| `npm run package` | `--package`: packages the existing `target/site/` without a compile |
-| `npm run build` | `--buildall`: `buildgwt`, then `package` |
-| `npm run full` | `--fullrebuild`: deletes `target/`, then `build` |
-| `npm start` | `--rungwt`: NW.js SDK on `target/site/` (builds it when absent) |
+| `npm run package` = `package:core` | `--packagecore`: release build of the shell over the existing `target/site/` (no GWT compile unless the folder is absent), then deb, rpm and archive |
+| `npm run build` = `build:core` | `--buildcore`: `buildgwt`, then `package` |
+| `npm run full` | `--fullrebuild`: deletes `target/` (not `src-tauri/target/`), then `build` |
+| `npm start` = `start:core` | `--runcore`: debug build of the shell with `target/site/` inside (builds the page when absent), then starts it detached; arguments after the flag go to the program |
+| `npm run build:core:debug` | The same debug build without a start; checks that the program holds the page of `target/site/` |
 | `npm run test:unit` | `mvn -q test`: plain-JVM JUnit tests in `src/test/` |
+| `npm run test:core` / `test:shell-unit` / `test:shell` / `test:mcp` / `test:live` | Rust tests of the core; node tests of the shell seam; the core in a window on a virtual display; the MCP suite against the core (`CORE_BIN` names another program); the page in headless Chromium |
 
 **GWT compile cost is the bottleneck.** A full compile is ~minutes; a
 devmode recompile is seconds. Prefer `npm run devmode` for inner-loop
@@ -88,16 +93,16 @@ bugs only surface during `buildgwt`, not during IDE/javac.
 3. **Locale fetch can silently fail at runtime** (`circuitjs1.java:50-53`
    `onError` only logs). If a translation file is missing after a
    release, non-English users see raw keys.
-4. **NW.js version is pinned** in `package.json` only (`nw:
-   "0.123.0-sdk"`; the build script derives the release version from it,
-   SP_PLT §02_06). To raise it: change `nw` and its `allowScripts` key,
-   `npm install`, `npm run test:mcp`, `npm run build`, start the packaged
-   app, then check printing, Web Audio, clipboard and the native file
-   dialogs (they touch browser APIs that differ between Chromium
-   versions). The binary's folder name contains the version: get the path
-   from `findpath()` of the `nw` package (ESM, asynchronous). Choice of runtime, versions and sizes
-   (2026-12-23): `docs/desktop-runtime.spike.md`. What the package holds and
-   what may be cut from it: [desktop-shell](desktop-shell.md).
+4. **The desktop runtime is the Tauri shell; its engine is not shipped.**
+   The Tauri CLI is pinned in `package.json` (`@tauri-apps/cli`), the
+   crates in `src-tauri/Cargo.lock`; the page runs in the system's
+   WebKitGTK 4.1, so the engine version is the user's, not the build's.
+   A changed page reaches the program only through a build of the shell
+   (`npm run build:core:debug`, not the Tauri command directly). Build
+   forms, packages and their pitfalls: [desktop-shell](desktop-shell.md)
+   (pitfalls 32, 33, 72–77). Choice of runtime (2026-12-23):
+   `docs/desktop-runtime.spike.md`. (NW.js and `nw-builder` were removed
+   on 2026-12-30.)
 5. **Devmode verification requirement** (RULE_TEST_002, RULE_TEST_005):
    after simulator-core or editor changes, exercise an analog, a
    digital, and a subcircuit example in devmode — a GWT compile alone is
@@ -115,7 +120,8 @@ bugs only surface during `buildgwt`, not during IDE/javac.
    What a goal really gets: `mvn help:effective-pom`.
 8. **The build deletes `target/site/` only.** A WAR, an exploded copy or
    a sources JAR of a build made before 2026-12-24 stays in `target/`
-   until `npm run full` or `npm run clean`.
+   until `npm run full` or the `clean` item of `npm run dev`
+   (`node scripts/dev_n_build.js --clean`, which also deletes `out/`).
 
 9. **Devmode needs a display; a check of its compile does not need a
    window.** `mvn gwt:devmode` with `-Djava.awt.headless=true` ends at
@@ -130,6 +136,7 @@ bugs only surface during `buildgwt`, not during IDE/javac.
 ## References
 
 - `package.json` (scripts, devDeps)
+- `src-tauri/` (`tauri.conf.json`, `Cargo.toml`, `build.rs`), `docs/desktop-shell.sp.md` §02_10
 - `pom.xml` (Java 17, GWT 2.13.1, `gwt-maven-plugin` 1.4.0)
 - `scripts/dev_n_build.js` (all npm entry points route here)
 - README build section

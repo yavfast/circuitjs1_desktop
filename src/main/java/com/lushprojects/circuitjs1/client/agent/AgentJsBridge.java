@@ -55,10 +55,9 @@ import com.lushprojects.circuitjs1.client.run.Slices;
  * <p>
  * [SP_DSH_02_07] {@link #startMcpServer} asks the desktop shell for the MCP endpoint of this
  * window ({@code agent.attach} of the seam), puts its answer into {@link McpServerStatus} and
- * answers the Agent API calls the native core relays; under NW.js the seam maps the operation to
- * the in-app server ({@code window.CircuitJS1Mcp} of {@code scripts/mcp-server.js}), which
- * {@link #stopMcpServer} stops. {@code debugMcpStatus()} returns the status the app last took, as
- * JSON (harness diagnostic).
+ * answers the Agent API calls the native core relays; the endpoint stops when its window
+ * closes. {@code debugMcpStatus()} returns the status the app last took, as JSON (harness
+ * diagnostic).
  * <p>
  * PL_AGA Phase 16a adds {@code debugRenderSliceElements(n)} (an offscreen-render slice break
  * after every n elements, 0 = off, for the explicit-font pixel check of SP_AGA_05_01),
@@ -229,17 +228,6 @@ public final class AgentJsBridge {
             reportError("MCP relay: the shell refused an answer: " + error.code + " " + error.message);
         }
     }
-
-    /**
-     * [SP_MCP_02_05] stopServer of the in-app server (NW.js): closes the listener and deletes the
-     * instance record. The server also stops itself on window {@code unload}; the File → Exit
-     * command calls this first. An endpoint of the native core stops when its window closes.
-     */
-    public static native void stopMcpServer() /*-{
-        var mcp = $wnd.CircuitJS1Mcp;
-        if (mcp && typeof mcp.stop === 'function')
-            mcp.stop();
-    }-*/;
 
     /**
      * [SP_DSH_02_07] Takes the EndpointStatus the shell answered: updates {@link McpServerStatus}

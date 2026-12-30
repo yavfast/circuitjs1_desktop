@@ -55,8 +55,8 @@ export async function attachSession(base, sessionId, { scriptTimeoutMs = 60000 }
     id: sessionId,
     base,
     /**
-     * The value of a script of the page — of its last expression statement, as the debugging protocol
-     * of the other shell gives it, so `a(); b()` and `(function () { ... })()` both work. A promise is
+     * The value of a script of the page — of its last expression statement, so `a(); b()` and
+     * `(function () { ... })()` both work. A promise is
      * awaited, a rejection or an exception is thrown here (with the `code` of a ShellError when it has
      * one), `undefined` comes as null. `timeoutMs` is the time the script may take (default: the
      * session's); calls with different times are not to run at once.

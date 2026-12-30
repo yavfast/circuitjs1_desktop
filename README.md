@@ -4,7 +4,7 @@
 
 ![](screenshot.png)
 
-The source code for offline version of the **Circuit Simulator** with minor modifications based on [NW.js](https://nwjs.io). It was originally written by Paul Falstad as a Java Applet. It was adapted by Iain Sharp to run in the browser using GWT. The program was modified and compiled to offline version for Windows (x32, x64), Linux (x32, x64) and MacOS (x64, arm64) by Usevalad Khatkevich.
+The source code for offline version of the **Circuit Simulator** with modifications, packaged as a desktop program on [Tauri](https://tauri.app) with the web engine of the system. It was originally written by Paul Falstad as a Java Applet. It was adapted by Iain Sharp to run in the browser using GWT. The program was modified and compiled to offline version for Windows (x32, x64), Linux (x32, x64) and MacOS (x64, arm64) by Usevalad Khatkevich.
 
 This program is distributed by me as a program for education. It is not recommended to use the program for modeling real circuits, since many components in the program are idealized.
 
@@ -36,7 +36,7 @@ File → "Export As Link..." gives a link that holds the whole circuit. In the w
 
 ## MCP server (AI agents)
 
-Every running desktop instance is also an [MCP](https://modelcontextprotocol.io) server, so AI agents such as Claude Code can build, edit, simulate, measure and debug circuits in the open documents through 14 `circuit_*` tools. The tools map onto the Agent API (`window.CircuitJS1Agent`, see [docs/JS_API.md](docs/JS_API.md) and [docs/agent-api.sp.md](docs/agent-api.sp.md)); the server itself is specified in [docs/mcp-server.sp.md](docs/mcp-server.sp.md).
+Every running desktop instance is also an [MCP](https://modelcontextprotocol.io) server, so AI agents such as Claude Code can build, edit, simulate, measure and debug circuits in the open documents through 15 `circuit_*` tools. The tools map onto the Agent API (`window.CircuitJS1Agent`, see [docs/JS_API.md](docs/JS_API.md) and [docs/agent-api.sp.md](docs/agent-api.sp.md)); the server itself is specified in [docs/mcp-server.sp.md](docs/mcp-server.sp.md).
 
 **Connect Claude Code:**
 ```
@@ -45,7 +45,7 @@ claude mcp add --transport http circuitjs http://127.0.0.1:7311/mcp
 
 Hosts that start only stdio servers (Claude Desktop) and shell scripts use the bridge and command-line client `circuitjs-mcp` in [mcp/bridge](mcp/bridge/README.md).
 
-The URL of each instance is shown in Options → "MCP Server...", together with the status, the instance ID and this command with a Copy button (when the server is opened to the network, the LAN URLs as well). The first instance listens on port 7311; further instances ("New window" starts a separate process) take the next free port up to 7330. Each running instance writes a record with its URLs to `~/.circuitjs1/instances/<pid>-<startedAtMs>.json` (user-only file, removed when the window closes; stale records are safe to delete) so that tools can find it. The browser (web) build has no server.
+The URL of each instance is shown in Options → "MCP Server...", together with the status, the instance ID and this command with a Copy button (when the server is opened to the network, the LAN URLs as well). The first instance listens on port 7311; further windows ("New window") take the next free port up to 7330, each with a server of its own. Each window writes a record with its URLs to `~/.circuitjs1/instances/<pid>-<startedAtMs>.json` (user-only file, removed when the window closes; stale records are safe to delete) so that tools can find it. The browser (web) build has no server.
 
 **Security.** The server is **on by default and has no token or password**. By default it listens on `127.0.0.1` only, so it is reachable from this computer only: any program running on this computer under any user can drive the app — read and change open circuits, run simulations, and open or save `.txt`/`.json` circuit files under your user account (a save overwrites an existing file only when it is empty or is a circuit). No other device can connect. The only protections are: requests from web pages of other sites are rejected (a browser `Origin` header other than `localhost`, `127.0.0.1` or `[::1]` gets HTTP 403), the file tools are limited to circuit files, and no tool executes code. This was a deliberate trade-off for zero-setup agent access ([C_MCP_DEC_02](docs/mcp-server.concept.md#C_MCP_DEC_02)).
 
@@ -64,29 +64,30 @@ The tools you will need to build the project are:
 * JDK 17+
 * Maven 3.9+
 * Node.js 22.12+ with npm
+* Rust (cargo) and the development package of WebKitGTK 4.1 — for the desktop shell
 
 Install the dependencies in the local `node_modules` folder:
 ```
 npm install
 ```
 
-There are two build variants: the web application and the desktop package for Linux x64 (the only desktop target at the moment).
+There are two build variants: the web application and the desktop packages for Linux x64 (the only desktop target at the moment). The desktop shell is built on Tauri 2 with the web engine of the system.
 
 Build the web application (static files; GWT 2.13):
 ```
 npm run buildgwt
 ```
 
-and run it in NW.js SDK version:
+and run it in the desktop shell (a debug build of the shell with the web application inside):
 ```
 npm start
 ```
 
-`npm start` launches NW.js in detached mode (the terminal command returns immediately).
+`npm start` returns once the program is started.
 
 *Output folder:* `./target/site/`
 
-Build the web application and package it for Linux x64:
+Build the web application and package it as a deb, an rpm and a plain archive:
 ```
 npm run build
 ```
@@ -99,22 +100,6 @@ npm run package
 For a full rebuild with complete cleanup (then package):
 ```
 npm run full
-```
-
-*Output folder:* `./out/linux-x64/`
-
-### Packages of the Tauri shell
-
-A second desktop shell, on Tauri 2 with the web engine of the system, is being built to replace NW.js. It needs Rust (cargo) and the development package of WebKitGTK 4.1.
-
-Build the web application and package it as a deb, an rpm and a plain archive:
-```
-npm run build:core
-```
-
-Package the web application that is already built:
-```
-npm run package:core
 ```
 
 *Output folder:* `./out/linux-x64-core/`
@@ -151,7 +136,7 @@ The built-in/standard example circuits (the files served under `/circuits/...` i
 
 These circuits are a convenient baseline corpus for testing (manual checks and automated import/export roundtrips).
 
-Note: `npm run devmode` starts `mvn gwt:devmode` and also tries to launch NW.js for the dev UI; it is a long-running process.
+Note: `npm run devmode` starts `mvn gwt:devmode`, a long-running process; open `http://127.0.0.1:8888/circuitjs.html` in a browser.
 
 ## License
 

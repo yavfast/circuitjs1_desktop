@@ -3,7 +3,7 @@ skill: circuit-experiment-language
 domain: automation
 topics: [circuit-language, experiment, test-bench, measure, meas, trig-targ, find-when, sweep, monte-carlo, worst-case, spec-check, llm-reliability, script-host, sandbox, pyodide, quickjs, spice-subset]
 source: research
-updated: 2026-10-06
+updated: 2026-12-30
 ---
 
 # Languages for circuit experiments: prior art, LLM evidence, hosting limits here
@@ -50,7 +50,7 @@ Distilled from [docs/circuit-script-language.spike.md](../../../docs/circuit-scr
   - The series is not uniform, so FFT, THD, delays and settling times cannot be derived from it by a client.
   - New measures belong in the Agent API next to the probe recorder; the radix-2 `FFT.java` (package-private, scope-only today) is the reuse candidate.
 - **Script hosts and the security boundary.**
-  - The in-app MCP server is always on and unauthenticated; it listens on loopback by default and is private-network reachable only when the user sets the listening address ([C_MCP_DEC_02](../../../docs/mcp-server.concept.md#C_MCP_DEC_02), amended 2026-10-02). The page has full Node privileges and no CSP.
+  - The in-app MCP server is always on and unauthenticated; it listens on loopback by default and is private-network reachable only when the user sets the listening address ([C_MCP_DEC_02](../../../docs/mcp-server.concept.md#C_MCP_DEC_02), amended 2026-10-02). Since 2026-12-30 it is served by the Tauri core; the page has no Node, but it has no CSP either (`src-tauri/tauri.conf.json`: `csp: null`) and reaches the core's operations — files by path among them — through `window.__TAURI__` / the shell seam.
   - Any host that executes script text inside the page becomes a code-execution path once that text can arrive through the server or inside a circuit file.
   - Hosts outside the app (a JS/TS library on Node, a Python client) add no exposure.
   - Declarative bench data (no I/O, no unbounded loops) is the only in-app form that stays data. Whether it counts as "code execution" is an open decision.
@@ -65,11 +65,11 @@ Distilled from [docs/circuit-script-language.spike.md](../../../docs/circuit-scr
 
 ## Pitfalls
 
-- **Embedded interpreters vs. the runtime** (NW.js 0.64.1 = Chromium 101):
-  - Pyodide (314.x) docs test Chrome ≥ 112, so it is blocked without a runtime upgrade.
-  - quickjs-emscripten (0.32, ~0.5 MB wasm, memory/stack/deadline limits) states Chrome 63+ but is unverified on 101.
-  - fengari (Lua 5.3, 0.1.5) exposes `io`/`os.execute` when it detects Node, so it needs a restricted environment, and must not ship `fengari-interop`.
-  - Isolation of NW frames with Node disabled (`nwdisable`) and of Workers is undocumented; bypass reports exist.
+- **Embedded interpreters vs. the runtime** (the desktop engine is the user's system WebKitGTK 4.1 since 2026-12-30, the web variant any browser; none of the three was run in WebKitGTK):
+  - Pyodide (314.x) docs test Chrome ≥ 112 and name Safari versions for WebKit; check them against the WebKitGTK a package may meet before choosing it.
+  - quickjs-emscripten (0.32, ~0.5 MB wasm, memory/stack/deadline limits) states Chrome 63+; unverified here.
+  - fengari (Lua 5.3, 0.1.5) exposes `io`/`os.execute` when it detects Node (the page has none, a host outside the app may), so it needs a restricted environment, and must not ship `fengari-interop`.
+  - Isolation by frames or Workers inside a window of the core is not examined: a start script of Tauri runs in the main frame only on Linux, but `window.__TAURI__` reachability from a frame was not checked.
   - CPU-bound script loops block the single UI thread.
 - **`ExprParser` is not a script grammar.**
   - It lower-cases its input (`ExprParser.java:301`).

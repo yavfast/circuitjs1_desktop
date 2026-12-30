@@ -3,7 +3,7 @@
 > **Code:** PL_PLT
 > **Status:** completed
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_PLT](./platform-bridge.concept.md)
 > **Specification:** [SP_PLT](./platform-bridge.sp.md)
@@ -23,17 +23,15 @@ Desktop API / `xdg-open` integration in `openURLWithSystemCommand`.
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Language | Java 17 source | project-wide |
-| Client compile target | GWT 2.13 | browser/NW.js target |
-| URL opening primary path | NW.js `nw.Shell.openExternal` | native desktop behavior when bundled |
-| URL opening fallback | `window.open` | works in plain browser |
-| System-command fallback | TODO (`xdg-open` / Desktop API) | documented but not implemented |
+| Client compile target | GWT 2.13 | one script for a browser and for the window of the desktop shell |
+| URL opening *(removed with `PlatformUtils`, 2026-10-01)* | was: NW.js `nw.Shell.openExternal`, then `window.open`, then a system command that was never written | an external link is now the shell operation `links.openExternal` ([SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05)) |
 | CSS plumbing | thin JSNI-free sugar over `Style.setProperty` | minimal surface |
 
 ## Progress
 
 - [DONE] Phase 1 — PlatformUtils (URL opening + probes) *(deleted 2026-10-01 as dead code, BL-A01)*
 - [DONE] Phase 2 — GWTUtils (CSS sugar)
-- [backlog] Phase 3 — System-command URL fallback
+- [dropped] Phase 3 — System-command URL fallback *(its class was deleted 2026-10-01; the desktop shell opens external links, [SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05))*
 - [DONE] Phase 4 — NW.js 0.123.0
 - [DONE] Phase 5 — Build settings and GWT 2.13.1
 
@@ -108,20 +106,18 @@ Decision owner of the five: agent (plan-author); status of each: resolved (agent
 | <a id="PL_PLT_DEC_04"></a>PL_PLT_DEC_04 | plan | Packaging type in `pom.xml` | `war` stays, the build stops at `prepare-package` | the lifecycle up to that phase is what the build needs; `gwt-app` brings module generation the project does not use |
 | <a id="PL_PLT_DEC_05"></a>PL_PLT_DEC_05 | specification | Clean policy | `target/site/` before every build, all of `target/` on request | an old script must never stay in the output; whether the kept compiler work folder shortens a compile was not measured (the task ran one compile) |
 | <a id="PL_PLT_DEC_06"></a>PL_PLT_DEC_06 | plan | Other Maven plugins and JUnit | versions unchanged | not asked; their newest releases are betas or a major step |
-| <a id="PL_PLT_DEC_07"></a>PL_PLT_DEC_07 | plan | `nw-builder` 4.28.1 → 4.28.2 | unchanged | the runtime was updated and checked on 2026-12-23 |
+| <a id="PL_PLT_DEC_07"></a>PL_PLT_DEC_07 | plan | `nw-builder` 4.28.1 → 4.28.2 | unchanged | the runtime was updated and checked on 2026-12-23. **Superseded 2026-12-30:** `nw-builder` left the project with NW.js ([C_DSH_DEC_02](./desktop-shell.concept.md#C_DSH_DEC_02)); the packages are made by the packaging tool of the shell ([SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10)) |
 | <a id="PL_PLT_DEC_08"></a>PL_PLT_DEC_08 | plan | `package-lock.json` | tracked | the direct dependencies are pinned, the transitive ones are not |
 
 ## Backlog
 
-Items transcribed from the analysis "Issues" section and AI_TODO markers:
-
-- **Implement `openURLWithSystemCommand`** — currently a stub. Wire up
-  `xdg-open` (Linux), `open` (macOS), `start` (Windows) when running under
-  NW.js with shell access; gate on `isURLOpeningSupported`.
-- **AI_TODO / AI_THINK in `PlatformUtils.openURL`** — Desktop API fallback
-  strategy for non-NW.js runtimes not yet decided.
-- **No negative tests** for popup-blocker / missing NW.js scenarios — add
-  scripted devmode checks when test harness is extended.
+No open item. The three items transcribed from the analysis "Issues" section
+concerned `PlatformUtils` — the system-command fallback of `openURL`, its
+Desktop API strategy outside NW.js, and negative tests of URL opening. The
+class was deleted on 2026-10-01 (BL-A01), and since the removal of NW.js an
+external link is opened by the desktop shell, through its system tool
+([SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05)); its tests are those of
+[SP_DSH_05](./desktop-shell.sp.md#SP_DSH_05).
 
 ## Changelog
 
@@ -130,3 +126,4 @@ Items transcribed from the analysis "Issues" section and AI_TODO markers:
 | 2026-04-19 | Initialized from existing codebase via onboard procedure |
 | 2026-12-23 | Phase 4: NW.js 0.123.0. |
 | 2026-12-24 | Phase 5: build settings and GWT 2.13.1. |
+| 2026-12-30 | PL_DSH Phase 12, the removal of NW.js: Technology Decisions and the backlog no longer name NW.js as the present runtime; Phase 3 dropped; PL_PLT_DEC_07 (`nw-builder`) marked superseded. Phases 4 and 5 are kept as they were carried out. |

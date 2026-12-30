@@ -26,48 +26,17 @@ Or use menu: **Options → Remote Debug**
 
 ---
 
-## Using with NW.js (Desktop)
+## Which page it drives
 
-The desktop app is an NW.js wrapper around the compiled site in `target/site`.
-
-### Option A (recommended): launch NW.js normally
+The agent is a script of the page (`war/scripts/remote-debug-agent.js`), loaded when the address has `?remote-debug=<channel>`; it needs nothing but a browser. The usual page is the one development mode serves:
 
 ```bash
-npm run buildgwt
-npm start
+npm run devmode          # serves war/ on http://127.0.0.1:8888/circuitjs.html
 ```
 
-Then either:
-- Use **Options → Remote Debug** to open the viewer URL (it generates a channel), and reload the app with `?remote-debug=<channel>` as instructed.
-- Or manually open the app entry with URL params (see Option B).
+A built web variant works the same way: serve `target/site/` (after `npm run buildgwt`) with any static web server and open `circuitjs.html?remote-debug=<channel>&remote-debug-server=http://127.0.0.1:3030`. `scripts/open_web_dbg.sh` starts a Chromium-family browser on the development address with its own debugging port.
 
-### Option B: force Remote Debug params on startup
-
-If you want NW.js to start already connected to a specific channel/server (useful for E2E tests), create a small wrapper app directory with its own `package.json`:
-
-```json
-{
-    "name": "circuitjs1-nw-remote-debug",
-    "version": "0.0.0",
-    "main": "http://127.0.0.1:8000/circuitjs.html?remote-debug=<CHANNEL>&remote-debug-server=http://127.0.0.1:3030"
-}
-```
-
-Launch it using the bundled NW binary:
-
-```bash
-npx nw /absolute/path/to/that/wrapper
-```
-
-### Troubleshooting: "Cannot open .../package.nw"
-
-On Linux, this NW.js build may log an attempt to open `.../package.nw` even when an app folder is provided. By itself it can be benign noise.
-
-Treat it as a real problem only if you also see errors about your app path (e.g. it cannot open your `target/site` or wrapper), or the window never appears / the agent never connects.
-
-Fixes:
-- Prefer `npm start` (uses the project’s known-good launch path).
-- Or run the binary directly and pass an explicit folder containing `package.json`, e.g. `./target/site` or your wrapper directory.
+The harness has not been run against a window of the desktop application ([SP_DSH](./desktop-shell.sp.md)): a window shows the page built into the program, and this document describes the browser page only.
 
 ### 3. Open Web Viewer
 

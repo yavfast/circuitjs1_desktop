@@ -1,6 +1,6 @@
 //! [SP_MCP_02_01] [PL_DSH_DEC_01] The protocol layer of an endpoint: one JSON-RPC message in, its
-//! single response out, with no protocol session. It answers what `mcp/server/src/protocol.js`
-//! answers with the SDK behind it — the checks of a request object, the parameters of the
+//! single response out, with no protocol session. It answers as the reference
+//! SDK of the protocol does — the checks of a request object, the parameters of the
 //! methods served, `initialize` for the two revisions, `ping`, the tool and resource methods —
 //! and every request gets exactly one reply: a backstop ends one that got none.
 
@@ -313,8 +313,8 @@ mod tests {
         (response["error"]["code"].as_i64().expect("an error code"), response["error"]["message"].as_str().expect("a message"))
     }
 
-    // The cases and the expected answers were recorded from mcp/server/src/protocol.js with the
-    // SDK behind it (2026-12-30).
+    // The cases and the expected answers were recorded from a server built on the reference SDK
+    // of the protocol (2026-12-30).
 
     #[test]
     fn a_request_object_is_told_as_the_sdk_tells_it() {

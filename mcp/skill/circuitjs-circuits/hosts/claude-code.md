@@ -31,7 +31,7 @@ claude mcp add circuitjs -- circuitjs-mcp --launch
 **Or** with the app path, which `--launch` needs to start the app itself:
 
 ```bash
-claude mcp add circuitjs -e CIRCUITJS_APP=/absolute/path/to/CircuitSimulator -- circuitjs-mcp --launch
+claude mcp add circuitjs -e CIRCUITJS_APP=/usr/bin/circuitjs1-desktop -- circuitjs-mcp --launch
 ```
 
 Through the bridge you also get `bridge_instances`, `bridge_select` and `bridge_launch`.

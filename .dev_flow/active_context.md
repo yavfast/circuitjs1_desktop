@@ -6,7 +6,6 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Started | Contributors | Next |
 |------|-------|---------|--------------|------|
-| [task_20261229_090000_tauri-shell](tasks/task_20261229_090000_tauri-shell.md) — The desktop application moves from NW.js to Tauri 2 | implement | 2026-12-29 | main | design signed off on 2026-12-29; autonomy `full` by the developer's order; PL_DSH Phases 1–10 done and committed (measurements; files and log through the shell seam; windows, starts and links through it; the native core `src-tauri/` opens the page — window, close flow, start arguments, engine check; `tests/shell/` runs the core on a virtual display and the MCP suite asks one handle under both shells; the core serves files, the log and links, and Open File asks the shell; the core serves the MCP endpoint of each window, the registry and the relay; the core serves the 15 tools and the resources, and the MCP suite passes against either shell; the core moves the page data of the old NW.js profile once, at its first start; `npm run package:core` makes a deb, an rpm and a plain archive of about 6 MiB each); Phase 11, the acceptance: A3 and A7 pass on the packaged program, A6 for a profile without user-set settings and models, and the shell-layer parts of A2, A4, A8 too (recorded in the plan); it waits for the developer — A1, A5, the steps by hand and the decision on the list |
 | [task_20261228_095500_resonant-receiver](tasks/task_20261228_095500_resonant-receiver.md) — A "fuel-free flashlight" with two transistors, a model by a sketch and a video | verify | 2026-12-28 | main | done, committed |
 | [task_20261227_143000_import-settings](tasks/task_20261227_143000_import-settings.md) — An import tells which settings it does not know | review | 2026-12-27 | main | done, committed |
 | [task_20261227_130500_three-winding](tasks/task_20261227_130500_three-winding.md) — Two transistors and a choke of three windings, a model by a sketch and a video | verify | 2026-12-27 | main | done, committed |
@@ -49,6 +48,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20261229_090000_tauri-shell](tasks/task_20261229_090000_tauri-shell.md) — The desktop application moves from NW.js to Tauri 2 | concept → implement | 2026-12-30 | main | the desktop application is a Tauri 2 shell (`src-tauri/`, the system WebKitGTK from 2.54): windows, files, the log, links, the MCP endpoint with its 15 tools, the instance registry and the move of the old profile live in the Rust core; packages of about 6 MiB (deb, rpm, archive) against 211 MB; NW.js, the Node MCP server and their build are removed; the acceptance list accepted by the developer on 2026-12-30 with the rows by hand not run (A1, A5, the steps by hand of A2, A4, A8) |
 | [task_20261228_141600_circuit-links](tasks/task_20261228_141600_circuit-links.md) — Links that open a circuit in the browser and in the application | spec → review | 2026-12-29 | main | the circuit of a link opens in a new tab beside the saved ones; `circuitjs1://` links and files of the command line open in the running application, the scheme taken over by a check item in Options; Export As Link gives a link to this program, the falstad.com short links are gone; names in menus are escaped |
 | [task_20261225_082000_dumptype-abstract](tasks/task_20261225_082000_dumptype-abstract.md) — `getDumpType()` becomes abstract | spec → review | 2026-12-25 | main | every concrete element answers its text-format type or `NO_DUMP_TYPE`; `hasDumpLine()` and `getDumpCode()` read that answer; `GraphicElm` is abstract; checked by two builds, three live scenarios and one devmode compile |
 | [task_20261225_161000_small-grid-pins](tasks/task_20261225_161000_small-grid-pins.md) — Small Grid does not move the pins of placed elements | fix → review | 2026-12-25 | main | eight element types keep the grid they were placed with, also in a file and after a paste; not run in NW.js |
@@ -114,7 +114,7 @@ Other open work lives in the backlog of [audit/whole_20260930_173830.plan.md](au
 
 ## Notes
 
-- Verification tools: `npm run buildgwt && npm run test:live` ([tests/live/README.md](../tests/live/README.md), RULE_TEST_006); `npm run test:mcp` / `test:mcp-unit` (MCP); `npm run test:unit` (JUnit, solver).
+- Verification tools: `npm run buildgwt && npm run test:live` ([tests/live/README.md](../tests/live/README.md), RULE_TEST_006); `npm run test:mcp` (MCP); `npm run test:unit` (JUnit, solver).
 - Tree at 2026-10-06: branch `master` = `origin/master`, the only local branch (merged `design/agent-mcp` and `feat/sparse-solver` deleted).
 
 ---

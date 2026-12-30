@@ -185,7 +185,7 @@ async function select(session, args) {
  */
 export async function launchAndOpen(session, file) {
   // An instance that is already running is used as it is: a second start of the app would be
-  // handed to the running NW.js process (single-instance) and register nothing.
+  // handed to the running program (single-instance) and register nothing.
   const live = session.liveRecords();
   const current = session.target;
   if (!(current && current.instanceId && live.some((r) => r.instanceId === current.instanceId))) {

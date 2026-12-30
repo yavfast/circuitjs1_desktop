@@ -3,7 +3,7 @@
 > **Code:** SP_LOG
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_LOG](./session-logging.concept.md)
 > **Depends on specs:** SP_PLT, SP_UTL
@@ -18,10 +18,10 @@
 |-------|------|---------|-------------|
 | logEntries | ArrayList<String> | empty | Unbounded in-memory buffer. |
 | logWriteQueue | ArrayList<String> | empty | Batch staging. |
-| isWriting | boolean | false | True during NW.js callback wait. |
+| isWriting | boolean | false | True while the answer of `log.append` is awaited. |
 | logWriteScheduled | boolean | false | Vestigial; set, never read for gating. |
 | currentLogFileName | String | null | `circuit_log_<yyyyMMdd_HHmmss>.txt`. |
-| logDirectory | String | `/tmp/circuit/logs/` | Named by the shell in the answer of `app.hello` ([SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03)); under NW.js it may be `process.cwd()/logs/`. Unknown until that answer: entries wait in the queue. |
+| logDirectory | String | null | Named by the shell in the answer of `app.hello` (`AppInfo.logDirectory`, [SP_DSH_01_04](./desktop-shell.sp.md#SP_DSH_01_04)); which directory it is and its fallback are the shell's rule ([SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03)). Unknown until that answer: entries wait in the queue. |
 | fileLoggingEnabled | boolean | true with a shell | False without a shell (browser) and after `app.hello` failed or named no log directory. |
 | LOG_WRITE_DELAY_MS | int (const) | 100 | Batch interval. |
 | MAX_QUEUE_SIZE | int (const) | 1000 | Force-flush threshold. |
@@ -134,3 +134,4 @@ Entry format: `"[HH:mm:ss.SSS] <msg>"`.
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-29 | The log file is written through the shell seam of [SP_DSH](./desktop-shell.sp.md) (`log.append`, `log.write`); the directory comes from `app.hello` — PL_DSH Phase 2 |
+| 2026-12-30 | PL_DSH Phase 12, the removal of NW.js: §01_01 — the log directory and its fallback are the shell's alone ([SP_DSH_02_03](./desktop-shell.sp.md#SP_DSH_02_03)); `isWriting` waits for the answer of `log.append` |

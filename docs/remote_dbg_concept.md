@@ -23,7 +23,7 @@ This document describes the concept and implementation plan for a remote debuggi
 
 ```mermaid
 graph TD
-    subgraph Client ["CircuitJS1 Client (Browser/NW.js)"]
+    subgraph Client ["CircuitJS1 Client (Browser)"]
         Agent["RemoteDebug Agent"]
         CircuitJS["CircuitJS1 API"]
         Canvas["Circuit Canvas"]
@@ -390,7 +390,6 @@ A browser-based debug console providing:
 | Feature | Remote Debug System | Chrome DevTools MCP |
 |---------|---------------------|---------------------|
 | Setup complexity | Low (script include) | Medium (MCP server) |
-| Works in NW.js | ✅ Yes | ❌ No |
 | Works in standard browser | ✅ Yes | ✅ Yes |
 | Circuit-specific features | ✅ Built-in | ❌ Manual coding |
 | Real-time telemetry | ✅ Streaming | ❌ Polling |

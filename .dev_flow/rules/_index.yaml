@@ -355,11 +355,11 @@ rules:
     file: testing.md
     summary: After npm run buildgwt, run npm run test:live (tests/live/harness.mjs) for io/element-serialization/undo/paste changes; compare with the previous run.
   - id: RULE_TEST_007
-    title: NW.js end-to-end harness for MCP server and file changes
+    title: End-to-end harness for MCP endpoint and file changes
     category: testing
     severity: should
     file: testing.md
-    summary: After npm run buildgwt, run npm run test:mcp (tests/mcp/e2e.mjs, real NW.js under Xvfb) for changes to mcp/server/**, the MCP start-up/status/dialog code, the shell seam (war/js/shell.js, ShellBridge) or agent/FileOps; the slow and clients groups when timeouts or host behaviour change.
+    summary: After npm run buildgwt, run npm run test:mcp (tests/mcp/e2e.mjs, the Tauri core under Xvfb) for changes to src-tauri/src/mcp/**, the catalogue files, the MCP start-up/status/dialog code, the shell seam (war/js/shell.js, ShellBridge) or agent/FileOps; the slow and clients groups when timeouts or host behaviour change.
   - id: RULE_TEST_008
     title: Solver bit identity for engine changes
     category: testing

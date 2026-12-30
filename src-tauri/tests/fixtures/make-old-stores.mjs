@@ -2,26 +2,27 @@
 // the NW.js application writes them on a scratch profile, and its page tells what it sees.
 // Synthetic keys only: the profile is new, so no data of a user enters the repository.
 //
-//   env -u WAYLAND_DISPLAY xvfb-run -a node src-tauri/tests/fixtures/make-old-stores.mjs <scratch dir>
+//   NW_BIN=<the nw program> NW_SITE=<its application folder> env -u WAYLAND_DISPLAY xvfb-run -a \
+//     node src-tauri/tests/fixtures/make-old-stores.mjs <scratch dir>
 //
-// needs `npm run buildgwt` (target/site) and the NW.js of node_modules. It replaces
+// needs an NW.js runtime and a folder of the application as NW.js ran it (a release of the
+// project up to 1.3.2): the repository holds neither. It replaces
 // old-store-log, old-store-rewritten and old-store-table with their .json files.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findpath } from 'nw';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PROJECT = path.resolve(HERE, '../../..');
-const SITE = path.join(PROJECT, 'target/site');
+const SITE = process.env.NW_SITE;
 const scratch = process.argv[2];
 if (!scratch) throw new Error('usage: make-old-stores.mjs <scratch dir>');
 fs.rmSync(scratch, { recursive: true, force: true });
 const home = path.join(scratch, 'home');
 const profile = path.join(scratch, 'profile');
 fs.mkdirSync(path.join(home, '.run'), { recursive: true, mode: 0o700 });
-const NW = process.env.NW_BIN || await findpath();
+const NW = process.env.NW_BIN;
+if (!NW || !SITE) throw new Error('NW_BIN and NW_SITE name the NW.js program and the folder of the old application');
 const PORT = 9391;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // the engine commits the page's storage some seconds after a write

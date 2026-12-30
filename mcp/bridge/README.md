@@ -36,7 +36,7 @@ Every option can be given as a flag or as an environment variable. When both are
 | `--url <url>` | `CIRCUITJS_MCP_URL` | — | Explicit endpoint, for example an instance on another machine (`http://<host>:7311/mcp`). The registry is not used, and there is no fallback when the URL does not answer |
 | `--instance <id>` | `CIRCUITJS_MCP_INSTANCE` | — | Instance ID from the registry (see `instances`) |
 | `--launch` | `CIRCUITJS_MCP_LAUNCH=1` (also `true`, `yes`) | off | Start the app when no instance is running |
-| `--app <path>` | `CIRCUITJS_APP` | — | Packaged app executable, needed to launch: the `CircuitSimulator` binary in the unpacked package directory (`out/<platform>/…`) |
+| `--app <path>` | `CIRCUITJS_APP` | — | Packaged app executable, needed to launch: the `circuitjs1-desktop` program: `/usr/bin/circuitjs1-desktop` of the deb or rpm package, or the start script of the unpacked archive (`out/linux-x64-core/`) |
 | `--registry <dir>` | `CIRCUITJS_MCP_REGISTRY` | `~/.circuitjs1/instances` | Instance registry directory |
 | `--timeout <ms>` | `CIRCUITJS_MCP_TIMEOUT` | 130000 | Per-request forward timeout; above the 120 s cap of a `circuit_run` budget |
 | `--launch-timeout <ms>` | — | 30000 | Wait for a launched instance's registry record |
@@ -50,7 +50,7 @@ Every option can be given as a flag or as an environment variable. When both are
 
 ```bash
 claude mcp add circuitjs -- circuitjs-mcp
-claude mcp add circuitjs -e CIRCUITJS_APP=/opt/circuitjs/CircuitSimulator -- circuitjs-mcp --launch
+claude mcp add circuitjs -e CIRCUITJS_APP=/usr/bin/circuitjs1-desktop -- circuitjs-mcp --launch
 ```
 
 **Claude Desktop** starts only stdio servers. Edit `claude_desktop_config.json` (macOS `~/Library/Application Support/Claude/`, Windows `%APPDATA%\Claude\`; Settings → Developer → Edit Config) and restart Claude Desktop:
@@ -61,7 +61,7 @@ claude mcp add circuitjs -e CIRCUITJS_APP=/opt/circuitjs/CircuitSimulator -- cir
     "circuitjs": {
       "command": "circuitjs-mcp",
       "args": ["--launch"],
-      "env": { "CIRCUITJS_APP": "/path/to/CircuitJS1 Desktop Mod/CircuitSimulator" }
+      "env": { "CIRCUITJS_APP": "/usr/bin/circuitjs1-desktop" }
     }
   }
 }
@@ -112,7 +112,7 @@ circuitjs-mcp call circuit_types '{"type":"Resistor"}' | jq .data.pins
 circuitjs-mcp call circuit_import - < my-circuit.json            # {"circuit": ...} on stdin
 circuitjs-mcp call circuit_run '{"span":"5 ms","reset":true,"probes":[{"net":"out"}]}'
 circuitjs-mcp read circuitjs://catalogue | jq -r '.[0].text' | jq '.types | length'
-circuitjs-mcp launch ./rc.txt --app /opt/circuitjs/CircuitSimulator
+circuitjs-mcp launch ./rc.txt --app /usr/bin/circuitjs1-desktop
 ```
 
 ## Security
@@ -132,7 +132,7 @@ Instance records in `~/.circuitjs1/instances` belong to the app, which deletes t
 
 ```bash
 cd mcp/bridge && npm test           # unit tests against a fake app endpoint (no build needed)
-npm run test:mcp -- bridge          # from the repository root: the bridge rows against real NW.js instances
+npm run test:mcp -- bridge          # from the repository root: the bridge rows against real instances of the application
 ```
 
 The end-to-end rows are part of `tests/mcp/e2e.mjs` ([tests/mcp/README.md](../../tests/mcp/README.md)): `bridge` (default group), `bridge_long` (slow), `bridge_clients` (Claude Code over stdio).

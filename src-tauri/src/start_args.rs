@@ -1,8 +1,7 @@
 //! [SP_DSH_02_06] Start arguments: what a start asks the program to open, and which window gets it.
 //!
 //! Both parts are plain functions over text and names, so the rules are tested without a window.
-//! The forms of a link and of a local web address are those of SP_PLT_02_08; the page's seam
-//! reads the same forms for the provider `nwjs` (`war/js/shell.js`), and the two must agree.
+//! The forms of a link and of a local web address are those of SP_PLT_02_08.
 
 use serde::Serialize;
 

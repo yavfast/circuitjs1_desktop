@@ -4,11 +4,11 @@ domain: modelling
 kind: procedural
 topics: [sketch, photo, hand-drawn, video, youtube, captions, storyboard, netlist, characteristics, parasitics, corrections, lamp, transformer, oscillator, free-energy, virtual-display, circuit-model]
 source: implementation
-updated: 2026-12-27
+updated: 2026-12-30
 promotion: established
 scope_note: the part about a sketch is confirmed by two uses (tesla-link, three-winding), the part about a video by one
-written_against: tools of the app 1.7, yt-dlp 2026, YouTube pages of 2026-12
-state: current
+written_against: tools of the app 1.7, yt-dlp 2026, YouTube pages of 2026-12; `scripts/app.sh` was ported from the NW.js runtime to the debug program of the Tauri shell on 2026-12-30 and has not been run since (syntax check only) — run step 9 once, then set state to current
+state: stale
 check: the saved file, opened again, gives the reported numbers
 ---
 
@@ -18,7 +18,7 @@ check: the saved file, opened again, gives the reported numbers
 
 - **when_to_use:** the developer gives a sketch, a photo of a drawing or of a device, or a video of one, and wants a simulation, its characteristics, or the reason why it works or does not.
 - **when_not:** a circuit designed from a goal (`mcp/skill/circuitjs-circuits/SKILL.md` alone is enough); a change of the app itself; PCB or frequency-domain work.
-- **version_or_context_scope:** a build in `target/site` with tools 1.7 or later; Linux with Xvfb.
+- **version_or_context_scope:** the debug program of the Tauri shell built over `target/site` (`npm run buildgwt`, then `npm run build:core:debug`) with tools 1.7 or later; Linux with Xvfb and `dbus-run-session`.
 
 Building and measuring rules (cells, wiring, whole cycles, time step) are in `mcp/skill/circuitjs-circuits/`: read its SKILL.md first. This skill adds what comes before and after.
 
@@ -81,7 +81,7 @@ Building and measuring rules (cells, wiring, whole cycles, time step) are in `mc
 - **A frequency count around the mean** gives 0 for narrow pulses and too much for ringing: take the middle of the range.
 - **`-ffast-math` hides a NaN** from the test for convergence.
 - **The direction of a winding** turns round easily when the drawing is made anew: measure the saved file, not the model it came from.
-- **The package in `out/linux-x64` can be older than the build** and lack tools: start `target/site`. Without `-u WAYLAND_DISPLAY` the window opens on the developer's screen.
+- **The program holds the page it was built with** and can lack tools a later `npm run buildgwt` added: build it again with `npm run build:core:debug` (`scripts/app.sh` starts `src-tauri/target/debug/circuitjs1-desktop`; `CORE_BIN` names another program). Without `WAYLAND_DISPLAY` unset and `GDK_BACKEND=x11` the window opens on the developer's screen; without a home and a session bus of its own the start is handed to the copy the developer runs, and the instance record lands in the developer's `~/.circuitjs1/instances` — `app.sh` sets all of these.
 - **Numbers copied by hand into a table** go wrong (a minimum in three-winding, found by the review): check the README against the logs first.
 
 ## Usage in This Project
