@@ -103,6 +103,24 @@ npm run full
 
 *Output folder:* `./out/linux-x64/`
 
+### Packages of the Tauri shell
+
+A second desktop shell, on Tauri 2 with the web engine of the system, is being built to replace NW.js. It needs Rust (cargo) and the development package of WebKitGTK 4.1.
+
+Build the web application and package it as a deb, an rpm and a plain archive:
+```
+npm run build:core
+```
+
+Package the web application that is already built:
+```
+npm run package:core
+```
+
+*Output folder:* `./out/linux-x64-core/`
+
+The packages need WebKitGTK 4.1, version 2.54 or newer, on the system that runs them. The archive is unpacked anywhere and started by `circuitjs1-desktop` in its folder.
+
 ## Development
 
 Various build options, checker and devmod are available in the development menu:

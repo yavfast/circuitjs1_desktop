@@ -79,7 +79,7 @@ No file of the prototype is promoted: it served the page from the core's server,
 - [x] [Phase 7 — The MCP endpoint, the registry and the relay](#PL_DSH_P7)
 - [x] [Phase 8 — The tool catalogue and the resources](#PL_DSH_P8)
 - [x] [Phase 9 — The move of the old profile](#PL_DSH_P9)
-- [ ] [Phase 10 — Build variants and packages](#PL_DSH_P10)
+- [x] [Phase 10 — Build variants and packages](#PL_DSH_P10)
 - [ ] [Phase 11 — The acceptance](#PL_DSH_P11)
 - [ ] [Phase 12 — The removal of NW.js](#PL_DSH_P12)
 - [backlog] Windows and macOS builds
@@ -358,7 +358,7 @@ Notes:
 
 **Result (2026-12-30):** `npm run test:core` 124 pass with no compiler warning (16 new tests of `profile/`, the three stores of the NW.js application among them); `npm run test:shell-unit` 32 pass (13 of the start step); `npm run test:shell` in one run, after the last fix of the review, 93 checks pass — 26 of them the scenario `profile`; `MCP_SHELL=core node tests/mcp/e2e.mjs` 77 rows pass before the review fixes and `endpoint dialog` 15 rows after them; under NW.js `endpoint settings dialog` 18 rows; live `start_link`, `agent_echo` pass. Not reached by any check: a real profile of a user; an old store in use by a running NW.js application (the row of SP_DSH_05_04 — a copy torn by a write may read as an older store, and the move is then done without the newest items); a store over 64 MiB; a system without a config home; the `abandoned` message in a window; a reload of the first window between the items and the report; a storage that refuses the mark in a real engine. Seen once while checking: after `npm run buildgwt` and `npm run test:core` the debug build of the core kept the page of the build before (the page did not start; a build after `touch src-tauri/build.rs` held the new one) — the cause is not found, Phase 10 checks the page inside a package.
 
-### Phase 10 — Build variants and packages [TODO]  {#PL_DSH_P10}
+### Phase 10 — Build variants and packages [DONE]  {#PL_DSH_P10}
 
 **Depends on:** Phases 6, 8, 9
 **Implements:** [SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10); the missing-engine start script of [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09)
@@ -366,10 +366,22 @@ Notes:
 
 | Entity | Module | Purpose |
 |--------|--------|---------|
-| Build steps | `scripts/dev_n_build.js`, `package.json` | `build:core` (page, then packages), `package:core` (packages only), the entries of the menu and of `npm run check` |
-| Bundle | `src-tauri/tauri.conf.json`, `src-tauri/icons/` | identifier, the engine dependency with its floor for deb and rpm, the menu entry, the icon |
-| Archive | `scripts/core/start.sh` (new) | the engine check before the program starts, with the message of [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09) |
+| Build steps | `scripts/dev_n_build.js`, `package.json` | `build:core` (page, then packages), `package:core` (packages only; builds the page when `target/site/` is absent), `build:core:debug` (the debug program the test layers run, with the check of the page), the entries 9–11 of the menu and two lines of `npm run check`; the check that the built program holds the page of `target/site/` |
+| Bundle | `src-tauri/tauri.conf.json`, `src-tauri/icons/` | the targets deb and rpm, the description, the licence of the repository, the engine dependency with its floor for the deb, square icons of 32, 64, 128 and 256 made from `war/icon.png` (the first is the window's icon; `icon.png` of 210×211 is removed: the packages file an icon by its size) |
+| Archive | `scripts/core/start.sh` (new), `scripts/dev_n_build.js` | the engine check before the program starts, with the message of [SP_DSH_02_09](./desktop-shell.sp.md#SP_DSH_02_09); the folder of the archive with the program in `bin/`, the menu entry and the icon |
+| Tests | `tests/shell/start-script.test.mjs` (new), `src-tauri/src/engine.rs` | the start script in a folder laid out as the archive, with stand-ins for the program, the loader's tool and the message tool (`npm run test:shell-unit`); one test of the core holds the floor and the package names of the three places together |
 | Documents | `CLAUDE.md`, `README.md`, [SP_PLT_02_07](./platform-bridge.sp.md#SP_PLT_02_07) | the third variant in the build tables (docs sync) |
+
+Notes:
+- The packaging tool writes an rpm dependency by name only (`Dependency::any` of its rpm writer): a text with a version would be the name of a capability no system provides. The rpm therefore carries the requirement the tool finds by itself — the engine's library — and the floor is held by the core's check at the start.
+- Names the packaging tool chooses and no setting changes: the package name `circuit-js1-desktop-mod` (from the product name), the maintainer `circuitjs1` (from the identifier, with no author named in the manifests), the menu entry `CircuitJS1 Desktop Mod.desktop`. The files in `out/linux-x64-core/` are copied under the program's name. With the identifier and the name of the program these are the developer's to settle before a release.
+- Both system packages hold `usr/lib/CircuitJS1 Desktop Mod/gstreamer-1.0/libgsttauriasset.so`, which the packaging tool adds for media files of the page; the archive does not carry it. Whether a sound of the page needs it is seen in the acceptance (A5).
+- The todo `stale-embedded-page`: not reproduced. Tried with the debug build: a new page, an added, a removed and a changed file, each with `npm run test:core` between the page build and `tauri build` — the program held the page every time. `cargo test` by itself leaves the program without the new page until the next build, which then only links. The compiled script keeps its name when the sources are unchanged, so the name tells builds of the Java code apart, not a change of a static file. The build command now checks the name and builds once more on a miss, which is what the one observed case needed.
+- The first release build took 8 min 12 s (the dependencies), a later one 1 min 02 s; the packages and the archive come in 66 s after a change of the core's own code.
+
+**Result (2026-12-30):** `npm run package:core` made the three files from the existing `target/site/` with no GWT compile: the deb 6.07 MiB, the rpm 6.07 MiB, the archive 5.84 MiB (the NW.js package: 211 MB as an archive). The deb declares `libwebkit2gtk-4.1-0 (>= 2.54)`; the rpm requires `libwebkit2gtk-4.1.so.0()(64bit)`. The archive unpacked into another folder, with a space in its path: the release program passed the scenarios `engine`, `window`, `files` and `starts` of the shell layer, 43 checks, and its start script, run from the folder `/` on a virtual display, started the program. The web variant with stand-ins of `cargo` and `rustc` first on the path that fail and record a call: `npm run buildgwt` succeeded, the live scenarios `start_link` and `agent_echo` passed, no stand-in was called. A stand-in of the build tool that fails: the command ended with code 1, no later step ran, the files of the run before stayed. `npm run test:core` 125 pass; `npm run test:shell-unit` 40 pass (8 of the start script); the whole shell layer on the debug build, one run after the docs sync: 93 checks pass. Not reached: an installation of the deb or the rpm on a system of its kind (this machine has neither package tool); a system without the engine; the message in a real message tool; the menu entry of the archive pressed in a desktop; the second build of the page check (no build missed the page); a system without `ldd`.
+
+For the acceptance, from the review: the menu entries of the packages and of the archive carry no link type and take no argument, and the handler of the links is written by the program when the user switches it on ([SP_DSH_02_05](./desktop-shell.sp.md#SP_DSH_02_05)) — a link pressed before that finds no program (A4). A user of the archive sees the entries without the icon until the icon is installed (todo `archive-icon`).
 
 ### Phase 11 — The acceptance [TODO]  {#PL_DSH_P11}
 
@@ -556,3 +568,5 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-30 | Phase 9 done: the state file, the reader of the old store with three stores written by the NW.js application, the window start step with its test, the page's message, the scenario `profile` of the shell layer |
 | 2026-12-30 | Review of Phase 9: the Result paragraph with what no check reached; the Verify line no longer names the old store in use |
 | 2026-12-30 | Review of Phase 9, round 2: the Result names the runs after the last fix |
+| 2026-12-30 | Phase 10 done: `package:core` and `build:core`, the bundle settings and icons, the start script of the archive with its test, the build's check of the page; the three sizes recorded; the todo stale-embedded-page closed as not reproduced |
+| 2026-12-30 | Review of Phase 10: the three files replace those of the run before only together; `build:core:debug`; the Result names the runs after the fixes and what the acceptance has to look at |

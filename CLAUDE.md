@@ -18,14 +18,17 @@ All npm scripts delegate to `scripts/dev_n_build.js` (an interactive menu when r
 | `npm run buildgwt` | Web variant: GWT compile + static files of `war/` (`mvn prepare-package`) | `target/site/` |
 | `npm start` | Launch NW.js SDK against `target/site/` (detached; returns immediately) | — |
 | `npm run start:core` | Debug build of the Tauri shell with the existing `target/site/` inside, then run it (a change of the page needs `npm run buildgwt` first) | `src-tauri/target/debug/` |
+| `npm run build:core:debug` | Debug build of the Tauri shell without a start; checks that the program holds the page of `target/site/` (the tests of `tests/shell/` run this build) | `src-tauri/target/debug/` |
 | `npm run devmode` | `mvn gwt:devmode` + NW.js dev UI. Long-running. Serves/recompiles from the `war/` dir (separate from `target/site/`) | `war/` |
 | `npm run build` | Web variant + Linux x64 desktop package | `out/linux-x64/` |
 | `npm run package` | Package the existing `target/site/` without a compile | `out/linux-x64/` |
 | `npm run full` | Delete `target/`, then build + package | `out/linux-x64/` |
+| `npm run build:core` | Web variant + packages of the Tauri shell: deb, rpm, plain archive | `out/linux-x64-core/` |
+| `npm run package:core` | Package the existing `target/site/` for the Tauri shell without a GWT compile (release build of `src-tauri/`) | `out/linux-x64-core/` |
 | `npm run check` | Show which build steps have run, and when | — |
 | `npm run dev` | Interactive build/dev/package menu | — |
 
-There are two build variants, web and Linux x64 desktop; `pom.xml` names the GWT version and builds no WAR (`docs/platform-bridge.sp.md` §02_07). GWT compiles in `-draftCompile` / `DETAILED` style (fast, unobfuscated) into one script for all browsers. The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
+There are three build variants — web, Linux x64 desktop on NW.js, and Linux x64 packages of the Tauri shell (`docs/desktop-shell.sp.md` §02_10); `pom.xml` names the GWT version and builds no WAR (`docs/platform-bridge.sp.md` §02_07). GWT compiles in `-draftCompile` / `DETAILED` style (fast, unobfuscated) into one script for all browsers. The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
 
 The build runs no tests. `npm run test:unit` runs the plain-JVM JUnit tests of the solver kernel and the model catalogue (`src/test/`); `npm run test:shell-unit` runs the node tests of the shell seam's providers (`tests/shell/`); `npm run test:core` runs the Rust tests of the Tauri core (`src-tauri/`); `npm run test:shell` runs the Tauri core in a window on a virtual display (`tests/shell/README.md`); functional testing is done in-browser against the JS API — see "Testing" below.
 

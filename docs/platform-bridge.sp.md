@@ -97,8 +97,9 @@ Logic: iterate `pairs` two at a time, delegate to `setStyle`.
 |---------|---------|--------|-------|
 | Web | `npm run buildgwt` | `target/site/` | Static files. `npm start`, the live tests and the MCP tests run this folder. In a browser the NW.js manifest `package.json` and the MCP server script are inert. |
 | Linux x64 desktop | `npm run build` | `out/linux-x64/CircuitJS1 Desktop Mod/` | Builds the web variant, then packages it ([§02_06](#SP_PLT_02_06)). |
+| Linux x64 desktop, Tauri shell | `npm run build:core` | `out/linux-x64-core/`: a deb, an rpm and a plain archive | Builds the web variant, then the native core with the page inside and its packages ([SP_DSH_02_10](./desktop-shell.sp.md#SP_DSH_02_10)). Needs Rust and the system's WebKitGTK 4.1; the other two variants do not. |
 
-`npm run package` packages the existing `target/site/` without a compile, so a folder that was just tested is shipped as it is; when the folder is absent it builds the web variant first, as `npm start` does. `npm run full` deletes `target/` and builds both variants.
+`npm run package` packages the existing `target/site/` without a compile, so a folder that was just tested is shipped as it is; when the folder is absent it builds the web variant first, as `npm start` does. `npm run full` deletes `target/` and builds the web and the NW.js variants. `npm run package:core` does for the Tauri shell what `npm run package` does for NW.js.
 
 **Versions.** `pom.xml` is the only place that names the GWT version (the `org.gwtproject:gwt` BOM) and the version of `gwt-maven-plugin`. Present values: GWT 2.13.1, plugin 1.4.0; the plugin needs Maven 3.9 or newer. The build runs on JDK 17, on a Linux host.
 
@@ -108,7 +109,7 @@ Logic: iterate `pairs` two at a time, delegate to `setStyle`.
 2. The GWT compiler writes the module into `target/site/circuitjs1/`.
 3. The static files of `war/` are copied into `target/site/`, without the files only development uses (the exclusion list is in `pom.xml`).
 
-The run makes no WAR and no sources archive, and installs nothing into the local Maven repository. `target/site/` is deleted first because every compile gives its script a new name, and an old one would stay in the output.
+The run makes no WAR and no sources archive, and installs nothing into the local Maven repository. `target/site/` is deleted first because a compile of changed sources gives its script a new name, and an old one would stay in the output.
 
 **Compiler settings.** `pom.xml` sets them as properties, so a `-D` on the command line overrides one for a single run:
 
@@ -248,3 +249,5 @@ N/A — stateless utilities.
 | 2026-12-24 | §02_07: build variants (web, Linux x64 desktop), GWT 2.13.1, Maven run without WAR and install, compiler settings; §02_06: Linux x64 is the only desktop target. |
 | 2026-12-28 | §02_08, §02_09: links `circuitjs1://` and files given to the program; taking over the scheme. |
 | 2026-12-29 | PL_DSH Phase 3: §02_08, §02_09 — the arguments of a start, the agreement among windows and the handler of the links are code of the shell seam (`war/js/shell.js`); `DesktopOpen` handles open requests; `LinkHandler` removed; a link over 30000 characters given directly is refused as too long. |
+| 2026-12-30 | PL_DSH Phase 10: §02_07 the third variant, the packages of the Tauri shell (`npm run build:core`, `npm run package:core`). |
+| 2026-12-30 | Review of PL_DSH Phase 10: §02_07 `npm run full` names its two variants; the compiled script gets a new name when the sources changed. |

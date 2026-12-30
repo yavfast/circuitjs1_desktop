@@ -1,6 +1,7 @@
 // Build, run and package script of CircuitJS1 Desktop Mod.
-// [SP_PLT_02_07] Two build variants: the web application (target/site) and the
-// Linux x64 desktop package (out/linux-x64). Run bare for a menu, or with a flag (see the end).
+// [SP_PLT_02_07] [SP_DSH_02_10] Three build variants: the web application (target/site), the
+// Linux x64 desktop package on NW.js (out/linux-x64) and the Linux x64 packages of the Tauri
+// shell (out/linux-x64-core). Run bare for a menu, or with a flag (see the end).
 const fs = require('node:fs');
 const path = require('node:path');
 const child_process = require('node:child_process');
@@ -60,9 +61,23 @@ const CACHE_DIR = './out/nwjs_cache';
 const OUT_DIR = `./out/${PLATFORM}-${ARCH}/CircuitJS1 Desktop Mod`;
 const EXECUTABLE = `${OUT_DIR}/CircuitSimulator`;
 
+// [SP_DSH_02_10] The packages of the Tauri shell: two system packages and one plain archive.
+// The application version comes from the manifest of the web variant, as in tauri.conf.json.
+const CORE_NAME = 'circuitjs1-desktop';
+const CORE_VERSION = require('../war/package.json').version;
+const CORE_OUT_DIR = `./out/${PLATFORM}-${ARCH}-core`;
+const CORE_ARCHIVE_FOLDER = `${CORE_NAME}-${CORE_VERSION}-${PLATFORM}-${ARCH}`;
+const CORE_PACKAGES = {
+    deb: `${CORE_OUT_DIR}/${CORE_NAME}_${CORE_VERSION}_amd64.deb`,
+    rpm: `${CORE_OUT_DIR}/${CORE_NAME}-${CORE_VERSION}-1.x86_64.rpm`,
+    archive: `${CORE_OUT_DIR}/${CORE_ARCHIVE_FOLDER}.tar.gz`,
+};
+
 const menu = "\n1 - check steps    | 2 - run devmode       | 3 - run web app in NW.js\n"
             + "4 - build web app  | 5 - package Linux x64 | 6 - build web app + package\n"
             + "7 - run package    | 8 - run package with debug logging\n"
+            + "9 - run web app in the Tauri shell (debug build)\n"
+            + "10 - package the Tauri shell (deb, rpm, archive) | 11 - build web app + package the Tauri shell\n"
             + "full - delete target/, build and package   | clean - delete target/ and out/\n"
             + "0 - exit\n";
 
@@ -72,6 +87,8 @@ const steps = [
     { name: "Web application (target/site)", path: `${SITE_DIR}/circuitjs1/circuitjs1.nocache.js` },
     { name: `NW.js ${nw_version} runtime (out/nwjs_cache)`, path: `${CACHE_DIR}/nwjs-v${nw_version}-${PLATFORM}-${ARCH}` },
     { name: `Desktop package (out/${PLATFORM}-${ARCH})`, path: EXECUTABLE },
+    { name: "Tauri shell, debug build (src-tauri/target/debug)", path: './src-tauri/target/debug/circuitjs1-desktop' },
+    { name: `Tauri shell packages (out/${PLATFORM}-${ARCH}-core)`, path: CORE_PACKAGES.archive },
 ];
 
 function timeAgo(ms) {
@@ -166,22 +183,46 @@ async function runGWT() {
     startDetached(await findNw(), [SITE_DIR]);
 }
 
-// [SP_DSH_02_10] The native core (src-tauri/) in a debug build. The build puts the files of
-// target/site inside the program, so a changed page needs this build again.
+// [SP_DSH_02_10] The native core (src-tauri/). A build puts the files of target/site inside the
+// program, so a changed page needs the build again.
 const CORE_DEBUG_BINARY = 'src-tauri/target/debug/circuitjs1-desktop';
+const CORE_RELEASE_BINARY = 'src-tauri/target/release/circuitjs1-desktop';
+const CORE_BUNDLE_DIR = 'src-tauri/target/release/bundle';
 
 function runTool(command, args) {
     return new Promise((resolve, reject) => {
         const tool = child_process.spawn(command, args, { stdio: 'inherit' });
-        tool.on('error', reject);
-        tool.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`${command} ${args[0]} ended with code ${code}`))));
+        tool.on('error', (err) => reject(new Error(`${command} did not start: ${err.message}`)));
+        tool.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`${command} ${args.join(' ')} ended with code ${code}`))));
     });
 }
 
-async function buildCoreDebug() {
-    if (!isSiteBuilt()) await buildGWT();
-    await runTool('npx', ['tauri', 'build', '--debug', '--no-bundle', '--ci']);
+// The script of the page that the GWT compile named: a compile of changed sources gives it a new name.
+function pageScriptName() {
+    const scripts = fs.readdirSync(`${SITE_DIR}/circuitjs1`).filter((name) => name.endsWith('.cache.js'));
+    if (scripts.length !== 1) throw new Error(`${SITE_DIR}/circuitjs1 holds ${scripts.length} compiled scripts; one is expected (npm run buildgwt)`);
+    return scripts[0];
 }
+
+// Whether the program holds the page of target/site: the program names every file of its
+// page, so the name of the compiled script tells one build of the page from another.
+const coreHoldsThePage = (binary) => fs.readFileSync(binary).includes(pageScriptName());
+
+// [SP_DSH_02_10] "The page inside the program". The build is given the page it has to hold: a
+// build that compiled nothing after a change of the page is told so and runs once more. (A
+// debug build once kept the page of the build before; the check makes that order harmless.)
+async function buildCore(binary, args) {
+    if (!isSiteBuilt()) await buildGWT();
+    await runTool('npx', ['tauri', 'build', ...args, '--ci']);
+    if (coreHoldsThePage(binary)) return;
+    console.warn(`${binary} does not hold the page of ${SITE_DIR}; the build runs again`);
+    const now = new Date();
+    fs.utimesSync('src-tauri/build.rs', now, now);
+    await runTool('npx', ['tauri', 'build', ...args, '--ci']);
+    if (!coreHoldsThePage(binary)) throw new Error(`${binary} does not hold the page of ${SITE_DIR} after a second build`);
+}
+
+const buildCoreDebug = () => buildCore(CORE_DEBUG_BINARY, ['--debug', '--no-bundle']);
 
 // Arguments after the flag go to the program: a link or a file to open.
 async function runCore() {
@@ -189,7 +230,80 @@ async function runCore() {
     startDetached(CORE_DEBUG_BINARY, process.argv.slice(3));
 }
 
-// [SP_PLT_02_07] The web variant. Every compile gives its script a new name,
+// The one package of a kind that the bundle step left in its folder.
+function bundledPackage(kind) {
+    const dir = `${CORE_BUNDLE_DIR}/${kind}`;
+    const found = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.endsWith(`.${kind}`)) : [];
+    if (found.length !== 1) throw new Error(`${dir} holds ${found.length} .${kind} packages; one is expected`);
+    return `${dir}/${found[0]}`;
+}
+
+// [SP_DSH_02_10] The plain archive: the program, the start script of SP_DSH_02_09 under the
+// program's name, a menu entry that works from any folder (as SP_PLT_02_06) and the icon.
+async function writeCoreArchive(dir) {
+    const stage = `${dir}/stage`;
+    const folder = `${stage}/${CORE_ARCHIVE_FOLDER}`;
+    removeDir(stage);
+    fs.mkdirSync(`${folder}/bin`, { recursive: true });
+    fs.copyFileSync(CORE_RELEASE_BINARY, `${folder}/bin/${CORE_NAME}`);
+    fs.chmodSync(`${folder}/bin/${CORE_NAME}`, 0o755);
+    fs.copyFileSync('scripts/core/start.sh', `${folder}/${CORE_NAME}`);
+    fs.chmodSync(`${folder}/${CORE_NAME}`, 0o755);
+    fs.copyFileSync('src-tauri/icons/256x256.png', `${folder}/${CORE_NAME}.png`);
+    fs.writeFileSync(`${folder}/${CORE_NAME}.desktop`, [
+        '[Desktop Entry]',
+        'Type=Application',
+        'Version=1.5',
+        'Name=CircuitJS1 Desktop Mod',
+        'Categories=Education;',
+        // the icon is named, as in the system packages: an entry cannot point at a file beside
+        // itself, so the icon shows once its file, which lies in the folder, is installed
+        `Icon=${CORE_NAME}`,
+        'Terminal=false',
+        // %k is the path of this file: the start script lies beside it
+        String.raw`Exec=sh -c "\\"\\$(dirname \\"\\$1\\")\\"/` + CORE_NAME + String.raw`" x %k`,
+        ''
+    ].join('\n'));
+    fs.chmodSync(`${folder}/${CORE_NAME}.desktop`, 0o755);
+    // names sorted, no owner of this machine (options of GNU tar)
+    await runTool('tar', ['--sort=name', '--owner=0', '--group=0', '--numeric-owner', '-czf', `${dir}/${path.basename(CORE_PACKAGES.archive)}`, '-C', stage, CORE_ARCHIVE_FOLDER]);
+    removeDir(stage);
+}
+
+// [SP_DSH_02_10] The Tauri variant: packages target/site as it is — two system packages and
+// one plain archive in out/linux-x64-core. A failed step rejects, so no later step starts.
+async function packageCore() {
+    console.log(`Packaging the Tauri shell for ${PLATFORM} ${ARCH} has started`);
+    removeDir(CORE_BUNDLE_DIR);
+    await buildCore(CORE_RELEASE_BINARY, ['--bundles', 'deb,rpm']);
+    const bundled = { deb: bundledPackage('deb'), rpm: bundledPackage('rpm') };
+    // The three files are made in a folder beside the output folder and take its place only
+    // when all of them exist: a run that fails leaves the files of the run before.
+    const fresh = `${CORE_OUT_DIR}.new`;
+    removeDir(fresh);
+    try {
+        fs.mkdirSync(fresh, { recursive: true });
+        fs.copyFileSync(bundled.deb, `${fresh}/${path.basename(CORE_PACKAGES.deb)}`);
+        fs.copyFileSync(bundled.rpm, `${fresh}/${path.basename(CORE_PACKAGES.rpm)}`);
+        await writeCoreArchive(fresh);
+    } catch (err) {
+        removeDir(fresh);
+        throw err;
+    }
+    removeDir(CORE_OUT_DIR);
+    fs.renameSync(fresh, CORE_OUT_DIR);
+    for (const file of Object.values(CORE_PACKAGES)) {
+        console.log(`${file} - ${(fs.statSync(file).size / 1048576).toFixed(2)} MiB`);
+    }
+    console.log("Packages of the Tauri shell are ready in " + CORE_OUT_DIR);
+}
+
+async function buildCoreAll() {
+    await buildGWT();
+    await packageCore();
+}
+
+// [SP_PLT_02_07] The web variant. A compile of changed sources gives its script a new name,
 // so the old output is deleted first.
 async function buildGWT() {
     removeDir(SITE_DIR);
@@ -289,6 +403,9 @@ function runMenu() {
                 case '6': await buildAll(); break;
                 case '7': runRelease(); break;
                 case '8': runRelease(['--enable-logging', '--v=1', '--log-level=0']); break;
+                case '9': await runCore(); break;
+                case '10': await packageCore(); break;
+                case '11': await buildCoreAll(); break;
                 case 'clean': deepClean(); break;
                 case 'full': await fullBuild(); break;
             }
@@ -310,6 +427,9 @@ const commands = {
     '--buildgwt': buildGWT,
     '--rungwt': runGWT,
     '--runcore': runCore,
+    '--buildcoredebug': buildCoreDebug,
+    '--packagecore': packageCore,
+    '--buildcore': buildCoreAll,
     '--package': packageRelease,
     '--buildall': buildAll,
     '--fullrebuild': fullBuild,

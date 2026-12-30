@@ -221,4 +221,18 @@ mod tests {
             assert!(!is_software(name), "{name}");
         }
     }
+    // SP_DSH_02_09 "Missing engine": the floor and the package names are written in two more
+    // places, the deb's dependency and the start script of the archive; they follow this file
+    #[test]
+    fn the_package_and_the_start_script_name_the_same_engine() {
+        let floor = format!("{}.{}", ENGINE_FLOOR.0, ENGINE_FLOOR.1);
+        let bundle = include_str!("../tauri.conf.json");
+        assert!(bundle.contains(&format!("libwebkit2gtk-4.1-0 (>= {floor})")), "the dependency of the deb");
+        let script = include_str!("../../scripts/core/start.sh");
+        assert!(script.contains(&format!("needs {ENGINE_NAME} {floor} or newer")), "the floor in the start script");
+        // the three package names as one phrase: a name alone is a part of another one
+        let packages = "— webkit2gtk-4.1 (libwebkit2gtk-4.1-0 on Debian and Ubuntu, webkit2gtk4.1 on Fedora) —";
+        assert!(check("2.0.0").unwrap_err().contains(packages), "the package names in the core's message");
+        assert!(script.contains(packages), "the package names in the start script");
+    }
 }

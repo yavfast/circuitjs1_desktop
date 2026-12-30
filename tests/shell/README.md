@@ -5,6 +5,7 @@ Two kinds of tests live here ([docs/desktop-shell.sp.md](../../docs/desktop-shel
 | What | Command | Needs |
 |---|---|---|
 | The seam of the page, `war/js/shell.js`, with a stand-in for each shell, and the start script of the core's windows, `src-tauri/js/start-step.js`, with a stand-in for the page's storage (`*.test.mjs`) | `npm run test:shell-unit` | node 22 or later |
+| The start script of the plain archive, `scripts/core/start.sh`, in a folder laid out as the archive, with stand-ins for the program, the loader's tool and the message tool (`start-script.test.mjs`) | `npm run test:shell-unit` | node 22 or later |
 | The engine and shell layers: the Tauri core in a window (`harness.mjs`) | `npm run test:shell` | the list below |
 
 ## The engine and shell layers
@@ -13,7 +14,7 @@ Two kinds of tests live here ([docs/desktop-shell.sp.md](../../docs/desktop-shel
 
 ### Requirements
 
-- a built page and a built core: `npm run buildgwt`, then `npx tauri build --debug --no-bundle --ci` (the page is put into the program when the core compiles)
+- a built page and a built core: `npm run buildgwt`, then `npm run build:core:debug` (the page is put into the program when the core compiles, and the command checks that it is there)
 - `Xvfb`, `xdotool`, `dbus-run-session`, `python3`
 - `WebKitWebDriver` — the WebDriver server of WebKitGTK (Arch: package `webkit2gtk-4.1`; Debian and Ubuntu: `webkit2gtk-driver`). The layer talks to it directly; `tauri-driver` is not used: on Linux it only passes requests on to this server.
 

@@ -15,7 +15,28 @@
     }
   },
   "bundle": {
-    "active": false,
-    "icon": ["icons/icon.png"]
+    "active": true,
+    "targets": [
+      "deb",
+      "rpm"
+    ],
+    "icon": [
+      "icons/256x256.png",
+      "icons/128x128.png",
+      "icons/64x64.png",
+      "icons/32x32.png"
+    ],
+    "category": "Education",
+    "shortDescription": "Offline simulator of analog and digital circuits",
+    "longDescription": "CircuitJS1 Desktop Mod draws and simulates analog and digital circuits without a network connection. It uses the web engine of the system (WebKitGTK 4.1).",
+    "license": "GPL-2.0-or-later",
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0 (>= 2.54)"
+        ],
+        "section": "science"
+      }
+    }
   }
 }

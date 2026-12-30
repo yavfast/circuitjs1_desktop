@@ -55,7 +55,7 @@ function which(cmd) {
 /** The programs of the machine the layer needs and does not find. */
 export function missingTools() {
   const miss = ['Xvfb', 'xdotool', 'dbus-run-session', 'WebKitWebDriver', 'python3'].filter((c) => !which(c));
-  if (!fs.existsSync(CORE_BIN)) miss.push(`the program ${CORE_BIN} (build it: npx tauri build --debug --no-bundle --ci)`);
+  if (!fs.existsSync(CORE_BIN)) miss.push(`the program ${CORE_BIN} (build it: npm run build:core:debug)`);
   return miss;
 }
 const freePort = () => new Promise((res, rej) => { const s = net.createServer(); s.unref(); s.on('error', rej); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
