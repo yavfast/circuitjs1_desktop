@@ -263,8 +263,12 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
         scope = s;
         document = asim.getActiveDocument();
         Button okButton, applyButton2;
+        // the sections scroll; the row of buttons below them stays in sight
+        FlowPanel root = new FlowPanel();
+        setWidget(root);
         fp = new FlowPanel();
-        setWidget(fp);
+        fp.setStyleName("dialogScroll");
+        root.add(fp);
         setText(Locale.LS("Scope Properties"));
 
 // *************** VERTICAL SCALE ***********************************************************
@@ -659,12 +663,14 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
             }
         });
 
+        // the table ends at its last item: a row without a widget would still take its height
+        grid.resizeRows(nx != 0 ? ny + 1 : ny);
         updateUi();
         hp = new HorizontalPanel();
         hp.setWidth("100%");
         hp.setHorizontalAlignment(HasHorizontalAlignment.ALIGN_LEFT);
         hp.setStyleName("topSpace");
-        fp.add(hp);
+        root.add(hp);
         hp.add(okButton = new Button(Locale.LS("OK")));
         okButton.addClickHandler(new ClickHandler() {
             public void onClick(ClickEvent event) {
@@ -807,6 +813,8 @@ public class ScopePropertiesDialog extends Dialog implements ValueChangeHandler<
 
 
         // if you add more here, make sure it still works with transistor scopes
+        // rows come and go with the sections and with the manual scale: the buttons stay inside the window
+        contentResized();
     }
 
     void updateTriggerHistoryUi() {

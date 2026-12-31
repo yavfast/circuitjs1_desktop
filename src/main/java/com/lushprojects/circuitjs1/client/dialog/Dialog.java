@@ -229,6 +229,11 @@ public class Dialog extends DialogBox {
         super.setPopupPosition(left, top);
     }
 
+    /** A dialog calls it after its content changed height, so that its buttons stay inside the window. */
+    protected void contentResized() {
+        clampIntoViewport();
+    }
+
     private void clampIntoViewport() {
         int dialogWidth = getOffsetWidth();
         int dialogHeight = getOffsetHeight();

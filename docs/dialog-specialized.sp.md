@@ -3,7 +3,7 @@
 > **Code:** SP_DSP
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-04-19
+> **Updated:** 2026-12-31
 >
 > **Concept:** [C_DSP](./dialog-specialized.concept.md)
 > **Depends on specs:** [SP_EIC](./edit-info-contract.sp.md), SP_SHM (shared-models), SP_ADJ (adjustable-sliders, pending), SP_SCP (scope-viz, pending)
@@ -26,7 +26,7 @@
 | `EditCompositeModelDialog` | 2 | `simulator.getCircuitAsComposite()` → `CustomCompositeModel`; `model.extList/sizeX/Y/showLabel/saved` | `model.*`, `ExtListEntry.pos/side` live, `CustomCompositeElm.lastModelName`, `simulator.updateModels`, `dumpCircuit → model.modelCircuit` | HTML5 `Canvas` 400×400, `TextBox` name, 2× `Checkbox`, 4× `Button` w/h | `EditCompositeModelDialog.java:76-122, 134-237, 254-267, 271-284, 286-302, 306-369` |
 | `EditDiodeModelDialog` | 1 | inherited `EditDialog` row polling on `DiodeModel` | model fields via `setEditValue`; `model.pickName` if unnamed; `DiodeElm.newModelCreated(model)` | inherited form; Apply removed | `EditDiodeModelDialog.java:12-25` |
 | `EditTransistorModelDialog` | 1 | inherited row polling on `TransistorModel` | model fields; `TransistorElm.newModelCreated(model)`; `pickName()` **commented out** | inherited form; Apply removed | `EditTransistorModelDialog.java:12-25` |
-| `ScopePropertiesDialog` | 2 | `Scope.visiblePlots/manScale/maxScale/trigger/history/...`; `ScopeCheckBox` menu cmds | `scope.set*/handleMenu`, `scope.setText`, `scope.saveAsDefault` | `Grid(25..27, 3)`, `FlowPanel`, `Scrollbar`, 3× `RadioButton`, ~20 `CheckBox`/`ScopeCheckBox`, 3× `ListBox`, 7× `TextBox` | `ScopePropertiesDialog.java:243-632, 701-752, 754-821, 835-883, 917-933, 935-961, 963-967` |
+| `ScopePropertiesDialog` | 2 | `Scope.visiblePlots/manScale/maxScale/trigger/history/...`; `ScopeCheckBox` menu cmds | `scope.set*/handleMenu`, `scope.setText`, `scope.saveAsDefault` | `Grid` of 3 columns that ends at its last item, `FlowPanel`, `Scrollbar`, 3× `RadioButton`, ~20 `CheckBox`/`ScopeCheckBox`, 3× `ListBox`, 7× `TextBox` | `ScopePropertiesDialog.java` (the constructor, `labelledGridManager`, `updateUi`) |
 | `ScrollValuePopup` | 3 | `elm.getEditInfo(0)` single row; `e12[]` × decades | `ei.value` → `setEditValue(0, ei)`; `needAnalyze`; `pushUndo` on open | 5× `Label` rolling strip; mouse-wheel | `ScrollValuePopup.java:59-93, 95-139, 142-155, 157-181, 200-213, 217-225` |
 | `SearchDialog` | 2 | `sim.menuManager.listCommands()` ([SP_MEN_02_06](./menus-actions.sp.md#SP_MEN_02_06)) | `MenuCommand.execute()` after the dialog has closed | `TextBox`, list of rows | `SearchDialog.java` |
 | `SliderDialog` | 2 | `elm.getEditInfo(i)` (skip `!canCreateAdjustable`); `adjustableManager.findAdjustable(elm, i)` | `adjustableManager.adjustables`±; `adj.{min,max,sliderText,sharedSlider,createSlider,deleteSlider}` | hijacks `ei.{checkbox,choice,minBox,maxBox,labelBox}` | `SliderDialog.java:57-93, 95-163, 170-193, 195-248` |
@@ -62,7 +62,8 @@
 - `ScrollValuePopup.e12[12]` — E12 preferred series.
 - `ScrollValuePopup` decade ranges: R `1e-1..1e7`; C `1e-11..1e-3`; L `1e-6..1e0`.
 - `EditCompositeModelDialog` chip anchor: `(50,50)-(200,50)`; canvas 400×400.
-- `ScopePropertiesDialog` adaptive thresholds: `displayAll = height>600`, `displayScales = height>470`.
+- `ScopePropertiesDialog` adaptive thresholds: `displayAll = height>600`, `displayScales = height>470`, where `height` is 4/5 of the window's height.
+- `ScopePropertiesDialog` layout: the sections stand in a panel of the style `dialogScroll` that scrolls when the window is lower than the dialog; the row of buttons (OK, Save as Default) stands below that panel and stays inside the window, also after a section is opened or rows are shown (`Dialog.contentResized`, called at the end of `updateUi`).
 - `SearchDialog`: at most 100 rows, the last 8 commands.
 
 ## 02. Contracts  {#SP_DSP_02}
@@ -287,6 +288,7 @@ Grouped per-dialog in §01_04. Additional:
 
 | Date | Change |
 |------|--------|
+| 2026-12-31 | `ScopePropertiesDialog`: the table ends at its last item; the sections scroll above the buttons (task_20261231_123600_scope-dialog-height) |
 | 2026-12-26 | `ModelManagerDialog` in place of `SubcircuitDialog` (task_20261226_030316_model-manager) |
 | 2026-12-24 | §02_01, §03_01, §05_03: names in use ask (SP_SHM_02_08); unnamed transistor models get a name |
 | 2026-12-25 | `ShortcutsDialog`: a field takes the key pressed in it ([SP_MEN_02_02](./menus-actions.sp.md#SP_MEN_02_02)) |

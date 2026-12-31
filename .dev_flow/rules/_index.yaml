@@ -122,6 +122,12 @@ rules:
     severity: should
     file: structure.md
     summary: Element sliders/buttons are declared via HasBuiltInSlider / HasControlWidget and managed per document by AdjustableManager; elements never add widgets to session dialogs or re-derive fields from widgets.
+  - id: RULE_STRUCT_011
+    title: Dialog buttons stay in sight
+    category: structure
+    severity: should
+    file: structure.md
+    summary: "The row of action buttons of a dialog is always visible; the content above it scrolls (style dialogScroll) when it does not fit the window; Dialog.contentResized() after the content changes height; a pre-sized Grid ends at its last item. (client/dialog/**)"
 
   # architecture
   - id: RULE_ARCH_001

@@ -17,6 +17,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [scope-dialog-height](task_20261231_123600_scope-dialog-height.md) | fix | done | main | 2026-12-31 |
 | [tauri-shell](task_20261229_090000_tauri-shell.md) | implement | done | main | 2026-12-30 |
 | [circuit-links](task_20261228_141600_circuit-links.md) | review | done | main | 2026-12-29 |
 | [resonant-receiver](task_20261228_095500_resonant-receiver.md) | verify | done | main | 2026-12-28 |

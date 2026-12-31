@@ -11970,8 +11970,24 @@ async function scenarioScopeMeasure(s) {
   ck('files', Array.isArray(files) && [files[0], files[1]].every((l) => (flags(l) & (P2P | PHASE)) === (P2P | PHASE)) && files[2] && !(flags(files[3]) & (P2P | PHASE)) && !files[4], files);
   const box = await E(`const doc = I.call(C.getElements()[0], 'getCircuitDocument'); I.call(I.call(doc, 'getDialogManager'), 'showScopePropertiesDialog', I.scope()); await sleep(150);
     const names = ${JSON.stringify([menuTexts('Show Peak-to-Peak'), menuTexts('Show Phase Angle')])}, boxes = names.map((n) => Array.from(document.querySelectorAll('.gwt-DialogBox .gwt-CheckBox')).find((e) => n.includes(e.textContent.trim())));
-    const before = boxes.map((b) => b && b.querySelector('input').checked); boxes.forEach((b) => b && b.querySelector('input').click()); const l = I.scopeLine(); I.press('OK'); return [before, l];`);
+    const before = boxes.map((b) => b && b.querySelector('input').checked); boxes.forEach((b) => b && b.querySelector('input').click()); const l = I.scopeLine();
+    // rows that hold no widget (the table of the sections must end at its last item)
+    const dlgBox = boxes[0].closest('.gwt-DialogBox'), tables = Array.from(dlgBox.querySelectorAll('table')).filter((t) => t.rows.length > 20);
+    const empty = tables.map((t) => Array.from(t.rows).filter((r) => !r.querySelector('td > *')).length);
+    const sizes = [dlgBox.offsetHeight, window.innerHeight, tables.map((t) => [t.rows.length, t.offsetHeight, Array.from(t.rows).map((r) => r.offsetHeight).join(',')])]; I.press('OK'); return [before, l, empty, sizes];`);
   ck('dialog', Array.isArray(box) && box[0][0] === false && box[0][1] === false && (flags(box[1]) & (P2P | PHASE)) === (P2P | PHASE), box);
+  ck('dialogNoEmptyRows', Array.isArray(box) && box[2].length === 1 && box[2][0] === 0, box && [box[2], box[3]]);
+  // a window lower than the dialog: the sections scroll, the buttons stay in sight (every section opened by hand)
+  await s.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 520, deviceScaleFactor: 1, mobile: false });
+  let low = null;
+  try {
+  low = await E(`const doc = I.call(C.getElements()[0], 'getCircuitDocument'); I.call(I.call(doc, 'getDialogManager'), 'showScopePropertiesDialog', I.scope()); await sleep(150);
+    const dlg = document.querySelector('.gwt-DialogBox .dialogScroll').closest('.gwt-DialogBox'), sc = dlg.querySelector('.dialogScroll');
+    for (const b of Array.from(dlg.querySelectorAll('.expand-but'))) if (b.textContent.trim() === '+') { b.click(); await sleep(30); }
+    await sleep(100); const r = dlg.getBoundingClientRect(), buttons = Array.from(dlg.querySelectorAll('button')).filter((b) => !sc.contains(b) && b.offsetWidth > 0).map((b) => Math.round(b.getBoundingClientRect().bottom));
+    const out = { inner: window.innerHeight, top: Math.round(r.top), bottom: Math.round(r.bottom), buttons, scroll: [sc.scrollHeight, sc.clientHeight, sc.scrollWidth, sc.clientWidth] }; I.press('OK'); return out;`);
+  } finally { await s.cdp.send('Emulation.clearDeviceMetricsOverride'); }
+  ck('dialogButtonsInSight', low && Array.isArray(low.buttons) && low.buttons.length >= 2 && low.buttons.every((y) => y <= low.inner) && low.top >= 0 && low.scroll[0] > low.scroll[1] && low.scroll[2] <= low.scroll[3], low);
 
   // (a value is the highest one of its column, up to 0.4 V above its middle here)
   // a drag over the scope, to the right and back to the left of the press

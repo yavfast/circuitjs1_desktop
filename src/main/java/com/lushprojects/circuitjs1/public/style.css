@@ -98,6 +98,13 @@ try it:
 	}
 }
 
+/* the content of a dialog above its row of buttons: it scrolls when the window is lower than the dialog */
+.dialogScroll {
+	max-height: calc(100vh - 130px);
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
 /* the search over the menu */
 .commandSearch {
 	width: 100%;

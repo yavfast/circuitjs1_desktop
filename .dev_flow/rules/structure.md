@@ -317,3 +317,21 @@ position = slider.getValue() * .0099 + .005;                     // field re-der
 
 ### Rationale
 Found 2026-09-30 (BL-A06): the old `CirSim.addWidgetToVerticalPanel` path was a silent no-op, so pot/LDR/NTC sliders and the audio "Play" button never appeared; widgets in session-scoped dialogs also leak across documents.
+
+---
+
+## Rule: DialogButtonsStayInSight
+
+**Category:** structure
+**Severity:** should
+**Applies to:** dialogs whose content can grow higher than the window (`client/dialog/**`)
+
+### Description
+The row of action buttons of a dialog (the buttons that close it or act on the whole of it: OK, Cancel, Save as Default, …) is always visible; a button that belongs to one section of the content (the Apply beside a field) is content; the content above it scrolls when it does not fit the window. Put the content into a panel of the style `dialogScroll` (`public/style.css`) and add the row of buttons to the dialog's root panel below it; after the content changes height (a section opens, rows are shown or hidden), call `Dialog.contentResized()`. A table sized ahead of its content ends at its last item (`Grid.resizeRows`) — an empty row still takes its height.
+
+### Examples
+**Correct:** `ScopePropertiesDialog` — `root` holds `fp` (`dialogScroll`) and the row `hp`.
+
+### Rationale
+The developer's directive of 2026-12-31: «Кнопки дій для діалогу завжди повинні бути видимі, а контент можна скролити, якщо не вміщається». The scope dialog had grown to 879 px in a window of 813 px, with its buttons below the edge.
+
