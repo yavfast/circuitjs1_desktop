@@ -1,0 +1,58 @@
+== opt_alu.cpuprofile busy 928 ms (idle 9.6% of total)
+  doStep 7.6 | stamp 1.2 | startFinish 2.1 | restore 0.8 | factor 0 | solve 0.7 | distribute 47.6 | scopesObserver 0.2 | stepLoop 18.4 | gc 1.8 | program 12.7 | other 6.7
+  doStep classes: doStep_7 5.6, doStep_27 1.5, doStep 0.3, doStep_34 0.2
+  doStep leaves: $getInput 2.5, doStep_7 2.2, doStep_27 1.5, $getNode 0.4, doStep 0.3
+  stamp leaves: $addRhs 1.1, $sanitizeStampValue 0, $stampRightSide_0 0
+  restore leaves: arraycopy 0.6, $restoreSnapshot 0.1
+  factor leaves: $factor_0 0, build_1 0
+  distribute leaves: $setNodeVoltages 24.3, setNodeVoltage 16.6, $applySolvedRightSide 6, calculateCurrent 0.4, setCurrent 0.1
+  startFinish leaves: startIteration_1 0.8, stepFinished 0.4, startIteration_11 0.4, stepFinished_4 0.4, startIteration 0.3
+  stepLoop leaves: $stepLoop 12, $runSteps 4, arraycopy 0.8, canCast 0.5, $calcWireCurrents 0.2
+  scopesObserver leaves: afterStep_1 0.2, $sample_0 0.1
+  other: $setState_1 1.9, (anon) 0.6, canCast 0.5, clearRect 0.3, $setTextOrHtml 0.2, fill 0.2, $draw_1 0.2, writeDocumentTitle 0.2
+== opt_dladder300.cpuprofile busy 668 ms (idle 10.3% of total)
+  doStep 25.1 | stamp 4.1 | startFinish 3.3 | restore 1.7 | factor 12.2 | solve 2.5 | distribute 22.6 | scopesObserver 0.1 | stepLoop 10.5 | gc 0.6 | program 10.9 | other 6.3
+  doStep classes: $doStep 17.8, doStep_23 6.7, doStep 0.4, doStep_0 0.2
+  doStep leaves: $doStep 17.8, doStep_23 6.2, $getNodeVoltage 0.5, doStep 0.4, $getVoltage_0 0.1
+  stamp leaves: $addEntry 3.6, $findOrCreateSlot 0.4, $addRhs 0
+  restore leaves: arraycopy 1.3, $restoreSnapshot 0.3
+  factor leaves: $refactor 11.4, $factorSparse 0.7, $factor_0 0, order_0 0, arraycopy 0
+  distribute leaves: canCast 5.5, setNodeVoltage 5.1, $calculateCurrent 4.5, $setNodeVoltages 2.8, calculateCurrent_30 2
+  startFinish leaves: stepFinished_21 3, stepFinished 0.3, startIteration 0.1
+  stepLoop leaves: $stepLoop 6.9, $runSteps 1.7, canCast 0.7, checkCriticalType 0.4, $calcWireCurrents 0.2
+  scopesObserver leaves: afterStep_1 0.1, $sample_0 0
+  other: $setState_1 1.6, clearRect 0.3, $setTextOrHtml 0.3, writeDocumentTitle 0.3, canCast 0.3, stroke 0.1, nets_0 0.1, arraycopy 0.1
+== opt_lrc.cpuprofile busy 697 ms (idle 10.5% of total)
+  doStep 1.3 | stamp 1.3 | startFinish 11.9 | restore 0 | factor 0 | solve 2.5 | distribute 23.2 | scopesObserver 16.9 | stepLoop 24.6 | gc 1.2 | program 11.5 | other 5.5
+  doStep classes: doStep_12 0.9, doStep_26 0.2, doStep 0.1, $doStep_3 0.1
+  doStep leaves: doStep_12 0.8, doStep 0.1, doStep_26 0.1, $getNodeVoltage 0.1, $doStep_3 0.1
+  stamp leaves: $addRhs 1, $stampCurrentSource 0.3, $stampRightSide_0 0
+  distribute leaves: canCast 6.3, $setNodeVoltages 6.1, setNodeVoltage 4.9, $applySolvedRightSide 1.2, calculateCurrent_30 1.1
+  startFinish leaves: arraycopy 5.3, $startIteration_1 3.1, startIteration_10 1.6, startIteration_3 0.4, stampJavaTypeInfo 0.4
+  stepLoop leaves: $stepLoop 11.6, arraycopy 10, $runSteps 2.5, $sample_0 0.3, $calcWireCurrents 0
+  scopesObserver leaves: $timeStep_0 8.9, $timeStep 5, getVoltageDiff 1.3, getScopeValue 1.1, getCurrent 0.6
+  other: $setState_1 1.9, clearRect 0.4, $setInnerText 0.2, writeDocumentTitle 0.2, fill 0.2, (anon) 0.2, call_5 0.2, $draw_1 0.2
+== opt_multivib.cpuprofile busy 1805 ms (idle 11.7% of total)
+  doStep 14.6 | stamp 3.2 | startFinish 2.6 | restore 12.8 | factor 10.8 | solve 0.9 | distribute 10.7 | scopesObserver 7.6 | stepLoop 20.1 | gc 0.9 | program 11 | other 4.6
+  doStep classes: doStep_37 13.6, doStep_12 0.5, doStep 0.3, doStep_1 0.1
+  doStep leaves: doStep_37 9.7, isConverged 3.2, $limitStep_0 0.7, doStep_12 0.4, doStep 0.3
+  stamp leaves: $addEntry 1.3, $addRhs 0.9, $stampMatrix 0.8, $stampRightSide_0 0.2, $sanitizeStampValue 0
+  restore leaves: arraycopy 11, $restoreSnapshot 1.8
+  factor leaves: arraycopy 5.5, lu_factor 3.8, $factor 1.5
+  distribute leaves: canCast 3.1, $setNodeVoltages 3.1, setNodeVoltage 2, calculateCurrent_30 0.8, $applySolvedRightSide 0.5
+  startFinish leaves: stepFinished_26 1.8, stepFinished_12 0.2, startIteration_3 0.2, startIteration 0.1, $getNodeVoltage 0.1
+  stepLoop leaves: $stepLoop 9.4, canCast 2.5, $runSteps 1.8, $getNodeAtPoint 1.8, arraycopy 1.3
+  scopesObserver leaves: $timeStep_0 3.9, canCast 1.7, $timeStep 0.7, afterStep_1 0.3, getVoltageDiff 0.3
+  other: $setState_1 1.9, clearRect 0.4, writeDocumentTitle 0.2, $draw_1 0.2, $setTextOrHtml 0.2, arraycopy 0.2, fill 0.1, setTimeout 0.1
+== opt_opint.cpuprofile busy 648 ms (idle 11.3% of total)
+  doStep 18.7 | stamp 7 | startFinish 2.3 | restore 11.1 | factor 22.4 | solve 1.6 | distribute 11.9 | scopesObserver 0.6 | stepLoop 7.1 | gc 0.9 | program 10.7 | other 5.5
+  doStep classes: doStep_37 18.1, doStep_1 0.4, doStep 0.1, doStep_12 0.1
+  doStep leaves: doStep_37 12.9, isConverged 5, $limitStep_0 0.2, doStep 0.1, $getVoltage_0 0.1
+  stamp leaves: $addEntry 6.1, $addRhs 0.9, $stampRightSide_0 0
+  restore leaves: arraycopy 9, $restoreSnapshot 2.1
+  factor leaves: lu_factor 22, $factor 0.4
+  distribute leaves: canCast 5.1, setNodeVoltage 3.7, $setNodeVoltages 2.5, $applySolvedRightSide 0.4, calculateCurrent_30 0.2
+  startFinish leaves: stepFinished_26 2.1, $forget 0, $finishCharge_0 0, stepFinished_12 0, startIteration 0
+  stepLoop leaves: $stepLoop 5.5, $runSteps 1, arraycopy 0.2, $limitStep_0 0.1, canCast 0.1
+  scopesObserver leaves: $timeStep_0 0.2, afterStep_1 0.2, $timeStep 0.1, canCast 0.1, $sample_0 0
+  other: $setState_1 2, clearRect 0.3, $setTextOrHtml 0.3, $draw_1 0.2, (anon) 0.2, $applyDisplayWidgets 0.2, writeDocumentTitle 0.2, canCast 0.2

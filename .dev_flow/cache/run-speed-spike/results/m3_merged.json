@@ -1,0 +1,688 @@
+{
+ "node": {
+  "engine": "node-v8",
+  "crossing": {
+   "loopOnly": 5.489,
+   "wasmNop": 0.4582,
+   "wasmAdd2": 2.859,
+   "jsNop": 0.4512,
+   "jsAdd2": 5.529,
+   "wasmOwnExpCall": 11.59,
+   "jsMathExp": 9.67
+  },
+  "handover": [
+   {
+    "m": 8,
+    "setFromTyped": 23.21,
+    "setFromPlain": 105.5,
+    "loopFromPlain": 8.507,
+    "writeThroughView": 9.854,
+    "writePlainArray": 8.341,
+    "copyPlusCallSum": 29.7,
+    "callSumOnly": 11.77
+   },
+   {
+    "m": 64,
+    "setFromTyped": 29.37,
+    "setFromPlain": 254.9,
+    "loopFromPlain": 77.72,
+    "writeThroughView": 101,
+    "writePlainArray": 60.24,
+    "copyPlusCallSum": 118.1,
+    "callSumOnly": 59.4
+   },
+   {
+    "m": 512,
+    "setFromTyped": 66.21,
+    "setFromPlain": 1322,
+    "loopFromPlain": 592.8,
+    "writeThroughView": 795.4,
+    "writePlainArray": 463.2,
+    "copyPlusCallSum": 765.7,
+    "callSumOnly": 656.4
+   }
+  ],
+  "dense": [
+   {
+    "name": "randNet m=8",
+    "m": 8,
+    "nnz": 22,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 981.5,
+    "typedRows": 1127,
+    "typedFlat": 1295,
+    "wasm": 562.6
+   },
+   {
+    "name": "randNet m=20",
+    "m": 20,
+    "nnz": 69,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 9976,
+    "typedRows": 11430,
+    "typedFlat": 10960,
+    "wasm": 4453
+   },
+   {
+    "name": "randNet m=51",
+    "m": 51,
+    "nnz": 209,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 122100,
+    "typedRows": 140600,
+    "typedFlat": 129400,
+    "wasm": 53880
+   },
+   {
+    "name": "randNet m=64",
+    "m": 64,
+    "nnz": 273,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 233200,
+    "typedRows": 281400,
+    "typedFlat": 239800,
+    "wasm": 105400
+   },
+   {
+    "name": "randNet m=100",
+    "m": 100,
+    "nnz": 433,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 860100,
+    "typedRows": 1014000,
+    "typedFlat": 866200,
+    "wasm": 392100
+   },
+   {
+    "name": "captured dladder_100",
+    "m": 102,
+    "nnz": 303,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 942000,
+    "typedRows": 1120000,
+    "typedFlat": 923300,
+    "wasm": 413500
+   },
+   {
+    "name": "captured grid_10",
+    "m": 99,
+    "nnz": 453,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 830500,
+    "typedRows": 1021000,
+    "typedFlat": 836900,
+    "wasm": 381700
+   },
+   {
+    "name": "captured dgrid_10",
+    "m": 101,
+    "nnz": 462,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 846400,
+    "typedRows": 1085000,
+    "typedFlat": 953800,
+    "wasm": 400600
+   }
+  ],
+  "sparse": [
+   {
+    "name": "captured dladder_200",
+    "m": 202,
+    "nnz": 603,
+    "lnz": 402,
+    "unz": 403,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 18680,
+    "typed": 27500,
+    "wasm": 7511,
+    "solvePlain": 5564,
+    "solveTyped": 3145,
+    "solveWasm": 3247
+   },
+   {
+    "name": "captured dgrid_14",
+    "m": 197,
+    "nnz": 926,
+    "lnz": 1550,
+    "unz": 1551,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 132800,
+    "typed": 216500,
+    "wasm": 29530,
+    "solvePlain": 16340,
+    "solveTyped": 24690,
+    "solveWasm": 4279
+   },
+   {
+    "name": "captured dladder_1000",
+    "m": 1002,
+    "nnz": 3003,
+    "lnz": 2002,
+    "unz": 2003,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 92290,
+    "typed": 139500,
+    "wasm": 40380,
+    "solvePlain": 28800,
+    "solveTyped": 37900,
+    "solveWasm": 15840
+   },
+   {
+    "name": "captured cladder_2000",
+    "m": 2002,
+    "nnz": 6003,
+    "lnz": 4002,
+    "unz": 4003,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 184700,
+    "typed": 286200,
+    "wasm": 75440,
+    "solvePlain": 56950,
+    "solveTyped": 84720,
+    "solveWasm": 33480
+   },
+   {
+    "name": "captured grid_45",
+    "m": 2024,
+    "nnz": 9938,
+    "lnz": 27717,
+    "unz": 27719,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 4466000,
+    "typed": 7878000,
+    "wasm": 1197000,
+    "solvePlain": 290300,
+    "solveTyped": 418100,
+    "solveWasm": 64720
+   }
+  ],
+  "diode": [
+   {
+    "N": 30,
+    "firstConv": [
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "limDiffImp": 0,
+    "limDiffOwn": 0,
+    "diffTyped": 0,
+    "diffImp": 0,
+    "diffOwn": 0,
+    "relOwn": 0,
+    "diffObj": 0,
+    "objects": 26.84,
+    "plain": 31.04,
+    "typed": 24.83,
+    "wasmOwnExp": 30.91,
+    "wasmImportedExp": 27.87
+   },
+   {
+    "N": 1000,
+    "firstConv": [
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "limDiffImp": 0,
+    "limDiffOwn": 0,
+    "diffTyped": 0,
+    "diffImp": 0,
+    "diffOwn": 0,
+    "relOwn": 0,
+    "diffObj": 0,
+    "objects": 33.64,
+    "plain": 34.75,
+    "typed": 36.21,
+    "wasmOwnExp": 28.37,
+    "wasmImportedExp": 27.23
+   }
+  ],
+  "exp": {
+   "samples": 200000,
+   "differ": 0,
+   "maxUlp": 0
+  }
+ },
+ "jsc": {
+  "engine": "jsc",
+  "crossing": {
+   "loopOnly": 0.8275,
+   "wasmNop": 4.267,
+   "wasmAdd2": 4.918,
+   "jsNop": 0.265,
+   "jsAdd2": 0.8811,
+   "wasmOwnExpCall": 10.33,
+   "jsMathExp": 7.284
+  },
+  "handover": [
+   {
+    "m": 8,
+    "setFromTyped": 35.15,
+    "setFromPlain": 36.51,
+    "loopFromPlain": 12.82,
+    "writeThroughView": 9.315,
+    "writePlainArray": 9.908,
+    "copyPlusCallSum": 43.41,
+    "callSumOnly": 7.39
+   },
+   {
+    "m": 64,
+    "setFromTyped": 39.24,
+    "setFromPlain": 42.68,
+    "loopFromPlain": 99.87,
+    "writeThroughView": 117.2,
+    "writePlainArray": 111,
+    "copyPlusCallSum": 119.7,
+    "callSumOnly": 58.1
+   },
+   {
+    "m": 512,
+    "setFromTyped": 79.63,
+    "setFromPlain": 99.38,
+    "loopFromPlain": 807.3,
+    "writeThroughView": 879.1,
+    "writePlainArray": 880.2,
+    "copyPlusCallSum": 762.3,
+    "callSumOnly": 656.7
+   }
+  ],
+  "dense": [
+   {
+    "name": "randNet m=8",
+    "m": 8,
+    "nnz": 22,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 1020,
+    "typedRows": 2332,
+    "typedFlat": 1615,
+    "wasm": 562.2
+   },
+   {
+    "name": "randNet m=20",
+    "m": 20,
+    "nnz": 69,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 9212,
+    "typedRows": 11070,
+    "typedFlat": 8697,
+    "wasm": 4714
+   },
+   {
+    "name": "randNet m=51",
+    "m": 51,
+    "nnz": 209,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 124800,
+    "typedRows": 178700,
+    "typedFlat": 97700,
+    "wasm": 57850
+   },
+   {
+    "name": "randNet m=64",
+    "m": 64,
+    "nnz": 273,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 237300,
+    "typedRows": 297500,
+    "typedFlat": 191600,
+    "wasm": 111900
+   },
+   {
+    "name": "randNet m=100",
+    "m": 100,
+    "nnz": 433,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 869000,
+    "typedRows": 1119000,
+    "typedFlat": 683700,
+    "wasm": 421700
+   },
+   {
+    "name": "captured dladder_100",
+    "m": 102,
+    "nnz": 303,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 894200,
+    "typedRows": 1256000,
+    "typedFlat": 702700,
+    "wasm": 433500
+   },
+   {
+    "name": "captured grid_10",
+    "m": 99,
+    "nnz": 453,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 850900,
+    "typedRows": 1230000,
+    "typedFlat": 665500,
+    "wasm": 404700
+   },
+   {
+    "name": "captured dgrid_10",
+    "m": 101,
+    "nnz": 462,
+    "ok": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "diffTypedRows": 0,
+    "diffTypedFlat": 0,
+    "diffWasm": 0,
+    "plain": 888400,
+    "typedRows": 1444000,
+    "typedFlat": 690400,
+    "wasm": 425600
+   }
+  ],
+  "sparse": [
+   {
+    "name": "captured dladder_200",
+    "m": 202,
+    "nnz": 603,
+    "lnz": 402,
+    "unz": 403,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 10260,
+    "typed": 43710,
+    "wasm": 10970,
+    "solvePlain": 3808,
+    "solveTyped": 12910,
+    "solveWasm": 3176
+   },
+   {
+    "name": "captured dgrid_14",
+    "m": 197,
+    "nnz": 926,
+    "lnz": 1550,
+    "unz": 1551,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 70500,
+    "typed": 60680,
+    "wasm": 35260,
+    "solvePlain": 20890,
+    "solveTyped": 28310,
+    "solveWasm": 4986
+   },
+   {
+    "name": "captured dladder_1000",
+    "m": 1002,
+    "nnz": 3003,
+    "lnz": 2002,
+    "unz": 2003,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 74330,
+    "typed": 66020,
+    "wasm": 41210,
+    "solvePlain": 32510,
+    "solveTyped": 39430,
+    "solveWasm": 15490
+   },
+   {
+    "name": "captured cladder_2000",
+    "m": 2002,
+    "nnz": 6003,
+    "lnz": 4002,
+    "unz": 4003,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 154200,
+    "typed": 123600,
+    "wasm": 82600,
+    "solvePlain": 64580,
+    "solveTyped": 77050,
+    "solveWasm": 29690
+   },
+   {
+    "name": "captured grid_45",
+    "m": 2024,
+    "nnz": 9938,
+    "lnz": 27717,
+    "unz": 27719,
+    "ok": [
+     true,
+     true,
+     true
+    ],
+    "diffTyped": 0,
+    "diffWasm": 0,
+    "plain": 2406000,
+    "typed": 1790000,
+    "wasm": 1315000,
+    "solvePlain": 359300,
+    "solveTyped": 425600,
+    "solveWasm": 76990
+   }
+  ],
+  "diode": [
+   {
+    "N": 30,
+    "firstConv": [
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "limDiffImp": 0,
+    "limDiffOwn": 4,
+    "diffTyped": 0,
+    "diffImp": 0,
+    "diffOwn": 4,
+    "relOwn": 1.2524859482331887e-16,
+    "diffObj": 0,
+    "objects": 16.46,
+    "plain": 12.94,
+    "typed": 24.98,
+    "wasmOwnExp": 26.46,
+    "wasmImportedExp": 20.89
+   },
+   {
+    "N": 1000,
+    "firstConv": [
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "limDiffImp": 0,
+    "limDiffOwn": 73,
+    "diffTyped": 0,
+    "diffImp": 0,
+    "diffOwn": 80,
+    "relOwn": 6.915795107046152e-15,
+    "diffObj": 0,
+    "objects": 32.9,
+    "plain": 22.53,
+    "typed": 26.97,
+    "wasmOwnExp": 25.42,
+    "wasmImportedExp": 21.02
+   }
+  ],
+  "exp": {
+   "samples": 200000,
+   "differ": 19595,
+   "maxUlp": 1
+  }
+ }
+}

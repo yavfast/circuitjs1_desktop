@@ -1,0 +1,585 @@
+[
+ {
+  "label": "webkit MiniBrowser plain",
+  "install": "installed",
+  "facts": {
+   "perfNowSteps": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hardwareConcurrency": 4,
+   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+   "origin": "http://127.0.0.1:43689",
+   "SharedArrayBuffer": "undefined",
+   "Worker": "function",
+   "workerWasmFromBytes": {
+    "t": "ready"
+   },
+   "crossOriginIsolated": false,
+   "WebAssembly": "object",
+   "sharedMemoryPost": "throws: The object can not be cloned.",
+   "sharedMemoryBuffer": "[object SharedArrayBuffer]",
+   "sharedMemoryCreate": "ok",
+   "wasmCompileOnMain": "ok",
+   "workerFacts": {
+    "t": "facts",
+    "wasm": "object",
+    "nestedWorker": "function",
+    "hc": 4,
+    "sab": "undefined",
+    "atomicsWait": "function",
+    "coi": false
+   },
+   "AtomicsWaitAsync": "function",
+   "blobWorker": "created"
+  },
+  "scale": [
+   {
+    "workerMs": [
+     2107
+    ],
+    "opsPerSec": 14225,
+    "x0": [
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 2109,
+    "K": 1,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 2109
+   },
+   {
+    "workerMs": [
+     1843,
+     1852
+    ],
+    "opsPerSec": 32345,
+    "x0": [
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1856,
+    "K": 2,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 1855
+   },
+   {
+    "workerMs": [
+     2840,
+     2700,
+     1971
+    ],
+    "opsPerSec": 31679,
+    "x0": [
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 2841,
+    "K": 3,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 2841
+   },
+   {
+    "workerMs": [
+     3571,
+     3446,
+     3655,
+     3553
+    ],
+    "opsPerSec": 32823,
+    "x0": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 3656,
+    "K": 4,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 3656
+   },
+   {
+    "workerMs": [
+     1788
+    ],
+    "opsPerSec": 7830,
+    "x0": [
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1788,
+    "K": 1,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 1788
+   },
+   {
+    "workerMs": [
+     1783,
+     1784
+    ],
+    "opsPerSec": 15695,
+    "x0": [
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1785,
+    "K": 2,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 1784
+   },
+   {
+    "workerMs": [
+     1824,
+     2709,
+     2702
+    ],
+    "opsPerSec": 15487,
+    "x0": [
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 2713,
+    "K": 3,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 2712
+   },
+   {
+    "workerMs": [
+     3456,
+     3508,
+     3504,
+     3740
+    ],
+    "opsPerSec": 14969,
+    "x0": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 3742,
+    "K": 4,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 3741
+   }
+  ]
+ },
+ {
+  "label": "webkit MiniBrowser isolated",
+  "install": "installed",
+  "facts": {
+   "perfNowSteps": [
+    0.02,
+    0.02,
+    0.02,
+    0.02,
+    0.02
+   ],
+   "hardwareConcurrency": 4,
+   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+   "origin": "http://127.0.0.1:36433",
+   "SharedArrayBuffer": "undefined",
+   "Worker": "function",
+   "workerWasmFromBytes": {
+    "t": "ready"
+   },
+   "crossOriginIsolated": true,
+   "WebAssembly": "object",
+   "sharedMemoryPost": {
+    "t": "shared",
+    "isMemory": true,
+    "atomicsAdd": 37,
+    "sab": false,
+    "after": 42
+   },
+   "sharedMemoryBuffer": "[object SharedArrayBuffer]",
+   "sharedMemoryCreate": "ok",
+   "sharedSeenByMain": 42,
+   "wasmCompileOnMain": "ok",
+   "workerFacts": {
+    "t": "facts",
+    "wasm": "object",
+    "nestedWorker": "function",
+    "hc": 4,
+    "sab": "undefined",
+    "atomicsWait": "function",
+    "coi": true
+   },
+   "AtomicsWaitAsync": "function",
+   "blobWorker": "created"
+  },
+  "scale": [
+   {
+    "workerMs": [
+     1758
+    ],
+    "opsPerSec": 17064,
+    "x0": [
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1758,
+    "K": 1,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 1758
+   },
+   {
+    "workerMs": [
+     2132,
+     2077
+    ],
+    "opsPerSec": 28131,
+    "x0": [
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 2133,
+    "K": 2,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 2133
+   },
+   {
+    "workerMs": [
+     2654,
+     2611,
+     1856
+    ],
+    "opsPerSec": 33894,
+    "x0": [
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 2655,
+    "K": 3,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 2655
+   },
+   {
+    "workerMs": [
+     3515,
+     3510,
+     3390,
+     3361
+    ],
+    "opsPerSec": 34137,
+    "x0": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 3515,
+    "K": 4,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 3515
+   },
+   {
+    "workerMs": [
+     1849
+    ],
+    "opsPerSec": 7571,
+    "x0": [
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1849,
+    "K": 1,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 1849
+   },
+   {
+    "workerMs": [
+     1923,
+     1755
+    ],
+    "opsPerSec": 14556,
+    "x0": [
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1923,
+    "K": 2,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 1924
+   },
+   {
+    "workerMs": [
+     3220,
+     1999,
+     2989
+    ],
+    "opsPerSec": 13042,
+    "x0": [
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 3220,
+    "K": 3,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 3220
+   },
+   {
+    "workerMs": [
+     3996,
+     4001,
+     3817,
+     4110
+    ],
+    "opsPerSec": 13624,
+    "x0": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 4110,
+    "K": 4,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 4110
+   }
+  ]
+ },
+ {
+  "label": "tauri shell (tauri://localhost)",
+  "install": "installed",
+  "facts": {
+   "perfNowSteps": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hardwareConcurrency": 4,
+   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+   "origin": "tauri://localhost",
+   "SharedArrayBuffer": "undefined",
+   "Worker": "function",
+   "workerWasmFromBytes": {
+    "t": "ready"
+   },
+   "crossOriginIsolated": false,
+   "WebAssembly": "object",
+   "sharedMemoryPost": "throws: The object can not be cloned.",
+   "sharedMemoryBuffer": "[object SharedArrayBuffer]",
+   "sharedMemoryCreate": "ok",
+   "wasmCompileOnMain": "ok",
+   "workerFacts": {
+    "t": "facts",
+    "wasm": "object",
+    "nestedWorker": "function",
+    "hc": 4,
+    "sab": "undefined",
+    "atomicsWait": "function",
+    "coi": false
+   },
+   "AtomicsWaitAsync": "function",
+   "blobWorker": "created"
+  },
+  "scale": [
+   {
+    "workerMs": [
+     1756
+    ],
+    "opsPerSec": 17075,
+    "x0": [
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1757,
+    "K": 1,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 1757
+   },
+   {
+    "workerMs": [
+     1921,
+     1832
+    ],
+    "opsPerSec": 31234,
+    "x0": [
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1921,
+    "K": 2,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 1921
+   },
+   {
+    "workerMs": [
+     2484,
+     2313,
+     2710
+    ],
+    "opsPerSec": 33161,
+    "x0": [
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 2715,
+    "K": 3,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 2714
+   },
+   {
+    "workerMs": [
+     3381,
+     3258,
+     3326,
+     3286
+    ],
+    "opsPerSec": 35492,
+    "x0": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 3382,
+    "K": 4,
+    "kind": "wasm",
+    "N": 30000,
+    "wallMs": 3381
+   },
+   {
+    "workerMs": [
+     1411
+    ],
+    "opsPerSec": 9915,
+    "x0": [
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1411,
+    "K": 1,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 1412
+   },
+   {
+    "workerMs": [
+     1649,
+     1620
+    ],
+    "opsPerSec": 16970,
+    "x0": [
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 1650,
+    "K": 2,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 1650
+   },
+   {
+    "workerMs": [
+     2502,
+     2215,
+     2308
+    ],
+    "opsPerSec": 16787,
+    "x0": [
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 2502,
+    "K": 3,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 2502
+   },
+   {
+    "workerMs": [
+     3152,
+     3053,
+     3215,
+     3208
+    ],
+    "opsPerSec": 17418,
+    "x0": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "ok": true,
+    "wallDateMs": 3215,
+    "K": 4,
+    "kind": "js",
+    "N": 14000,
+    "wallMs": 3215
+   }
+  ],
+  "invoke": {
+   "hello": {
+    "okN": 2000,
+    "last": "{\"provider\":\"core\",\"name\":\"CircuitJS1 Desktop Mod 1.3.2\",\"version\":\"1.3.2\",\"windowLabel\":\"w1\",\"engine\":{\"name\":\"WebKitGTK\",\"version\":\"2.54.5\",\"softwareRenderer\"",
+    "n": 2000,
+    "usPerCall": 1261.5,
+    "errN": 0
+   },
+   "hello_1000_doubles_in": {
+    "okN": 1000,
+    "last": "{\"provider\":\"core\",\"name\":\"CircuitJS1 Desktop Mod 1.3.2\",\"version\":\"1.3.2\",\"windowLabel\":\"w1\",\"engine\":{\"name\":\"WebKitGTK\",\"version\":\"2.54.5\",\"softwareRenderer\"",
+    "n": 1000,
+    "usPerCall": 2428,
+    "errN": 0
+   },
+   "hello_parallel": {
+    "n": 2000,
+    "usPerCall": 343
+   },
+   "awaitOnly": {
+    "n": 20000,
+    "usPerCall": 0.1
+   }
+  }
+ }
+]

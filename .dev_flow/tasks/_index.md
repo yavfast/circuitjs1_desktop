@@ -62,6 +62,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [run-speed](task_20261231_134501_run-speed.md) | review | done | main | 2026-12-31 |
 | [dumptype-abstract](task_20261225_082000_dumptype-abstract.md) | review | done | main | 2026-12-25 |
 | [small-grid-pins](task_20261225_161000_small-grid-pins.md) | review | done | main | 2026-12-25 |
 | [run-repeats](task_20261225_154900_run-repeats.md) | review | done | main | 2026-12-25 |

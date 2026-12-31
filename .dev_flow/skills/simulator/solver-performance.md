@@ -2,8 +2,8 @@
 skill: solver-performance
 domain: simulator
 topics: [solver, performance, lu, sparse, profiling, large-circuit, webgpu, wasm, benchmark]
-source: research (docs/sparse-solver.spike.md)
-updated: 2026-12-30
+source: research (docs/sparse-solver.spike.md, docs/run-speed.spike.md)
+updated: 2026-12-31
 ---
 
 # Solver performance (dense and sparse paths, accelerators)
@@ -27,6 +27,17 @@ Measured in the 2026-10-05 spike [docs/sparse-solver.spike.md](../../../docs/spa
 - **The example corpus is tiny.** Over all 342 examples, m after simplify has a median of 7, a 90th percentile of 21 and a maximum of 87 (`grid2.txt`). Solver speed matters only for large circuits built by users or agents.
 - **A sparse prototype** (Gilbert–Peierls + minimum degree + transversal + refactor, JS) factors m ≈ 2000 in 0.4–5.5 ms against 27 s dense, refactors in 0.1–2 ms and solves in 0.04–0.15 ms, with residuals equal to dense. It wins from m ≈ 30–40 for a full factor and m ≈ 15–25 for a refactor. On plain JS arrays (what GWT emits) it runs 1.5–2× slower than on typed arrays.
 - **A row-oriented dense LU that skips zero multipliers** is 100–500× faster than the current loop on circuit matrices. It is a cheap step that needs no sparse data structures.
+
+## Where a run spends its time (run-speed spike, 2026-12-31)
+
+Measured on the draft build in headless Chromium 159, agent `run` on a background document, i5-6300U; full tables in [docs/run-speed.spike.md](../../../docs/run-speed.spike.md).
+
+- **No part of a step dominates.** Restore + factor + solve is 8 % of a 7-element `lrc`, 26 % of a 2-BJT multivibrator, 31 % of a 20-BJT op-amp (m = 25, dense), 14 % of a 300-section diode ladder (sparse), 1 % of `alu74181`. `doStep` is 14–23 % of nonlinear circuits. The distribution of node voltages (`applySolvedRightSide` + `setNodeVoltages` + the elements' `setNodeVoltage`) is 51 % of the digital circuit and 28 % of the ladder.
+- **A fifth of the wall time of every run is slice overhead**, not simulation: 10–11 % idle plus 11–12 % outside JavaScript frames, the same in all circuits (`Slices` works 15 ms of 20 ms and yields by a zero timer; the document scope updates menu items and status texts on each slice).
+- **`System.arraycopy` on `double[]` is slow in GWT in both compiles.** The dense snapshot restore is 13–15 % of a small nonlinear circuit and nearly all of it is that helper (`ArrayHelper.copy`, the type-marker test); the copy into `preFactor` at m ≤ 12 is a third of the factor time of a small circuit.
+- **An optimized GWT compile** (`-Dgwt.draftCompile=false -Dgwt.style=PRETTY`, 92 s, script 4.4 MB against 17 MB) gives 1.57× on `lrc`, 1.96× on the multivibrator, 1.43× on the op-amp, 1.08× on the ALU, 1.16× on the ladder; the shares barely move, `arraycopy` and the slice overhead stay.
+- **WASM kernels against the JavaScript GWT emits** (C through LLVM, stands for Rust; JavaScriptCore of WebKitGTK 2.54.5 and V8 of Node 26): a call into WASM costs 4–5 ns in JavaScriptCore; the dense restore + factor + solve is about 2× faster at every m from 8 to 100 (1.8–2.2× in JavaScriptCore, 1.7–2.3× in V8); the sparse refactorization + solves 1.8–2.0× in JavaScriptCore, 2.3–4.5× in V8; a batch of diodes gains nothing (per diode 21–26 ns against 13–33 ns in JavaScriptCore, 27–31 against 25–36 in V8). On a whole run that is about 1.2× for the op-amp, 1.07× for the ladder, nothing for linear and digital circuits.
+- **Bit identity.** WASM linear algebra gives the same bits as the JavaScript form when the order of operations is kept and the kernel is built with `-ffp-contract=off`. A compiled fdlibm `exp` equals V8's `Math.exp` (200 000 of 200 000 samples) and differs from JavaScriptCore's in 9.8 % by one unit in the last place; an imported `Math.exp` keeps identity. The web and the desktop variant therefore already differ from each other in device mathematics.
 
 ## Usage in this project
 
@@ -58,10 +69,16 @@ Measured in the 2026-10-05 spike [docs/sparse-solver.spike.md](../../../docs/spa
    - **Server RPC.** A localhost round trip is 130–334 µs per call, and every Newton iteration would need one.
    - **Workers.** They help only across independent runs.
    - **WASM-KLU** (LGPL-2.1+, about 1.5–3× over JS sparse, an estimate) is the only conditional option.
-8. **The engine cannot run outside the page without a split.** 131 of 331 `client/` files import `com.google.gwt.*` (canvas, GWT JSON, widgets, `Window`). `CircuitSimulator` has 1 such import and `CircuitMath` has 0.
+8. **The engine cannot run outside the page without a split.** 150 of 413 `client/` files import `com.google.gwt.*` (counted 2026-12-31) (canvas, GWT JSON, widgets, `Window`). `CircuitSimulator` has 1 such import and `CircuitMath` has 0.
+
+9. **Reading a profile of the built page.** Group samples by the leaf-most frame of the stack that belongs to a part of the step, not by self time per function: in the draft build 20–25 % of the samples sit in GWT helpers (`arraycopy`, cast checks) and would stay unattributed. With style `PRETTY` the optimized build keeps short names (`lu_factor`, `$restoreSnapshot`); the `doStep` of the classes differ by a number only (`doStep_37`).
+10. **The counters of diagnostics `solver` restart on a run with `reset: true`.** Factorizations per step = the counter of one run / the steps of that run; a difference across runs comes out 0 and looks like an answer.
+11. **The driver of the older kit is stale**: `.dev_flow/cache/sparse-spike/browser_bench.mjs` wraps function names from before PL_SLV. Drive the delivered build with `.dev_flow/cache/run-speed-spike/m1/run_bench.mjs`.
+12. **A native kernel or a WASM call per stamp does not pay**: a crossing to the Tauri core costs 0.15–1.3 ms (see `gwt/desktop-shell`), and a `doStep` of a transistor makes about 20 stamps. WASM pays per Newton iteration only; a module reads only its own memory, so stamps must be written through a typed view of it.
 
 ## References
 
 - [docs/sparse-solver.spike.md](../../../docs/sparse-solver.spike.md) — numbers, alternatives, sources.
+- [docs/run-speed.spike.md](../../../docs/run-speed.spike.md) — the shares of a run, the optimized compile, WASM kernels, Workers; kit in `.dev_flow/cache/run-speed-spike/`.
 - Sibling skills: `mna-stamping.md` (Pitfall 7, the cubic stamp), `newton-raphson-loop.md`.
 - Libraries: KLU (SuiteSparse, LGPL-2.1+), [JKLU](https://github.com/rwl/JKLU) and [CSparseJ](https://github.com/rwl/CSparseJ) (Java, LGPL-2.1+, 2012). The project licence is GPL v2-or-later.

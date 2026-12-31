@@ -1,4 +1,4 @@
-> dev-flow project primer · `.dev_flow/` · version 7 — generated from the dev-flow skill (`templates/primer_dev_flow.md`); do not edit: the skill replaces this file with a newer version.
+> dev-flow project primer · `.dev_flow/` · version 8 — generated from the dev-flow skill (`templates/primer_dev_flow.md`); do not edit: the skill replaces this file with a newer version.
 
 # `.dev_flow/` — the working directory of dev-flow
 
@@ -48,7 +48,7 @@ The rules for writing it, quoted:
 
 - "Own your Subtask block and your tagged entries; append to shared sections, never rewrite others'; re-read a shared file immediately before writing it".
 - "Check off Progress, set `**Next:** <step> — <phase file> § <section>`, append Activity (incidents, ambiguous decisions, structural events only), add the work list items that arose (Work List → Add); refresh `Last updated`. Every time you write is read from the clock (Recorded times)." — the phase file and section name a file of the skill; Work List is the skill's `references/work-list.md`; Recorded times is a section of its `phases/status.md`: a time "is read from the clock when it is written, never estimated and never counted on from an earlier entry".
-- "No logs, diffs, or narratives in context files; never link a `/tmp` path from a doc or task file".
+- "No logs, diffs, or narratives in context files; never link a path under the temporary workspace from a doc or task file".
 
 Source: SKILL.md § Rules for all phases; phases/pause.md § While paused; phases/status.md § Recorded times
 

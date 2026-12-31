@@ -1,0 +1,19 @@
+# Run-speed spike artifacts (2026-12-31)
+
+Throwaway benchmark kit of [docs/run-speed.spike.md](../../../docs/run-speed.spike.md): where the time of a full-speed run goes, an optimized GWT compile against the draft one, WASM kernels against JavaScript in the two engines, Workers in the page of the shell. Kept as the baseline for the concept work that follows the spike (speed of one run inside the Java engine; an engine without the page for parallel runs). Written by the Researcher delegate, moved here by main.
+
+The kit depends on the earlier one, [sparse-spike](../sparse-spike/README.md): its `circuits.mjs` (generated circuits), `sparse.mjs`, `matgen.mjs` and `matrices.tar.gz` (captured matrices) are named below as `<kit>`; its own driver `browser_bench.mjs` is stale (it wraps function names from before PL_SLV and hard-codes a corpus path) — use `m1/run_bench.mjs` here.
+
+## Files
+
+- `m1/run_bench.mjs` — drives a built page in headless Chromium over CDP: imports each circuit into a background document, one warm-up agent `run`, `REPS` timed runs, with `PROFILE=1` one run under the CPU profiler. `node m1/run_bench.mjs <siteDir> <circuitsDir> <kit> <outDir> <tag>`; env `PROFILE=1`, `REPS=3`, `CASES=a,b`. It starts Chromium itself and ends it by process group.
+- `m1/shares.mjs`, `m1/prof.mjs` — attribution of a `.cpuprofile` to the parts of a step: every sample goes to the leaf-most frame of its stack that belongs to a part, so a GWT helper counts for its caller. `node m1/shares.mjs <files.cpuprofile>`.
+- `m3/kern.c` — the kernels in C: crossing probes, the dense factor and solve (port of `CircuitMath.lu_factor`/`lu_solve`), the sparse refactorization and solves (port of `SparseLu`), a batch of diodes (port of `Diode.doStep` with its limiting step) with a compiled fdlibm `exp` and with an imported one. Build, with no WASM target of Rust installed: `clang --target=wasm32 -O3 -nostdlib -ffp-contract=off -c kern.c -o kern.o`, then `"$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld" -flavor wasm --no-entry --export-all --initial-memory=67108864 kern.o -o kern.wasm`.
+- `m3/prep.mjs` — builds `bundle.js` (matrices, patterns and the module's bytes) for the benchmark: `node m3/prep.mjs <kit> <matricesDir> kern.wasm bundle.js` (unpack the kit's `matrices.tar.gz` first).
+- `m3/bench.js` — the benchmark, a classic script for `jsc` and Node: `/usr/lib/webkit2gtk-4.1/jsc bundle.js m3/bench.js`, `node -e` with both files loaded; prints one JSON line. `m3/show.mjs <dir>` merges two runs per engine — `<dir>/node_1.json`, `node_2.json`, `jsc_1.json`, `jsc_2.json`, each the JSON line of one run of the benchmark — into `<dir>/merged.json` (the minimum of the two) and prints the tables; the merged file of the spike is kept as `results/m3_merged.json`.
+- `m5/par.mjs` — facts about Workers, shared memory and WASM in a page, scaling of K Workers with one kernel instance each, and the timing of a Tauri `invoke`; targets `chromium`, `webkit` (MiniBrowser under WebKitWebDriver), `shell` (the debug core through `tests/shell/launch.mjs`). `OUT_DIR=<outDir>/shell node m5/par.mjs <projectRoot> <bundle.js> <outDir> [targets]`. It opens windows: run it on a virtual display only and end what it started (RULE_TEST_010); the project's launcher does both.
+- `results/` — results of 2026-12-31 on an i5-6300U (2 cores, 4 threads): `results_draft.json`, `shares_draft.txt` (draft build), `results_opt.json`, `shares_opt.txt` (optimized build), `m3_merged.json` (kernels, both engines), `results_m5.json` (Workers and `invoke`), `gwt_opt_build.txt` (the log of the optimized compile).
+
+## Not kept
+
+The CPU profiles, `bundle.js` and `kern.wasm` (regenerable), the optimized build itself (`mvn -q prepare-package -DskipTests -Dgwt.draftCompile=false -Dgwt.style=PRETTY`, 92 s).

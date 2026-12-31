@@ -1,9 +1,9 @@
 ---
 skill: desktop-shell
 domain: gwt
-topics: [desktop-shell, tauri, webkitgtk, system-webview, packaging, app-mode, installed-browser, loopback-helper, frame-rate, xvfb, nwjs-profile, shell-test-layer, mcp-endpoint]
+topics: [desktop-shell, tauri, webkitgtk, system-webview, packaging, app-mode, installed-browser, loopback-helper, frame-rate, xvfb, nwjs-profile, shell-test-layer, mcp-endpoint, web-worker, shared-memory, wasm, invoke-cost]
 source: research
-updated: 2026-12-30
+updated: 2026-12-31
 verified: the code after the removal of NW.js on 2026-12-30 (war/js/shell.js, src-tauri/, tests/shell/, tests/mcp/, scripts/dev_n_build.js); measurements carry their own dates (Tauri 2.13.1, WebKitGTK 2.54.5, Linux x64, Xvfb); the old profile was measured on NW.js 0.123.0
 ---
 
@@ -100,6 +100,10 @@ The desktop build is the compiled page inside the Tauri 2 shell: the Rust core `
 76. **What tells one page build from another inside the program**: the program names every file of its page in plain text, so `fs.readFileSync(program).includes('<name>.cache.js')` works for debug and release builds. The GWT script keeps its name when the Java sources are unchanged — the name does not show a change of a static file. `cargo test` rebuilds the library with the new page but not the program: the program holds the new page only after the next `tauri build`, which then links in a second. A test file dropped into `target/site/` must be removed again, and a changed file restored (`cmp` with its source in `war/`).
 77. **A release build**: the first took 8 min 12 s on this machine, the next ones about a minute; `npm run package:core` makes the deb, the rpm and the archive in 66 s. The release program reads no `CIRCUITJS_SHELL_TEST_ENGINE`, so the scenario `program` of the shell layer cannot pass against it as written; run a release program in the layer with `CORE_BIN=<unpacked>/bin/circuitjs1-desktop node tests/shell/harness.mjs engine window files starts`.
 78. **The whole suites need an idle machine**: run while three delegates worked, `npm run test:live` failed `model_manager`, `agent_history`, `user_run` and `history_marks`, which pass alone; the MCP suite's waits are tied to the page's own periods (the MCP dialog asks for the status once a second, a run's budget must outlast the calls made during it). Run the whole suites after the delegates end, and compare a failure with the harness of the commit before (a copy from `git archive` with links to `node_modules`, `target/site` and `src-tauri`) before looking for its cause in the change. On 2026-12-30 eight live results failed with both harnesses on the same page: `symbol_look`, `mosfet_dynamics`, `agent_axis`, `agent_models_logic`, `model_tiers`, `json_roundtrip`, `synthetic_all_types`, `text_fidelity`.
+
+79. **Workers, shared memory and WASM in the shell page** (2026-12-31, WebKitGTK 2.54.5, [docs/run-speed.spike.md](../../../docs/run-speed.spike.md) M5): the page of `tauri://localhost` is not cross-origin isolated and has no `SharedArrayBuffer`; a shared `WebAssembly.Memory` can be created but posting it to a Worker throws. A Worker made from a Blob URL does instantiate a WASM module from bytes posted to it, with no header or flag, so independent work runs in parallel there. On a plain HTTP origin with the two isolation headers WebKitGTK shares the memory while `typeof SharedArrayBuffer` stays undefined. `performance.now()` steps by 1 ms in the shell page — time long batches.
+80. **One `invoke` costs about a millisecond in the debug core** (1 260 µs in sequence, 2 430 µs with 1000 doubles in the arguments, 343 µs amortized over 2000 concurrent calls; another project measured 0.15 ms in a release build on a faster machine). The transport is a request of the page per call: use it per run or per batch, never per simulation step.
+81. **The test launcher serves outside scripts**: `tests/shell/launch.mjs` (`ensureDisplay`, `launchCore`, then `h.ev` to evaluate in the page) imports from any script when `OUT_DIR` points to a directory of the caller; `tests/shell/webdriver.mjs` `openSession` drives a bare `MiniBrowser --automation` the same way. The launcher ends its Xvfb at process exit.
 
 ## References
 

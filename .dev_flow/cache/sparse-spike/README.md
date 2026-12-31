@@ -10,3 +10,5 @@ Throwaway benchmark kit of [docs/sparse-solver.spike.md](../../../docs/sparse-so
 - `nw_check.mjs` — PL_SLV's RULE_TEST_002 stand-in: the real NW.js app (target/site) under Xvfb, free-running `lrc`, `counter`, `alu74181`, a 1000-section RC ladder, and the Other Options Solver row; run `unshare -rn sh -c 'ip link set lo up && xvfb-run -a node nw_check.mjs'` (own network namespace, so a running app on port 7311 does not matter).
 - `out/` — results: `results_*.json` (browser), `bench_*.json`/`.txt` (Node), `corpus_sizes.json` (m after simplify for all 342 examples).
 - `q2q3_notes.md` — condensed facts + URLs of the WebGPU/WASM/server research.
+
+State on 2026-12-31: `browser_bench.mjs` wraps function names from before PL_SLV and names a corpus path of another machine, and `out/` is absent; the driver for the delivered build is [run-speed-spike](../run-speed-spike/README.md) `m1/run_bench.mjs`. The generators, the JavaScript ports and `matrices.tar.gz` are in use by that kit.

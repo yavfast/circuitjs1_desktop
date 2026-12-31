@@ -1,0 +1,322 @@
+[
+ {
+  "name": "lrc",
+  "tag": "opt",
+  "importOk": true,
+  "issues": [],
+  "span": 0.4,
+  "runs": [
+   {
+    "steps": 80001,
+    "wallMs": 749,
+    "outerMs": 757,
+    "reason": "span_reached",
+    "sps": 106810
+   },
+   {
+    "steps": 80001,
+    "wallMs": 658,
+    "outerMs": 666,
+    "reason": "span_reached",
+    "sps": 121582
+   },
+   {
+    "steps": 80001,
+    "wallMs": 663,
+    "outerMs": 671,
+    "reason": "span_reached",
+    "sps": 120665
+   }
+  ],
+  "solver": {
+   "mode": "auto",
+   "effectiveMode": "auto",
+   "path": "dense",
+   "fullSize": 5,
+   "size": 3,
+   "nonZeros": 9,
+   "factorNonZeros": 9,
+   "symbolicCount": 0,
+   "fullFactorCount": 1,
+   "refactorCount": 0
+  },
+  "keys": [
+   "stopped",
+   "events",
+   "recovering",
+   "lastImport",
+   "simTime",
+   "running",
+   "timeStep",
+   "solver"
+  ],
+  "warm": {
+   "steps": 80001,
+   "wallMs": 773,
+   "reason": "span_reached"
+  },
+  "factorsPerStep": 0,
+  "spsMedian": 120665,
+  "elements": 7,
+  "profiled": {
+   "steps": 80001,
+   "wallMs": 771
+  }
+ },
+ {
+  "name": "multivib",
+  "tag": "opt",
+  "importOk": true,
+  "issues": [],
+  "span": 0.2,
+  "runs": [
+   {
+    "steps": 40000,
+    "wallMs": 1824,
+    "outerMs": 1831,
+    "reason": "span_reached",
+    "sps": 21930
+   },
+   {
+    "steps": 40000,
+    "wallMs": 1871,
+    "outerMs": 1879,
+    "reason": "span_reached",
+    "sps": 21379
+   },
+   {
+    "steps": 40000,
+    "wallMs": 1834,
+    "outerMs": 1842,
+    "reason": "span_reached",
+    "sps": 21810
+   }
+  ],
+  "solver": {
+   "mode": "auto",
+   "effectiveMode": "auto",
+   "path": "dense",
+   "fullSize": 6,
+   "size": 5,
+   "nonZeros": 13,
+   "factorNonZeros": 25,
+   "symbolicCount": 0,
+   "fullFactorCount": 47815,
+   "refactorCount": 0
+  },
+  "keys": [
+   "stopped",
+   "events",
+   "recovering",
+   "lastImport",
+   "simTime",
+   "running",
+   "timeStep",
+   "solver"
+  ],
+  "warm": {
+   "steps": 40000,
+   "wallMs": 1966,
+   "reason": "span_reached"
+  },
+  "factorsPerStep": 0,
+  "spsMedian": 21810,
+  "elements": 26,
+  "profiled": {
+   "steps": 40000,
+   "wallMs": 2035
+  }
+ },
+ {
+  "name": "opint",
+  "tag": "opt",
+  "importOk": true,
+  "issues": [],
+  "span": 0.02,
+  "runs": [
+   {
+    "steps": 2001,
+    "wallMs": 681,
+    "outerMs": 695,
+    "reason": "span_reached",
+    "sps": 2938
+   },
+   {
+    "steps": 2001,
+    "wallMs": 657,
+    "outerMs": 668,
+    "reason": "span_reached",
+    "sps": 3046
+   },
+   {
+    "steps": 2001,
+    "wallMs": 642,
+    "outerMs": 651,
+    "reason": "span_reached",
+    "sps": 3117
+   }
+  ],
+  "solver": {
+   "mode": "auto",
+   "effectiveMode": "auto",
+   "path": "dense",
+   "fullSize": 27,
+   "size": 25,
+   "nonZeros": 43,
+   "factorNonZeros": 625,
+   "symbolicCount": 0,
+   "fullFactorCount": 2546,
+   "refactorCount": 0
+  },
+  "keys": [
+   "stopped",
+   "events",
+   "recovering",
+   "lastImport",
+   "simTime",
+   "running",
+   "timeStep",
+   "solver"
+  ],
+  "warm": {
+   "steps": 2001,
+   "wallMs": 774,
+   "reason": "span_reached"
+  },
+  "factorsPerStep": 0,
+  "spsMedian": 3046,
+  "elements": 107,
+  "profiled": {
+   "steps": 2001,
+   "wallMs": 723
+  }
+ },
+ {
+  "name": "alu",
+  "tag": "opt",
+  "importOk": true,
+  "issues": [],
+  "span": 0.02,
+  "runs": [
+   {
+    "steps": 4000,
+    "wallMs": 1065,
+    "outerMs": 1076,
+    "reason": "span_reached",
+    "sps": 3756
+   },
+   {
+    "steps": 4000,
+    "wallMs": 1234,
+    "outerMs": 1244,
+    "reason": "span_reached",
+    "sps": 3241
+   },
+   {
+    "steps": 4000,
+    "wallMs": 819,
+    "outerMs": 829,
+    "reason": "span_reached",
+    "sps": 4884
+   }
+  ],
+  "solver": {
+   "mode": "auto",
+   "effectiveMode": "auto",
+   "path": "sparse",
+   "fullSize": 162,
+   "size": 81,
+   "nonZeros": 81,
+   "factorNonZeros": 162,
+   "symbolicCount": 1,
+   "fullFactorCount": 1,
+   "refactorCount": 0
+  },
+  "keys": [
+   "stopped",
+   "events",
+   "recovering",
+   "lastImport",
+   "simTime",
+   "running",
+   "timeStep",
+   "solver"
+  ],
+  "warm": {
+   "steps": 4000,
+   "wallMs": 826,
+   "reason": "span_reached"
+  },
+  "factorsPerStep": 0,
+  "spsMedian": 3756,
+  "elements": 200,
+  "profiled": {
+   "steps": 4000,
+   "wallMs": 1016
+  }
+ },
+ {
+  "name": "dladder300",
+  "tag": "opt",
+  "importOk": true,
+  "issues": [],
+  "span": 0.002,
+  "runs": [
+   {
+    "steps": 400,
+    "wallMs": 672,
+    "outerMs": 687,
+    "reason": "span_reached",
+    "sps": 595
+   },
+   {
+    "steps": 400,
+    "wallMs": 688,
+    "outerMs": 701,
+    "reason": "span_reached",
+    "sps": 581
+   },
+   {
+    "steps": 400,
+    "wallMs": 651,
+    "outerMs": 662,
+    "reason": "span_reached",
+    "sps": 614
+   }
+  ],
+  "solver": {
+   "mode": "auto",
+   "effectiveMode": "auto",
+   "path": "sparse",
+   "fullSize": 302,
+   "size": 302,
+   "nonZeros": 903,
+   "factorNonZeros": 1205,
+   "symbolicCount": 1,
+   "fullFactorCount": 1,
+   "refactorCount": 659
+  },
+  "keys": [
+   "stopped",
+   "events",
+   "recovering",
+   "lastImport",
+   "simTime",
+   "running",
+   "timeStep",
+   "solver"
+  ],
+  "warm": {
+   "steps": 400,
+   "wallMs": 706,
+   "reason": "span_reached"
+  },
+  "factorsPerStep": 0,
+  "spsMedian": 595,
+  "elements": 200,
+  "profiled": {
+   "steps": 400,
+   "wallMs": 732
+  }
+ }
+]

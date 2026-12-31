@@ -120,3 +120,11 @@ entries:
     trust: project
     sources:
       - written by main in PL_DSH Phase 11 (2026-12-30)
+  - id: run-speed-spike
+    path: run-speed-spike/README.md
+    description: "Benchmark kit of docs/run-speed.spike.md (2026-12-31): a CDP driver of an agent run on the built page with a CPU profile and its attribution to the parts of a step, C kernels built as WASM without the Rust wasm target (dense and sparse LU, diode batch) with their JavaScript counterparts for jsc and Node, a page script for Worker scaling, thread facts and the timing of a Tauri invoke; result files of the draft and the optimized GWT build"
+    topics: [performance, run-speed, profiling, gwt-optimized-compile, wasm, javascriptcore, web-worker, parallel-runs, tauri-invoke, benchmark]
+    fetched: 2026-12-31
+    trust: project
+    sources:
+      - written by the Researcher delegate of the spike docs/run-speed.spike.md, moved by main (2026-12-31)

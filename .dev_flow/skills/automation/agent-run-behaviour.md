@@ -3,7 +3,7 @@ skill: agent-run-behaviour
 domain: automation
 topics: [agent-run, determinism, reset, initial-state, throughput, sweep, time-step, quantization, rng, noise, stop-trigger, convergence, solver-quality]
 source: prototype
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # How Agent API runs behave: determinism, initial state, throughput, time-step traps
@@ -77,6 +77,10 @@ Read it before writing sweeps, Monte Carlo or repeatable checks over `run` ([SP_
   - Only transient analysis exists; the UI "Find DC Operating Point" is likely a no-op (unverified).
   - The step is fixed and halves only on Newton failure, with no truncation-error control or breakpoints. Accuracy rests on the chosen step.
 - **The bundled `ujtosc.txt` fails at analysis** ("Exception in UNI1.stamp(): TypeError").
+
+## Throughput measured on 2026-12-31 (run-speed spike)
+
+Headless Chromium 159, a background document, runs without probes, steps per second on the draft build / on an optimized GWT compile: `lrc.txt` (7 elements) 76 600 / 120 700; `multivib-a.txt` 11 100 / 21 800; `opint-invert-amp.txt` (20 BJT, 107 elements) 2 130 / 3 050; `alu74181.txt` 3 490 / 3 760; a 300-section diode ladder 512 / 595. About a fifth of the wall time of every run is the overhead of slices (the zero-timer yield and the interface updates on slice entry), whatever the circuit. Several runs at once need an engine instance per Web Worker; the GWT script does not load in a Worker as built ([docs/run-speed.spike.md](../../../docs/run-speed.spike.md), M5).
 
 ## References
 
