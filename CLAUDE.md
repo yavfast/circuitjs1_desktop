@@ -83,6 +83,7 @@ Built-in example circuits live in `src/main/java/com/lushprojects/circuitjs1/pub
 - **All code comments in English.** Match the existing file's style, naming, and comment density.
 - `AI_TODO:` / `AI_THINK:` markers in code are in-progress notes from prior AI sessions — treat `AI_*` comments as high-priority context and remove them once the work they describe is done.
 - Don't change or delete code unrelated to the current task; verify new code doesn't break existing behavior.
+- **Close what a check started.** A virtual display (Xvfb), an application instance, a driver, a server or a session bus started for a check is ended by its own process id as soon as the last run that needs it finishes, and its absence is confirmed before the report — `.dev_flow/rules/testing.md`, rule `ReleaseCheckResources` (RULE_TEST_010).
 
 ## Further reading (existing project docs)
 

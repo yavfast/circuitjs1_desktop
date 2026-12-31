@@ -149,6 +149,27 @@ The core is outside the reach of the page's suites: `npm run test:live` drives h
 
 ---
 
+## Rule: ReleaseCheckResources
+
+**Category:** testing
+**Severity:** should
+**Applies to:** every run an agent — the main one or a subagent — starts for a check or a measurement and that leaves a process or another resource alive: a virtual display (`Xvfb`, `xvfb-run`), an instance of the application, `WebKitWebDriver`, a headless browser, `dbus-run-session` and the services of its bus, the devmode or remote-debug server, a listening port, a scratch home or profile directory
+
+### Description
+End everything a check started as soon as the last run that needs it has finished, and confirm it is gone before the report of the turn.
+
+1. **Start in a form that ends by itself.** `xvfb-run -a <command>` ends its display with the command; the harnesses of `tests/shell/` and `tests/mcp/` end their own display, session bus and program (`tests/shell/launch.mjs`); `timeout <seconds>` bounds a run that may hang. A bare `Xvfb :N &` is for several runs on one display only, and its process id is written down at the start — in the task file or the session's working memory.
+2. **End by your own process id, never by name.** `kill -TERM <pid>` (Xvfb removes its socket and lock file on SIGTERM). `pkill Xvfb` and `killall` reach the displays of other sessions that run beside yours.
+3. **Confirm.** `pgrep -a Xvfb` and `ls /tmp/.X11-unix /tmp/.X*-lock` show none of yours, and the process ids you wrote down are gone. The report says so in one line, or names what stays and why.
+4. **A resource kept on purpose** — a display the runs of one phase share, a devmode server the developer watches — is named in the task file with its process id and ended when the phase ends.
+5. **Subagents.** A subagent ends its own before its report; the brief of a subagent that starts programs says so, and the main agent checks after the report.
+6. **A leftover of an earlier session.** Check that nothing uses it (`ss -xa | grep 'X11-unix/X<N>'` shows `LISTEN` rows only; no process has `DISPLAY=:<N>`), name it to the developer and end it on the developer's word. The displays of the desktop session (here `:0`–`:2`, `kwin_wayland` and Xwayland) are never touched.
+
+### Rationale
+On 2026-12-31 twelve Xvfb displays (`:99`–`:110`), started bare by agent sessions on 2026-12-27, were found idle after four days, with no client on any of them; the check scripts of PL_DSH Phase 4 had left 46 services of private session buses the same way. On the 4-core development machine every leftover holds memory, a display number and a lock file, and a later run can attach to a stale display or bus and report a result of the wrong program.
+
+---
+
 ## Future: AutomatedTests
 
 A JUnit 5 harness exists since PL_SLV (`npm run test:unit` = `mvn -q test`; `src/test/java`, plain JVM, GWT-free code only; the solver kernel in `client/solver/` is covered). Further candidates already friendly to unit testing (the rest of BL-A11):

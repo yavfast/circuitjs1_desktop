@@ -372,3 +372,9 @@ rules:
     severity: should
     file: testing.md
     summary: "For every change of src-tauri/: npm run test:core (the Rust tests), then the rebuilt debug program and the shell-layer scenarios the change touches (node tests/shell/harness.mjs <names>), and all scenarios in one run after the last fix of a phase. (changes to src-tauri/**, the provider core of war/js/shell.js, tests/shell/**)"
+  - id: RULE_TEST_010
+    title: Release what a check started
+    category: testing
+    severity: should
+    file: testing.md
+    summary: "End every process and resource a check started — a virtual display (Xvfb), an application instance, a driver, a server, a session bus, a scratch directory — by its own process id as soon as the last run that needs it finishes; confirm it is gone before the report; prefer xvfb-run -a and the harnesses, which end by themselves; never pkill by name. (every run an agent or a subagent starts for a check)"
