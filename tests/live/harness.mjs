@@ -6,7 +6,7 @@
 // automation API, and runs verification scenarios.
 //
 // Usage:  node tests/live/harness.mjs [scenario ...]      (after `npm run buildgwt`)
-// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | transistor_charge | mosfet_dynamics | model_manager | spice_export | look_inside | scope_inside | wire_joins | routed_wires | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | start_link | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_friction | agent_cycles | jfet_gate | agent_inside | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but start_link, text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval)
+// Scenarios: undo | paste | sliders | loadstate | state_after_load | chip_sampling | newton_convergence | source_frequency | draw_failures | subcircuit_inner | mouse_gestures | dialog_input | element_defects | meter_readings | scope_readings | scope_measure | scope_export | stop_trigger | history_steps | symbol_look | grid_pins | thyristors | reset_repeats | mirrored_parts | rotate_parts | net_highlight | selection_tools | analog_elements | core_saturation | latching_pair | digital_chips | command_search | text_shapes | transistor_charge | mosfet_dynamics | model_manager | spice_export | look_inside | scope_inside | wire_joins | routed_wires | logic_options | slider_scale | operating_point | power_meters | source_params | battery | toolbar_drag | start_link | shortcut_keys | scope_display | wheel_zoom | export_bounds | wiring_faults | falstad_curves | controlled_sources | xml_import | saved_pins | textfid | scope_float | roundtrip | synth | agent_docs | agent_ids | agent_catalogue | agent_edit | agent_friction | agent_cycles | jfet_gate | agent_inside | agent_connect | agent_connect_all | agent_overlap | agent_layout | render_text | agent_freerun | geom_posts | xfmr_draw | agent_axis | agent_history | agent_run | user_run | window_ui | agent_bg | agent_files | pin_names | agent_defects | verify_defects | solver_defects | agent_models | agent_models_logic | agent_models_sub | json_models | model_tiers | agent_echo | mcp_browser | mcp_dialog | text_sites | render_pixels | layout_cost | import_cost | frame_cost | agent_equiv | eval | all (default: all but start_link, text_sites, render_pixels, layout_cost, import_cost, frame_cost, agent_equiv and eval; the probe scenarios solver_defects, solver_paths, solver_options and element_defects run on the draft compile: --draft)
 // See tests/live/README.md.
 // Exit code: 0 if every scenario PASSes, 1 if any FAIL, 2 on harness error.
 
@@ -19,7 +19,13 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = process.env.PROJECT_DIR || path.resolve(HERE, '..', '..');
-const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(PROJECT, 'target/site'));
+// [SP_PLT_02_07] --draft: the probe scenarios on the draft compile (npm run buildgwt:draft)
+const DRAFT = process.argv.includes('--draft');
+const SITE_DIR = path.resolve(process.env.SITE_DIR || path.join(PROJECT, DRAFT ? 'target/site-draft' : 'target/site'));
+// The scenarios that replace or read members of the compiled script by their long names. The
+// optimized compile inlines and removes those members, so they run on the draft compile alone.
+const PROBE_SCENARIOS = ['solver_defects', 'solver_paths', 'solver_options', 'element_defects'];
+const DRAFT_HINT = 'this scenario reaches into the compiled script by name and needs the draft compile: npm run buildgwt:draft, then npm run test:live:draft';
 // Artifacts go outside the repository by default (overwritten on every run)
 const OUT_DIR = path.resolve(process.env.OUT_DIR || path.join(os.tmpdir(), 'circuitjs-live-harness'));
 const CHROMIUM = process.env.CHROMIUM || 'chromium';
@@ -502,6 +508,14 @@ function report(name, pass, summary) {
   log(`${pass ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify(summary)}`);
 }
 
+// [SP_PLT_02_07] Whether the compiled script of SITE_DIR still holds a member the probe scenarios
+// wrap: a draft compile keeps it, the optimized compile inlines it.
+function scriptHoldsProbeMembers() {
+  const dir = path.join(SITE_DIR, 'circuitjs1');
+  const f = fs.readdirSync(dir).find((x) => x.endsWith('.cache.js'));
+  return !!f && fs.readFileSync(path.join(dir, f), 'utf8').includes('package_private$com_lushprojects_circuitjs1_client$stampCircuit__V');
+}
+
 async function resetApp(s) {
   await s.call('closeDialogs');
   await s.key('Escape');
@@ -840,7 +854,13 @@ function buildTypeNames() {
   const f = fs.readdirSync(dir).find((x) => x.endsWith('.cache.js'));
   const src = fs.readFileSync(path.join(dir, f), 'utf8');
   const names = new Set();
-  for (const m of src.matchAll(/ElementConstructor_2V\('([A-Za-z0-9_]+)'/g)) names.add(m[1]);
+  // the optimized compile passes a repeated name as an interned string ($intern_N), a draft one as a literal
+  for (const m of src.matchAll(/ElementConstructor_2V\((?:'([A-Za-z0-9_]+)'|(\$intern_\d+)),/g)) {
+    if (m[1]) { names.add(m[1]); continue; }
+    const def = src.match(new RegExp(m[2].replace('$', '\\$') + " = '([A-Za-z0-9_]+)'"));
+    if (!def) throw new Error('buildTypeNames: no value of ' + m[2]);
+    names.add(def[1]);
+  }
   return [...names].sort();
 }
 
@@ -9892,6 +9912,24 @@ async function scenarioUserRun(s) {
   fs.writeFileSync(path.join(OUT_DIR, 'user_run.png'), Buffer.from(shot.data, 'base64'));
   const busy = await ev(`(() => { const r = __H.agentCall('applyEdits', { edits: [] }); return { r, busy: __runFor.state().busy }; })()`);
   ck('agent_busy', busy.busy && /busy with a run\./.test(JSON.stringify(busy.r)), busy);
+  // [SP_APC_05_02] a run stays interruptible: time, frames and timers go on during it, and a
+  // pointer press on Stop ends it within 100 ms (the slices follow each other as page tasks)
+  const live = await ev(`new Promise((res) => { const t1 = CircuitJS1.getTime(); let frames = 0, ticks = 0, on = true;
+    const f = () => { if (on) { frames++; requestAnimationFrame(f); } }; requestAnimationFrame(f);
+    const iv = setInterval(() => ticks++, 10);
+    setTimeout(() => { on = false; clearInterval(iv); res({ t1, t2: CircuitJS1.getTime(), frames, ticks, busy: __runFor.state().busy }); }, 200); })`);
+  ck('progress_frames_timers', live.busy && live.t2 > live.t1 && live.frames >= 3 && live.ticks >= 4, live); // a 10 ms timer is served at least every 50 ms (7 of 20 measured: a slice is 15 ms)
+  const at = await ev(`(() => { window.__stopAt = null; window.__stopSeen = null;
+    document.addEventListener('mousedown', () => { window.__stopAt = performance.now(); }, { capture: true, once: true });
+    const iv = setInterval(() => { if (window.__stopAt !== null && __runFor.button() === 'start') { window.__stopSeen = performance.now(); clearInterval(iv); } }, 2);
+    const r = document.querySelector('.icon-stop').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) await s.cdp.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+  await sleep(300);
+  const stopMs = await ev('window.__stopSeen === null || window.__stopAt === null ? null : window.__stopSeen - window.__stopAt');
+  out.notes.pointer_stop_ms = stopMs;
+  ck('pointer_stop_within_100ms', stopMs !== null && stopMs < 100 && !(await ev('__runFor.state()')).busy, stopMs);
+  await ev('__runFor.submit("1000")');
+  await sleep(300);
   a = await ev('(__runFor.clickRunStop(), __runFor.state())');
   await sleep(200);
   b = await ev('__runFor.state()');
@@ -11445,7 +11483,7 @@ async function scenarioMouseGestures(s) {
 
   // the element below the start of a new one is not highlighted while the new one is drawn
   await load(three);
-  const highlighted = () => s.eval(`CircuitJS1.getElements().map((e) => { const k = Object.getOwnPropertyNames(Object.getPrototypeOf(e)).concat(Object.keys(e)); let f = null; for (const x in e) if (/^isMouseElm__/.test(x)) f = x; return f ? !!e[f]() : k.length; })`);
+  const highlighted = () => s.eval(`CircuitJS1.getElements().map((e) => { const k = Object.getOwnPropertyNames(Object.getPrototypeOf(e)).concat(Object.keys(e)); let f = null; for (const x in e) if (/^isMouseElm(__|$)/.test(x)) f = x; return f ? !!e[f]() : k.length; })`);
   await hover(at(208, 160)); const h0 = await highlighted();
   await s.typeChar('r'); await press(at(208, 160)); await drag(at(208, 192), at(208, 224)); const h1 = await highlighted();
   await release(at(208, 224)); await s.typeChar(' ');
@@ -11463,8 +11501,10 @@ async function scenarioMouseGestures(s) {
 function dialogInputHelpers() {
   const C = window.CircuitJS1;
   // a package-private method has the name of its package in front
-  const method = (o, name) => { for (const k in o) if ((k.startsWith(name + '__') || k.includes('$' + name + '__')) && typeof o[k] === 'function') return k; return null; };
-  const call = (o, name, ...a) => o[method(o, name)](...a);
+  // [SP_PLT_02_07] a method kept for the tests (@JsMethod) has its Java name; any other one the long name of the draft style
+  // A function the JS API sets on the element itself (getInfo, getVoltage, ...) is not the Java method of that name: it comes last
+  const method = (o, name) => { const own = Object.prototype.hasOwnProperty.call(o, name); if (!own && typeof o[name] === 'function') return name; for (const k in o) if ((k.startsWith(name + '__') || k.includes('$' + name + '__')) && typeof o[k] === 'function') return k; return own && typeof o[name] === 'function' ? name : null; };
+  const call = (o, name, ...a) => { const k = method(o, name); if (!k) throw new Error('no script method ' + name + ' on this object: on the optimized page it needs @JsMethod (docs/platform-bridge.sp.md, SP_PLT_02_07)'); return o[k](...a); };
   const shown = () => Array.from(document.querySelectorAll('.gwt-DialogBox')).filter((d) => d.offsetWidth > 0 && getComputedStyle(d).visibility !== 'hidden' && d.querySelectorAll('.topSpace button').length > 1);
   const I = window.__I = {
     call, method,
@@ -12908,7 +12948,7 @@ async function scenarioShortcutKeys(s) {
   await s.eval(`(${dialogInputHelpers.toString()})(); true`);
   await s.eval(`(() => { const C = window.CircuitJS1, I = window.__I;
     const editor = () => I.call(C.getElements()[0], 'circuitEditor');
-    I.mode = (set) => { const e = editor(); for (const k in e) if (set && k.includes('setMouseMode__Ljava')) e[k](set); return e[Object.keys(e).find((k) => k.includes('mouseModeStr'))]; };
+    I.mode = (set) => { const e = editor(); for (const k in e) if (set && (k === 'setMouseMode' || k.includes('setMouseMode__Ljava'))) e[k](set); return e[Object.keys(e).find((k) => k.includes('mouseModeStr'))]; };
     I.positions = () => C.exportCircuit().split('\\n').filter((l) => /^(s|S|L|416|429|430) /.test(l)).map((l) => +l.split(' ')[6]);
   })()`);
   const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1, H = window.__H; try { ${body} } catch (x) { return 'EXC ' + (x.stack || x); } })()`);
@@ -15310,7 +15350,7 @@ function lookInsideHelpers() {
   const C = window.CircuitJS1, I = window.__I, H = window.__H, V = window.__V = {};
   const head = '$ 1 0.000005 10 50 5 50\n';
   const own = (l, re) => { for (const k in l) if (re.test(k)) return k; };
-  V.list = (l) => Array.from({ length: l[own(l, /^size__I/)]() }, (_, i) => l[own(l, /^get__I/)](i));
+  V.list = (l) => Array.from({ length: l[own(l, /^size(__I)?$/)]() }, (_, i) => l[own(l, /^(getAtIndex$|get__I)/)](i));
   V.els = () => Array.from(C.getElements());
   V.type = (e) => I.call(e, 'getJsonTypeName');
   V.doc = () => I.call(V.els()[0], 'getCircuitDocument');
@@ -15537,7 +15577,7 @@ function scopeInsideHelpers() {
   const field = (o, name) => o[own(o, new RegExp('_' + name + '$'))];
   P.manager = () => field(V.doc(), 'scopeManager');
   P.scopes = () => Array.from({ length: I.call(P.manager(), 'getScopeCount') }, (_, i) => I.call(P.manager(), 'getScope', i));
-  P.plots = (s = P.scopes()[0]) => { const v = field(s, 'plots'); return Array.from({ length: v[own(v, /^size__I/)]() }, (_, i) => v[own(v, /^get__I/)](i)); };
+  P.plots = (s = P.scopes()[0]) => { const v = field(s, 'plots'); return Array.from({ length: v[own(v, /^size(__I)?$/)]() }, (_, i) => v[own(v, /^(getAtIndex$|get__I)/)](i)); };
   P.elm = (p) => I.call(p, 'getElm');
   P.text = (p) => I.call(p, 'getText');
   P.add = (e, value = -1) => I.call(P.manager(), 'addScopeView', e, value);
@@ -17300,8 +17340,8 @@ async function scenarioStartLink(s) {
 }
 
 async function main() {
-  const wanted = process.argv.slice(2);
-  const scen = wanted.length && !wanted.includes('all') ? wanted : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'element_defects', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'text_shapes', 'transistor_charge', 'mosfet_dynamics', 'model_manager', 'spice_export', 'look_inside', 'scope_inside', 'wire_joins', 'routed_wires', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_friction', 'agent_cycles', 'jfet_gate', 'agent_inside', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'solver_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
+  const wanted = process.argv.slice(2).filter((a) => a !== '--draft');
+  const scen = wanted.length && !wanted.includes('all') ? wanted : DRAFT ? PROBE_SCENARIOS : ['undo', 'paste', 'sliders', 'loadstate', 'state_after_load', 'chip_sampling', 'newton_convergence', 'source_frequency', 'draw_failures', 'subcircuit_inner', 'mouse_gestures', 'dialog_input', 'meter_readings', 'scope_readings', 'scope_measure', 'scope_export', 'stop_trigger', 'symbol_look', 'grid_pins', 'thyristors', 'reset_repeats', 'mirrored_parts', 'rotate_parts', 'net_highlight', 'selection_tools', 'analog_elements', 'core_saturation', 'latching_pair', 'digital_chips', 'command_search', 'text_shapes', 'transistor_charge', 'mosfet_dynamics', 'model_manager', 'spice_export', 'look_inside', 'scope_inside', 'wire_joins', 'routed_wires', 'logic_options', 'slider_scale', 'operating_point', 'power_meters', 'source_params', 'battery', 'toolbar_drag', 'shortcut_keys', 'scope_display', 'wheel_zoom', 'export_bounds', 'wiring_faults', 'falstad_curves', 'controlled_sources', 'xml_import', 'saved_pins', 'textfid', 'scope_float', 'roundtrip', 'synth', 'agent_docs', 'agent_ids', 'agent_catalogue', 'agent_edit', 'agent_friction', 'agent_cycles', 'jfet_gate', 'agent_inside', 'agent_connect', 'agent_connect_all', 'agent_overlap', 'agent_layout', 'render_text', 'agent_freerun', 'geom_posts', 'xfmr_draw', 'agent_axis', 'agent_history', 'agent_run', 'user_run', 'history_marks', 'history_steps', 'window_ui', 'agent_bg', 'agent_files', 'pin_names', 'agent_defects', 'verify_defects', 'agent_models', 'agent_models_logic', 'agent_models_sub', 'json_models', 'model_tiers', 'agent_echo', 'mcp_browser', 'mcp_dialog'];
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(path.join(SITE_DIR, 'circuitjs.html'))) throw new Error('SITE_DIR has no circuitjs.html: ' + SITE_DIR);
   log(`SITE_DIR=${SITE_DIR}\nOUT_DIR=${OUT_DIR}\nscenarios=${scen.join(',')}`);
@@ -17351,7 +17391,10 @@ async function main() {
   const table = { undo: scenarioUndo, user_run: scenarioUserRun, history_marks: scenarioHistoryMarks, history_steps: scenarioHistorySteps, window_ui: scenarioWindowUi, paste: scenarioPaste, sliders: scenarioSliders, loadstate: scenarioLoadState, state_after_load: scenarioStateAfterLoad, roundtrip: scenarioRoundtrip, synth: scenarioSynth, textfid: scenarioTextFidelity, scope_float: scenarioScopeFloat, agent_docs: scenarioAgentDocs, agent_ids: scenarioAgentIds, agent_catalogue: scenarioAgentCatalogue, agent_edit: scenarioAgentEdit, agent_cycles: scenarioAgentCycles, jfet_gate: scenarioJfetGate, agent_inside: scenarioAgentInside, agent_friction: scenarioAgentFriction, agent_connect: scenarioAgentConnect, agent_connect_all: scenarioAgentConnectAll, agent_overlap: scenarioAgentOverlap, render_text: scenarioRenderText, agent_freerun: scenarioAgentFreeRun, geom_posts: scenarioGeomPosts, xfmr_draw: scenarioXfmrDraw, agent_axis: scenarioAgentAxis, agent_history: scenarioAgentHistory, agent_run: scenarioAgentRun, agent_bg: scenarioAgentBackground, agent_files: scenarioAgentFiles, pin_names: scenarioPinNames, agent_defects: scenarioAgentDefects, verify_defects: scenarioVerifyDefects, solver_defects: scenarioSolverDefects, solver_corpus: scenarioSolverCorpus, solver_paths: scenarioSolverPaths, solver_options: scenarioSolverOptions, agent_models: scenarioAgentModels, agent_models_logic: scenarioAgentModelsLogic, agent_models_sub: scenarioAgentModelsSub, json_models: scenarioJsonModels, model_tiers: scenarioModelTiers, chip_sampling: scenarioChipSampling, newton_convergence: scenarioNewtonConvergence, source_frequency: scenarioSourceFrequency, draw_failures: scenarioDrawFailures, subcircuit_inner: scenarioSubcircuitInner, mouse_gestures: scenarioMouseGestures, dialog_input: scenarioDialogInput, element_defects: scenarioElementDefects, meter_readings: scenarioMeterReadings, scope_readings: scenarioScopeReadings, scope_measure: scenarioScopeMeasure, scope_export: scenarioScopeExport, stop_trigger: scenarioStopTrigger, symbol_look: scenarioSymbolLook, grid_pins: scenarioGridPins, thyristors: scenarioThyristors, reset_repeats: scenarioResetRepeats, mirrored_parts: scenarioMirroredParts, rotate_parts: scenarioRotateParts, net_highlight: scenarioNetHighlight, selection_tools: scenarioSelectionTools, analog_elements: scenarioAnalogElements, core_saturation: scenarioCoreSaturation, latching_pair: scenarioLatchingPair, digital_chips: scenarioDigitalChips, command_search: scenarioCommandSearch, text_shapes: scenarioTextShapes, transistor_charge: scenarioTransistorCharge, mosfet_dynamics: scenarioMosfetDynamics, model_manager: scenarioModelManager, spice_export: scenarioSpiceExport, look_inside: scenarioLookInside, scope_inside: scenarioScopeInside, wire_joins: scenarioWireJoins, routed_wires: scenarioRoutedWires, logic_options: scenarioLogicOptions, slider_scale: scenarioSliderScale, operating_point: scenarioOperatingPoint, power_meters: scenarioPowerMeters, source_params: scenarioSourceParams, battery: scenarioBattery, toolbar_drag: scenarioToolbarDrag, start_link: scenarioStartLink, shortcut_keys: scenarioShortcutKeys, scope_display: scenarioScopeDisplay, wheel_zoom: scenarioWheelZoom, export_bounds: scenarioExportBounds, wiring_faults: scenarioWiringFaults, falstad_curves: scenarioFalstadCurves, xml_import: scenarioXmlImport, controlled_sources: scenarioControlledSources, saved_pins: scenarioSavedPins, mcp_browser: scenarioMcpBrowser, mcp_dialog: scenarioMcpDialog, render_pixels: scenarioRenderPixels, layout_cost: scenarioLayoutCost, import_cost: scenarioImportCost, frame_cost: scenarioFrameCost, agent_echo: scenarioAgentEcho, agent_equiv: scenarioAgentEquiv, text_sites: scenarioTextSites, agent_layout: scenarioAgentLayout, eval: scenarioEval };
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
+    const before = results.length;
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }
+    // [SP_PLT_02_07] a probe scenario that failed on an optimized script names the build it needs
+    if (PROBE_SCENARIOS.includes(name) && results.slice(before).some((r) => !r.pass) && !scriptHoldsProbeMembers()) log(`FAIL ${name} ${JSON.stringify({ hint: DRAFT_HINT })}`);
   }
   fs.writeFileSync(path.join(OUT_DIR, 'console.log'), s.console.map((c) => `[${c.type}] ${c.text}`).join('\n'));
   fs.writeFileSync(path.join(OUT_DIR, 'exceptions.log'), s.exceptions.join('\n---\n'));

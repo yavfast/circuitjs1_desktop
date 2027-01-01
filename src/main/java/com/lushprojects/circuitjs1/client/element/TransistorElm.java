@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client.element;
 
+import jsinterop.annotations.JsMethod;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitModels;
 
@@ -120,6 +121,7 @@ public class TransistorElm extends CircuitElm {
         setup();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void setup() {
         // [SP_AGA_03_03] remembered before the fallback below replaces or registers the name
         unresolvedModelName = TransistorModel.hasModel(modelName) ? null : modelName;

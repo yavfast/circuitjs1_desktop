@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 import static com.google.gwt.event.dom.client.KeyCodes.KEY_A;
@@ -228,6 +229,7 @@ public class ActionManager extends BaseCirSimDelegate {
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void menuPerformed(String menu, String item) {
         MenuManager menuManager = menuManager();
         DialogManager dialogManager = dialogManager();

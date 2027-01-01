@@ -3,7 +3,7 @@
 > **Code:** PL_APC
 > **Status:** completed
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-31
 >
 > **Concept:** [C_APC](./app-controller.concept.md)
 > **Specification:** [SP_APC](./app-controller.sp.md)
@@ -37,6 +37,7 @@ Document the GWT UI shell + JS bridge + bootstrap as shipped.
 - [x] [Phase 7 — Baseline before the change](#PL_APC_P7)
 - [x] [Phase 8 — Shared run engine](#PL_APC_P8)
 - [x] [Phase 9 — "Run for" command](#PL_APC_P9)
+- [x] [Phase 10 — Slices without lost time](#PL_APC_P10)
 
 ## Phases
 
@@ -130,6 +131,34 @@ Document the GWT UI shell + JS bridge + bootstrap as shipped.
 
 Unverified: the error text on the canvas by an assertion (seen on a screenshot only), a stop trigger and a genuine solver stop during a user run (the shared engine path is covered by `agent_run`), the speed bar at its limits, exported text and undo stack before and after a run, RULE_TEST_002 and RULE_TEST_005 by hand in the desktop app.
 
+### Phase 10 — Slices without lost time  {#PL_APC_P10}
+
+**Depends on:** PL_PLT Phase 6 (the measurements run on the optimized build)
+**Implements:** [SP_APC_02_08](./app-controller.sp.md#SP_APC_02_08) "Between slices", [SP_AGA_03_08](./agent-api.sp.md#SP_AGA_03_08) "Cost of the bind"
+**Verify:** the two rows "slices lose no time between them" and "a run stays interruptible" of [SP_APC_05_02](./app-controller.sp.md#SP_APC_05_02); live scenarios `agent_run`, `agent_bg`, `user_run`, `window_ui`; the shell check on a virtual display, closed after the last run (RULE_TEST_010)
+
+| Entity | Change |
+|--------|--------|
+| `util/PageTask` | new browser adapter: `post(Runnable)` runs the continuation as the next task of the page through a message channel, a zero-delay timer where the page has none (RULE_ARCH_008: an adapter file, no domain code) |
+| `run/Slices.arm` | the release of the queue goes through `PageTask` on both paths; the frame wait and its 50 ms fallback stay |
+| `CheckboxMenuItem.setState` | the markup is built and compared with the one shown; an equal one is not written |
+| `tests/live/harness.mjs`, `tests/shell/` | the interruptibility check: progress between two reads, Stop within 100 ms |
+| `.dev_flow/cache/run-speed-spike/README.md` | the profile run of this phase and its result files |
+
+Steps:
+1. Baseline on the build of PL_PLT Phase 6: the kit with `PROFILE=1` on `lrc.txt` and `opint-invert-amp.txt` — steps per second, idle share, the share of `setState` and `setInnerHTML`.
+2. `PageTask` and `Slices.arm`; one compile; the same measurement.
+3. `CheckboxMenuItem.setState`; measured in the same compile as step 2 by the share of the two functions in the profile.
+4. The live scenarios and the shell check.
+
+**Keep or drop.** The yield stays when the steps per second of both circuits rise by 5 % or more and every scenario passes; otherwise `Slices.arm` goes back to the timer, `PageTask` is removed, and the result is written into [SP_APC_02_08](./app-controller.sp.md#SP_APC_02_08) in place of the rule. The `setState` guard stays when its two functions leave the profile; it changes no behaviour.
+
+**Result (2026-12-31).** Both changes are kept. Idle 10.8 % → 1.4 % and 10.4 % → 1.3 %; steps per second 1.12 (`lrc.txt`) and 1.13 (`opint-invert-amp.txt`) in Chromium; `CheckboxMenuItem.setState` (2.2 % of the busy time of the second circuit) left the profile. `agent_run` 35, `agent_bg` 40 (slices of at most 15.8 ms, rate ratio 0.996–0.999), `user_run` 30 run alone (two new checks; in the full list it fails `close_ends` and `background_error_on_tab`, as on the unchanged engine, and passes the two new ones), `window_ui` 6, `stop_trigger` 13, `agent_freerun` 6 checks pass; scenario `runstop` of `tests/shell/` passes in the shell's window (Stop after 19 ms). What was not known is answered: the message task lets both engines paint, run timers and take input between slices.
+
+**Decisions (agent, level specification):** the length of a slice and requirement R1 are not touched — only the wait between slices is removed; the scoped bind keeps writing every widget and the widget skips an equal write, so the bind's logic (critical, [SP_AGA_03_08](./agent-api.sp.md#SP_AGA_03_08)) stays as tested.
+
+**Not known before the phase.** Whether the message task lets the window of the shell paint and take input between slices as Chromium does — the reason for the interruptibility check; the split of the idle fifth between the timer hold and other work of the browser.
+
 ## Backlog
 
 - "Run for" until the circuit settles — return when: the developer asks (`SettleDetector` exists for agent runs).
@@ -146,3 +175,4 @@ Unverified: the error text on the canvas by an assertion (seen on a screenshot o
 |------|--------|
 | 2026-04-19 | Initialized from existing codebase via onboard procedure. |
 | 2026-12-23 | Phases 7–9: "Run for" over a run engine shared with agent runs (todo TD_20261005_145712_forced-run). |
+| 2026-12-31 | Phase 10 added: slices without lost time — the next slice as a page task without a timer, session widgets written only on a change (task_20261231_154400_one-run-speed). |

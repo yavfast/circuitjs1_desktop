@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.dom.client.NativeEvent;
 import com.google.gwt.dom.client.Node;
@@ -198,6 +199,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         wheelSensitivity = Double.parseDouble(OptionsManager.getOptionFromStorage("wheelSensitivity", "1"));
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void setMouseMode(String modeString) {
         if (!modeString.isEmpty()) {
             mouseModeStr = modeString;
@@ -631,6 +633,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.enableDisableMenuItems();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void setMouseElm(CircuitElm element) {
         if (element != mouseElm) {
             if (mouseElm != null) {
@@ -1340,6 +1343,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
 
     ScrollValuePopup scrollValuePopup;
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void scrollValues(int x, int y, double deltay) {
         if (mouseElm != null && !cirSim.dialogIsShowing() && scopeManager().scopeSelected == -1
                 && !subcircuitView().isOpen()) {
@@ -1355,6 +1359,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         return (value + gridRound) & gridMask;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void setGrid() {
         gridSize = (menuManager().smallGridCheckItem.getState()) ? 8 : 16;
         gridMask = -gridSize;
@@ -1655,6 +1660,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         return true;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void flipX() {
         if (!allToFlip(CircuitElm::canFlipX)) {
             return;
@@ -1671,6 +1677,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.setUnsavedChanges(true);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void flipY() {
         if (!allToFlip(CircuitElm::canFlipY)) {
             return;
@@ -1691,6 +1698,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
      * [SP_EDI_02_06] Turns the selected elements (all when none is selected) by 90 degrees about the middle of
      * their posts. A turn is two mirrorings, so an element needs no code of its own for it.
      */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void rotate(boolean clockwise) {
         if (!allToFlip(CircuitElm::canRotate)) {
             return;
@@ -1765,6 +1773,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         return box == null ? point : box.union(point);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void pushUndo() {
         undoManager().pushUndo();
         cirSim.enableUndoRedo();
@@ -1807,6 +1816,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.enableUndoRedo();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void doUndo() {
         boolean undone = undoManager().doUndo();
         cirSim.enableUndoRedo();
@@ -1815,6 +1825,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void doRedo() {
         boolean redone = undoManager().doRedo();
         cirSim.enableUndoRedo();
@@ -1830,6 +1841,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.enablePaste();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void doDelete(boolean pushUndoFlag) {
         boolean hasDeleted = false;
         CircuitSimulator simulator = simulator();
@@ -1988,6 +2000,7 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         return c >= '0' && c <= '9';
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void doPaste(String dump) {
         if (dump == null || dump.isEmpty()) {
             dump = cirSim.clipboardManager.getClipboard();
@@ -2126,11 +2139,13 @@ public class CircuitEditor extends BaseCirSimDelegate implements MouseDownHandle
         cirSim.dialogManager.showEditOptionsDialog();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void doEditElementOptions(CircuitElm elm) {
         clearSelection();
         cirSim.dialogManager.showEditElementDialog(elm);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void doSliders(CircuitElm ce) {
         clearSelection();
         cirSim.dialogManager.showSliderDialog(ce);

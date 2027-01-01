@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.i18n.client.DateTimeFormat;
 import com.lushprojects.circuitjs1.client.agent.Catalogue;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
@@ -404,6 +405,7 @@ public class BaseCirSim {
         logManager.addLogEntry(text);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void doDCAnalysis() {
         reset(true);
     }
@@ -433,6 +435,7 @@ public class BaseCirSim {
     private boolean netKey;
 
     /** [SP_EDI_02_09] Tells whether Shift is held, in whatever tab it was pressed. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void setNetKey(boolean held) {
         if (held != netKey) {
             netKey = held;

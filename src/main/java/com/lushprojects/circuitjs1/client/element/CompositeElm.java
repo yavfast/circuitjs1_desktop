@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client.element;
 
+import jsinterop.annotations.JsMethod;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitElmCreator;
 import com.lushprojects.circuitjs1.client.CircuitNode;
@@ -1030,6 +1031,7 @@ public abstract class CompositeElm extends CircuitElm {
     }
 
     /** The elements inside, in the order of the model. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public List<CircuitElm> getParts() {
         return java.util.Collections.unmodifiableList(compElmList);
     }

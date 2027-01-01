@@ -73,10 +73,12 @@ npm install
 
 There are two build variants: the web application and the desktop packages for Linux x64 (the only desktop target at the moment). The desktop shell is built on Tauri 2 with the web engine of the system.
 
-Build the web application (static files; GWT 2.13):
+Build the web application (static files; GWT 2.13, an optimized compile):
 ```
 npm run buildgwt
 ```
+
+A draft compile of the same sources goes to `target/site-draft/` (`npm run buildgwt:draft`); only a few live tests use it (`npm run test:live:draft`, see `tests/live/README.md`).
 
 and run it in the desktop shell (a debug build of the shell with the web application inside):
 ```

@@ -1,0 +1,167 @@
+[
+ {
+  "importOk": true,
+  "runs": [
+   {
+    "reason": "span_reached",
+    "steps": 80001,
+    "sps": 85017,
+    "wallMs": 941
+   },
+   {
+    "reason": "span_reached",
+    "steps": 80001,
+    "sps": 100630,
+    "wallMs": 795
+   },
+   {
+    "reason": "span_reached",
+    "steps": 80001,
+    "sps": 96736,
+    "wallMs": 827
+   }
+  ],
+  "warm": {
+   "reason": "span_reached",
+   "steps": 80001,
+   "wallMs": 1171
+  },
+  "name": "lrc",
+  "tag": "wk_draft",
+  "engine": "webkit2gtk-4.1 MiniBrowser",
+  "span": 0.4,
+  "spsMedian": 96736
+ },
+ {
+  "importOk": true,
+  "runs": [
+   {
+    "reason": "span_reached",
+    "steps": 40000,
+    "sps": 22844,
+    "wallMs": 1751
+   },
+   {
+    "reason": "span_reached",
+    "steps": 40000,
+    "sps": 23041,
+    "wallMs": 1736
+   },
+   {
+    "reason": "span_reached",
+    "steps": 40000,
+    "sps": 21727,
+    "wallMs": 1841
+   }
+  ],
+  "warm": {
+   "reason": "span_reached",
+   "steps": 40000,
+   "wallMs": 2532
+  },
+  "name": "multivib",
+  "tag": "wk_draft",
+  "engine": "webkit2gtk-4.1 MiniBrowser",
+  "span": 0.2,
+  "spsMedian": 22844
+ },
+ {
+  "importOk": true,
+  "runs": [
+   {
+    "reason": "span_reached",
+    "steps": 2001,
+    "sps": 2643,
+    "wallMs": 757
+   },
+   {
+    "reason": "span_reached",
+    "steps": 2001,
+    "sps": 3462,
+    "wallMs": 578
+   },
+   {
+    "reason": "span_reached",
+    "steps": 2001,
+    "sps": 3580,
+    "wallMs": 559
+   }
+  ],
+  "warm": {
+   "reason": "span_reached",
+   "steps": 2001,
+   "wallMs": 655
+  },
+  "name": "opint",
+  "tag": "wk_draft",
+  "engine": "webkit2gtk-4.1 MiniBrowser",
+  "span": 0.02,
+  "spsMedian": 3462
+ },
+ {
+  "importOk": true,
+  "runs": [
+   {
+    "reason": "span_reached",
+    "steps": 4000,
+    "sps": 5487,
+    "wallMs": 729
+   },
+   {
+    "reason": "span_reached",
+    "steps": 4000,
+    "sps": 5674,
+    "wallMs": 705
+   },
+   {
+    "reason": "span_reached",
+    "steps": 4000,
+    "sps": 5057,
+    "wallMs": 791
+   }
+  ],
+  "warm": {
+   "reason": "span_reached",
+   "steps": 4000,
+   "wallMs": 731
+  },
+  "name": "alu",
+  "tag": "wk_draft",
+  "engine": "webkit2gtk-4.1 MiniBrowser",
+  "span": 0.02,
+  "spsMedian": 5487
+ },
+ {
+  "importOk": true,
+  "runs": [
+   {
+    "reason": "span_reached",
+    "steps": 400,
+    "sps": 875,
+    "wallMs": 457
+   },
+   {
+    "reason": "span_reached",
+    "steps": 400,
+    "sps": 864,
+    "wallMs": 463
+   },
+   {
+    "reason": "span_reached",
+    "steps": 400,
+    "sps": 853,
+    "wallMs": 469
+   }
+  ],
+  "warm": {
+   "reason": "span_reached",
+   "steps": 400,
+   "wallMs": 547
+  },
+  "name": "dladder300",
+  "tag": "wk_draft",
+  "engine": "webkit2gtk-4.1 MiniBrowser",
+  "span": 0.002,
+  "spsMedian": 864
+ }
+]

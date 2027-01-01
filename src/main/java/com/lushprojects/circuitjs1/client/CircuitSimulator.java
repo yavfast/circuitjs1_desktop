@@ -2480,7 +2480,12 @@ public class CircuitSimulator extends BaseCirSimDelegate {
             }
 
             // save last node voltages so we can restart the next iteration if necessary
-            System.arraycopy(nodeVoltages, 0, lastNodeVoltages, 0, lastNodeVoltages.length);
+            // a plain loop [SP_SLV_02_10]: cheaper than the compiled System.arraycopy for a per-step copy
+            final double[] nv = nodeVoltages;
+            final double[] last = lastNodeVoltages;
+            for (int i = 0, n = last.length; i < n; i++) {
+                last[i] = nv[i];
+            }
             // console("set lastrightside at " + t + " " + lastNodeVoltages);
             solvedAnalysis = analysisCount;
 

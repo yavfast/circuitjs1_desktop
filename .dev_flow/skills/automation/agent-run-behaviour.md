@@ -82,6 +82,17 @@ Read it before writing sweeps, Monte Carlo or repeatable checks over `run` ([SP_
 
 Headless Chromium 159, a background document, runs without probes, steps per second on the draft build / on an optimized GWT compile: `lrc.txt` (7 elements) 76 600 / 120 700; `multivib-a.txt` 11 100 / 21 800; `opint-invert-amp.txt` (20 BJT, 107 elements) 2 130 / 3 050; `alu74181.txt` 3 490 / 3 760; a 300-section diode ladder 512 / 595. About a fifth of the wall time of every run is the overhead of slices (the zero-timer yield and the interface updates on slice entry), whatever the circuit. Several runs at once need an engine instance per Web Worker; the GWT script does not load in a Worker as built ([docs/run-speed.spike.md](../../../docs/run-speed.spike.md), M5).
 
+## Throughput of the optimized compile, both engines (2026-12-31, task one-run-speed)
+
+Since PL_PLT Phase 6 `target/site/` is the optimized compile. Steps per second of a full-speed run on a background document, draft / optimized script of the same sources, medians of three runs:
+
+- Headless Chromium: `lrc.txt` 83 100 / 127 800; `multivib-a.txt` 14 800 / 22 900; `opint-invert-amp.txt` 2 370 / 3 180; `alu74181.txt` 4 170 / 5 160; diode ladder of 300 sections 566 / 641.
+- WebKitGTK 4.1 (MiniBrowser on a virtual display, the engine of the shell's window): 96 700 / 172 000; 22 800 / 32 700; 3 460 / 4 170; 6 200 / 7 700 (run alone); 864 / 1 180. WebKitGTK is 1.2–1.8 times faster than Chromium on the same script here.
+- In WebKitGTK a figure depends on what the page ran before: `alu74181.txt` after `lrc.txt` drops to about 6 000–6 400 on both scripts, and one session gave 3 290 on the optimized script. Compare scripts in sessions with the same order of circuits, and repeat a surprising figure before believing it.
+- Since PL_APC Phase 10 (same day) the next slice starts as a page task (`util/PageTask`, a message channel) and not on a zero-delay timer: the idle tenth of the wall time is gone (10.8 % → 1.4 %), steps per second rose 1.12–1.13 over the figures above (`lrc.txt` 145 500, `opint-invert-amp.txt` 3 700 in Chromium). A 10 ms timer of the page still fires during a run, about every second slice in Chromium; a pointer Stop lands within 20 ms in both engines.
+- With PL_SLV Phase 7 (loops for the per-step array copies) the figures of the product in headless Chromium are: `lrc.txt` 166 700; `multivib-a.txt` 34 800; `opint-invert-amp.txt` 4 160; `alu74181.txt` 5 940; diode ladder of 300 sections 806 steps per second — 2.0, 2.4, 1.75, 1.4 and 1.4 times the draft build before the task.
+- Kit: `.dev_flow/cache/run-speed-spike/m1/run_bench.mjs` (Chromium) and `m1/run_bench_webkit.mjs` (WebKitGTK); both take absolute paths.
+
 ## References
 
 - [docs/circuit-script-language.spike.md](../../../docs/circuit-script-language.spike.md) Entry 2; [background-documents](background-documents.md); [simulator/time-step-control](../simulator/time-step-control.md); [simulator/newton-raphson-loop](../simulator/newton-raphson-loop.md)

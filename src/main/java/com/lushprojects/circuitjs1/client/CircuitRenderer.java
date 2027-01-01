@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.canvas.dom.client.Context2d;
 import com.google.gwt.core.client.Duration;
@@ -350,6 +351,7 @@ public class CircuitRenderer extends BaseCirSimDelegate {
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void render() {
         perfmon.reset();
         perfmon.startContext("render()");

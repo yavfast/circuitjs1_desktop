@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.json.client.JSONArray;
 import com.google.gwt.json.client.JSONBoolean;
 import com.google.gwt.json.client.JSONNull;
@@ -643,6 +644,7 @@ public class CircuitDocument {
      *         cleared (an agent run takes it at its start, to drop a free-running trigger, and after
      *         every timestep)
      */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public CircuitElm takeFiredStopTrigger() {
         CircuitElm elm = firedStopTrigger;
         firedStopTrigger = null;
@@ -876,6 +878,7 @@ public class CircuitDocument {
     /**
      * Get DialogManager for showing dialogs.
      */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public DialogManager getDialogManager() {
         return cirSim.dialogManager;
     }

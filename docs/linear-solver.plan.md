@@ -3,7 +3,7 @@
 > **Code:** PL_SLV
 > **Status:** completed
 > **Created:** 2026-10-05
-> **Updated:** 2026-10-05
+> **Updated:** 2026-12-31
 >
 > **Concept:** [C_SLV](./linear-solver.concept.md)
 > **Specification:** [SP_SLV](./linear-solver.sp.md)
@@ -59,6 +59,7 @@ Large circuits must analyse and step with a cost that follows their non-zeros, s
 - [x] [Phase 4 — Sparse path, solver mode, Agent API](#PL_SLV_P4)
 - [x] [Phase 5 — Other Options row, MCP, documentation](#PL_SLV_P5)
 - [x] [Phase 6 — Performance, full verification, propagation](#PL_SLV_P6)
+- [x] [Phase 7 — Copies of the Newton loop](#PL_SLV_P7)
 
 ## Phases
 
@@ -226,6 +227,31 @@ Done 2026-10-05 (results in `.dev_flow/cache/sparse-spike/out/results_delivered_
 - `npm run test:mcp` (2026-10-06, in an own network namespace while the developer's app held port 7311; `tests/mcp/README.md`): 70 pass, 12 skip (manual/other groups), 1 fail — `readOnlyDirEacces`, an artifact of the namespace (root ignores the read-only directory); the coverage row with the four `circuit_sim solver` checks and the `toolsVersion` 1.3 checks pass.
 - RULE_TEST_002 (2026-10-06), scripted in the real NW.js app under Xvfb (`.dev_flow/cache/sparse-spike/nw_check.mjs`): `lrc.txt` and `counter.txt` free-run on the dense path; `alu74181.txt` (m = 81) on the sparse path, as fast as forced dense (frame-paced, ≈ 850 µs simulated per 3 s either way); a 1000-section RC ladder on the sparse path; the Solver row: Sparse re-stamps the running circuit at the next frame, Auto returns it to dense; no exceptions. A human look at the running app was not part of it.
 
+### Phase 7 — Copies of the Newton loop  {#PL_SLV_P7}
+
+**Depends on:** PL_PLT Phase 6 (the measurements run on the optimized build); independent of PL_APC Phase 10
+**Implements:** [SP_SLV_02_10](./linear-solver.sp.md#SP_SLV_02_10) "Copies of the Newton loop"
+**Verify:**
+- The target of [SP_SLV_05_05](./linear-solver.sp.md#SP_SLV_05_05) for these copies, with `m1/run_bench.mjs` of `.dev_flow/cache/run-speed-spike/` on the five circuits, the build before against the build after in one session.
+- `npm run test:unit` (the solver kernel on the JVM).
+- `node tests/live/harness.mjs solver_corpus`: every example on the dense path identical to the fixture.
+
+What to change:
+| Entity | Module | Purpose |
+|--------|--------|---------|
+| `LinearSystem.restoreSnapshot` | `client/solver/` | the right side, the dense rows and the sparse values are copied by loops (lines 704–715 at d7aa4689) |
+| `LinearSystem.factor` | `client/solver/` | the copy into `preFactor` (m ≤ 12) by a loop (line 740) |
+| `CircuitSimulator.stepLoop` | `client/` | `lastNodeVoltages` by a loop (line 2483) |
+| skill | `simulator/solver-performance.md` | the measured result; the pitfall on the platform's array copy says where it is still used and why |
+
+The copies of an analysis or a stamp (`LinearSystem` 391–409, 607–611, 686–689, 868–874, `CscPattern`, `CarriedState`, `MinimumDegree`, `SparseLu` 377–383) keep the platform's copy: they run once per analysis or when a buffer grows.
+
+**Decision (agent, level specification):** loops in place of the platform's copy, not a flat store of the dense matrix as the spike sketched: the copy is what costs, and loops leave the data layout and the bit-identical factorization alone.
+
+**Result (2026-12-31).** Kept: 1.16, 1.36, 1.15, 1.03, 1.04 on the five circuits (figures in [SP_SLV_05_05](./linear-solver.sp.md#SP_SLV_05_05)); `npm run test:unit` passes; `solver_corpus` identical as before; `agent_run` and `newton_convergence` pass.
+
+**Keep or drop.** The change stays when the target of §05_05 holds. When neither circuit gains 5 %, the loops are reverted and the measured figure replaces the rule in [SP_SLV_02_10](./linear-solver.sp.md#SP_SLV_02_10).
+
 ## Backlog
 
 - **AMD ordering.** Approximate minimum degree in place of minimum degree. Return when: ordering takes more than 25 % of the sparse analysis time at m ≥ 5000 in the P6 measurements or later reports.
@@ -260,3 +286,4 @@ Done 2026-10-05 (results in `.dev_flow/cache/sparse-spike/out/results_delivered_
 |------|--------|
 | 2026-10-05 | Initial version; PL_SLV_DEC_01 resolved in interview. |
 | 2026-10-05 | Pre-commit review: package is a leaf layer importing `CircuitMath` (not a `util/` helper), layer rule recorded in P2; P4 claims the sparse rows of §02_10; singularity rows split kernel (P2) / engine (P4); BL-A11 trigger made concrete. |
+| 2026-12-31 | Phase 7 added: the per-iteration and per-step copies as element loops (task_20261231_154400_one-run-speed). |

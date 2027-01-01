@@ -24,6 +24,7 @@ package com.lushprojects.circuitjs1.client;
 // For information about the theory behind this, see Electronic Circuit & System Simulation Methods by Pillage
 // or https://github.com/sharpie7/circuitjs1/blob/master/INTERNALS.md
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.json.client.JSONArray;
 import com.google.gwt.json.client.JSONBoolean;
 import com.google.gwt.json.client.JSONNumber;
@@ -1101,6 +1102,7 @@ public class CirSim extends BaseCirSim implements NativePreviewHandler {
         changeWindowTitle(getActiveDocument().circuitInfo.isModified());
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void setPowerBarEnable() {
         if (menuManager.powerCheckItem.getState()) {
             powerLabel.setStyleName("disabled", false);

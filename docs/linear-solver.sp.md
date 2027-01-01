@@ -3,7 +3,7 @@
 > **Code:** SP_SLV
 > **Status:** active
 > **Created:** 2026-10-05
-> **Updated:** 2026-10-05
+> **Updated:** 2026-12-31
 >
 > **Concept:** [C_SLV](./linear-solver.concept.md)
 > **Depends on:** [SP_SIM](./simulator-engine.sp.md), [SP_MDS](./math-dsp.sp.md), [SP_AGA](./agent-api.sp.md), [SP_DOC](./document-model.sp.md)
@@ -323,6 +323,8 @@ Changes to [SP_SIM](./simulator-engine.sp.md) contracts (amendments, same behavi
 
 Element code, the stamping primitives' signatures, the stabilizer stamps, `applySolvedRightSide` and `setNodeVoltages` are unchanged.
 
+**Copies of the Newton loop.** The copies made in every iteration or every step are loops over the elements of `double[]`, written in the solver: the snapshot restore (the right side; the dense rows or the sparse values of a nonlinear circuit), the copy of the dense matrix kept for the singular-matrix dump (m ≤ 12), and the engine's copy of the node voltages kept as the fallback of a failed step. The platform's array copy is not used there: in the compiled page it runs type checks per call and copies through an intermediate array, which was 11.7 of the 13.2 per cent of busy time the restore took in a 20-transistor circuit and a third of the factor time of a two-transistor one ([run-speed.spike.md](./run-speed.spike.md), M1). The copied values are the same, so every result is unchanged bit for bit. Copies made once per analysis or per stamp keep the platform's copy. Rollback: each loop goes back to the platform's copy on its own, with no effect on a result.
+
 ### 02_11. Agent API: simControl action `solver`  {#SP_SLV_02_11}
 
 Amends [SP_AGA_02_09](./agent-api.sp.md#SP_AGA_02_09). The edits to SP_AGA: §02_09 Input (`action` enum gains `solver`, new argument `mode`) and Output (`solver` block); §01_11 Diagnostics (`solver` field, [§02_12](#SP_SLV_02_12)); the contract-classes table under §02 (the row "simControl `run`/`stop`/`reset`, run" gains `solver`); §02_09 Errors.
@@ -475,6 +477,8 @@ Measured with the spike kit (`.dev_flow/cache/sparse-spike/`) on the headless bu
 | Diode grid m = 197 (240 iterations / step): step | 3.6 s | ≤ 0.5 s |
 | Examples m ≤ 64 | — | no slowdown beyond 5 % in the `frame_cost` and corpus timing |
 
+Copies of the Newton loop ([§02_10](#SP_SLV_02_10)), measured with the kit of `.dev_flow/cache/run-speed-spike/` (`m1/run_bench.mjs`, medians of 3, the build before the change against the build after it in one session): `multivib-a.txt` or `opint-invert-amp.txt` gains 5 % of steps per second or more, no circuit of the five loses more than 2 %, and `solver_corpus` stays identical for every example on the dense path. Measured on 2026-12-31 (optimized script, medians of five runs, steps per second before → after): `lrc.txt` 143 900 → 166 700 (1.16), `multivib-a.txt` 25 600 → 34 800 (1.36), `opint-invert-amp.txt` 3 630 → 4 160 (1.15), `alu74181.txt` 5 780 → 5 940 (1.03), the diode ladder of 300 sections 777 → 806 (1.04); the restore fell to 0.9 % and 1.7 % of the busy time of the two nonlinear circuits; `solver_corpus` 334 of 335 identical, the remaining one inside the scenario's allowance as before.
+
 ## 06. Reversibility  {#SP_SLV_06}
 
 ### 06_01. Rollback Strategy  {#SP_SLV_06_01}
@@ -532,3 +536,4 @@ Runtime rollback without code change: Other Options → Solver → Dense restore
 | 2026-10-05 | Implementation (PL_SLV P4): the agreement tolerance scales with the conditioning — `relayand.txt` and `relaymux.txt` (ρ ≈ 4–7.5e-8, backward errors 5e-17) differ by 1.4e-9, within what their conditioning permits. |
 | 2026-10-05 | Review round 2: carried symbolic analysis reused through `patternVersion` continuity (§01_11); `reach` moved to the factorization; backward-error agreement criterion; wording. |
 | 2026-10-05 | Review round 1: per-stamp lifecycle with carried state (§01_11); re-stamp-only mode change (§02_09); structural L/U reach (§02_07); sparse singular test at least as strict (§01_09); reduction identity scope (§02_04); MCP schemas, dialog placement, SP_AGA edit list; realistic verification rows. |
+| 2026-12-31 | §02_10 "Copies of the Newton loop": element loops in place of the platform's array copy in the per-iteration and per-step copies; §05_05: their target (task_20261231_154400_one-run-speed). |

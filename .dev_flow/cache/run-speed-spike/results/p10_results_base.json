@@ -1,0 +1,158 @@
+[
+ {
+  "name": "lrc",
+  "tag": "base",
+  "importOk": true,
+  "issues": [],
+  "span": 0.4,
+  "runs": [
+   {
+    "steps": 80001,
+    "wallMs": 670,
+    "outerMs": 677,
+    "reason": "span_reached",
+    "sps": 119404
+   },
+   {
+    "steps": 80001,
+    "wallMs": 615,
+    "outerMs": 622,
+    "reason": "span_reached",
+    "sps": 130083
+   },
+   {
+    "steps": 80001,
+    "wallMs": 609,
+    "outerMs": 617,
+    "reason": "span_reached",
+    "sps": 131365
+   },
+   {
+    "steps": 80001,
+    "wallMs": 610,
+    "outerMs": 617,
+    "reason": "span_reached",
+    "sps": 131149
+   },
+   {
+    "steps": 80001,
+    "wallMs": 619,
+    "outerMs": 626,
+    "reason": "span_reached",
+    "sps": 129242
+   }
+  ],
+  "solver": {
+   "mode": "auto",
+   "effectiveMode": "auto",
+   "path": "dense",
+   "fullSize": 5,
+   "size": 3,
+   "nonZeros": 9,
+   "factorNonZeros": 9,
+   "symbolicCount": 0,
+   "fullFactorCount": 1,
+   "refactorCount": 0
+  },
+  "keys": [
+   "stopped",
+   "events",
+   "recovering",
+   "lastImport",
+   "simTime",
+   "running",
+   "timeStep",
+   "solver"
+  ],
+  "warm": {
+   "steps": 80001,
+   "wallMs": 696,
+   "reason": "span_reached"
+  },
+  "factorsPerStep": 0,
+  "spsMedian": 130083,
+  "elements": 7,
+  "profiled": {
+   "steps": 80001,
+   "wallMs": 727
+  }
+ },
+ {
+  "name": "opint",
+  "tag": "base",
+  "importOk": true,
+  "issues": [],
+  "span": 0.02,
+  "runs": [
+   {
+    "steps": 2001,
+    "wallMs": 626,
+    "outerMs": 635,
+    "reason": "span_reached",
+    "sps": 3196
+   },
+   {
+    "steps": 2001,
+    "wallMs": 623,
+    "outerMs": 632,
+    "reason": "span_reached",
+    "sps": 3212
+   },
+   {
+    "steps": 2001,
+    "wallMs": 609,
+    "outerMs": 616,
+    "reason": "span_reached",
+    "sps": 3286
+   },
+   {
+    "steps": 2001,
+    "wallMs": 594,
+    "outerMs": 602,
+    "reason": "span_reached",
+    "sps": 3369
+   },
+   {
+    "steps": 2001,
+    "wallMs": 610,
+    "outerMs": 618,
+    "reason": "span_reached",
+    "sps": 3280
+   }
+  ],
+  "solver": {
+   "mode": "auto",
+   "effectiveMode": "auto",
+   "path": "dense",
+   "fullSize": 27,
+   "size": 25,
+   "nonZeros": 43,
+   "factorNonZeros": 625,
+   "symbolicCount": 0,
+   "fullFactorCount": 2546,
+   "refactorCount": 0
+  },
+  "keys": [
+   "stopped",
+   "events",
+   "recovering",
+   "lastImport",
+   "simTime",
+   "running",
+   "timeStep",
+   "solver"
+  ],
+  "warm": {
+   "steps": 2001,
+   "wallMs": 662,
+   "reason": "span_reached"
+  },
+  "factorsPerStep": 0,
+  "spsMedian": 3280,
+  "elements": 107,
+  "profiled": {
+   "steps": 2001,
+   "wallMs": 720
+  }
+ }
+]

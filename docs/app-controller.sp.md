@@ -3,7 +3,7 @@
 > **Code:** SP_APC
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-28
+> **Updated:** 2026-12-31
 >
 > **Concept:** [C_APC](./app-controller.concept.md)
 > **Depends on specs:** [SP_SIM](./simulator-engine.sp.md), [SP_DOC](./document-model.sp.md), [SP_TAB](./ui-tabs.sp.md), [SP_LUW](./legacy-ui-wrappers.sp.md), [SP_USR](./user-preferences.sp.md), [SP_EDI](./canvas-editor.sp.md), [SP_MEN](./menus-actions.sp.md)
@@ -212,6 +212,18 @@ End conditions are checked after every step in this order: cancel, solver stop, 
 
 Slices, their queue, the 20 ms bound and the visible-tab guarantee are those of [SP_AGA_03_08](./agent-api.sp.md#SP_AGA_03_08) R1, for both kinds of run. At the end the free-run pacing restarts (`lastIterTime = 0`).
 
+**Between slices.** A slice ends at its work deadline and queues the next one. The release of the queue is a task of its own in both cases below, so the browser takes input and paints between any two slices:
+- **A frame is owed** (R1: the active document free-runs and is not the document of a run). The queue waits for that frame, at most 50 ms, as before.
+- **No frame is owed** (the active document is stopped, or it is the document of a run). The next slice starts as the next task of the page, with no timer in between. A zero-delay timer is not such a task: once timers nest, the browser holds each back by 4 ms, which was the idle fifth of the wall time of every run in the spike ([run-speed.spike.md](./run-speed.spike.md), M1).
+
+The task without a timer is one operation of a browser adapter in `client/util/` (RULE_ARCH_008): it posts a message to a channel of the page and runs the continuation when the message arrives; a page without such a channel gets the zero-delay timer. The adapter knows nothing of slices or documents.
+
+Unchanged by this: the length of a slice, the order of the queue, the frame between slices where one is owed, the repaint of a visible run by `repaintIntervalMs`, a cancel at the next slice boundary.
+
+Measured on 2026-12-31 on the optimized script, a background document, medians of five runs: the idle share of the wall time fell from 10.8 % to 1.4 % (`lrc.txt`) and from 10.4 % to 1.3 % (`opint-invert-amp.txt`); steps per second in headless Chromium 130 100 → 145 500 (1.12) and 3 280 → 3 700 (1.13), in WebKitGTK 187 400 and 5 570 after the change (no session of this phase measured the script before it there; the sessions of PL_PLT Phase 6 gave 172 000 and about 4 900 on the optimized script, and a WebKitGTK figure depends on the session). During a user run a 10 ms timer of the page fired 7 times in 200 ms in Chromium and 12 times in the shell's window, frames went on (11 and 12 in 200 ms), and a pointer press on Stop ended the run after 18 ms and 19 ms.
+
+**Rollback.** The release of the queue goes back to the zero-delay timer in one place (`Slices.arm`); the adapter has no other caller.
+
 ### 02_09. "Run for" user interface  {#SP_APC_02_09}
 
 **Toolbar.**
@@ -295,6 +307,8 @@ Cancel sources are those of [SP_AGA_04_02](./agent-api.sp.md#SP_AGA_04_02). Tab 
 | agent contract unchanged | live scenarios `agent_run` and `agent_bg` pass with their check counts unchanged |
 | run leaves the circuit alone | exported text and the undo stack are the same before and after a user run |
 | hooks follow the visible tab | no `onanalyze`/`ontimestep` call while a background document is bound |
+| slices lose no time between them | the kit of `.dev_flow/cache/run-speed-spike/` with a CPU profile on `lrc.txt` and `opint-invert-amp.txt`, a background document, the active one stopped: the idle share of the wall time falls from about 10 % to under 3 %, and the steps per second rise by 5 % or more; R1 holds as before (`agent_run`, `agent_bg` with their check counts unchanged; `user_run` with the two checks of the next row added) |
+| a run stays interruptible | in the window of the shell and in Chromium: during a user run on the active document the simulated time advances between two reads 200 ms apart while frames and a 10 ms timer of the page are served (at least 3 frames and 4 timer calls), and a pointer press on Stop ends the run within 100 ms — live scenario `user_run` (`progress_frames_timers`, `pointer_stop_within_100ms`) and scenario `runstop` of `tests/shell/` |
 
 ### 05_03. Integration Scenarios  {#SP_APC_05_03}
 
@@ -381,3 +395,4 @@ Runs keep no saved data. Reverting the "Run for" commit removes the button, dial
 | 2026-12-23 | "Run for" (C_APC §3.3): §01_04–01_05, §02_07–02_09, user-run state, §05 rows, §06 Rollback, §07 decisions. |
 | 2026-12-23 | §02_09: the progress line without the elapsed time (it ran past the window edge). |
 | 2026-12-28 | Links that open a circuit: §04 bootstrap: the circuit of the address beside the restored tabs, `DesktopOpen.start`. |
+| 2026-12-31 | §02_08 "Between slices": where no frame is owed, the next slice starts as the next task of the page, without a timer (task_20261231_154400_one-run-speed). |

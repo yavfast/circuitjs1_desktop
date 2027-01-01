@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client.element;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.canvas.dom.client.CanvasGradient;
 import com.google.gwt.canvas.dom.client.Context2d;
 import com.google.gwt.canvas.dom.client.Context2d.LineCap;
@@ -177,6 +178,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         this.circuitDocument = circuitDocument;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public CircuitSimulator simulator() {
         return circuitDocument.simulator;
     }
@@ -186,10 +188,12 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return circuitDocument.circuitInfo.dcAnalysisFlag;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     protected CircuitEditor circuitEditor() {
         return circuitDocument.circuitEditor;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public CirSim cirSim() {
         return circuitDocument.getCirSim();
     }
@@ -316,6 +320,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return colorSettings().getForegroundColor();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public CircuitDocument getCircuitDocument() {
         return circuitDocument;
     }
@@ -710,11 +715,13 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     // get voltage of x'th node
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public double getPostVoltage(int x) {
         return getNodeState(x).voltage;
     }
 
     // clearer alias; backed by NodeState (not legacy volts[])
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public final double getNodeVoltage(int n) {
         return getNodeState(n).voltage;
     }
@@ -854,6 +861,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         geom().dragTo(xx, yy);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void move(int dx, int dy) {
         geom().translate(dx, dy);
     }
@@ -879,6 +887,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     /**
      * Canonical endpoint mutation API. Prefer this over writing directly to x/y/x2/y2.
      */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public final void setEndpoints(int x1, int y1, int x2, int y2) {
         geom().setEndpoints(x1, y1, x2, y2);
     }
@@ -1100,6 +1109,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     // get (global) node number of nth node
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public int getNode(int n) {
         return getNodeState(n).node;
     }
@@ -1648,6 +1658,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
     }
 
     /** A turn by 90 degrees is made of two flips. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public final boolean canRotate() {
         return canFlipXY() && canFlipY();
     }
@@ -1660,6 +1671,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
                 (mouseElmRef instanceof ScopeElm && ((ScopeElm) mouseElmRef).elmScope.getCircuitElm() == this);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public boolean isSelected() {
         return selected;
     }
@@ -1668,6 +1680,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return false;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void setSelected(boolean selected) {
         this.selected = selected;
     }
@@ -1680,6 +1693,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public Rectangle getBoundingBox() {
         return geom().getBoundingBox();
     }
@@ -1711,6 +1725,7 @@ public abstract class CircuitElm extends BaseCircuitElm implements Editable {
         return null;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public boolean isMouseElm() {
         return getMouseElmRef() == this;
     }

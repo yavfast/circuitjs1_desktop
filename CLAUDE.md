@@ -15,7 +15,8 @@ All npm scripts delegate to `scripts/dev_n_build.js` (an interactive menu when r
 | Command | What it does | Output |
 |---|---|---|
 | `npm install` | Install Node deps (the Tauri CLI, the MCP SDK of the tests) | `node_modules/` |
-| `npm run buildgwt` | Web variant: GWT compile + static files of `war/` (`mvn prepare-package`) | `target/site/` |
+| `npm run buildgwt` | Web variant: optimized GWT compile + static files of `war/` (`mvn prepare-package`) | `target/site/` |
+| `npm run buildgwt:draft` | The same build as a draft compile, for the live scenarios that replace functions of the compiled script (`npm run test:live:draft`) | `target/site-draft/` |
 | `npm start` (also `start:core`) | Debug build of the Tauri shell with the existing `target/site/` inside, then run it (a change of the page needs `npm run buildgwt` first) | `src-tauri/target/debug/` |
 | `npm run build:core:debug` | Debug build of the Tauri shell without a start; checks that the program holds the page of `target/site/` (the tests of `tests/shell/` run this build) | `src-tauri/target/debug/` |
 | `npm run devmode` | `mvn gwt:devmode`. Long-running. Serves/recompiles from the `war/` dir (separate from `target/site/`) at `http://127.0.0.1:8888/circuitjs.html`, for a browser | `war/` |
@@ -25,14 +26,14 @@ All npm scripts delegate to `scripts/dev_n_build.js` (an interactive menu when r
 | `npm run check` | Show which build steps have run, and when | — |
 | `npm run dev` | Interactive build/dev/package menu | — |
 
-There are two build variants — web, and Linux x64 packages of the Tauri shell (`docs/desktop-shell.sp.md` §02_10); `pom.xml` names the GWT version and builds no WAR (`docs/platform-bridge.sp.md` §02_07). GWT compiles in `-draftCompile` / `DETAILED` style (fast, unobfuscated) into one script for all browsers. The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
+There are two build variants — web, and Linux x64 packages of the Tauri shell (`docs/desktop-shell.sp.md` §02_10); `pom.xml` names the GWT version and builds no WAR (`docs/platform-bridge.sp.md` §02_07). GWT compiles with optimization in the `DETAILED` style (long readable names) into one script for all browsers; the optimizer inlines and removes functions, so the live scenarios that replace functions of the script (`solver_defects`, `solver_paths`, `solver_options`, `element_defects`) run on a draft compile in `target/site-draft/` (`npm run buildgwt:draft`, `npm run test:live:draft`). The GWT module is `com.lushprojects.circuitjs1.circuitjs1` (entry point `client/circuitjs1.java`, renamed to `circuitjs1`).
 
 The build runs no tests. `npm run test:unit` runs the plain-JVM JUnit tests of the solver kernel and the model catalogue (`src/test/`); `npm run test:shell-unit` runs the node tests of the shell seam's providers (`tests/shell/`); `npm run test:core` runs the Rust tests of the Tauri core (`src-tauri/`); `npm run test:shell` runs the Tauri core in a window on a virtual display (`tests/shell/README.md`); `npm run test:mcp` runs the MCP end-to-end suite against it (`tests/mcp/README.md`); functional testing is done in-browser against the JS API — see "Testing" below.
 
 ## Architecture
 
 ### Compilation & layering
-Java in `src/main/java/com/lushprojects/circuitjs1/client/` → GWT → JS. Static web assets (HTML, CSS, help, fonts, example circuits) live under `src/main/java/com/lushprojects/circuitjs1/public/` and `war/`. The Java/JS boundary is crossed only through clustered `native` JSNI methods (entry point, `CirSim` `$wnd.CircuitJS1.*` bridge, `ClipboardManager`, `LoadFile`, `LogManager`, `ShellBridge` — the seam to the desktop shell, `war/js/shell.js` — audio elements) — **do not sprinkle JSNI into element/domain classes.**
+Java in `src/main/java/com/lushprojects/circuitjs1/client/` → GWT → JS. Static web assets (HTML, CSS, help, fonts, example circuits) live under `src/main/java/com/lushprojects/circuitjs1/public/` and `war/`. The Java/JS boundary is crossed only through clustered `native` JSNI methods (entry point, `CirSim` `$wnd.CircuitJS1.*` bridge, `ClipboardManager`, `LoadFile`, `LogManager`, `ShellBridge` — the seam to the desktop shell, `war/js/shell.js` — `util/PageTask` — the next task of the page — audio elements) — **do not sprinkle JSNI into element/domain classes.**
 
 Package layering (enforced by convention, not tooling — see `.dev_flow/rules/architecture.md`):
 - **L0** — `client/util/` + root primitives (`Point`, `Rectangle`, `Polygon`, `Graphics`, `Color`, `StringTokenizer`). Stateless.

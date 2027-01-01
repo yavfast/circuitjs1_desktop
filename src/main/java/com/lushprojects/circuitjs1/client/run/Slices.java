@@ -4,6 +4,7 @@ import com.google.gwt.core.client.Duration;
 import com.google.gwt.user.client.Timer;
 import com.lushprojects.circuitjs1.client.CirSim;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
+import com.lushprojects.circuitjs1.client.util.PageTask;
 
 /**
  * [SP_AGA_03_08] R1 timing of the sliced asynchronous contracts ({@code run}, {@code render}).
@@ -98,7 +99,7 @@ public final class Slices {
     /** Waiting slices of every operation of the session, in arrival order (round robin). */
     private static final java.util.LinkedList<Pending> queue = new java.util.LinkedList<>();
     private static CirSim queueSim;
-    /** True while a release (a frame wait or a zero-delay timer) is armed. */
+    /** True while a release (a frame wait or a page task) is armed. */
     private static boolean armed;
     /** True when the continuation just run was a slice ({@link #begin} was called). */
     private static boolean sliceRan;
@@ -127,16 +128,12 @@ public final class Slices {
         }
         armed = true;
         final boolean[] fired = { false };
-        final Timer task = new Timer() {
-            @Override
-            public void run() {
-                release();
-            }
-        };
+        // [SP_APC_02_08] the release is the next task of the page, not a timer: no hold between slices
+        final Runnable task = Slices::release;
         CircuitDocument visible = queueSim.getActiveDocument();
         if (!visible.simulationLoop.isScheduled() || visible.isAgentBusy()) {
             // no free-run frame to wait for: the visible tab is stopped or owned by a run
-            task.schedule(0);
+            PageTask.post(task);
             return;
         }
         final Timer fallback = new Timer() {
@@ -144,7 +141,7 @@ public final class Slices {
             public void run() {
                 if (!fired[0]) {
                     fired[0] = true;
-                    task.schedule(0);
+                    PageTask.post(task);
                 }
             }
         };
@@ -153,7 +150,7 @@ public final class Slices {
                 fired[0] = true;
                 fallback.cancel();
                 // a task boundary after the frame, so the browser can paint and take input
-                task.schedule(0);
+                PageTask.post(task);
             }
         });
         fallback.schedule(FRAME_WAIT_FALLBACK_MS);

@@ -1,0 +1,47 @@
+[
+ {
+  "importOk": true,
+  "runs": [
+   {
+    "reason": "span_reached",
+    "steps": 4000,
+    "sps": 7533,
+    "wallMs": 531
+   },
+   {
+    "reason": "span_reached",
+    "steps": 4000,
+    "sps": 7105,
+    "wallMs": 563
+   },
+   {
+    "reason": "span_reached",
+    "steps": 4000,
+    "sps": 8081,
+    "wallMs": 495
+   },
+   {
+    "reason": "span_reached",
+    "steps": 4000,
+    "sps": 8081,
+    "wallMs": 495
+   },
+   {
+    "reason": "span_reached",
+    "steps": 4000,
+    "sps": 7722,
+    "wallMs": 518
+   }
+  ],
+  "warm": {
+   "reason": "span_reached",
+   "steps": 4000,
+   "wallMs": 592
+  },
+  "name": "alu",
+  "tag": "wk2_opt",
+  "engine": "webkit2gtk-4.1 MiniBrowser",
+  "span": 0.02,
+  "spsMedian": 7722
+ }
+]

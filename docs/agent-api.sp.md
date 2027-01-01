@@ -3,7 +3,7 @@
 > **Code:** SP_AGA
 > **Status:** draft
 > **Created:** 2026-10-01
-> **Updated:** 2026-12-27
+> **Updated:** 2026-12-31
 >
 > **Concept:** [C_AGA](./agent-api.concept.md)
 > **Depends on:** [SP_DOC](./document-model.sp.md), [SP_UND](./commands-undo.sp.md), [SP_SIM](./simulator-engine.sp.md), [SP_IOF](./io-framework.sp.md), [SP_EIC](./edit-info-contract.sp.md), [SP_FBR](./browser-file-bridge.sp.md) (existing mechanisms this spec changes or consumes)
@@ -1026,6 +1026,8 @@ The protected state:
 
 **Mechanism.** How R1/R2 are achieved is [SP_AGA_DEC_04](#SP_AGA_DEC_04): a scoped silent bind of the target document, explicit per-path routing, or a hybrid of the two — resolved as the scoped silent bind (A).
 
+**Cost of the bind.** Entering and leaving the scope puts a document's options into the session widgets. A widget whose shown content already equals the content to show is not written: its markup is not rebuilt and the page is not touched. A slice of a run therefore writes only the widgets in which the target and the active document differ, twice per slice. Before 2026-12-31 every entry and exit rebuilt the markup of five menu items, up to 4 % of the busy time of a run ([run-speed.spike.md](./run-speed.spike.md), M1).
+
 **Free-running loop.** It advances the active running document as before and skips a busy document ([§04_02](#SP_AGA_04_02)).
 
 **Net names and readings.** These come from the target document's own analysed node data, never from the session-wide label registry (which keeps the labels of whichever document was analysed last).
@@ -1697,3 +1699,4 @@ Also resolved (delegated, proposals accepted): live-reading texts are marked liv
 | 2026-12-27 | §02_10 `cycles`: means over whole cycles; code `no_cycle` (task_20261227_085000_led-converter) |
 | 2026-12-27 | §02_03, §03_03, §03_04: unknown keys of `simulation` are reported, no longer ignored |
 | 2026-12-29 | `openFile` and `saveFile` complete asynchronously (§02 Timing, §02_14); file access goes through the shell seam of [SP_DSH](./desktop-shell.sp.md) in place of the path adapter (§03_09) — PL_DSH Phase 2 |
+| 2026-12-31 | §03_08 "Cost of the bind": a session widget whose content is already the one to show is not written (task_20261231_154400_one-run-speed). |

@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.user.client.Timer;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.io.CircuitFormatRegistry;
@@ -228,6 +229,7 @@ public class UndoManager extends BaseCirSimDelegate {
     }
 
     /** @return the number of undo entries (diagnostics) */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public int getUndoDepth() {
         return undoStack.size();
     }
@@ -585,6 +587,7 @@ public class UndoManager extends BaseCirSimDelegate {
      *
      * @return false when there was nothing to undo
      */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     boolean doUndo() {
         cancelAgentRun();
         resolveTentativePush();
@@ -602,6 +605,7 @@ public class UndoManager extends BaseCirSimDelegate {
      *
      * @return false when there was nothing to redo
      */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     boolean doRedo() {
         cancelAgentRun();
         resolveTentativePush();

@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.core.client.Scheduler.ScheduledCommand;
 import com.lushprojects.circuitjs1.client.util.Locale;
 import com.lushprojects.circuitjs1.client.util.SearchRank;
@@ -60,6 +61,7 @@ public class MenuCommand {
     }
 
     /** The place among the results, 0 the best; {@link SearchRank#NONE} when the command does not match. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public int rank(String query) {
         if (isMode) {
             return rank.of(withoutVerb(withoutVerb(query, "Add "), Locale.LS("Add ")));

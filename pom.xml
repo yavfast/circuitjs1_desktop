@@ -27,9 +27,13 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
 
-        <!-- [SP_PLT_02_07] GWT compiler settings; -Dgwt.style=... / -Dgwt.draftCompile=... override one run -->
+        <!-- [SP_PLT_02_07] GWT compiler settings; -Dgwt.style=... / -Dgwt.draftCompile=... override one run.
+             The page is an optimized compile with the long names of the DETAILED style. -->
         <gwt.style>DETAILED</gwt.style>
-        <gwt.draftCompile>true</gwt.draftCompile>
+        <gwt.draftCompile>false</gwt.draftCompile>
+        <!-- [SP_PLT_02_07] Where the web variant is assembled; -Dcircuitjs.siteDir=... sends one build
+             elsewhere (npm run buildgwt:draft: a draft compile in target/site-draft/) -->
+        <circuitjs.siteDir>${project.build.directory}/site</circuitjs.siteDir>
     </properties>
     <dependencies>
         <dependency>
@@ -91,8 +95,13 @@
                     <moduleName>com.lushprojects.circuitjs1.circuitjs1</moduleName>
                     <moduleShortName>circuitjs1</moduleShortName>
                     <failOnError>true</failOnError>
+                    <!-- [SP_PLT_02_07] keeps the @JsMethod methods as members of their objects:
+                         the live tests call them by name on the optimized script -->
+                    <compilerArgs>
+                        <arg>-generateJsInteropExports</arg>
+                    </compilerArgs>
                     <!-- gwt:compile writes the module straight into the web variant: target/site/circuitjs1/ -->
-                    <webappDirectory>${project.build.directory}/site</webappDirectory>
+                    <webappDirectory>${circuitjs.siteDir}</webappDirectory>
                     <!-- gwt:devmode serves war/ and opens this page -->
                     <warDir>war</warDir>
                     <startupUrls>
@@ -114,7 +123,7 @@
                             <goal>copy-resources</goal>
                         </goals>
                         <configuration>
-                            <outputDirectory>${project.build.directory}/site</outputDirectory>
+                            <outputDirectory>${circuitjs.siteDir}</outputDirectory>
                             <resources>
                                 <resource>
                                     <directory>war</directory>

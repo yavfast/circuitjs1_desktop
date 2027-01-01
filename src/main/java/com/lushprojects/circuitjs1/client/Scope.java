@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.canvas.dom.client.Context2d;
 import com.google.gwt.event.dom.client.MouseWheelEvent;
@@ -352,6 +353,7 @@ public class Scope extends BaseCirSimDelegate {
         initialize();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void showCurrent(boolean b) {
         showI = b;
         if (b && !showingVoltageAndMaybeCurrent()) {
@@ -360,6 +362,7 @@ public class Scope extends BaseCirSimDelegate {
         calcVisiblePlots();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void showVoltage(boolean b) {
         showV = b;
         if (b && !showingVoltageAndMaybeCurrent()) {
@@ -391,6 +394,7 @@ public class Scope extends BaseCirSimDelegate {
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void setManualScale(boolean value, boolean roundup) {
         if (value != manualScale) {
             clear2dView();
@@ -1014,6 +1018,7 @@ public class Scope extends BaseCirSimDelegate {
         setValue(val);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void setText(String s) {
         text = s;
     }
@@ -1100,6 +1105,7 @@ public class Scope extends BaseCirSimDelegate {
         return pos;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void removePlot(int plot) {
         if (plot < visiblePlots.size()) {
             ScopePlot p = visiblePlots.get(plot);
@@ -1638,6 +1644,7 @@ public class Scope extends BaseCirSimDelegate {
     }
 
     /** [SP_SCP_02_10] The visible traces as a table; all of them when the scope shows none, only the spectrum. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     String getTracesAsCsv() {
         ScopeExport export = new ScopeExport();
         Vector<ScopePlot> traces = visiblePlots.isEmpty() ? plots : visiblePlots;
@@ -2424,6 +2431,7 @@ public class Scope extends BaseCirSimDelegate {
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     String getScopeLabelOrText() {
         return getScopeLabelOrText(false);
     }
@@ -2502,6 +2510,7 @@ public class Scope extends BaseCirSimDelegate {
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void properties() {
         properties = cirSim.dialogManager.showScopePropertiesDialog(this);
     }
@@ -2911,6 +2920,7 @@ public class Scope extends BaseCirSimDelegate {
         showPhase = (flags & FLAG_SHOW_PHASE) != 0;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void saveAsDefault() {
         if (!OptionsManager.hasLocalStorage()) {
             return;
@@ -3031,6 +3041,7 @@ public class Scope extends BaseCirSimDelegate {
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void handleMenu(String mi, boolean state) {
         if (mi == "maxscale") {
             maxScale();

@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.lushprojects.circuitjs1.client.dialog.ExportAsSpiceDialog;
 import com.lushprojects.circuitjs1.client.element.SpiceNetlist;
 import com.google.gwt.user.client.ui.DialogBox;
@@ -84,6 +85,7 @@ public class DialogManager extends BaseCirSimDelegate {
     }
 
     /** The dialog in front, the one the Escape and Enter keys go to. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     Dialog getShowingDialog() {
         if (isClosePromptShowing()) {
             return closePrompt;
@@ -99,6 +101,7 @@ public class DialogManager extends BaseCirSimDelegate {
         return activeDialog instanceof Dialog ? (Dialog) activeDialog : null;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void closeDialog() {
         Dialog dialog = openDialog();
         if (dialog != null && dialog.isShowing()) {
@@ -131,6 +134,7 @@ public class DialogManager extends BaseCirSimDelegate {
         activeDialog = new ModDialog(cirSim);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void showImportFromTextDialog() {
         CirSim cirSim = (CirSim) this.cirSim;
         activeDialog = new ImportFromTextDialog(cirSim);
@@ -223,12 +227,14 @@ public class DialogManager extends BaseCirSimDelegate {
         activeDialog.show();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void showEditElementDialog(Editable editable) {
         CirSim cirSim = (CirSim) this.cirSim;
         activeDialog = new EditDialog(editable, cirSim);
         activeDialog.show();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void showSliderDialog(CircuitElm ce) {
         CirSim cirSim = (CirSim) this.cirSim;
         activeDialog = new SliderDialog(ce, cirSim);
@@ -241,12 +247,14 @@ public class DialogManager extends BaseCirSimDelegate {
         activeDialog.show();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void showExportAsTextDialog(String dump) {
         CirSim cirSim = (CirSim) this.cirSim;
         activeDialog = new ExportAsTextDialog(cirSim, dump);
         activeDialog.show();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     void showExportAsJsonDialog(String dump) {
         CirSim cirSim = (CirSim) this.cirSim;
         activeDialog = new ExportAsJsonDialog(cirSim, dump);
@@ -272,6 +280,7 @@ public class DialogManager extends BaseCirSimDelegate {
         activeDialog.show();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     ScopePropertiesDialog showScopePropertiesDialog(Scope scope) {
         CirSim cirSim = (CirSim) this.cirSim;
         ScopePropertiesDialog properties = new ScopePropertiesDialog(cirSim, scope);
@@ -279,6 +288,7 @@ public class DialogManager extends BaseCirSimDelegate {
         return properties;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void showEditDiodeModelDialog(DiodeModel dm, DiodeElm de) {
         CirSim cirSim = (CirSim) this.cirSim;
         EditDialog editDialog = new EditDiodeModelDialog(dm, cirSim, de);

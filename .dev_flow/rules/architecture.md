@@ -212,7 +212,7 @@ Model classes introduce global registries, serialization tokens, editable UI, an
 **Applies to:** browser-integration code
 
 ### Description
-All JavaScript bridge code crosses the Java/JS boundary through **discrete `native` methods**. Keep them clustered in a small set of files: `circuitjs1` (entry point, uncaught-exception install), `CirSim` (`$wnd.CircuitJS1.*` bridge, `layer3__simulator-core.md:469-475`), `ClipboardManager`, `LoadFile`, `ImportFromDropbox`, the `ExportAs*Dialog` family, `LogManager`, `ShellBridge` (the seam to the desktop shell), `AudioInputElm`, `AudioOutputElm`. New JSNI should land in one of these files or a new dedicated adapter class — not interleaved with element physics.
+All JavaScript bridge code crosses the Java/JS boundary through **discrete `native` methods**. Keep them clustered in a small set of files: `circuitjs1` (entry point, uncaught-exception install), `CirSim` (`$wnd.CircuitJS1.*` bridge, `layer3__simulator-core.md:469-475`), `ClipboardManager`, `LoadFile`, `ImportFromDropbox`, the `ExportAs*Dialog` family, `LogManager`, `ShellBridge` (the seam to the desktop shell), `util/PageTask` (the next task of the page), `AudioInputElm`, `AudioOutputElm`. New JSNI should land in one of these files or a new dedicated adapter class — not interleaved with element physics.
 
 ### Examples
 **Correct:**

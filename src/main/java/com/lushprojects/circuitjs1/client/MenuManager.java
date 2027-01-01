@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.dom.client.Element;
 import com.google.gwt.safehtml.shared.SafeHtmlUtils;
@@ -1074,6 +1075,7 @@ public class MenuManager extends BaseCirSimDelegate {
     }
 
     /** [SP_MEN_02_06] What the main menu offers now, in its order, without the search itself. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public List<MenuCommand> listCommands() {
         doMainMenuChecks();
         cirSim.enableDisableMenuItems();

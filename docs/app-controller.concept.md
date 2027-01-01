@@ -3,7 +3,7 @@
 > **Code:** C_APC
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-28
+> **Updated:** 2026-12-31
 > **Author:** onboard
 >
 > **Depends on:** [C_SIM](./simulator-engine.concept.md), [C_DOC](./document-model.concept.md), [C_TAB](./ui-tabs.concept.md), [C_LUW](./legacy-ui-wrappers.concept.md), [C_USR](./user-preferences.concept.md), [C_EDI](./canvas-editor.concept.md), [C_MEN](./menus-actions.concept.md), [C_AGA](./agent-api.concept.md), [C_MCP](./mcp-server.concept.md)
@@ -118,7 +118,7 @@ A user command that advances the active circuit by a given span of simulated tim
 
 **Why free-running is not enough.** Free-running is paced by the speed bar (`160 × iterCount` timesteps per wall second) and has no end point. The user has to raise the speed, watch the clock, stop by hand, and set the speed back.
 
-**Mechanism.** The run takes timesteps in short slices and yields to the UI between them, exactly as an agent run does ([C_AGA](./agent-api.concept.md) §3.4). Both kinds of run share one run engine; they differ in who starts them, what they record and what they report. The run owns the stepping of its document while it lasts, so the free-running loop skips that document.
+**Mechanism.** The run takes timesteps in short slices and yields to the UI between them, exactly as an agent run does ([C_AGA](./agent-api.concept.md) §3.4). Both kinds of run share one run engine; they differ in who starts them, what they record and what they report. The run owns the stepping of its document while it lasts, so the free-running loop skips that document. A yield costs no waiting of its own: the next slice follows as soon as the interface has been served, and it waits for a frame only where a shown, free-running circuit must get one.
 
 **User's view.**
 - A "Run for..." button beside Reset and Run/Stop opens a small dialog that asks for the span and remembers the last one.
@@ -170,3 +170,4 @@ JavaScript (on `$wnd.CircuitJS1Agent`, [C_AGA](./agent-api.concept.md)): `call(o
 | 2026-10-02 | PL_AGA Phase 10 propagate: `$wnd.CircuitJS1Agent` export, MCP server start/stop and `mcpServerStatus`; init order ends with `markStartupCompleted` → `callLoadedHook`; analyze/timestep hooks skipped for a background bound document; scripted run/reset/step cancel an agent run; `getNodeVoltage` per document; `clearCircuit` seals and resets IDs; `DocumentScope` exception and `refreshSessionWidgets`; MCP Server menu item; stale line numbers dropped. |
 | 2026-12-23 | §3.3 Run for a set time: user command over a run engine shared with agent runs. |
 | 2026-12-28 | Links that open a circuit: start-up: the circuit of the address beside the restored tabs, `DesktopOpen.start`. |
+| 2026-12-31 | §3.3: a yield between slices costs no waiting of its own (task_20261231_154400_one-run-speed). |

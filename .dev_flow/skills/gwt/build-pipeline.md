@@ -44,8 +44,11 @@ reads it.
 (exclusions in `pom.xml`). No WAR, no install into `~/.m2`. The build
 script deletes `target/site/` first — every compile names its script
 anew. Compiler settings are the properties `gwt.style` (`DETAILED`) and
-`gwt.draftCompile` (`true`); a `-D` overrides one for a single run, e.g.
-`mvn prepare-package -DskipTests -Dgwt.draftCompile=false`.
+`gwt.draftCompile` (`false`: the optimized compile, since 2026-12-31);
+the output folder is the property `circuitjs.siteDir`. A `-D` overrides
+one for a single run. `npm run buildgwt:draft` is that run with
+`-Dgwt.draftCompile=true` into `target/site-draft/` (44 s; the optimized
+one 66 s, both over a warm unit cache).
 
 **npm scripts** (`package.json`):
 
@@ -132,6 +135,32 @@ bugs only surface during `buildgwt`, not during IDE/javac.
    code server compiles it (about 25 s over a warm unit cache) and the
    expression runs in the devmode-compiled page. Stop the `java` process
    that holds port 9876 afterwards.
+10. **An optimized compile inlines the functions the probe scenarios
+   replace.** `mvn prepare-package -DskipTests -Dgwt.draftCompile=false`
+   (style `DETAILED` kept) took 72 s and 2.8 GB at the peak and gave a
+   script of 15.5 MB; a full-speed run is 1.1–1.8 times faster on it than on
+   the draft script (measured 2026-12-31, five circuits, headless Chromium
+   and WebKitGTK; table in SP_PLT §02_07).
+   `solver_corpus` passes on it, but `solver_defects`, `solver_paths`,
+   `solver_options` and `element_defects` fail at once (`probeInstalled`,
+   or a harness error): they look up functions of the script by their
+   long names, and the optimizer inlined or removed them. They run on the
+   draft script: `npm run buildgwt:draft`, `npm run test:live:draft`.
+   A second trap of the optimized script: a string literal used more than
+   once becomes a variable (`$intern_123`), so a pattern over the script
+   text that expects `f('Name'` finds only the names used once — the
+   harness reader of element type names saw 79 of 188 until it followed
+   the variables.
+11. **A method a live scenario calls on a page object must be kept.** The
+    optimizer turns a method with one implementation into a static function
+    or inlines it, so it is no member of the object in the script. The
+    Java method gets `@JsMethod // kept on the object for the live tests
+    [SP_PLT_02_07]` (the build passes `-generateJsInteropExports`); it then
+    is a member under its Java name in both scripts. One overload of a name
+    per class may carry it (a clash is a compile error); `@DoNotInline`
+    does not help (it leaves a static function). The harness helper says
+    `no script method <name> … needs @JsMethod` when one is missing. With
+    the flag the members of `java.util.List` are `size` / `getAtIndex`.
 
 ## References
 

@@ -3,7 +3,7 @@
 > **Code:** C_PLT
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-30
+> **Updated:** 2026-12-31
 > **Author:** onboard
 >
 > **Depends on:** none (Layer 0 leaf)
@@ -129,6 +129,7 @@ needed; until then the build scripts carry nothing for them.
   the desktop packages are made from the same folder. For the engine, which
   differs between the tests of the page and the desktop, the engine test layer
   of [C_DSH §3.7](./desktop-shell.concept.md#C_DSH_03_07) stands in.
+- **The page is compiled with optimization.** The speed of a run is a property of the product: the optimized page steps a circuit 1.1–1.8 times faster than the unoptimized one (five circuits, two engines; [SP_PLT_02_07](./platform-bridge.sp.md#SP_PLT_02_07)), and its compile takes no longer (measured 2026-12-31, [run-speed.spike.md](./run-speed.spike.md)). The one compiled page of both variants is therefore the optimized one. A check that needs the unoptimized script compiles it for itself, beside the page, and that script is never packaged. Developer's decision of 2026-12-31 ([PL_PLT_DEC_09](./platform-bridge.plan.md#PL_PLT_DEC_09)); it replaces the choice of 2026-12-24 for an unoptimized compile.
 - **Only what a variant needs.** A build makes no archive, report or copy that
   no variant uses, and writes nothing outside the project folder. The web
   variant needs no toolchain of the shell.
@@ -184,3 +185,4 @@ browser, and from a file named on the command line.
 | 2026-12-24 | §3.4: two build variants, web and Linux x64 desktop; other targets leave the build scripts. |
 | 2026-12-28 | §3.5: links `circuitjs1://` and files from the command line. |
 | 2026-12-30 | PL_DSH Phase 12, the removal of NW.js: §3.3 — the desktop runtime is the shell of C_DSH, the choice of 2026-12-23 marked superseded by C_DSH_DEC_01 and C_DSH_DEC_02; §3.4 — the desktop variant is that shell's packages, one place per version names the manifests; §3.5 — the shell reads the arguments and refuses a long link; the remaining `PlatformUtils` statements of §1, §3.1, §3.2 and §4.1 marked *(removed)*. |
+| 2026-12-31 | §3.4: the compiled page is the optimized one; a check that needs the unoptimized script compiles its own (PL_PLT_DEC_09). |

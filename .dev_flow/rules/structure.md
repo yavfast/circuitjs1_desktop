@@ -249,7 +249,7 @@ Strict layering puts `util/` at Layer 0 (no inbound layer-cycle risk). The clien
 **Applies to:** new `native` (JSNI) methods
 
 ### Description
-JSNI (`native ... /*-{ ... }-*/`) crosses the GWT-Java / browser boundary. Keep it in a small, documented set of files: `circuitjs1` (entry point), `CirSim` (JS bridge), `ClipboardManager`, `LogManager`, `LoadFile`, `ImportFromDropbox`, `ExportAs*Dialog`, `AudioInputElm`, `AudioOutputElm`. Do not sprinkle JSNI into random element classes.
+JSNI (`native ... /*-{ ... }-*/`) crosses the GWT-Java / browser boundary. Keep it in a small, documented set of files: `circuitjs1` (entry point), `CirSim` (JS bridge), `ClipboardManager`, `LogManager`, `LoadFile`, `ImportFromDropbox`, `ExportAs*Dialog`, `ShellBridge`, `util/PageTask`, `AudioInputElm`, `AudioOutputElm`. Do not sprinkle JSNI into random element classes.
 
 ### Examples
 **Correct:**

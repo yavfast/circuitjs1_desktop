@@ -16,7 +16,7 @@
 **Applies to:** any change that touches Java sources
 
 ### Description
-Run the GWT compile before committing: `npm run buildgwt` (Maven `gwt:compile` into `target/site/`). A clean compile is the minimum bar. `mvn -o -q compile` is a faster javac-level pre-check but misses GWT translation errors. Note: `npm run check` does **not** compile — it only reports the timestamps of existing build outputs.
+Run the GWT compile before committing: `npm run buildgwt` (Maven `gwt:compile` into `target/site/`, an optimized compile). A clean compile is the minimum bar. `mvn -o -q compile` is a faster javac-level pre-check but misses GWT translation errors. Note: `npm run check` does **not** compile — it only reports the timestamps of existing build outputs.
 
 ### Examples
 ```bash
@@ -54,7 +54,7 @@ Simulator changes have non-local effects. The non-convergence escalator (commit 
 **Applies to:** changes to `io/**`, `CircuitElmCreator`, `CircuitElementFactory`, element `dump()`/JSON methods, `UndoManager`, `CircuitEditor` copy/paste, `CircuitElm.dumpValue`/number formatting
 
 ### Description
-After `npm run buildgwt`, run `npm run test:live` (`tests/live/harness.mjs`). It drives the compiled build headlessly: undo/redo, paste/duplicate, text-format fidelity (raw file vs text export, number by number), text↔JSON roundtrip (`CIRCUITS=all` for the whole example corpus, `JSON_STATE=1` to include simulation state) and one element of every JSON type. Compare the result with the previous run; the README lists the accepted residual differences.
+After `npm run buildgwt`, run `npm run test:live` (`tests/live/harness.mjs`). It drives the compiled build headlessly: undo/redo, paste/duplicate, text-format fidelity (raw file vs text export, number by number), text↔JSON roundtrip (`CIRCUITS=all` for the whole example corpus, `JSON_STATE=1` to include simulation state) and one element of every JSON type. Compare the result with the previous run; the README lists the accepted residual differences. Four scenarios replace functions of the compiled script or read its fields by name (`solver_defects`, `solver_paths`, `solver_options`, `element_defects`) and run on the draft compile alone: for a change of the solver's failure paths, of the Solver option or of the elements `element_defects` covers, run `npm run buildgwt:draft` and `npm run test:live:draft` as well.
 
 ### Rationale
 The 2026-09-30 audit found undo loading an empty circuit, paste dropping an element, JSON import resetting parameters/geometry of most element types, and a text writer rounding every value — none visible to a compile or an element-count check, all caught by this harness.

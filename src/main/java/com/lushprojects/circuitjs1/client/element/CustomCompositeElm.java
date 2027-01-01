@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client.element;
 
+import jsinterop.annotations.JsMethod;
 import com.lushprojects.circuitjs1.client.CircuitDocument;
 import com.lushprojects.circuitjs1.client.CircuitElmCreator;
 import com.lushprojects.circuitjs1.client.CircuitModels;
@@ -446,6 +447,7 @@ public class CustomCompositeElm extends CompositeElm {
     }
 
     /** Takes the subcircuit of that name as its definition has it; without one it keeps its place under the name. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     private void chooseModel(String name) {
         modelName = name;
         savedParts = "";
@@ -595,6 +597,7 @@ public class CustomCompositeElm extends CompositeElm {
     // ------------------------------------------------------------------ [SP_ELB_02_08] the sheet
 
     /** @return true when the definition says where the parts are: they can be shown at work */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public boolean canLookInside() {
         return model != null && model.layout != null && compElmList.size() > 0;
     }

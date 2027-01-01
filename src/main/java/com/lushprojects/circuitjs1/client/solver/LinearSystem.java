@@ -701,18 +701,33 @@ public final class LinearSystem {
         if (phase != PHASE_REDUCED) {
             return;
         }
-        System.arraycopy(origRightSide, 0, rightSide, 0, m);
+        // [SP_SLV_02_10] plain loops: the compiled System.arraycopy checks the array types and
+        // copies through a temporary array on every call, which costs more than the copy itself here
+        final int mm = m;
+        final double[] rhs0 = origRightSide;
+        final double[] rhs = rightSide;
+        for (int i = 0; i < mm; i++) {
+            rhs[i] = rhs0[i];
+        }
         if (path == SolvePath.SPARSE) {
             if (nonLinear) {
-                System.arraycopy(values0, 0, sys.values, 0, values0.length);
+                final double[] from = values0;
+                final double[] to = sys.values;
+                for (int i = 0, n = from.length; i < n; i++) {
+                    to[i] = from[i];
+                }
             }
             // pending stamps belong to the iteration that is over (no factorization followed)
             pendingCount = 0;
             return;
         }
         if (nonLinear) {
-            for (int i = 0; i < m; i++) {
-                System.arraycopy(origMatrix[i], 0, matrix[i], 0, m);
+            for (int i = 0; i < mm; i++) {
+                final double[] from = origMatrix[i];
+                final double[] to = matrix[i];
+                for (int j = 0; j < mm; j++) {
+                    to[j] = from[j];
+                }
             }
             factored = false;
         }
@@ -737,7 +752,11 @@ public final class LinearSystem {
         final int mm = m;
         if (preFactor != null) {
             for (int i = 0; i < mm; i++) {
-                System.arraycopy(matrix[i], 0, preFactor[i], 0, mm);
+                final double[] from = matrix[i];
+                final double[] to = preFactor[i];
+                for (int j = 0; j < mm; j++) {
+                    to[j] = from[j];
+                }
             }
         }
         factored = true;

@@ -1,5 +1,7 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
+
 public class CircuitInfo extends BaseCirSimDelegate {
 
     /** A larger file is not read for the comparison; it counts as changed. */
@@ -145,11 +147,13 @@ public class CircuitInfo extends BaseCirSimDelegate {
     }
 
     /** @return true if this document has changes that were not saved/exported yet */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public boolean isModified() {
         return modified;
     }
 
     /** Sets the modified state of this document (no UI refresh; see CirSim.setUnsavedChanges). */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void setModified(boolean modified) {
         this.modified = modified;
         if (modified) {

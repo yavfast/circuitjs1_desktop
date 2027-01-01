@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client.element;
 
+import jsinterop.annotations.JsMethod;
 import java.util.List;
 
 import com.lushprojects.circuitjs1.client.CircuitDocument;
@@ -23,6 +24,7 @@ public class RouteDraft extends WireElm {
         this.route = route;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public List<Point> getRoute() {
         return route;
     }

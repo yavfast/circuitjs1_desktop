@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.event.dom.client.MouseWheelEvent;
 import com.google.gwt.user.client.ui.Widget;
 import com.lushprojects.circuitjs1.client.dialog.EditInfo;
@@ -36,6 +37,7 @@ public class AdjustableManager extends BaseCirSimDelegate {
         }
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public Adjustable findAdjustable(CircuitElm elm, int item) {
         for (int i = 0; i < adjustables.size(); i++) {
             Adjustable a = adjustables.get(i);

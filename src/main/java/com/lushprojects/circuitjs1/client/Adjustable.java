@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.dom.client.ClickHandler;
 import com.google.gwt.event.dom.client.MouseWheelEvent;
@@ -251,6 +252,7 @@ public class Adjustable extends BaseCirSimDelegate implements Command {
         valueLabel.setText(valueString);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public double getSliderValue() {
         Scrollbar source = sharedSlider == null ? slider : sharedSlider.slider;
         if (source == null)

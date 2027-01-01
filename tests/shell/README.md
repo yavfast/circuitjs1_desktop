@@ -36,6 +36,7 @@ Do not pipe the output of a script that starts the core by hand under `dbus-run-
 | `profile` | the move of the old profile on prepared scratch homes (`<OUT_DIR>/homes/`): every item the old page saw is stored and the mark set; a start after the state file was lost reports from the mark and keeps later data; after `done` the old profile is not looked for; a failed try is told and its retry replaces; an old profile that does not fit leaves the room free and names the keys left out. Needs `cargo` (it builds `examples/write_old_store.rs`) |
 | `window` | the frame's title, what the seam refuses, the navigation guard, the page's own alert, a second window, a help window, refused new windows |
 | `hidden` | an agent run in a hidden window takes at most 1.5 times a run in the shown window (SP_DSH_05_01) |
+| `runstop` | a user run ("Run for") stays interruptible in the window: time, frames and timers go on during it, a pointer press on Stop ends it within 100 ms (SP_APC_05_02) |
 | `close` | close requests: a help window, an unmodified window, the page's prompt with Cancel and Discard; the remembered size |
 | `question` | a page that does not answer a close request: scripted answers `wait` and `close`, then the native question itself |
 | `starts` | second starts with a link, a file (it opens, linked), other arguments; the link limit; a first start with a link |

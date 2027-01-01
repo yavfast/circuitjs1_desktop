@@ -673,7 +673,46 @@ async function scenProfile(T) {
   } finally { await h.kill(); }
 }
 
-const SCENARIOS = { engine: scenEngine, window: scenWindow, hidden: scenHidden, close: scenClose, question: scenQuestion, starts: scenStarts, program: scenProgram, files: scenFiles, links: scenLinks, profile: scenProfile };
+// SP_APC_05_02 "a run stays interruptible": while a user run ("Run for") is busy, the page of the
+// shell's window goes on — time advances between two reads, frames and timers are served — and a
+// pointer press on Stop ends the run within 100 ms. The slices follow each other as page tasks with
+// no timer between them (SP_APC_02_08), so this is the check that the engine still serves the rest.
+async function scenRunStop(T) {
+  const h = await launchCore('runstop');
+  try {
+    await h.ev('CircuitJS1.setSimRunning(false)');
+    const started = await h.ev(`new Promise(function (res) {
+      var click = function (el) { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); };
+      click(document.querySelector('#runForButton'));
+      setTimeout(function () {
+        var i = document.querySelector('#runForSpan'); i.value = '1000';
+        click(i.closest('.gwt-DialogBox').querySelector('button'));
+        setTimeout(function () { res(!!document.querySelector('.icon-stop')); }, 300);
+      }, 150);
+    })`);
+    T.ck('runStarted', started === true, started);
+    const live = await h.ev(`new Promise(function (res) {
+      var t1 = CircuitJS1.getTime(), frames = 0, ticks = 0, on = true;
+      var f = function () { if (on) { frames++; requestAnimationFrame(f); } }; requestAnimationFrame(f);
+      var iv = setInterval(function () { ticks++; }, 10);
+      setTimeout(function () { on = false; clearInterval(iv); res({ t1: t1, t2: CircuitJS1.getTime(), frames: frames, ticks: ticks, stop: !!document.querySelector('.icon-stop') }); }, 200);
+    })`);
+    T.ck('progressFramesAndTimers', live.stop && live.t2 > live.t1 && live.frames >= 3 && live.ticks >= 4, live);
+    await h.ev(`(function () { window.__stopAt = null; window.__stopSeen = null;
+      document.addEventListener('mousedown', function () { window.__stopAt = performance.now(); }, { capture: true, once: true });
+      var iv = setInterval(function () { if (window.__stopAt !== null && !document.querySelector('.icon-stop')) { window.__stopSeen = performance.now(); clearInterval(iv); } }, 2);
+      return 1; })()`);
+    await h.own.session.clickElement('.icon-stop');
+    await sleep(400);
+    const stop = await h.ev('({ at: window.__stopAt, ms: window.__stopSeen === null || window.__stopAt === null ? null : window.__stopSeen - window.__stopAt, t: CircuitJS1.getTime() })');
+    await sleep(200);
+    const after = await h.ev('CircuitJS1.getTime()');
+    T.note('stopMs', stop.ms);
+    T.ck('pointerStopWithin100ms', stop.ms !== null && stop.ms < 100 && after === stop.t, { stop, after });
+  } finally { await h.kill(); }
+}
+
+const SCENARIOS = { engine: scenEngine, window: scenWindow, hidden: scenHidden, runstop: scenRunStop, close: scenClose, question: scenQuestion, starts: scenStarts, program: scenProgram, files: scenFiles, links: scenLinks, profile: scenProfile };
 
 // ---------------------------------------------------------------- the user's own things stay untouched
 /**

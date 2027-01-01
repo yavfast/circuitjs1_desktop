@@ -1,0 +1,22 @@
+== base_lrc.cpuprofile busy 656 ms (idle 10.8% of total)
+  doStep 0.9 | stamp 1.5 | startFinish 13 | restore 0 | factor 0 | solve 0 | distribute 20.9 | scopesObserver 23.9 | stepLoop 26.9 | gc 1.3 | program 10.8 | other 0.7
+  doStep classes: element_CapacitorElm_doStep 0.5, element_CircuitElm_doStep 0.2, element_Inductor_$doStep 0.1, element_InductorElm_doStep 0.1
+  doStep leaves: element_CapacitorElm_doStep 0.4, element_CircuitElm_doStep 0.2, element_Inductor_$doStep 0.1, element_CircuitElm_$getNode 0.1, element_InductorElm_doStep 0.1
+  stamp leaves: solver_LinearSystem_$addRhs 1.2, CircuitSimulator_$stampCurrentSource 0.2, CircuitSimulator_$sanitizeStampValue 0.1
+  distribute leaves: com_google_gwt_lang_Cast_canCast 5.6, CircuitSimulator_$setNodeVoltages 5.2, element_CircuitElm_setNodeVoltage 4.2, CircuitSimulator_$applySolvedRightSide 1.5, element_ResistorElm_calculateCurrent 1
+  startFinish leaves: java_lang_System_arraycopy 4.7, element_Inductor_$startIteration 3.1, element_InductorElm_startIteration 2.1, com_google_gwt_lang_Array_stampJavaTypeInfo 0.6, element_CapacitorElm_startIteration 0.5
+  stepLoop leaves: CircuitSimulator_$stepLoop 13.8, java_lang_System_arraycopy 9.9, CircuitSimulator_$runSteps 3.2, CircuitSimulator_$calcWireCurrents 0, com_google_gwt_lang_Cast_canCast 0
+  scopesObserver leaves: ScopePlot_$timeStep 9.1, Scope_$timeStep 5.2, run_SimulationRun_afterStep 1.9, element_CircuitElm_getVoltageDiff 1.5, element_CircuitElm_getScopeValue 1.3
+  other: (anon) 0.2, CheckboxMenuItem_$setState 0, run_Slices$1_run 0, CircuitRenderer_$drawCircuit 0, addColorStop 0, agent_Connectivity$Nets_Connectivity$Nets 0, fill 0, Graphics_$restore 0
+== base_opint.cpuprofile busy 653 ms (idle 10.4% of total)
+  doStep 17.1 | stamp 7.1 | startFinish 2.5 | restore 11.4 | factor 24.5 | solve 0 | distribute 10.6 | scopesObserver 5.4 | stepLoop 9 | gc 0.9 | program 10.7 | other 0.8
+  doStep classes: element_TransistorElm_doStep 16.7, element_RailElm_doStep 0.3, element_CapacitorElm_doStep 0.1, element_CircuitElm_doStep 0
+  doStep leaves: element_TransistorElm_doStep 11.9, CircuitMath_isConverged 3.9, TransistorModel_$storesCharge 0.8, element_TransistorElm_$limitStep 0.2, element_waveform_ACWaveform_$getVoltage 0.1
+  stamp leaves: solver_LinearSystem_$addEntry 5.1, solver_LinearSystem_$findOrCreateSlot 0.9, solver_LinearSystem_$addRhs 0.6, CircuitSimulator_$stampRightSide 0.4, CircuitSimulator_$stampCurrentSource 0
+  restore leaves: java_lang_System_arraycopy 9.6, solver_LinearSystem_$restoreSnapshot 1.8
+  factor leaves: CircuitMath_lu_1factor 22.5, solver_LinearSystem_$factor 2
+  distribute leaves: CircuitSimulator_$setNodeVoltages 3.8, element_CircuitElm_setNodeVoltage 3.3, com_google_gwt_lang_Cast_canCast 1.4, CircuitSimulator_$applySolvedRightSide 1.2, java_util_ArrayList_$get 0.2
+  startFinish leaves: element_TransistorElm_stepFinished 2.3, element_CircuitElm_stepFinished 0.1, element_CircuitElm_startIteration 0, element_StoredCharge_$forget 0, element_VoltageElm_stepFinished 0
+  stepLoop leaves: CircuitSimulator_$stepLoop 7, CircuitSimulator_$runSteps 1.2, com_google_gwt_lang_Cast_canCast 0.2, java_lang_System_arraycopy 0.2, ScopeManager_$canDelayWireProcessing 0.1
+  scopesObserver leaves: CheckboxMenuItem_$setState 2.2, clearRect 0.4, setTimeout 0.3, CirSim_writeDocumentTitle 0.2, run_SimulationRun_afterStep 0.2
+  other: Graphics_$drawLine 0.1, (anon) 0.1, com_google_gwt_lang_Cast_castTo 0, CheckboxMenuItem_$setState 0, agent_Connectivity_postRefs 0, ScopePlot_$getColumns 0, run_Slices_release 0, agent_Connectivity_nets 0

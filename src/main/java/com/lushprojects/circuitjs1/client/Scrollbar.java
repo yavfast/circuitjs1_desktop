@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.canvas.dom.client.Context2d;
 import com.google.gwt.dom.client.NativeEvent;
@@ -337,6 +338,7 @@ public class Scrollbar extends Composite implements
         draw();
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void setValue(int i) {
         if (i < min) {
             i = min;

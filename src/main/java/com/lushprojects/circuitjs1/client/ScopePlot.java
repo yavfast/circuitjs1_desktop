@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.util.Locale;
 
@@ -33,6 +34,7 @@ public class ScopePlot {
     /** Where the element is, when it is a part of a subcircuit ([SP_SCP_02_12]), else null. */
     private PartPath path;
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public CircuitElm getElm() {
         return elm;
     }
@@ -89,6 +91,7 @@ public class ScopePlot {
     }
 
     /** @return what is plotted, in the language of the user, or null */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     String getText() {
         String text = Locale.LS(elm.getScopeText(getPin() < 0 ? value : Scope.VAL_VOLTAGE));
         if (getPin() >= 0) {
@@ -97,6 +100,7 @@ public class ScopePlot {
         return path == null ? text : path.getTitle() + ": " + text;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public int getValue() {
         return value;
     }

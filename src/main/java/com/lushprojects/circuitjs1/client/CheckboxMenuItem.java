@@ -19,6 +19,7 @@
 
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.google.gwt.safehtml.shared.SafeHtmlUtils;
 import com.google.gwt.user.client.Command;
 import com.google.gwt.user.client.ui.MenuItem;
@@ -29,6 +30,8 @@ public class CheckboxMenuItem extends MenuItem implements Command {
 	private String name="";
 	private String shortcut="";
 	private Command extcmd=null;
+	/** The markup last written; no initializer — the superclass constructor writes the first one. */
+	private String shownHtml;
 	static String checkBoxHtml="<div style=\"display:inline-block;width:15px;\">";
 
 	public String getName() { return name; }
@@ -79,6 +82,7 @@ public class CheckboxMenuItem extends MenuItem implements Command {
 	    	name = s;
 	}
 	
+	@JsMethod // kept on the object for the live tests [SP_PLT_02_07]
 	public void setState(boolean newstate) {
 		on = newstate;
 		// [SP_MEN_02_07] the name may come from a circuit
@@ -99,9 +103,25 @@ public class CheckboxMenuItem extends MenuItem implements Command {
         	    s = s+ "<span style=\"display:inline-block; width: 60px;\"></span>";
         	    s = s + "<div style=\"display:inline-block;right:10px;text-align:right;position:absolute;\">"+SafeHtmlUtils.htmlEscape(key)+"</div>";
         	}
+        // [SP_AGA_03_08] the bind of a document writes every option widget; an equal markup is not written again
+        if (s.equals(shownHtml))
+            return;
         setHTML(s);
 	}
+
+	@Override
+	public void setHTML(String html) {
+	    shownHtml = html;
+	    super.setHTML(html);
+	}
+
+	@Override
+	public void setText(String text) {
+	    shownHtml = null;
+	    super.setText(text);
+	}
 	
+	@JsMethod // kept on the object for the live tests [SP_PLT_02_07]
 	public boolean getState(){
 		return on;
 	}

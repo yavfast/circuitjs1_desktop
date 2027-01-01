@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.ScopeElm;
 
@@ -46,6 +47,7 @@ public class ScopeManager extends BaseCirSimDelegate {
     }
 
     /** Get number of scopes for export. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public int getScopeCount() {
         return scopeCount;
     }
@@ -56,6 +58,7 @@ public class ScopeManager extends BaseCirSimDelegate {
     }
 
     /** Get scope at index for export. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public Scope getScope(int index) {
         return scopes[index];
     }
@@ -243,6 +246,7 @@ public class ScopeManager extends BaseCirSimDelegate {
      *              plots of the element
      * @return the slot index, or -1 when all slots are used
      */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public int addScopeView(CircuitElm ce, int value) {
         int i;
         for (i = 0; i != scopeCount; i++) {

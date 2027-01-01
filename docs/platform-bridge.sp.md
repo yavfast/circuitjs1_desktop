@@ -3,7 +3,7 @@
 > **Code:** SP_PLT
 > **Status:** active
 > **Created:** 2026-04-19
-> **Updated:** 2026-12-30
+> **Updated:** 2026-12-31
 >
 > **Concept:** [C_PLT](./platform-bridge.concept.md)
 > **Depends on specs:** — (Layer 0)
@@ -113,10 +113,38 @@ The run makes no WAR and no sources archive, and installs nothing into the local
 
 | Property | Value | Meaning |
 |----------|-------|---------|
-| `gwt.style` | `DETAILED` | readable names in the script |
-| `gwt.draftCompile` | `true` | a fast compile without optimisation |
+| `gwt.style` | `DETAILED` | long readable names in the script: a CPU profile and the probes of the live tests find functions by them |
+| `gwt.draftCompile` | `false` | the optimizing compile |
 
 The module produces one script for all browsers (`collapse-all-properties`) and takes stack traces from the browser (`compiler.stackMode` = `native`) ([PL_PLT_DEC_01](./platform-bridge.plan.md#PL_PLT_DEC_01)).
+
+**Optimized compile** ([PL_PLT_DEC_09](./platform-bridge.plan.md#PL_PLT_DEC_09)). Every build of `target/site/` is the optimizing compile: `npm run buildgwt`, the packages, the folder the tests run. Measured on 2026-12-31 against the draft script of the same sources, steps per second of a full-speed run (medians of three runs, one session per script), in headless Chromium and in WebKitGTK 4.1 (MiniBrowser on a virtual display — the engine of the shell's window):
+
+| Circuit | Elements | Chromium: draft | optimized | ratio | WebKitGTK: draft | optimized | ratio |
+|---------|----------|-----------------|-----------|-------|------------------|-----------|-------|
+| `lrc.txt` (linear) | 7 | 83 100 | 127 800 | 1.54 | 96 700 | 172 000 | 1.78 |
+| `multivib-a.txt` | 26 | 14 800 | 22 900 | 1.55 | 22 800 | 32 700 | 1.43 |
+| `opint-invert-amp.txt` | 107 | 2 370 | 3 180 | 1.34 | 3 460 | 4 170 | 1.20 |
+| `alu74181.txt` (digital) | about 410 | 4 170 | 5 160 | 1.24 | 6 200 | 7 700 | 1.24 |
+| diode ladder, 300 sections | 603 | 566 | 641 | 1.13 | 864 | 1 180 | 1.36 |
+
+The figures are those of the script with the methods kept for the live tests (below); without them the same session gave 1.54, 1.60, 1.32, 1.38, 1.17 in Chromium. In WebKitGTK the speed of `alu74181.txt` depends on the circuits the page ran before it: its row is of sessions that ran it alone (two per script, five runs each: 5 500–6 500 draft, 7 100–8 300 optimized); after `lrc.txt` in the same page both scripts lose (about 6 000 draft, 6 400 optimized), and one session of five circuits in a row gave 3 290 on the optimized script against 5 490 on the draft one, which three later sessions did not repeat.
+
+The compile took 72 s against 86 s of the last recorded draft compile; the script is 15.5 MB against 17 MB. The step results are equal bit for bit (live scenario `solver_corpus`: 334 of 335 examples identical, the remaining one inside the scenario's own allowance). The optimizer inlines and removes methods, so a method of the sources need not exist in the script under its name; a profile names the methods that stayed.
+
+**Draft compile for probes.** `npm run buildgwt:draft` is the same Maven run with `gwt.draftCompile=true` and the output folder `target/site-draft/`: no method is inlined, every function keeps its name. It exists for the live scenarios that replace functions of the script or read its fields by name — `solver_defects`, `solver_paths`, `solver_options`, `element_defects` — which `npm run test:live:draft` (`tests/live/harness.mjs --draft`) runs on that folder; none of them is in the default list of `npm run test:live`. Asked on an optimized script, each of them fails, and one more line names the build it needs. `target/site/` never holds a draft script, so a package is never made from one.
+
+**Methods kept for the live tests** (decision of the developer, 2026-12-31). The optimizer turns a method with one implementation into a plain function or folds it into its callers, so the method is no longer a member of its object; a live scenario that calls it on an object of the page then fails. Measured on the first optimized build: 36 of the 96 scenarios of the default list failed for this reason alone, and a trace of those scenarios on the draft script named 83 such methods in 25 classes. The rule:
+
+- The compile runs with the compiler argument `-generateJsInteropExports`.
+- A method of the application that a live scenario calls on an object carries `@JsMethod` (`jsinterop.annotations`, a dependency of GWT) with the comment `kept on the object for the live tests [SP_PLT_02_07]`. The compiler then keeps it as a member of the object under its Java name. Inside the application its calls are compiled as before.
+- The annotation makes no public interface: `docs/JS_API.md` does not list these methods, and a scenario is the only caller from outside. It adds no browser code to a class, so the rule on native code in domain classes (RULE_ARCH_008) does not apply to it.
+- Of two overloads of one class at most one carries the annotation (two members of one name cannot exist); a scenario that needs the other one gets it by `@JsMethod(name = …)`.
+- `@DoNotInline` is not used for this: it leaves a function that takes the object as an argument, not a member.
+- The helpers of the harness look a method up by its Java name first and by the long name of the draft style second, so one scenario runs on either script. A function the JS API sets on the object itself under the same name (`getInfo`, `getVoltage`, `isSelected` and the others of [JS_API.md](./JS_API.md)) is not the Java method: the helper takes a plain name from the prototype only, and an own function last.
+- A scenario that starts to call a further method fails on `target/site/` with the name of the method; the method then gets the annotation. The four probe scenarios are not helped by it — they replace functions the solver calls internally — and stay on the draft compile.
+
+**Rollback.** `gwt.draftCompile` back to `true` in `pom.xml` gives the earlier build; nothing else reads the setting. The annotations and the compiler argument may stay; they hold in a draft compile as well: an annotated method has its Java name there too, and with the compiler argument the members of `java.util.List` have the names `size` and `getAtIndex` in both scripts — the harness helpers accept either form. The probe scenarios then run on `target/site/` again.
 
 **Development mode.** `npm run devmode` runs `mvn gwt:devmode`: it serves `war/` as static files on port 8888 and recompiles the module when the page is reloaded. The page is opened in a browser at `http://127.0.0.1:8888/circuitjs.html`; no desktop window is started. No servlet container is involved. The code server answers on port 9876; the compiler's unit cache of development mode lies in `target/gwt/gwt-unitCache/` (`pom.xml`, the `default-cli` execution), not in the project root.
 
@@ -192,6 +220,9 @@ N/A — stateless utilities.
 | build | `npm run buildgwt` | clean or used `target/` | `target/site/circuitjs1/` holds one `*.cache.js`; the run makes no new `*.war` (files of an older build stay in `target/` until `npm run full` or `node scripts/dev_n_build.js --clean`); nothing changes under `~/.m2/repository/com/lushprojects` |
 | build | `npm run buildgwt`, then the live tests | — | the results equal those of the run before the compiler change |
 | build | a Java error in the sources | — | exit code is not 0; `npm run build` does not package |
+| build | `npm run buildgwt`, then the kit of `.dev_flow/cache/run-speed-spike/` (`m1/run_bench.mjs`) on `target/site/` and on `target/site-draft/` | the five circuits of the table in [§02_07](#SP_PLT_02_07) | on at least four of the five the optimized script gives 1.15 times the steps per second of the draft one or more |
+| build | `npm run buildgwt:draft`, `npm run test:live:draft` | — | `target/site-draft/` holds the draft script and `target/site/` is unchanged; the four probe scenarios pass |
+| build | a probe scenario on `target/site/` | `node tests/live/harness.mjs solver_defects` | FAIL with a line that names `npm run buildgwt:draft` |
 | development mode | `npm run devmode` | — | `http://127.0.0.1:8888/circuitjs.html` is served and the page loads the module |
 | link | program not running / running with other tabs | `circuitjs1://open?ctz=…` | one new tab with the circuit; the other tabs stay |
 | link | two windows are open | same | the window [SP_DSH_02_06](./desktop-shell.sp.md#SP_DSH_02_06) names opens it, once |
@@ -237,3 +268,5 @@ N/A — stateless utilities.
 | 2026-12-30 | PL_DSH Phase 10: §02_07 the third variant, the packages of the Tauri shell (`npm run build:core`, `npm run package:core`). |
 | 2026-12-30 | Review of PL_DSH Phase 10: §02_07 `npm run full` names its two variants; the compiled script gets a new name when the sources changed. |
 | 2026-12-30 | PL_DSH Phase 12, the removal of NW.js: the desktop runtime is the shell of [SP_DSH](./desktop-shell.sp.md). §02_06 holds the manifest of the web variant and refers to SP_DSH_02_10 for the packages; §02_07 has two variants and the present npm scripts, and development mode opens no desktop window; §02_08 — the arguments are read by the shell (SP_DSH_02_06), the page keeps `DesktopOpen`; §02_09 — the entry starts the program directly, `open-link.sh` is gone and the shell limits a long link; §03 and §05 — the rows of the removed `PlatformUtils` are marked, the packaging and link rows state the present behaviour. |
+| 2026-12-31 | §02_07: methods kept for the live tests — `@JsMethod` and `-generateJsInteropExports` (decision of the developer after 36 scenarios failed on the optimized script). |
+| 2026-12-31 | §02_07: every build is the optimizing compile (measured table), the draft compile goes to `target/site-draft/` for the probe scenarios; §05_01: three rows (PL_PLT_DEC_09). |

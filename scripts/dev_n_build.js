@@ -53,6 +53,9 @@ const PLATFORM = 'linux';
 const ARCH = 'x64';
 
 const SITE_DIR = './target/site';
+// [SP_PLT_02_07] The draft compile of the page, for the live scenarios that replace functions of
+// the compiled script (npm run test:live:draft). Never packaged, never started in the shell.
+const DRAFT_SITE_DIR = './target/site-draft';
 
 // [SP_DSH_02_10] The packages of the Tauri shell: two system packages and one plain archive.
 // The application version comes from the manifest of the web variant, as in tauri.conf.json.
@@ -263,6 +266,14 @@ async function buildGWT() {
     console.log("Web application is ready in " + SITE_DIR);
 }
 
+// [SP_PLT_02_07] The same build as a draft compile, in its own folder: target/site stays the
+// optimized page.
+async function buildGWTDraft() {
+    removeDir(DRAFT_SITE_DIR);
+    await runMaven(['prepare-package', '-DskipTests', '-Dgwt.draftCompile=true', `-Dcircuitjs.siteDir=${path.resolve(DRAFT_SITE_DIR)}`]);
+    console.log("Draft compile of the web application is ready in " + DRAFT_SITE_DIR);
+}
+
 async function fullBuild() {
     removeDir('./target');
     await buildCoreAll();
@@ -315,6 +326,7 @@ const commands = {
     '--checksteps': checkSteps,
     '--devmode': runDevmode,
     '--buildgwt': buildGWT,
+    '--buildgwtdraft': buildGWTDraft,
     '--runcore': runCore,
     '--buildcoredebug': buildCoreDebug,
     '--packagecore': packageCore,

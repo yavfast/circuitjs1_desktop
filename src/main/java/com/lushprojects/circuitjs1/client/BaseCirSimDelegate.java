@@ -1,5 +1,7 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
+
 public class BaseCirSimDelegate {
 
     final BaseCirSim cirSim;
@@ -30,6 +32,7 @@ public class BaseCirSimDelegate {
         return getActiveDocument().simulator;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     CircuitRenderer renderer() {
         return cirSim.renderer;
     }
@@ -38,6 +41,7 @@ public class BaseCirSimDelegate {
         return getActiveDocument().circuitEditor;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     MenuManager menuManager() {
         return cirSim.menuManager;
     }
@@ -54,6 +58,7 @@ public class BaseCirSimDelegate {
         return cirSim.dialogManager;
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     ActionManager actionManager() {
         return cirSim.actionManager;
     }

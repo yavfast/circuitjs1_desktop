@@ -1,5 +1,6 @@
 package com.lushprojects.circuitjs1.client;
 
+import jsinterop.annotations.JsMethod;
 import com.lushprojects.circuitjs1.client.element.CircuitElm;
 import com.lushprojects.circuitjs1.client.element.CustomCompositeElm;
 
@@ -51,6 +52,7 @@ public class SubcircuitView extends BaseCirSimDelegate {
         super(cirSim, circuitDocument);
     }
 
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public boolean isOpen() {
         return !levels.isEmpty();
     }
@@ -60,11 +62,13 @@ public class SubcircuitView extends BaseCirSimDelegate {
     }
 
     /** @return the elements on the sheet that is shown, or those of the circuit */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     List<CircuitElm> getShownElements() {
         return isOpen() ? inner().sheet : simulator().elmList;
     }
 
     /** @return what a scope plots of an element of the circuit, or of the sheet that is shown; null when it has nothing */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     Source getScopeSource(CircuitElm elm) {
         if (!isOpen() || inner().parts.contains(elm)) {
             return elm.canViewInScope() ? new Source(elm, -1) : null;
@@ -77,6 +81,7 @@ public class SubcircuitView extends BaseCirSimDelegate {
     }
 
     /** @return the names from the subcircuit of the circuit to the one that is shown, or null */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     String getPath() {
         if (!isOpen()) {
             return null;
@@ -89,6 +94,7 @@ public class SubcircuitView extends BaseCirSimDelegate {
     }
 
     /** Shows the inside of a subcircuit of the circuit, or of the one that is shown. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void open(CustomCompositeElm subcircuit) {
         if (!getShownElements().contains(subcircuit)) {
             return;
@@ -107,6 +113,7 @@ public class SubcircuitView extends BaseCirSimDelegate {
     }
 
     /** Goes back to the circuit around the subcircuit that is shown. */
+    @JsMethod // kept on the object for the live tests [SP_PLT_02_07]
     public void back() {
         if (isOpen()) {
             leaveTo(levels.size() - 1);
