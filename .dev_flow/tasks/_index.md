@@ -62,6 +62,7 @@ headers if they drift.
 
 | Task | Phase | Status | Contributors | Updated |
 |---|---|---|---|---|
+| [live-failures](task_20270101_081500_live-failures.md) | review | done | main | 2027-01-01 |
 | [one-run-speed](task_20261231_154400_one-run-speed.md) | review | done | main | 2027-01-01 |
 | [run-speed](task_20261231_134501_run-speed.md) | review | done | main | 2026-12-31 |
 | [dumptype-abstract](task_20261225_082000_dumptype-abstract.md) | review | done | main | 2026-12-25 |

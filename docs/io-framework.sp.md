@@ -84,7 +84,7 @@ Element entry (`ElementEntry`):
 |-----|----------|-------------|
 | type | yes | JSON type name (factory key: `Resistor`, `Capacitor`, `PolarCapacitor`, `DCVoltage`, `ACVoltage`, `MosfetN`/`NMosfet`, ...) |
 | description | optional | free-text description |
-| bounds | optional | AABB or variant from EXPORT_CJS.md; single-terminal elements require it for the second endpoint |
+| bounds | optional | AABB or variant from EXPORT_CJS.md; single-terminal elements require it for the second endpoint; `right`/`bottom` are one past the last pixel of the box (`left + width`, `top + height`), and a load restores the same box, so a second export writes the same values |
 | properties | optional | key -> SI-string or scalar; lists as JSON arrays; the `Scope` element (text `403`) has the object `scope`, shaped as a `scopes` entry with element IDs (2.2, `JsonScopeCodec`), applied after all elements exist |
 | pins | optional | `{ "p1": {x,y,connected_to?}, ... }`; pseudo-pins `_startpoint` / `_endpoint` prioritised |
 | _flags | optional | integer bitmask passed to `applyJsonFlags` |
@@ -582,3 +582,4 @@ Text import session transitions mirror JSON except: no schema stage; both use th
 | 2026-12-25 | 01_04, 02_06, 02_08: settings of the elements inside a composite (`parts`) (task_20261225_092700_json-parts) |
 | 2026-12-26 | §02_09: the circuit as a SPICE netlist (task_20261226_033709_spice-export) |
 | 2026-12-27 | §02_04: SETTING_INVALID also for unknown keys and values of the wrong kind, which were left out in silence |
+| 2027-01-01 | 01_04: `bounds` `right`/`bottom` are one past the last pixel; a load no longer grows the box by one pixel (task_20270101_081500_live-failures) |

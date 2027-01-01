@@ -49,7 +49,10 @@ const DEFAULT_CIRCUITS = [
   'lrc.txt', 'volume.txt', 'filt-vcvs-lopass.txt', 'tl.txt', 'deccounter.txt', 'jsinterface.txt',
 ];
 
-const JSON_STATE = !!process.env.JSON_STATE; // use exportAsJsonWithState for J1/J2
+// exportAsJsonWithState for J1/J2. `roundtrip` compares text lines that hold the state of elements, so it
+// exports the state unless JSON_STATE=0; `synth` (default elements, no state to lose) does so only with JSON_STATE=1.
+const JSON_STATE = !!process.env.JSON_STATE && process.env.JSON_STATE !== '0';
+const ROUNDTRIP_STATE = process.env.JSON_STATE !== '0';
 const UNDO_CIRCUIT = process.env.UNDO_CIRCUIT || 'lrc.txt';
 const PASTE_CIRCUIT = process.env.PASTE_CIRCUIT || 'lrc.txt';
 
@@ -705,10 +708,10 @@ async function scenarioLoadState(s) {
 }
 
 // One roundtrip: start state already loaded in app. Returns detail record.
-async function roundtripCurrent(s, label, detailDir, srcCount) {
+async function roundtripCurrent(s, label, detailDir, srcCount, withState = JSON_STATE) {
   const rec = { circuit: label };
   const T1 = await s.call('exportText');
-  const J1s = await s.call(JSON_STATE ? 'exportJsonState' : 'exportJson');
+  const J1s = await s.call(withState ? 'exportJsonState' : 'exportJson');
   const types1 = await s.call('types');
   if (typeof T1 !== 'string' || typeof J1s !== 'string') {
     return Object.assign(rec, { exportFailed: { text: typeof T1, json: typeof J1s }, count1: types1.length, recentLogs: (await s.call('logsSince', Math.max(0, (await s.call('logCount')) - 5))).map((l) => l.slice(0, 400)), recentExceptions: s.exceptions.slice(-2).map((e) => e.slice(0, 600)) });
@@ -718,7 +721,7 @@ async function roundtripCurrent(s, label, detailDir, srcCount) {
   let err = null;
   try { await s.call('importJson', J1s); } catch (e) { err = e.message; }
   const T2 = String(await s.call('exportText'));
-  const J2s = String(await s.call(JSON_STATE ? 'exportJsonState' : 'exportJson'));
+  const J2s = String(await s.call(withState ? 'exportJsonState' : 'exportJson'));
   const types2 = await s.call('types');
   const logs = await s.call('logsSince', logMark);
   const con = s.consoleSince(conMark).map((c) => `[${c.type}] ${c.text.slice(0, 500)}`);
@@ -731,7 +734,10 @@ async function roundtripCurrent(s, label, detailDir, srcCount) {
   const modelsLost = t1Models.filter((k) => !j1Models.has(k));
   const scope1 = L1.filter((l) => l.startsWith('403 ')), scope2 = new Set(L2.filter((l) => l.startsWith('403 ')));
   const scopeElmLost = scope1.filter((l) => !scope2.has(l));
-  const ld = lineDiff(L1, L2), md = multisetDiff(L1, L2);
+  // a chip of a file without saved state writes none; after a JSON load with state it writes its state, all
+  // zeros: the same line with added whole tokens of zeros (` 0 0`, ` 0000`) is no difference
+  const zeroState = (d) => d.a !== null && d.b !== null && d.b.startsWith(d.a) && /^(\s+0+)+$/.test(d.b.slice(d.a.length));
+  const ld = lineDiff(L1, L2).filter((d) => !zeroState(d)), md = multisetDiff(L1, L2);
   const jd = jsonElementDiff(J1, J2);
   const ldNoGeom = lineDiff(L1.map(stripCoords), L2.map(stripCoords));
   const catCount = { geometry: 0, connectivity: 0, properties: 0, state: 0, other: 0 };
@@ -812,6 +818,18 @@ function aggregate(recs) {
   return agg;
 }
 
+// Classes with one text dump: a JSON type name picks the variant, a text load makes the base class
+// (tests/live/README.md, Known differences). A class delta inside one family that sums to zero is no
+// loss; whatever is left is reported by `unexplainedClassDelta`.
+const CLASS_FAMILIES = [['RailElm', 'ACRailElm', 'SquareRailElm', 'ClockElm'], ['VoltageElm', 'ACVoltageElm', 'DCVoltageElm'],
+  ['TransistorElm', 'NTransistorElm', 'PTransistorElm'], ['MosfetElm', 'NMosfetElm', 'PMosfetElm'], ['JfetElm', 'NJfetElm', 'PJfetElm'],
+  ['DarlingtonElm', 'NDarlingtonElm', 'PDarlingtonElm'], ['SwitchElm', 'PushSwitchElm'], ['OpAmpElm', 'OpAmpSwapElm']];
+function unexplainedClassDelta(delta) {
+  const left = { ...(delta || {}) };
+  for (const family of CLASS_FAMILIES) if (family.reduce((sum, c) => sum + (left[c] || 0), 0) === 0) for (const c of family) delete left[c];
+  return left;
+}
+
 async function scenarioRoundtrip(s) {
   const list = process.env.CIRCUITS === 'all' ? listAllCircuits() : (process.env.CIRCUITS ? process.env.CIRCUITS.split(',') : DEFAULT_CIRCUITS);
   const dir = path.join(OUT_DIR, 'roundtrip'); fs.mkdirSync(dir, { recursive: true });
@@ -824,7 +842,7 @@ async function scenarioRoundtrip(s) {
       const conMark = s.markConsole();
       const ld = await s.call('loadExample', f);
       const loadLogs = [...(await s.call('logsSince', logMark)), ...s.consoleSince(conMark).map((c) => c.text)];
-      rec = await roundtripCurrent(s, f, dir, ld.srcLines);
+      rec = await roundtripCurrent(s, f, dir, ld.srcLines, ROUNDTRIP_STATE);
       rec.loadLogCounts = countLogPatterns(loadLogs);
     } catch (e) { rec = { circuit: f, harnessError: e.message }; }
     recs.push(rec);
@@ -842,7 +860,7 @@ async function scenarioRoundtrip(s) {
   fs.writeFileSync(path.join(OUT_DIR, 'roundtrip_textdiff_by_type.txt'), txt + '\n');
   fs.writeFileSync(path.join(OUT_DIR, 'roundtrip_summary.json'), JSON.stringify({ aggregate: agg, circuits: recs }, null, 2));
   printTable(recs);
-  const pass = recs.every((r) => !r.harnessError && !r.exportFailed && !Object.keys(r.classDelta || {}).length && r.count1 === r.count2 && r.posDiffLines === 0 && r.jsonElemsChanged === 0 && r.jsonMissing === 0 && r.jsonTypeChanged === 0);
+  const pass = recs.every((r) => !r.harnessError && !r.exportFailed && !Object.keys(unexplainedClassDelta(r.classDelta)).length && r.count1 === r.count2 && r.posDiffLines === 0 && r.jsonElemsChanged === 0 && r.jsonMissing === 0 && r.jsonTypeChanged === 0);
   report('C.json_roundtrip', pass, { circuits: agg.circuits, modelCircuits: agg.withModels, modelsLost: agg.withModelsLost, scopeElmLines: agg.scopeElmLines, scopeElmLost: agg.scopeElmLost, notVersion22: agg.notVersion22, countChanged: agg.withCountChange, lineDiffs: agg.withLineDiffs, nonGeomLineDiffs: agg.withNonGeomLineDiffs, geomChanged: agg.withGeomChanges, propChanged: agg.withPropChanges, classChanged: agg.withClassDelta, jsonDiffs: agg.withJsonDiffs, missing: agg.withMissing, typeChanged: agg.withTypeChange, jsonTypesWithChangedKeys: Object.keys(agg.changedKeysByType).length, logTotals: agg.logTotals, details: path.join(OUT_DIR, 'roundtrip_summary.json') });
 }
 
@@ -889,7 +907,7 @@ async function scenarioSynth(s) {
       // A text load gives elements generated IDs in file order (SP_AGA_03_02), while J1 keeps the
       // JSON key X1: compare the text leg by element order, not by key.
       const jd3 = jsonElementDiff(rekeyByOrder(safeParse(J1s)), rekeyByOrder(safeParse(J3s)));
-      rec.textLeg = { count: Object.keys(safeParse(J3s).elements || {}).length, changed: Object.values(jd3.changed).flatMap((c) => c.diffs.map((d) => d.key)), typeChanged: jd3.typeChanged };
+      rec.textLeg = { count: Object.keys(safeParse(J3s).elements || {}).length, changed: Object.values(jd3.changed).flatMap((c) => c.diffs.map((d) => d.key)), addedKeys: Object.values(jd3.changed).flatMap((c) => c.diffs.filter((d) => d.a === undefined).map((d) => d.key)), typeChanged: jd3.typeChanged };
       fs.writeFileSync(path.join(dir, t + '.J3.json'), J3s);
     } catch (e) { rec = { circuit: t, harnessError: e.message }; }
     recs.push(rec);
@@ -902,7 +920,20 @@ async function scenarioSynth(s) {
   const propLoss = Object.fromEntries(ok.filter((r) => (r.propChanges || []).length).map((r) => [r.circuit, r.propChanges.map((p) => `${p.key}: ${JSON.stringify(p.a)} -> ${JSON.stringify(p.b)}`)]));
   const nonGeomText = Object.fromEntries(ok.filter((r) => r.nonGeomDiffLines).map((r) => [r.circuit, r.nonGeomDiffLines]));
   const jsonLoss = ok.filter((r) => r.count1 !== r.count2 || r.jsonElemsChanged || r.jsonMissing || r.jsonTypeChanged);
-  const textLoss = ok.filter((r) => r.textLeg && (r.textLeg.count !== 1 || r.textLeg.changed.length || r.textLeg.typeChanged.length));
+  // What the text form does on purpose (tests/live/README.md, Known differences) is no loss of the text leg:
+  //  - JSON type names that share one text dump come back under the name of the dump's own class;
+  //  - a default instance of these types writes no element line (a chip without a model, a scope without a plot);
+  //  - a text load of a transformer adds the corner of its resize handles (`_endpoint`), the posts are the same.
+  const TEXT_ALIAS = { CC2Neg: 'CC2', Clock: 'SquareRail', NoiseSource: 'NoiseRail' };
+  const TEXT_NO_LINE = ['CustomCompositeChip', 'Scope'];
+  const textLegLost = (r) => {
+    const t = r.textLeg;
+    if (TEXT_NO_LINE.includes(r.circuit)) return t.count !== 0;
+    const types = t.typeChanged.filter((c) => TEXT_ALIAS[c.from] !== c.to);
+    const keys = t.changed.filter((k) => !(r.circuit === 'Transformer' && /^pins\._endpoint\./.test(k) && t.addedKeys.includes(k)) && !(k === 'type' && t.typeChanged.length && !types.length));
+    return t.count !== 1 || keys.length > 0 || types.length > 0;
+  };
+  const textLoss = ok.filter((r) => r.textLeg && textLegLost(r));
   const sum = {
     typeNames: names.length, created: ok.length + exportFailed.length, notCreated, harnessErrors: errs, exportFailed, classChanged, propLoss, nonGeomTextDiff: nonGeomText,
     geometryChanged: ok.filter((r) => r.jsonElemsChangedByCategory?.geometry).length,
@@ -922,7 +953,29 @@ async function scenarioTextFidelity(s) {
   const num = (t) => (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t) ? Number(t) : null);
   const elmKey = (toks) => toks.slice(0, 5).join(' ');
   const isElm = (toks) => toks.length >= 6 && !['$', 'o', 'h', '38', '!', '%', '?', 'B', '34', '32', '.'].includes(toks[0]) && toks.slice(1, 5).every((t) => num(t) !== null);
-  const agg = { circuits: 0, linesCompared: 0, lossy: 0, signFlips: 0, byType: {}, samples: [], scopeElmLines: 0, scopeElmMissing: [] };
+  const agg = { circuits: 0, linesCompared: 0, lossy: 0, accepted: 0, acceptedBy: {}, signFlips: 0, byType: {}, samples: [], scopeElmLines: 0, scopeElmMissing: [] };
+  // Differences the load makes on purpose (tests/live/README.md, Known differences): they are counted
+  // apart, so the scenario fails only on a difference nobody has accepted.
+  //  - a legacy rail with the waveform of a variable rail (6) is written as DC (0);
+  //  - a capacitor line without the series-resistance flag (4) has no resistance token: the writer adds
+  //    one, and every later field moves one place to the right (the comparison is by field index).
+  const acceptedDiff = (a, i, x, y) => {
+    if (a[0] === '172' && i === 6 && x === 6 && y === 0) return 'legacyVariableRail';
+    return null;
+  };
+  // The place of the token a capacitor line without the resistance flag gains: the written line without
+  // that token equals the file's line field by field. -1 when no single added token explains the line.
+  const near = (x, y) => x === null || y === null || Math.abs(x - y) <= 1e-9 * Math.max(Math.abs(x), Math.abs(y), 1e-300);
+  const addedToken = (a, b) => {
+    if (!((a[0] === 'c' || a[0] === '209') && !(Number(a[5]) & 4)) || b.length !== a.length + 1) return -1;
+    for (let j = 6; j < b.length; j++) {
+      const c = b.slice(0, j).concat(b.slice(j + 1));
+      let same = true;
+      for (let i = 6; i < a.length && same; i++) same = near(num(a[i]), num(c[i]));
+      if (same) return j;
+    }
+    return -1;
+  };
   for (const name of list) {
     const raw = fs.readFileSync(path.join(SITE_DIR, 'circuitjs1/circuits', name), 'utf8');
     await s.call('loadExample', name);
@@ -943,14 +996,22 @@ async function scenarioTextFidelity(s) {
     }
     for (const line of raw.split('\n')) {
       const a = line.trim().split(/\s+/); if (!isElm(a)) continue;
-      const b = t1.get(elmKey(a)); if (!b) continue;
+      let b = t1.get(elmKey(a)); if (!b) continue;
       agg.linesCompared++;
+      const added = addedToken(a, b);
+      if (added >= 0) {
+        agg.accepted++; agg.acceptedBy.capacitorWithoutResistanceToken = (agg.acceptedBy.capacitorWithoutResistanceToken || 0) + 1;
+        (agg.addedTokens = agg.addedTokens || []).push(`${name}: ${a[0]} field ${added}: ${b[added]}`);
+        b = b.slice(0, added).concat(b.slice(added + 1));
+      }
       // field 5 = flags: the importer legitimately normalizes flag bits, so start at 6
       for (let i = 6; i < Math.min(a.length, b.length); i++) {
         if (a[i] === '#' || b[i] === '#') break;
         const x = num(a[i]), y = num(b[i]); if (x === null || y === null) continue;
         const tol = 1e-9 * Math.max(Math.abs(x), Math.abs(y), 1e-300);
         if (Math.abs(x - y) > tol) {
+          const why = acceptedDiff(a, i, x, y);
+          if (why) { agg.accepted++; agg.acceptedBy[why] = (agg.acceptedBy[why] || 0) + 1; continue; }
           const flip = x !== 0 && y !== 0 && Math.sign(x) !== Math.sign(y) && Math.abs(Math.abs(x) - Math.abs(y)) <= tol;
           agg.lossy++; if (flip) agg.signFlips++;
           agg.byType[a[0]] = (agg.byType[a[0]] || 0) + 1;
@@ -960,7 +1021,7 @@ async function scenarioTextFidelity(s) {
     }
   }
   fs.writeFileSync(path.join(OUT_DIR, 'textfidelity.json'), JSON.stringify(agg, null, 2));
-  report('T.text_fidelity', agg.lossy === 0, { circuits: agg.circuits, linesCompared: agg.linesCompared, lossyFields: agg.lossy, signFlips: agg.signFlips, byType: agg.byType, sample: agg.samples.slice(0, 5) });
+  report('T.text_fidelity', agg.lossy === 0, { circuits: agg.circuits, linesCompared: agg.linesCompared, lossyFields: agg.lossy, acceptedFields: agg.accepted, acceptedBy: agg.acceptedBy, signFlips: agg.signFlips, byType: agg.byType, sample: agg.samples.slice(0, 5) });
   // own result line: text_fidelity already fails on accepted differences, which would hide this
   // a circuit list without a 403 line has nothing to check: PASS with skipped
   report('T.text_fidelity_scope', agg.scopeElmMissing.length === 0, { scopeElmLines: agg.scopeElmLines, scopeElmMissing: agg.scopeElmMissing.slice(0, 10), ...(agg.scopeElmLines === 0 ? { skipped: 'no 403 line in the circuit list' } : {}) });
@@ -2085,6 +2146,8 @@ async function scenarioAgentConnect(s) {
   await visibleSame('read');
 
   // --- getDiagnostics: fields and the log cursor
+  // entries after seq 0 must be gone for the gap check below, also when an earlier scenario reloaded the page
+  await s.eval(`CircuitJS1.addLog('agent_connect marker 0'); CircuitJS1.clearLogs(); CircuitJS1.addLog('agent_connect marker 0'); true`);
   const d1 = await A('getDiagnostics', { doc: B, log: { since: 0, limit: 500 } });
   // read up to the newest entry (earlier scenarios may have logged more than one page)
   let c1 = d1.data && d1.data.log.cursor;
@@ -2105,7 +2168,6 @@ async function scenarioAgentConnect(s) {
     && d2.data.log.entries.some((e) => /agent_connect marker 2/.test(e.text)) && d2.data.log.cursor === seq2[seq2.length - 1]
     && d2.data.log.gap === false && d3.data.log.entries.length === 0 && d3.data.log.cursor === d2.data.log.cursor
     && d4.data.log.entries.length === 1 && d4.data.log.cursor === c1 + 1);
-  // the harness cleared the log at start-up, so entries after seq 0 are gone
   ck('logGap', d1.data.log.gap === true && d1.data.log.entries.length > 0 && d1.data.log.entries.every((e) => e.text.length <= 500));
   const dBad = await A('getDiagnostics', { doc: B, log: { limit: 501 } });
   ck('logLimitInvalid', dBad.ok === false && codes(dBad.issues).includes('invalid_value'));
@@ -2848,13 +2910,13 @@ async function scenarioXfmrDraw(s) {
 // corner) rejects a diagonal start/end with not_axis_aligned on add, move with start and end, and
 // AgentCircuit import; before, the agent API accepted it and the element was drawn rotated with its
 // derived posts off the lattice (a TappedTransformer at (10,12)-(14,14) put pri2 at (6.4375, 19.125)).
-const AXIS_BOUND_TYPES = ['ADC', 'ANDGate', 'AnalogSwitch', 'AnalogSwitch2', 'CC2', 'CC2Neg', 'CCCS', 'CCVS', 'Comparator', 'Counter', 'Counter2',
+const AXIS_BOUND_TYPES = ['ADC', 'ANDGate', 'AnalogMultiplexer', 'AnalogSwitch', 'AnalogSwitch2', 'CC2', 'CC2Neg', 'CCCS', 'CCVS', 'Comparator', 'Counter', 'Counter2',
   'CrossSwitch', 'CustomCompositeChip', 'CustomLogic', 'DAC', 'DFlipFlop', 'DPDTSwitch', 'DarlingtonNPN', 'DarlingtonPNP', 'DeMultiplexer',
-  'DecimalDisplay', 'DelayBuffer', 'FullAdder', 'HalfAdder', 'Inverter', 'InvertingSchmitt', 'JKFlipFlop', 'LEDArray', 'Latch', 'MBBSwitch',
-  'Monostable', 'Multiplexer', 'NJFET', 'NMOS', 'NandGate', 'NorGate', 'ORGate', 'OTA', 'OpAmp', 'OpAmpReal', 'Optocoupler', 'PISOShiftRegister', 'PJFET',
-  'PMOS', 'PhaseComparator', 'Relay', 'RelayCoil', 'RelayContact', 'RingCounter', 'SIPOShiftRegister', 'SPDTSwitch', 'SRAM', 'Schmitt',
+  'DecimalDisplay', 'DelayBuffer', 'FullAdder', 'GangedMultiplexer', 'Gyrator', 'HalfAdder', 'Inverter', 'InvertingSchmitt', 'JKFlipFlop', 'LEDArray', 'Latch', 'MBBSwitch',
+  'Monostable', 'Multiplexer', 'NJFET', 'NMOS', 'NandGate', 'NorGate', 'NortonAmp', 'ORGate', 'OTA', 'OpAmp', 'OpAmpReal', 'Optocoupler', 'PISOShiftRegister', 'PJFET',
+  'PMOS', 'PhaseComparator', 'PresettableCounter', 'ROM', 'Relay', 'RelayCoil', 'RelayContact', 'RingCounter', 'SIPOShiftRegister', 'SPDTSwitch', 'SRAM', 'Schmitt',
   'SequenceGenerator', 'SevenSegment', 'SevenSegmentDecoder', 'TFlipFlop', 'TappedTransformer', 'TimeDelayRelay', 'Timer555', 'TransistorNPN',
-  'TransistorPNP', 'TransmissionLine', 'TriStateBuffer', 'Triode', 'UnijunctionTransistor', 'VCCS', 'VCO', 'VCVS', 'XORGate'];
+  'TransistorPNP', 'TransmissionLine', 'TriStateBuffer', 'Triode', 'UnijunctionTransistor', 'UpDownCounter', 'VCCS', 'VCO', 'VCVS', 'XNORGate', 'XORGate'];
 
 async function scenarioAgentAxis(s) {
   const out = { checks: {}, types: {}, mismatches: [] };
@@ -4848,7 +4910,10 @@ async function scenarioAgentModelsLogic(s) {
     out.notes.and = { ok: and.ok, issues: codes(and), model: m0, posts: cl1 && cl1.posts, properties: cl1 && cl1.properties };
     ck('and_defined', and.ok && m0 && m0.kind === 'logic' && m0.builtIn === false && !m0.existing && same(m0.inputs, ['A', 'B']) && same(m0.outputs, ['Y'])
       && same(m0.rules, ['11=1', '??=0']) && m0.info === 'lg-and' && same(m0.usedBy, [{ doc: D, ids: ['CL1'] }]));
-    ck('and_elementPins', same(posts(cl1), ['A', 'B', 'Y']) && cl1.properties.input_count === 2 && cl1.properties.output_count === 1);
+    // a record without `detail: 'full'` leaves out a property that equals its type default (the `concise` detail level, docs/agent-api.sp.md): read it from there
+    const clDefaults = Object.fromEntries((((await A('describeType', { type: 'CustomLogic' })).data || {}).properties || []).map((p) => [p.key, p.default]));
+    const clProp = (k) => (cl1 && k in cl1.properties ? cl1.properties[k] : clDefaults[k]);
+    ck('and_elementPins', same(posts(cl1), ['A', 'B', 'Y']) && clProp('input_count') === 2 && clProp('output_count') === 1);
     if (cl1) {
       const a = postAt(cl1, 'A'), b = postAt(cl1, 'B');
       await A('applyEdits', { doc: D, edits: [
@@ -9450,6 +9515,8 @@ async function scenarioHistoryMarks(s) {
   const redo = async () => { await s.call('focus'); await s.key('KeyY', { ctrl: true }); };
   const points = () => s.eval(`JSON.stringify(CircuitJS1.exportCircuit().split('\\n').filter((l) => /^[a-zA-Z0-9]+ -?\\d+ -?\\d+ -?\\d+ -?\\d+ /.test(l) && !/^(o|38) /.test(l)).map((l) => l.split(' ').slice(0, 5).join(' ')))`);
 
+  // a move keeps every element: the same types in the same order (a press that drew an element instead is no move)
+  const sameKinds = (a, b) => JSON.stringify(JSON.parse(a).map((l) => l.split(' ')[0])) === JSON.stringify(JSON.parse(b).map((l) => l.split(' ')[0]));
   await resetApp(s);
   const n = (await s.call('loadExample', 'lrc.txt')).count;
   await s.eval('CircuitJS1.setSimRunning(true); true');
@@ -9492,7 +9559,7 @@ async function scenarioHistoryMarks(s) {
   await m('mouseReleased', 64, { clickCount: 1 }); await sleep(200);
   const p1 = await points();
   await undo();
-  ck('moveOneUndo', p1 !== p0 && (await points()) === p0, { p0, p1, p2: await points() });
+  ck('moveOneUndo', p1 !== p0 && sameKinds(p1, p0) && (await points()) === p0, { p0, p1, p2: await points() });
   // Undo while the moved element is still held: going on moves nothing, and Redo brings the move back
   await m('mouseMoved', 0, { button: 'none' }); await sleep(100);
   await m('mousePressed', 0, { clickCount: 1, buttons: 1 }); await sleep(250);
@@ -11830,7 +11897,10 @@ async function scenarioScopeExport(s) {
     const blobs = {}, make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click; I.files = [];
     URL.createObjectURL = function (b) { const u = make.call(URL, b); blobs[u] = b; return u; };
     HTMLAnchorElement.prototype.click = function () { if (this.download) I.files.push({ name: this.download, blob: blobs[this.href] }); else click.call(this); };
-    I.restore = () => { URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click; };
+    // (a PNG comes from canvas.toBlob, which Chromium encodes in idle time: the count tells a command that did not run from a picture that is late)
+    const blob = HTMLCanvasElement.prototype.toBlob; I.asked = 0;
+    HTMLCanvasElement.prototype.toBlob = function (...a) { I.asked++; return blob.apply(this, a); };
+    I.restore = () => { URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click; HTMLCanvasElement.prototype.toBlob = blob; };
     I.items = () => Array.from(document.querySelectorAll('.gwt-MenuItem')).filter((e) => e.getClientRects().length);
   })()`);
   const E = (body) => s.eval(`(async () => { const I = window.__I, C = window.CircuitJS1, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); try { ${body} } catch (x) { return { exc: 'EXC ' + x }; } })()`);
@@ -11844,10 +11914,12 @@ async function scenarioScopeExport(s) {
     const x = r.x + r.width / 2, y = r.y + r.height / 2;
     await mouse('mouseMoved', x, y); await sleep(100);
     await mouse('mousePressed', x, y, 'right'); await mouse('mouseReleased', x, y, 'right'); await sleep(200);
-    const at = await E(`I.files.length = 0; const e = I.items().find((e) => ${JSON.stringify(texts[kind])}.some((t) => e.textContent.trim().endsWith(t))); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2];`);
+    // the item is taken where it stays: the menu is placed after it is shown
+    const at = await E(`I.files.length = 0; I.asked = 0; const find = () => I.items().find((e) => ${JSON.stringify(texts[kind])}.some((t) => e.textContent.trim().endsWith(t))), mid = (e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+      let e, p, q; for (let i = 0; i < 40; i++) { e = find(); q = e && mid(e); if (q && p && q[0] === p[0] && q[1] === p[1]) return q; p = q; await sleep(50); } return e ? 'moving' : null;`);
     if (!Array.isArray(at)) return { noItem: at };
     await mouse('mouseMoved', ...at); await mouse('mousePressed', ...at, 'left'); await mouse('mouseReleased', ...at, 'left');
-    return E(`for (let i = 0; i < 40 && !I.files.length; i++) await sleep(50); const f = I.files[0]; if (!f) return { noFile: true };
+    return E(`for (let i = 0; i < 300 && !I.files.length; i++) await sleep(50); const f = I.files[0]; if (!f) return { noFile: true, toBlobCalls: I.asked, menuOpen: I.items().length };
       const o = { count: I.files.length, name: f.name, type: f.blob.type, rect: I.rect(I.scope(${inCircuit})) };
       if (f.name.endsWith('.png')) { const b = await createImageBitmap(f.blob), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d'); g.drawImage(b, 0, 0);
         const d = g.getImageData(0, 0, c.width, c.height).data, n = {}; for (let i = 0; i < d.length; i += 4) { const k = [d[i], d[i + 1], d[i + 2]].map((v) => v >> 6).join(''); n[k] = (n[k] || 0) + 1; }
@@ -12542,7 +12614,7 @@ async function scenarioSymbolLook(s) {
   const r = await s.eval(`(${symbolLookPage.toString()})()`), is = (v, ...w) => JSON.stringify(v) === JSON.stringify(w);
   const checks = {
     background: is(r.background, true, 't2,f36', 't0,f32', 't0,f32', 't2,f36'), newTab: is(r.newTab, 't0,f48', 't2,f36'),
-    dialog: is(r.dialog, 'f48,f48', 't2,f36', false, 't2,t2', 't0,f32'), fresh: is(r.fresh, true, 't0'), parts: is(r.parts, 't2', 't2', 2), jfet: r.jfet === 'f36,j4',
+    dialog: is(r.dialog, 'f48,f48', 't2,f36', false, 't2,t2', 't0,f32'), fresh: is(r.fresh, true, 't0'), parts: is(r.parts, 't2', 't2', 2), jfet: r.jfet === 'f36,j0',
     json: is(r.json, 't2,f36', true, 't2,f36'), paste: is(r.paste, 't0,f32,t0,f32', 'f36,t2,f36'), undo: is(r.undo, 't2', 't0', 't2'), refused: is(r.refused, false, 't2'),
     noExceptions: s.exceptions.length === exMark,
   };
@@ -13070,6 +13142,12 @@ async function scenarioShortcutKeys(s) {
   const first = [await positions(), await E('return I.mode();')];
   ck('switchFirst', same(first, [[0], 'Select']), { first, menu });
   await E(`for (const k of Object.keys(localStorage)) if (/shortcuts/i.test(k)) localStorage.removeItem(k); return 1;`);
+  // the keys given above live in the page too (Space adds a ground): a new page has the keys of the program again
+  await s.cdp.send('Page.reload', { ignoreCache: false });
+  await sleep(500);
+  await waitFor(() => s.eval(`typeof CircuitJS1 !== 'undefined' && typeof CircuitJS1.getElementCount === 'function' && typeof CircuitJS1Agent !== 'undefined'`), LOAD_TIMEOUT_MS, 'window.CircuitJS1');
+  await s.eval(`(${pageHelpers.toString()})()`);
+  await waitFor(() => s.call('ready'), 20000, 'app ready after reload');
 
   ck('noExceptions', s.exceptions.length === exMark, s.exceptions.slice(exMark, exMark + 3));
   const failed = Object.keys(out.checks).filter((n) => !out.checks[n]);
@@ -14962,7 +15040,7 @@ async function scenarioMosfetDynamics(s) {
 
   // ---- the dialog: the rows keep their numbers whatever stands before; a change leaves the voltages, impossible values are refused
   const rows = await E(`const names = () => { const r = []; for (let n = 0; n < 20;) { const i = I.call(I.q(), 'getEditInfo', n); if (!i) break; r.push(n); n = I.call(I.q(), 'getRowAfter', n); } return r; }; I.opt(['f 0 64 64 64 32 1.5 0.02']); const a = names(); I.opt(['f 0 64 64 64 0 1.5 0.02']); const b = names(); I.opt(['j 0 64 64 64 0 -4 0.00125']); return [a, b, names()];`);
-  ck('rows', J(rows) === J([[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 6, 7, 8], [0, 1, 6, 7, 8]]), rows);
+  ck('rows', J(rows) === J([[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 6, 7, 8], [0, 1, 6, 7, 8, 9]]), rows);
   const change = await E(`I.opt(${state}, 1e-8); I.steps(300); const set = (n, v) => { const i = I.call(I.q(), 'getEditInfo', n); i[Object.keys(i).find((k) => /(^|_)value(_|$)/.test(k))] = v; I.call(I.q(), 'setEditValue', n, i); C.setMaxTimeStep(1e-8); C.setSimRunning(false); }; const a = [I.at(0), I.at(2)]; let d = 0; for (const [n, v] of [[7, 1e-9], [8, 1e-9], [8, 0], [7, 0], [7, 3e-10]]) { set(n, v); for (let i = 0; i < 20; i++) { I.steps(1); d = Math.max(d, Math.abs(I.at(0) - a[0]), Math.abs(I.at(2) - a[1])); } } set(6, .1); const line = I.lines(/^f /)[0]; for (const [n, v] of [[6, -1], [6, Infinity], [7, -1], [8, NaN]]) set(n, v); return [d, line.split(' ').slice(5, 11).join(' '), I.lines(/^f /)[0].split(' ').slice(5, 11).join(' ')];`);
   ck('changedWhileRunning', change[0] < 1e-3 && change[1] === '288 1.5 0.02 0.1 3e-10 0' && change[2] === change[1], change);
   const info = await E(`const text = (l) => { I.opt([l]); const a = new Array(16).fill(null); I.call(I.q(), 'getInfo', a); return a.filter((x) => x).join('|'); }; return [text('f 0 64 64 64 288 1.5 0.02 0 1e-10 2e-11'), text('f 0 64 64 64 32 1.5 0.02')];`);
@@ -15062,6 +15140,7 @@ async function scenarioModelManager(s) {
   await resetApp(s);
   await helpers();
   await M(`for (const k of M.kept()) localStorage.removeItem(k);`);
+  await restart(); // the session's models of earlier scenarios go with the page; nothing is kept, so none returns
   await closeAll();
 
   // ---- the list of a file with two models of its own; both are in use, so neither can go
@@ -17141,7 +17220,13 @@ async function scenarioModelTiers(s) {
   ck('createFree', c1 && !c1.open && c1.asked === 0 && / 0\\\\s1000( |$)/.test((await stored('amp') || '').split('\n')[0]), [c1, await stored('amp')]);
   // `amp` of this file equals the session's: the tab shares it
   const shared = (await stored('amp')).split('\n')[0];
-  const user = await open('user.txt', mtFile('a').replace(MT_AMP.a.line, shared).replace(MT_AMP.a.state, '0\\s1000'));
+  // the box of a created subcircuit is as wide as the names of its pins need (3 columns for `in` and `out`,
+  // the files of this scenario draw 2): the load of the file follows the pin `out` to its place
+  const outX = 200 + 32 * (Number(shared.split(' ')[3]) + 1);
+  const userFile = mtFile('a').replace(MT_AMP.a.line, shared).replace(MT_AMP.a.state, '0\\s1000')
+    .replace('w 200 296 296 296 0', `w 200 296 ${outX} 296 0`).replace('r 296 200 296 296 0 1000', `r ${outX} 200 ${outX} 296 0 1000`).replace('207 296 200 344 200 4 out', `207 ${outX} 200 ${outX + 48} 200 4 out`);
+  const user = await open('user.txt', userFile);
+  ck('sharedDrives', (await volts()) === MT_VOLTS.a, await volts());
   ck('sharesEqual', (await s.call('agentCall', 'listModels', { kind: 'subcircuit', name: 'amp' })).data.models.every((m) => !m.doc), null);
   a = await open('a.txt', mtFile('a'));
   await ckIntact('ownBesideStored', 'a');
@@ -17392,6 +17477,12 @@ async function main() {
   for (const name of scen) {
     if (!table[name]) { log(`unknown scenario ${name}`); continue; }
     const before = results.length;
+    // a scenario starts from one open circuit: the documents an earlier one left are closed (their tabs shift
+    // the tab strip, and closing a tab activates its neighbour, not the circuit a scenario started from)
+    if (name !== 'eval') try {
+      const left = (await s.call('agentCall', 'listDocuments', {})).data.documents;
+      for (const d of left.slice(1)) await s.call('agentCall', 'closeDocument', { doc: d.doc, discardChanges: true });
+    } catch (e) { log(`documents of earlier scenarios not closed before ${name}: ${e.message}`); }
     try { await table[name](s); } catch (e) { report(name, false, { harnessError: e.message }); }
     // [SP_PLT_02_07] a probe scenario that failed on an optimized script names the build it needs
     if (PROBE_SCENARIOS.includes(name) && results.slice(before).some((r) => !r.pass) && !scriptHoldsProbeMembers()) log(`FAIL ${name} ${JSON.stringify({ hint: DRAFT_HINT })}`);

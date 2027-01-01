@@ -198,9 +198,9 @@ public class JsonCircuitImporter implements CircuitImporter {
                                     int right = (int) rv.isNumber().doubleValue();
                                     int bottom = (int) bv.isNumber().doubleValue();
                                     // Re-apply the bounding box after analysis (geometry itself comes
-                                    // from the pins; bounds are not endpoints)
+                                    // from the pins; bounds are not endpoints); right/bottom are one past the last pixel
                                     elm.setBbox(new com.lushprojects.circuitjs1.client.Point(left, top),
-                                            new com.lushprojects.circuitjs1.client.Point(right, bottom), 0);
+                                            new com.lushprojects.circuitjs1.client.Point(Math.max(left, right - 1), Math.max(top, bottom - 1)), 0);
                                 } catch (Exception e) {
                                     CirSim.console("JSON import: failed to re-apply bounds for " + elementId + ": "
                                             + e.getMessage());
@@ -778,8 +778,10 @@ public class JsonCircuitImporter implements CircuitImporter {
                         int right = (int) rv.isNumber().doubleValue();
                         int bottom = (int) bv.isNumber().doubleValue();
                         // Bounding box only; endpoints come from the pins (see CircuitElementFactory)
+                        // the export writes right/bottom one past the last pixel of the box (x + width), setBbox
+                        // takes the last pixel itself: without the step back a load grew the box by one pixel
                         elm.setBbox(new com.lushprojects.circuitjs1.client.Point(left, top),
-                                new com.lushprojects.circuitjs1.client.Point(right, bottom), 0);
+                                new com.lushprojects.circuitjs1.client.Point(Math.max(left, right - 1), Math.max(top, bottom - 1)), 0);
                     } catch (Exception e) {
                         CirSim.console("JSON import: failed to apply bounds for " + elementId + ": " + e.getMessage());
                     }
